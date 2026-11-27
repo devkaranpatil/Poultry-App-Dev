@@ -7,7 +7,9 @@ Date: 2026-11-27. Status: approved in conversation, awaiting review of this writ
 Take Kukkut from a laptop prototype to a complete, live, end-to-end product that a stranger can use on a cheap
 Android phone, and that works as the lead project in internship applications. Success means:
 
-- A public URL on a real domain, with a one-click demo, that stays up.
+- A public URL with a one-click demo, that stays up.
+- **Free resources only.** No paid service, no domain purchase, no Pay-As-You-Go upgrade. Every service below is on a
+  free tier; where a free tier has a limit, the design says how it is kept within it.
 - Every user journey in section 5 works on the live site, on a 360 px phone and on desktop.
 - AI answers arrive in seconds, not minutes, without losing the cited, sourced answers.
 - The repository tells the story in under a minute: live link, GIF, architecture, real metrics, design decisions.
@@ -20,8 +22,8 @@ validation) stay open; this work prepares for them but does not claim them.
 
 ```
  Browser / Android phone
-   ├─► Cloudflare Pages: frontend (React, Vite, Three.js), static, global CDN
-   └─► api.<domain> ─► Oracle Cloud Always Free, Mumbai (home region)
+   ├─► kukkut.pages.dev (Cloudflare Pages): frontend (React, Vite, Three.js), static, global CDN
+   └─► kukkut-api.duckdns.org ─► Oracle Cloud Always Free, Mumbai (home region)
           VM.Standard.A1.Flex, 4 OCPU, 24 GB, Ubuntu 24.04 aarch64, 50 GB boot volume
           Caddy (HTTPS, compression) ─► Express API under systemd
                ├─ calculator, schemes, Monte Carlo, PDF and Excel (existing)
@@ -32,10 +34,10 @@ validation) stay open; this work prepares for them but does not claim them.
    Supabase (existing project): Postgres with pgvector, Auth
 ```
 
-- The home region is Mumbai and cannot change. If Oracle reports "out of host capacity", upgrade the account to
-  Pay-As-You-Go (Always Free resources stay free) with a budget alert at zero, or retry later.
-- `docs/deploy.md` changes from Hyderabad and 2 OCPU / 12 GB to Mumbai and 4 OCPU / 24 GB, and from DuckDNS to the
-  bought domain (DuckDNS stays documented as the no-domain option).
+- The home region is Mumbai and cannot change. If Oracle reports "out of host capacity", retry at other times or in
+  another availability domain; the account stays on the free tier.
+- `docs/deploy.md` changes from Hyderabad and 2 OCPU / 12 GB to Mumbai and 4 OCPU / 24 GB. Addresses stay free:
+  `*.pages.dev` and `*.duckdns.org`.
 - Unchanged: the calculations, the data files, the frontend structure, the existing Supabase tables.
 
 ## 2. AI provider chain
@@ -102,7 +104,7 @@ Two kinds of entry:
 | Deploys | GitHub Actions: CI passes, then Cloudflare Pages deploys the frontend and the API deploys over SSH with `deploy/oracle/update.sh`; smoke tests run against the live site and a failure rolls the API back |
 | Legal | Privacy and Terms pages; a disclaimer that figures are estimates, not financial advice |
 | Data rights | "Download my data" (JSON) and "Delete my account" (removes projects, cache entries tied to the user, and the Auth user), in line with India's DPDP Act |
-| Email | Resend as Supabase's SMTP, from the bought domain |
+| Email | Brevo free SMTP (300 emails a day) as Supabase's SMTP, sending from a verified Gmail address (no domain needed) |
 
 ## 5. User journeys
 
@@ -162,7 +164,7 @@ Each phase gets its own implementation plan and is merged only when its checks p
 
 | Phase | Contents | Who |
 |---|---|---|
-| 0. Accounts | Oracle instance, domain, Cloudflare, Resend, Sentry, UptimeRobot, primary provider and NVIDIA keys | owner, with step-by-step instructions |
+| 0. Accounts | Oracle instance, DuckDNS, Cloudflare, Brevo, Sentry, UptimeRobot, primary provider and NVIDIA keys (all free) | owner, with step-by-step instructions |
 | 1. AI layer | Provider chain, rate limits, caching and most-asked questions, evaluation per provider | developer |
 | 2. Go live | Server, Caddy, deploy pipeline with rollback, monitoring, backups, security, keep-alive | developer and owner (SSH) |
 | 3. Core journeys | Demo, sign-up emails, account pages, data rights, admin page | developer |
@@ -177,5 +179,7 @@ The AI layer comes before going live so the public app never launches with answe
 
 - Oracle ARM capacity in Mumbai: mitigated by Pay-As-You-Go upgrade or retries.
 - Free-tier API limits: the chain, caps and cache keep hosted calls low; `local` is the last resort.
+- Free addresses (`pages.dev`, `duckdns.org`) look less polished than a domain; a domain can be added later without
+  code changes (settings only).
 - Cache returning a wrong answer: strict threshold, same-language rule, project-input hashing, the safety test, 👎 removal.
 - Machine-translated Hindi and Marathi: labelled pending review until a native speaker checks them.
