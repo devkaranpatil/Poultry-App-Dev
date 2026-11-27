@@ -1,32 +1,32 @@
-// Scores the local AI assistant against datasets/eval/assistant-questions.json, through the real /api/ai/chat
-// route and the real models. Run after any change to retrieval, prompts or the model:
+// Scores the AI assistant against datasets/eval/assistant-questions.json, through the real /api/ai/chat route.
+// Run after any change to retrieval, prompts or a model:
 //
-//   cd backend && npm run eval:assistant                    all questions (about 50-90 s each on a laptop CPU)
-//   cd backend && npm run eval:assistant -- --only=id1,id2  some questions
+//   cd backend && npm run eval:assistant                       the whole chain, as configured in backend/.env
+//   cd backend && npm run eval:assistant -- --provider=nvidia  one provider alone (primary, nvidia or local)
+//   cd backend && npm run eval:assistant -- --only=id1,id2     some questions
 //
-// Each answer is checked with the question's regular expressions; the full answers go to backend/.data/eval-*.txt.
-// Development only: it signs every request in as a test user, so it refuses to run with NODE_ENV=production.
+// The answer cache is off, so every question reaches the model. Each answer is checked with the question's regular
+// expressions; the full answers go to backend/.data/eval-*.txt. Development only: it signs every request in as a
+// test user, so it refuses to run with NODE_ENV=production.
 
 const fs = require("fs");
 const path = require("path");
+const { bypassLogin, loadEnv, startAiServer } = require("./lib/aiScriptServer");
 
 if (process.env.NODE_ENV === "production") {
   console.error("evalAssistant bypasses login and must not run in production.");
   process.exit(1);
 }
+loadEnv();
+const providerArg = process.argv.find((arg) => arg.startsWith("--provider="));
+if (providerArg) process.env.LLM_CHAIN = providerArg.slice("--provider=".length);
+process.env.AI_CACHE = "off"; // measure the model, not the cache
 process.env.AI_WARMUP = "off"; // the script warms the embeddings itself, before the first question
 process.env.AI_RATE_LIMIT_MAX = process.env.AI_RATE_LIMIT_MAX || "100000";
+process.env.AI_DAILY_QUESTIONS_PER_USER = "100000";
+process.env.AI_HOSTED_CALLS_PER_MONTH = process.env.AI_HOSTED_CALLS_PER_MONTH || "100000";
+bypassLogin("eval");
 
-// Replace the login check before the AI routes load it: every request is a fixed test user.
-const authPath = require.resolve("../routes/auth");
-require(authPath);
-require.cache[authPath].exports.requireAuth = (req, _res, next) => {
-  req.user = { id: "eval", email: "eval@localhost" };
-  next();
-};
-
-const express = require("express");
-const aiRouter = require("../routes/ai");
 const knowledge = require("../services/rag");
 
 const EVAL_FILE = path.resolve(__dirname, "../../datasets/eval/assistant-questions.json");
@@ -39,13 +39,8 @@ async function main() {
   const evalSet = JSON.parse(fs.readFileSync(EVAL_FILE, "utf8"));
   const cases = evalSet.questions.filter((question) => !only || only.has(question.id));
 
-  const app = express();
-  app.use(express.json());
-  app.use("/api/ai", aiRouter);
-  const server = await new Promise((resolve) => {
-    const listening = app.listen(0, () => resolve(listening));
-  });
-  const base = `http://127.0.0.1:${server.address().port}/api/ai`;
+  const server = await startAiServer();
+  const base = server.base;
 
   fs.mkdirSync(REPORT_DIR, { recursive: true });
   const reportFile = path.join(REPORT_DIR, `eval-${new Date().toISOString().replace(/[:.]/g, "-")}.txt`);
@@ -57,6 +52,7 @@ async function main() {
   const started = Date.now();
   await knowledge.warmEmbeddings();
   log(`# ${cases.length} questions, embeddings ready in ${Math.round((Date.now() - started) / 1000)} s`);
+  log(`# provider chain: ${process.env.LLM_CHAIN || "primary,nvidia,local"}`);
   log(`# status ${await (await fetch(`${base}/status`)).text()}`);
 
   const byKind = {};
@@ -103,7 +99,7 @@ async function main() {
   const kinds = Object.entries(byKind).map(([kind, score]) => `${kind} ${score.passed}/${score.total}`).join(", ");
   log(`\n# score ${passed}/${cases.length} (${kinds})`);
   log(`# report: ${reportFile}`);
-  server.close();
+  await server.close();
 }
 
 main()

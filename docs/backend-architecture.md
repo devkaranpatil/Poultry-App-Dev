@@ -208,6 +208,28 @@ with the change; the prompt carries them as a PLANNER WHAT-IF block the model mu
 first and on their own (with both on one line the model quoted the "now" figure), the figure guard treats them as
 known, and the chat shows them as a table.
 
+### Providers, limits and the answer cache (2026-11-28)
+
+- **Provider chain** (`services/llm/chain.js`): `LLM_CHAIN` lists the providers in order, default
+  `primary,nvidia,local`. `primary` and `nvidia` are OpenAI-compatible APIs
+  (`services/llm/providers/openaiCompatible.js`); `local` is the node-llama-cpp engine. Retrieval, the prompt and
+  the figure check run on this server for every provider. A provider is skipped without its key; an error, a 429 or
+  a timeout moves to the next one, but only before the first streamed chunk, so two answers are never mixed.
+- **Limits** (`services/assistant/quota.js`, table `ai_usage`): 30 questions a day per user and 5 per anonymous IP
+  (India days), 3,000 hosted calls a month for the whole app; past that the chain skips hosted providers and the
+  local model answers. Cache hits are free. The older 15-minute burst limiter still applies.
+- **Answer cache** (`services/assistant/answerCache.js`, tables `ai_answer_cache`, `ai_question_stats`): a first
+  question (not a follow-up, not a what-if) is looked up by its normalised text, then by meaning (bge-m3 embedding,
+  cosine 0.92 or more, compared in Node against the 500 newest entries of its context). "General" answers (no
+  my/your words, every figure also in the sources) are shared per answer language, state and bird; anything else is
+  keyed to the exact project figures. Stored only when a hosted provider wrote it and the figure check found
+  nothing unverified. Entries retire after 30 days or when the documents or the prompt code change. A 👎
+  (`POST /api/ai/feedback`) removes an entry and flags it for review. Embeddings are `real[]`, not pgvector: the
+  PGlite used in development and CI has no vector extension. Translations of search queries are remembered in
+  memory (500 entries).
+- **Prewarm** (`npm run cache:prewarm`): answers the 50 most-asked questions per language through the real route.
+- **Evaluation per provider**: `npm run eval:assistant -- --provider=primary` (or `nvidia`, `local`), cache off.
+
 ## Authentication (Supabase Auth)
 
 Sign-up, sign-in (email and Google), password reset and sessions are handled by Supabase Auth in the browser

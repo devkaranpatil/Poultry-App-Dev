@@ -31,7 +31,7 @@ validation) stay open; this work prepares for them but does not claim them.
                ├─ answer cache (section 3)
                └─ answer generation ─► provider chain (section 2)
           Umami analytics (self-hosted, same server)
-   Supabase (existing project): Postgres with pgvector, Auth
+   Supabase (existing project): Postgres, Auth
 ```
 
 - The home region is Mumbai and cannot change. If Oracle reports "out of host capacity", retry at other times or in
@@ -74,9 +74,10 @@ Two kinds of entry:
 | General (documents only) | the answer used no project figure | question meaning + answer language | across all users |
 | Project | the answer used project figures | question meaning + hash of only the project fields used + language | only for identical inputs |
 
-- Lookup order: in-memory LRU, then exact match on normalized text, then meaning match with bge-m3 embeddings in
-  Postgres (pgvector). A meaning match needs similarity at or above a threshold (start 0.92, tuned on the evaluation
-  set) and the same language. The Hindi and Marathi to English translation step is cached the same way.
+- Lookup order: exact match on normalized text, then meaning match with bge-m3 embeddings stored as `real[]` and
+  compared in the API against recent entries held in an in-memory LRU (the PGlite used in development and CI has no
+  pgvector). A meaning match needs similarity at or above a threshold (start 0.92, tuned on the evaluation set) and
+  the same language. The Hindi and Marathi to English translation step is remembered in memory.
 - Every entry stores the knowledge-base version, the prompt version and the provider/model. A change to the knowledge
   base or prompt retires old entries. Entries expire after 30 days.
 - Not cached: answers that fail the citation check, answers from the `local` fallback, answers the user marked 👎.
@@ -153,7 +154,7 @@ Two kinds of entry:
 
 - README: hero GIF of the 3D shed, "Try it live" and "Try demo" buttons, architecture diagram, real metrics (cache hit
   rate, evaluation score, k6 and Lighthouse results, usage from Umami), stack table, what is next.
-- `docs/adr/`: decision records for Express, local retrieval, the provider chain, pgvector for the cache, Oracle plus
+- `docs/adr/`: decision records for Express, local retrieval, the provider chain, the answer cache in plain Postgres, Oracle plus
   Cloudflare hosting, honest defaults.
 - `/api/docs`: OpenAPI with Swagger UI.
 - `docs/case-study.md`: problem, constraints, decisions, results, lessons.
