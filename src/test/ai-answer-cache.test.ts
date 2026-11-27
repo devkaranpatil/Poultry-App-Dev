@@ -15,6 +15,8 @@ const VECTORS: Record<string, number[]> = {
   'How much is the NLM subsidy?': [0.98, 0.2, 0],
   'Broiler vaccine schedule?': [0, 1, 0],
   'Is my shed profitable?': [0, 0, 1],
+  'Is a monitor roof good?': [0, 0.7, 0.7],
+  'Is a monitor roof good for my shed?': [0, 0.71, 0.7],
 };
 const embed = async (texts: string[]) => texts.map((text) => VECTORS[text] ?? [0.1, 0.1, 0.1]);
 
@@ -58,6 +60,15 @@ describe('helpers', () => {
     expect(classifyAnswer({ question: 'मेरा मुनाफा?', answer: 'ठीक है', sourcesText })).toBe('project');
     expect(classifyAnswer({ question: 'Profit?', answer: 'About Rs 1,23,000 a year.', sourcesText })).toBe('project');
     expect(classifyAnswer({ question: 'What is NLM?', answer: generalAnswer, sourcesText })).toBe('general');
+  });
+
+  it('also treats I/we/this-shed wording, single digits, Devanagari digits and the district as project answers', () => {
+    expect(classifyAnswer({ question: 'Should I add foggers?', answer: 'Foggers help in severe heat.', sourcesText })).toBe('project');
+    expect(classifyAnswer({ question: 'Foggers?', answer: 'This shed needs foggers.', sourcesText })).toBe('project');
+    expect(classifyAnswer({ question: 'Payback?', answer: 'It pays back in 3 years.', sourcesText })).toBe('project');
+    expect(classifyAnswer({ question: 'भुगतान?', answer: 'भुगतान ७ साल में', sourcesText })).toBe('project');
+    expect(classifyAnswer({ question: 'अपने शेड में पंखे?', answer: 'हाँ', sourcesText })).toBe('project');
+    expect(classifyAnswer({ question: 'Heat?', answer: 'Nagpur gets severe heat.', sourcesText, facts: { location: { district: 'Nagpur' } } })).toBe('project');
   });
 
   it('keys general answers by language, state and bird, and project answers by every figure', () => {
@@ -135,6 +146,15 @@ describe('createAnswerCache', () => {
     const top = await c.topQuestions('en', 50);
     expect(top[0]).toMatchObject({ question: 'What is the NLM subsidy?', asked: 3, state: 'Bihar', district: 'Patna', birdType: 'broiler' });
     expect(top.map((row: Json) => row.question)).not.toContain('टीका कब?');
+  });
+
+  it('never answers a personal question from a shared general entry', async () => {
+    const c = cache();
+    await c.save({
+      question: 'Is a monitor roof good?', language: 'English', facts: farm('Haryana', 500),
+      answer: 'A monitor roof keeps sheds cooler [1].', trailer: {}, provider: 'primary', model: 'm', sourcesText,
+    });
+    expect(await c.lookup({ question: 'Is a monitor roof good for my shed?', language: 'English', facts: farm('Haryana', 900) })).toBeNull();
   });
 
   it('does nothing when switched off', async () => {

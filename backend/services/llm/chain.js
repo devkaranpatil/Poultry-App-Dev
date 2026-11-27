@@ -86,7 +86,16 @@ function createChain(providers, { allowHostedCall = async () => true, log = cons
     return ready;
   }
 
-  const permitted = async (provider) => !provider.hosted || (await allowHostedCall(provider));
+  /** Hosted calls need the budget's yes; if the budget cannot be checked (database down), the local model answers. */
+  async function permitted(provider) {
+    if (!provider.hosted) return true;
+    try {
+      return await allowHostedCall(provider);
+    } catch (err) {
+      log.warn(`AI hosted-call budget unavailable, skipping ${provider.name}: ${err.message}`);
+      return false;
+    }
+  }
 
   async function complete(args, meta = {}) {
     let lastError = null;
@@ -111,7 +120,8 @@ function createChain(providers, { allowHostedCall = async () => true, log = cons
     let lastError = null;
     for (const provider of await usable()) {
       if (!(await permitted(provider))) continue;
-      const iterator = provider.stream(args)[Symbol.asyncIterator]();
+      const report = {}; // the provider says here whether its answer finished on its own
+      const iterator = provider.stream({ ...args, report })[Symbol.asyncIterator]();
       let step;
       try {
         step = await iterator.next();
@@ -128,6 +138,7 @@ function createChain(providers, { allowHostedCall = async () => true, log = cons
           yield step.value;
           step = await iterator.next();
         }
+        meta.complete = report.complete === true;
       } finally {
         await iterator.return?.();
       }

@@ -52,6 +52,17 @@ describe('quota with an in-memory store', () => {
     expect((await quota.checkQuestion('user:c')).allowed).toBe(true);
   });
 
+  it('takes a question in one step and gives it back when the answer fails', async () => {
+    const quota = createQuota({ store: memoryStore(), limits });
+    expect((await quota.takeQuestion('user:t')).allowed).toBe(true);
+    expect((await quota.takeQuestion('user:t')).allowed).toBe(true);
+    const third = await quota.takeQuestion('user:t');
+    expect(third.allowed).toBe(false);
+    expect(third.resetAt).toBeTruthy();
+    await quota.refundQuestion('user:t');
+    expect((await quota.takeQuestion('user:t')).allowed).toBe(true);
+  });
+
   it('has the spec defaults', () => {
     expect(limitsFromEnv({})).toEqual({ userPerDay: 30, ipPerDay: 5, hostedPerMonth: 3000 });
     expect(limitsFromEnv({ AI_DAILY_QUESTIONS_PER_USER: '7' }).userPerDay).toBe(7);
@@ -73,5 +84,6 @@ describe('quota stored in Postgres', () => {
     expect(await store.increment('day:2026-11-29', 'user:db')).toBe(1);
     expect(await store.increment('day:2026-11-29', 'user:db')).toBe(2);
     expect(await store.get('day:2026-11-29', 'user:db')).toBe(2);
+    expect(await store.decrement('day:2026-11-29', 'user:db')).toBe(1);
   });
 });

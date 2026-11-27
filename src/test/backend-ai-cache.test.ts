@@ -37,7 +37,7 @@ const localEngine = {
 };
 
 /** A hosted provider whose streamed answers are counted apart from its helper calls (translation). */
-function hosted(answer: string) {
+function hosted(answer: string, { complete = true, fail = false } = {}) {
   const streamed: Json[] = [];
   return {
     streamed,
@@ -49,6 +49,8 @@ function hosted(answer: string) {
       complete: async () => 'roof',
       stream: async function* (args: Json) {
         streamed.push(args);
+        if (fail) throw new Error('provider down');
+        if (args.report) args.report.complete = complete;
         yield answer;
       },
     },
@@ -159,6 +161,21 @@ describe('chat answer cache', () => {
     expect(JSON.stringify(vote.body)).toContain('"updated":true');
     const again = await ask(token, [{ role: 'user', content: 'Is a ridge vent useful?' }]);
     expect(trailerOf(again.text).cached).toBe(false);
+  });
+
+  it('does not cache an answer that was cut off', async () => {
+    setProvidersForTesting([hosted(ROOF_ANSWER, { complete: false }).provider]);
+    const reply = await ask(user('cache-cutoff'), [{ role: 'user', content: 'Explain ridge vents fully' }]);
+    expect(trailerOf(reply.text).cacheId).toBeNull();
+  });
+
+  it('gives the question back when no answer could be produced', async () => {
+    process.env.AI_DAILY_QUESTIONS_PER_USER = '1';
+    const token = user('cache-refund');
+    setProvidersForTesting([hosted(ROOF_ANSWER, { fail: true }).provider]);
+    expect((await ask(token, [{ role: 'user', content: 'First try?' }])).status).toBeGreaterThanOrEqual(500);
+    setProvidersForTesting([hosted(ROOF_ANSWER).provider]);
+    expect((await ask(token, [{ role: 'user', content: 'Second try?' }])).status).toBe(200);
   });
 
   it('rejects feedback without a valid cache id', async () => {

@@ -157,6 +157,10 @@ function createOpenAiCompatibleProvider({
     let buffer = "";
     let started = false;
     let finished = false;
+    let finishReason = null;
+    // Whether the answer ended on its own: [DONE] arrived and the model did not stop at the token limit. A cut-off
+    // answer is shown, but the caller must not keep it (args.report.complete).
+    if (args.report) args.report.complete = false;
 
     // Text to show: the opening blank lines are dropped, and the first real text stops the timeout.
     const visible = (text) => {
@@ -193,7 +197,9 @@ function createOpenAiCompatibleProvider({
           }
           let piece = "";
           try {
-            piece = JSON.parse(data)?.choices?.[0]?.delta?.content ?? "";
+            const choice = JSON.parse(data)?.choices?.[0];
+            piece = choice?.delta?.content ?? "";
+            if (choice?.finish_reason) finishReason = choice.finish_reason;
           } catch {
             continue; // a keep-alive or a line this code does not need
           }
@@ -202,6 +208,7 @@ function createOpenAiCompatibleProvider({
         }
       }
       const rest = visible(filter.flush());
+      if (args.report) args.report.complete = finished && finishReason !== "length";
       if (rest) yield rest;
     } finally {
       stop();

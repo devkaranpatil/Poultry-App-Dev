@@ -46,13 +46,17 @@ const subjectOf = (req) => (req.user?.id ? `user:${req.user.id}` : `ip:${req.ip}
 
 /** Spends one of today's questions, or answers 429 and returns false. */
 async function spendQuestion(req, res) {
-  const allowance = await quota.checkQuestion(subjectOf(req));
+  const allowance = await quota.takeQuestion(subjectOf(req));
   if (!allowance.allowed) {
     failure(res, "You've used today's AI questions. They reset at midnight, India time.", 429, { code: "AI_DAILY_LIMIT", resetAt: allowance.resetAt }, req);
     return false;
   }
-  await quota.consumeQuestion(subjectOf(req));
   return true;
+}
+
+/** Gives the question back when no answer could be produced. */
+function refundQuestion(req) {
+  return quota.refundQuestion(subjectOf(req)).catch((err) => console.error("AI quota refund:", err?.message || err));
 }
 
 const feedbackSchema = z.object({ cacheId: z.string().uuid(), vote: z.enum(["up", "down"]) });
@@ -161,6 +165,7 @@ router.post("/advisor", requireAuth, aiRateLimiter, requireAiConfigured, async (
       req
     );
   } catch (err) {
+    await refundQuestion(req);
     return handleAiError(err, req, res, "AI advisor");
   }
 });
@@ -271,6 +276,7 @@ router.post("/chat", requireAuth, aiRateLimiter, requireAiConfigured, async (req
     retrieved = await retrieve(query, project.config, 3);
     timing.retrieved = Date.now();
   } catch (err) {
+    await refundQuestion(req);
     return handleAiError(err, req, res, "AI retrieval");
   }
 
@@ -310,6 +316,7 @@ router.post("/chat", requireAuth, aiRateLimiter, requireAiConfigured, async (req
     // failures still return a proper JSON error.
     first = await iterator.next();
   } catch (err) {
+    await refundQuestion(req);
     return handleAiError(err, req, res, "AI chat");
   }
 
@@ -346,8 +353,10 @@ router.post("/chat", requireAuth, aiRateLimiter, requireAiConfigured, async (req
         ...(whatIf ? { scenario: whatIf } : {}),
       };
       let cacheId = null;
-      // Stored only when every figure checked out and a hosted model wrote it (local answers are the slow fallback).
-      if (cacheable && !whatIf && meta.provider && meta.provider !== "local" && trailer.unverified.length === 0 && answer.trim()) {
+      // Stored only when a hosted model wrote it to the end (not cut off at the token limit) and every figure checked
+      // out. Local answers are the slow fallback and are never stored.
+      const storable = cacheable && !whatIf && meta.provider && meta.provider !== "local" && meta.complete === true;
+      if (storable && trailer.unverified.length === 0 && answer.trim()) {
         cacheId = await cache
           .save({
             question,

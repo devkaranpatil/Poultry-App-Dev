@@ -33,6 +33,17 @@ function selectPrewarmJobs(rowsByLocale, baseProject, assumptions) {
   return jobs;
 }
 
+/**
+ * What one reply means for the run: already cached, newly stored, answered but not storable, failed, or answered
+ * by the local model, which means the hosted budget is gone (local answers take minutes and are never stored).
+ */
+function outcomeOf(ok, trailer) {
+  if (!ok) return "failed";
+  if (trailer.cached) return "cached";
+  if (trailer.provider === "local") return "local";
+  return trailer.cacheId ? "stored" : "notStored";
+}
+
 async function main() {
   const { bypassLogin, loadEnv, startAiServer } = require("./lib/aiScriptServer");
   loadEnv();
@@ -41,7 +52,8 @@ async function main() {
   bypassLogin("prewarm");
 
   const limitArg = process.argv.find((arg) => arg.startsWith("--limit="));
-  const limit = limitArg ? Number(limitArg.slice("--limit=".length)) : 50;
+  const parsedLimit = limitArg ? Number.parseInt(limitArg.slice("--limit=".length), 10) : 50;
+  const limit = Number.isFinite(parsedLimit) && parsedLimit > 0 ? parsedLimit : 50;
   const dryRun = process.argv.includes("--dry-run");
 
   const { connectDb, closeDb } = require("../config/db");
@@ -62,17 +74,19 @@ async function main() {
 
   await knowledge.warmEmbeddings();
   const server = await startAiServer();
-  const tally = { cached: 0, stored: 0, notStored: 0, failed: 0 };
+  const tally = { cached: 0, stored: 0, notStored: 0, failed: 0, local: 0 };
   for (const job of jobs) {
     try {
       const response = await fetch(`${server.base}/chat`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(job.body) });
       const text = await response.text();
       const at = text.indexOf(MARKER);
       const trailer = at >= 0 ? JSON.parse(text.slice(at + MARKER.length)) : {};
-      if (!response.ok) tally.failed += 1;
-      else if (trailer.cached) tally.cached += 1;
-      else if (trailer.cacheId) tally.stored += 1;
-      else tally.notStored += 1;
+      const outcome = outcomeOf(response.ok, trailer);
+      tally[outcome] += 1;
+      if (outcome === "local") {
+        console.log("The hosted models are unavailable or out of budget; stopping (local answers are never stored).");
+        break;
+      }
     } catch (err) {
       tally.failed += 1;
       console.error(`  [${job.locale}] ${job.question}: ${err.message}`);
@@ -90,4 +104,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { selectPrewarmJobs };
+module.exports = { outcomeOf, selectPrewarmJobs };

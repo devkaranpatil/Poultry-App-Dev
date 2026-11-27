@@ -121,6 +121,34 @@ describe('openai-compatible provider', () => {
     expect(await collect(provider(base).stream({ system: 's', turns: [{ role: 'user', content: 'q' }] }))).toBe('Monitor roofs help.');
   });
 
+  it('reports a finished answer as complete', async () => {
+    const base = await fakeApi((_req, _body, res) => sse(res, ['Monitor roofs help.']));
+    const report: Json = {};
+    await collect(provider(base).stream({ system: 's', turns: [{ role: 'user', content: 'q' }], report }));
+    expect(report.complete).toBe(true);
+  });
+
+  it('reports an answer cut off at the token limit, or without an end marker, as incomplete', async () => {
+    const cutOff = await fakeApi((_req, _body, res) => {
+      res.writeHead(200, { 'content-type': 'text/event-stream' });
+      res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: 'Half an' }, finish_reason: 'length' }] })}\n\n`);
+      res.end('data: [DONE]\n\n');
+    });
+    const report: Json = {};
+    await collect(provider(cutOff).stream({ system: 's', turns: [{ role: 'user', content: 'q' }], report }));
+    expect(report.complete).toBe(false);
+  });
+
+  it('reports a stream that ends without [DONE] as incomplete', async () => {
+    const base = await fakeApi((_req, _body, res) => {
+      res.writeHead(200, { 'content-type': 'text/event-stream' });
+      res.end(`data: ${JSON.stringify({ choices: [{ delta: { content: 'Half' } }] })}\n\n`);
+    });
+    const report: Json = {};
+    await collect(provider(base).stream({ system: 's', turns: [{ role: 'user', content: 'q' }], report }));
+    expect(report.complete).toBe(false);
+  });
+
   it('times out when nothing arrives', async () => {
     const base = await fakeApi(() => {
       /* never answers */

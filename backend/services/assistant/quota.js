@@ -41,6 +41,12 @@ function memoryStore() {
       counts.set(key, next);
       return next;
     },
+    async decrement(period, subject) {
+      const key = `${period}|${subject}`;
+      const next = Math.max(0, (counts.get(key) || 0) - 1);
+      counts.set(key, next);
+      return next;
+    },
   };
 }
 
@@ -59,6 +65,13 @@ function dbStore(run = query) {
       );
       return Number(rows[0].count);
     },
+    async decrement(period, subject) {
+      const { rows } = await run(
+        "update ai_usage set count = greatest(count - 1, 0), updated_at = now() where period = $1 and subject = $2 returning count",
+        [period, subject]
+      );
+      return rows[0] ? Number(rows[0].count) : 0;
+    },
   };
 }
 
@@ -70,6 +83,7 @@ function autoStore() {
   return {
     get: (period, subject) => pick().get(period, subject),
     increment: (period, subject) => pick().increment(period, subject),
+    decrement: (period, subject) => pick().decrement(period, subject),
   };
 }
 
@@ -86,6 +100,22 @@ function createQuota({ store = autoStore(), limits, now = () => new Date() }) {
     },
     consumeQuestion(subject) {
       return store.increment(dayPeriod(now()), subject);
+    },
+    /**
+     * Counts the question and says whether it was within today's limit, in one step, so two requests at once cannot
+     * both slip past the last place. A refused question is not kept on the count.
+     */
+    async takeQuestion(subject) {
+      const date = now();
+      const set = currentLimits();
+      const limit = subject.startsWith("user:") ? set.userPerDay : set.ipPerDay;
+      const used = await store.increment(dayPeriod(date), subject);
+      if (used > limit) await store.decrement(dayPeriod(date), subject);
+      return { allowed: used <= limit, used: Math.min(used, limit), limit, resetAt: nextIndiaMidnight(date).toISOString() };
+    },
+    /** Gives back a question whose answer could not be produced. */
+    refundQuestion(subject) {
+      return store.decrement(dayPeriod(now()), subject);
     },
     /** Counts the call and says whether it is within the monthly budget (counting first keeps it race-free). */
     async tryHostedCall() {

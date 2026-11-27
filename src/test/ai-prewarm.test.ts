@@ -3,7 +3,17 @@ import { createRequire } from 'module';
 import { describe, expect, it } from 'vitest';
 
 const require = createRequire(import.meta.url);
-const { selectPrewarmJobs } = require('../../backend/scripts/prewarmCache');
+const { outcomeOf, selectPrewarmJobs } = require('../../backend/scripts/prewarmCache');
+
+describe('outcomeOf', () => {
+  it('sorts each reply, and spots the local model so the run can stop', () => {
+    expect(outcomeOf(true, { cached: true, provider: 'primary' })).toBe('cached');
+    expect(outcomeOf(true, { cacheId: 'x', provider: 'primary' })).toBe('stored');
+    expect(outcomeOf(true, { cacheId: null, provider: 'primary' })).toBe('notStored');
+    expect(outcomeOf(true, { cacheId: null, provider: 'local' })).toBe('local');
+    expect(outcomeOf(false, {})).toBe('failed');
+  });
+});
 
 const baseProject = { length: 14, width: 7, birdType: 'broiler', state: 'Maharashtra', district: 'Pune' };
 

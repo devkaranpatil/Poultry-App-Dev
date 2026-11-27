@@ -44,23 +44,39 @@ function contextKeys({ language, facts }) {
   };
 }
 
-// my/our/your in English, Hindi and Marathi: the question or answer is about someone's own farm.
-const PERSONAL =
-  /\b(my|mine|our|ours|your|yours)\b|मेरा|मेरी|मेरे|हमारा|हमारी|हमारे|आपका|आपकी|आपके|माझा|माझी|माझे|माझ्या|आमचा|आमची|आमचे|आमच्या|तुमचा|तुमची|तुमचे|तुमच्या/i;
+// Words that make a question or answer about someone's own farm, in English, Hindi and Marathi: I/me/my/we/our/
+// your, "this farm|shed|...", and the Hindi and Marathi possessives and "this". ("The project cost" stays general:
+// scheme documents use it for any project.)
+const PERSONAL = new RegExp(
+  [
+    String.raw`\b(i|me|my|mine|we|us|our|ours|your|yours)\b`,
+    String.raw`\bthis\s+(farm|shed|project|flock|unit|plan|site|district|batch)\b`,
+    "मेरा|मेरी|मेरे|हमारा|हमारी|हमारे|आपका|आपकी|आपके|अपना|अपनी|अपने|इस",
+    "माझा|माझी|माझे|माझ्या|आमचा|आमची|आमचे|आमच्या|तुमचा|तुमची|तुमचे|तुमच्या|आपला|आपली|आपले|आपल्या|या\\s",
+  ].join("|"),
+  "i"
+);
 const NUMBER = /\d[\d,]*(?:\.\d+)?/g;
+const DEVANAGARI_DIGITS = /[०-९]/g;
+const westernDigits = (text) => String(text).replace(DEVANAGARI_DIGITS, (d) => String(d.charCodeAt(0) - 0x0966));
 
-/** Figures with at least two digits, commas removed ("1,23,000" and "123000" are the same figure). */
-const figuresIn = (text) =>
-  new Set(
-    (String(text).match(NUMBER) || [])
-      .map((figure) => figure.replace(/,/g, ""))
-      .filter((figure) => figure.replace(/\D/g, "").length >= 2)
-  );
+/** Every figure, commas removed ("1,23,000" and "123000" are the same figure); Devanagari digits count too. */
+const figuresIn = (text) => new Set((westernDigits(text).match(NUMBER) || []).map((figure) => figure.replace(/,/g, "")));
 
-function classifyAnswer({ question, answer, sourcesText }) {
-  if (PERSONAL.test(question) || PERSONAL.test(answer)) return "project";
+const isPersonal = (text) => PERSONAL.test(String(text));
+
+/**
+ * "general" only when nothing ties the answer to one farm: no personal wording in the question or the answer, no
+ * mention of the farm's district, and every figure (any size, any script) also in the sources. Everything else is
+ * "project". The model always sees the project's facts, so this errs towards "project".
+ */
+function classifyAnswer({ question, answer, sourcesText, facts }) {
+  if (isPersonal(question) || isPersonal(answer)) return "project";
+  const district = facts?.location?.district;
+  if (district && String(answer).toLowerCase().includes(String(district).toLowerCase())) return "project";
   const fromSources = figuresIn(sourcesText);
-  for (const figure of figuresIn(answer)) if (!fromSources.has(figure)) return "project";
+  const withoutCitations = String(answer).replace(/\[\d+(?:\s*,\s*\d+)*\]/g, " "); // "[1]", "[1, 2]" cite sources
+  for (const figure of figuresIn(withoutCitations)) if (!fromSources.has(figure)) return "project";
   return "general";
 }
 
@@ -154,11 +170,13 @@ function createAnswerCache({
   async function lookup({ question, language, facts }) {
     if (!enabled()) return null;
     const keys = contextKeys({ language, facts });
+    // A question about the asker's own farm may only be answered by an entry made for these exact figures.
+    const searchKeys = isPersonal(question) ? [keys.project] : [keys.project, keys.general];
     const { rows } = await run(
       `select id, answer, trailer, provider, kind from ai_answer_cache
        where context_key = any($1) and norm = $2 and version_tag = $3 and not removed and created_at > $4
        order by kind = 'project' desc, created_at desc limit 1`,
-      [[keys.project, keys.general], normalizeQuestion(question), versionTag, since()]
+      [searchKeys, normalizeQuestion(question), versionTag, since()]
     );
     if (rows[0]) {
       await countHit(rows[0].id);
@@ -167,7 +185,7 @@ function createAnswerCache({
     const vector = await vectorFor(question);
     if (!vector) return null;
     let best = null;
-    for (const key of [keys.project, keys.general]) {
+    for (const key of searchKeys) {
       for (const row of await recentEntries(key)) {
         const score = cosine(vector, row.embedding);
         if (score >= threshold && (!best || score > best.score)) best = { row, score };
@@ -180,7 +198,7 @@ function createAnswerCache({
 
   async function save({ question, language, facts, answer, trailer, provider, model, sourcesText }) {
     if (!enabled()) return null;
-    const kind = classifyAnswer({ question, answer, sourcesText });
+    const kind = classifyAnswer({ question, answer, sourcesText, facts });
     const keys = contextKeys({ language, facts });
     const contextKey = kind === "general" ? keys.general : keys.project;
     const vector = await vectorFor(question);

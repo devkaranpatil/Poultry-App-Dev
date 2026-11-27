@@ -115,6 +115,30 @@ describe('createChain', () => {
     expect(meta.provider).toBe('local');
   });
 
+  it('falls back to the local model when the hosted budget check itself fails', async () => {
+    const local = fake('local', { hosted: false, reply: 'local answer' });
+    const chain = createChain([fake('primary').provider, local.provider], {
+      allowHostedCall: async () => {
+        throw new Error('database down');
+      },
+      log: quiet,
+    });
+    expect(await chain.complete({ system: 's', turns })).toBe('local answer');
+  });
+
+  it('passes on whether the hosted answer finished', async () => {
+    const finishing = {
+      ...fake('primary').provider,
+      stream: async function* (args: Json) {
+        args.report.complete = true;
+        yield 'Done.';
+      },
+    };
+    const meta: Json = {};
+    await collect(createChain([finishing], { log: quiet }).stream({ system: 's', turns }, meta));
+    expect(meta.complete).toBe(true);
+  });
+
   it('labels itself after the first configured hosted provider', () => {
     const chain = createChain([fake('primary', { available: false }).provider, fake('nvidia').provider], { log: quiet });
     expect(chain.label()).toBe('nvidia:model');
