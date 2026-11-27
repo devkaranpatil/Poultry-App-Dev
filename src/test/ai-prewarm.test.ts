@@ -4,6 +4,17 @@ import { describe, expect, it } from 'vitest';
 
 const require = createRequire(import.meta.url);
 const { outcomeOf, selectPrewarmJobs } = require('../../backend/scripts/prewarmCache');
+const { liftUserLimits } = require('../../backend/scripts/lib/aiScriptServer');
+
+describe('liftUserLimits', () => {
+  it('overrides the per-user limits that backend/.env sets, so a script asking many questions is not refused', () => {
+    const env: Record<string, string> = { AI_RATE_LIMIT_MAX: '30', AI_DAILY_QUESTIONS_PER_USER: '30', AI_HOSTED_CALLS_PER_MONTH: '3000' };
+    liftUserLimits(env);
+    expect(env.AI_RATE_LIMIT_MAX).toBe('100000');
+    expect(env.AI_DAILY_QUESTIONS_PER_USER).toBe('100000');
+    expect(env.AI_HOSTED_CALLS_PER_MONTH).toBe('3000'); // the monthly budget still protects the free tier
+  });
+});
 
 describe('outcomeOf', () => {
   it('sorts each reply, and spots the local model so the run can stop', () => {

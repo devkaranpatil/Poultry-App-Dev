@@ -11,7 +11,7 @@
 
 const fs = require("fs");
 const path = require("path");
-const { bypassLogin, loadEnv, startAiServer } = require("./lib/aiScriptServer");
+const { bypassLogin, liftUserLimits, loadEnv, startAiServer } = require("./lib/aiScriptServer");
 
 if (process.env.NODE_ENV === "production") {
   console.error("evalAssistant bypasses login and must not run in production.");
@@ -22,9 +22,7 @@ const providerArg = process.argv.find((arg) => arg.startsWith("--provider="));
 if (providerArg) process.env.LLM_CHAIN = providerArg.slice("--provider=".length);
 process.env.AI_CACHE = "off"; // measure the model, not the cache
 process.env.AI_WARMUP = "off"; // the script warms the embeddings itself, before the first question
-process.env.AI_RATE_LIMIT_MAX = process.env.AI_RATE_LIMIT_MAX || "100000";
-process.env.AI_DAILY_QUESTIONS_PER_USER = "100000";
-process.env.AI_HOSTED_CALLS_PER_MONTH = process.env.AI_HOSTED_CALLS_PER_MONTH || "100000";
+liftUserLimits();
 bypassLogin("eval");
 
 const knowledge = require("../services/rag");

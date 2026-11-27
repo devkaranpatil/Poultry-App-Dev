@@ -45,10 +45,10 @@ function outcomeOf(ok, trailer) {
 }
 
 async function main() {
-  const { bypassLogin, loadEnv, startAiServer } = require("./lib/aiScriptServer");
+  const { bypassLogin, liftUserLimits, loadEnv, startAiServer } = require("./lib/aiScriptServer");
   loadEnv();
   process.env.AI_WARMUP = "off";
-  process.env.AI_DAILY_QUESTIONS_PER_USER = "100000"; // the script is one user asking many questions
+  liftUserLimits(); // the script is one user asking many questions
   bypassLogin("prewarm");
 
   const limitArg = process.argv.find((arg) => arg.startsWith("--limit="));

@@ -7,6 +7,15 @@ function loadEnv() {
   require("dotenv").config({ path: path.resolve(__dirname, "../../.env"), override: false, quiet: true });
 }
 
+/**
+ * The per-user limits are for people; a script is one "user" asking many questions. Call after loadEnv(), which
+ * may have set them to a person's values. The monthly hosted budget is left alone: it protects the free tier.
+ */
+function liftUserLimits(env = process.env) {
+  env.AI_RATE_LIMIT_MAX = "100000";
+  env.AI_DAILY_QUESTIONS_PER_USER = "100000";
+}
+
 /** Replaces the login check before the AI routes load it. Call before requiring routes/ai. */
 function bypassLogin(userId) {
   const authPath = require.resolve("../../routes/auth");
@@ -32,4 +41,4 @@ async function startAiServer() {
   };
 }
 
-module.exports = { bypassLogin, loadEnv, startAiServer };
+module.exports = { bypassLogin, liftUserLimits, loadEnv, startAiServer };
