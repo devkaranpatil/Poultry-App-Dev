@@ -9,6 +9,7 @@ import { installFakeSupabase } from './helpers/fakeSupabase';
 const supabase = installFakeSupabase();
 process.env.AUTH_RATE_LIMIT_MAX = '1000';
 process.env.AI_RATE_LIMIT_MAX = '1000';
+process.env.AI_DAILY_QUESTIONS_PER_USER = '100000';
 // An empty models folder: the "model not installed" case must not depend on what is downloaded locally.
 process.env.LLM_MODELS_DIR = path.join(os.tmpdir(), 'farm-no-models');
 

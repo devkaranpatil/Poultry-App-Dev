@@ -3,7 +3,10 @@ const { requireAuth } = require("./auth");
 const { runCalculation } = require("./farm");
 const { createRateLimiter } = require("../middleware/rateLimit");
 const { success, failure } = require("../utils/response");
-const { AiNotConfiguredError, generateJson, getModel, isAiConfigured, streamText } = require("../services/ai");
+const { AiNotConfiguredError, generateJson, getModel, isAiConfigured, setHostedCallGate, streamText } = require("../services/ai");
+const { createQuota, limitsFromEnv } = require("../services/assistant/quota");
+const { getAnswerCache } = require("../services/assistant/answerCache");
+const { z } = require("zod");
 const { ModelBusyError } = require("../services/llm/engine");
 const knowledge = require("../services/rag");
 const schemas = require("../validators/requestSchemas");
@@ -33,6 +36,26 @@ const aiRateLimiter = createRateLimiter({
   keyGenerator: (req) => `ai:${req.user?.id || req.ip}`,
   message: "You've reached the AI usage limit for now. Please try again in a few minutes.",
 });
+
+// Questions a person may ask a day (cache hits are free) and hosted calls the app may make a month. The limits are
+// read from the settings on every check.
+const quota = createQuota({ limits: () => limitsFromEnv() });
+setHostedCallGate(() => quota.tryHostedCall());
+
+const subjectOf = (req) => (req.user?.id ? `user:${req.user.id}` : `ip:${req.ip}`);
+
+/** Spends one of today's questions, or answers 429 and returns false. */
+async function spendQuestion(req, res) {
+  const allowance = await quota.checkQuestion(subjectOf(req));
+  if (!allowance.allowed) {
+    failure(res, "You've used today's AI questions. They reset at midnight, India time.", 429, { code: "AI_DAILY_LIMIT", resetAt: allowance.resetAt }, req);
+    return false;
+  }
+  await quota.consumeQuestion(subjectOf(req));
+  return true;
+}
+
+const feedbackSchema = z.object({ cacheId: z.string().uuid(), vote: z.enum(["up", "down"]) });
 
 /* ------------------------------ grounding ------------------------------ */
 
@@ -113,6 +136,7 @@ router.get("/status", async (req, res) => {
 router.post("/advisor", requireAuth, aiRateLimiter, requireAiConfigured, async (req, res) => {
   const project = prepareProject(req, res);
   if (!project) return undefined;
+  if (!(await spendQuestion(req, res))) return undefined;
   try {
     const { config } = project;
     const retrieved = await retrieve(
@@ -209,6 +233,33 @@ router.post("/chat", requireAuth, aiRateLimiter, requireAiConfigured, async (req
     return res.end(`${INSTRUCTIONS_REPLY}\n\n${SOURCES_MARKER}${JSON.stringify({ sources: [], unverified: [] })}`);
   }
 
+  // Only a first question is looked up or stored: a follow-up's meaning depends on the earlier turns, and a
+  // what-if is worked out by the calculator for this project.
+  const question = turns[turns.length - 1].content;
+  const cacheable = turns.length === 1 && !whatIfService.looksLikeWhatIf(question);
+  const cache = getAnswerCache();
+  if (cacheable) {
+    const raw = req.body?.config || {};
+    cache
+      .recordQuestion({
+        question,
+        locale: schemas.locale.parse(req.body?.locale),
+        state: String(raw.state || ""),
+        district: String(raw.district || ""),
+        birdType: String(raw.birdType || ""),
+      })
+      .catch((err) => console.error("AI question stats:", err?.message || err));
+    const hit = await cache.lookup({ question, language: project.language, facts: project.facts }).catch((err) => {
+      console.error("AI cache lookup:", err?.message || err);
+      return null;
+    });
+    if (hit) {
+      res.status(200).setHeader("content-type", "text/plain; charset=utf-8");
+      return res.end(`${hit.answer}\n\n${SOURCES_MARKER}${JSON.stringify({ ...hit.trailer, provider: hit.provider, cached: true, cacheId: hit.id })}`);
+    }
+  }
+  if (!(await spendQuestion(req, res))) return undefined;
+
   const timing = { started: Date.now() };
   let retrieved;
   let standalone = null;
@@ -251,7 +302,8 @@ router.post("/chat", requireAuth, aiRateLimiter, requireAiConfigured, async (req
     abort.abort();
   });
 
-  const iterator = streamText({ system, turns: sent, signal: abort.signal })[Symbol.asyncIterator]();
+  const meta = {};
+  const iterator = streamText({ system, turns: sent, signal: abort.signal, meta })[Symbol.asyncIterator]();
   let first;
   try {
     // Wait for the first chunk before committing to a streamed 200, so setup
@@ -293,7 +345,26 @@ router.post("/chat", requireAuth, aiRateLimiter, requireAiConfigured, async (req
         unverified: unverifiedFigures(answer, retrieved.passages, whatIf ? { ...project.facts, whatIf } : project.facts),
         ...(whatIf ? { scenario: whatIf } : {}),
       };
-      res.write(`\n\n${SOURCES_MARKER}${JSON.stringify(trailer)}`);
+      let cacheId = null;
+      // Stored only when every figure checked out and a hosted model wrote it (local answers are the slow fallback).
+      if (cacheable && !whatIf && meta.provider && meta.provider !== "local" && trailer.unverified.length === 0 && answer.trim()) {
+        cacheId = await cache
+          .save({
+            question,
+            language: project.language,
+            facts: project.facts,
+            answer: answer.trim(),
+            trailer,
+            provider: meta.provider,
+            model: meta.model,
+            sourcesText: retrieved.passages.map((passage) => passage.text).join("\n"),
+          })
+          .catch((err) => {
+            console.error("AI cache save:", err?.message || err);
+            return null;
+          });
+      }
+      res.write(`\n\n${SOURCES_MARKER}${JSON.stringify({ ...trailer, provider: meta.provider || null, cached: false, cacheId })}`);
     }
   } catch (err) {
     console.error("AI chat stream error:", err?.message || err);
@@ -301,6 +372,18 @@ router.post("/chat", requireAuth, aiRateLimiter, requireAiConfigured, async (req
     res.write("\n\n[[AI_STREAM_ERROR]]");
   }
   return res.end();
+});
+
+router.post("/feedback", requireAuth, async (req, res) => {
+  const parsed = feedbackSchema.safeParse(req.body);
+  if (!parsed.success) return failure(res, "cacheId (uuid) and vote (up or down) are required", 400, undefined, req);
+  try {
+    const updated = await getAnswerCache().feedback(parsed.data.cacheId, parsed.data.vote);
+    return success(res, { updated }, 200, req);
+  } catch (err) {
+    console.error("AI feedback:", err?.message || err);
+    return failure(res, "Could not record the feedback", 500, undefined, req);
+  }
 });
 
 module.exports = router;

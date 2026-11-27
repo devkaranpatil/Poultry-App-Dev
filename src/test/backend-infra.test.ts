@@ -59,6 +59,9 @@ describe('database module', () => {
       "select table_name from information_schema.tables where table_schema = 'public' order by table_name"
     );
     expect(rows.map((r: { table_name: string }) => r.table_name)).toEqual([
+      'ai_answer_cache',
+      'ai_question_stats',
+      'ai_usage',
       'app_users',
       'cost_norms',
       'district_climate_monthly',
