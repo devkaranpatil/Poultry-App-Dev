@@ -8,7 +8,8 @@
     "start": "node index.js",
     "models:download": "node scripts/downloadModels.js",
     "dev": "nodemon index.js",
-    "eval:assistant": "node scripts/evalAssistant.js"
+    "eval:assistant": "node scripts/evalAssistant.js",
+    "cache:prewarm": "node scripts/prewarmCache.js"
   },
   "dependencies": {
     "cors": "^2.8.5",
