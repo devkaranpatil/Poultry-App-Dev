@@ -1,13 +1,13 @@
 # Deploying for free
 
 The whole app on free tiers, for a first launch: the frontend on Cloudflare Pages, the API and the AI on an Oracle
-Cloud Always Free ARM server in Hyderabad, the database and login on Supabase (already in use), and the API's
+Cloud Always Free ARM server in Mumbai, the database and login on Supabase (already in use), and the API's
 address from DuckDNS with HTTPS by Caddy. Chosen on 2026-11-08; prices and limits were checked that day.
 
 | Part | Where | Cost |
 |---|---|---|
 | Frontend (`npm run build`, static) | Cloudflare Pages, `<project>.pages.dev` | free, commercial use allowed, no bandwidth cap |
-| API and AI (`backend/`) | Oracle Cloud Always Free, Ampere A1: 2 OCPU, 12 GB, Ubuntu 24.04, Hyderabad | free |
+| API and AI (`backend/`) | Oracle Cloud Always Free, Ampere A1: 4 OCPU, 24 GB, Ubuntu 24.04, Mumbai | free |
 | Address and HTTPS for the API | DuckDNS subdomain, Caddy certificate | free |
 | Database and login | Supabase free project (the existing one) | free |
 
@@ -15,7 +15,7 @@ address from DuckDNS with HTTPS by Caddy. Chosen on 2026-11-08; prices and limit
 
 - **AI answers are slow:** two ARM cores take minutes per answer (a laptop's 15 W CPU takes 40-90 s). Every other
   feature is unaffected. The search falls back to keywords when it runs past its time limits, which are raised below.
-- **Oracle:** Always Free resources exist only in the home region chosen at sign-up (pick Hyderabad: Mumbai often has
+- **Oracle:** Always Free resources exist only in the home region chosen at sign-up (this project's account is in Mumbai, which often has
   no free ARM capacity). Sign-up asks for a card to verify identity. Oracle's policy allows it to reclaim Always Free
   instances that stay idle; check the current terms when you sign up.
 - **Supabase free:** a project pauses after a week without activity, and its built-in email sender has a very low
@@ -28,8 +28,8 @@ address from DuckDNS with HTTPS by Caddy. Chosen on 2026-11-08; prices and limit
 Done already: the code, scripts and this guide are on `main`; an SSH key for the server exists on the owner's laptop
 at `~/.ssh/kukkut_oracle` (public key `~/.ssh/kukkut_oracle.pub`, comment `kukkut-oracle`). Left, in order:
 
-- [ ] Oracle Cloud account, home region **India South (Hyderabad)** (step 1)
-- [ ] The server: Ubuntu 24.04, VM.Standard.A1.Flex, 2 OCPU, 12 GB, 50 GB disk; paste the contents of
+- [ ] Oracle Cloud account, home region **India West (Mumbai)** (the owner's account, 2026-11-27) (step 1)
+- [ ] The server: Ubuntu 24.04, VM.Standard.A1.Flex, 4 OCPU, 24 GB, 50 GB disk; paste the contents of
       `~/.ssh/kukkut_oracle.pub` as its SSH key; note its public IP (step 2)
 - [ ] Ingress rules for TCP 80 and 443 in the subnet's security list (step 2)
 - [ ] DuckDNS subdomain pointing at the public IP, for example `kukkut-api.duckdns.org` (step 1 and 2)
@@ -45,7 +45,7 @@ at `~/.ssh/kukkut_oracle` (public key `~/.ssh/kukkut_oracle.pub`, comment `kukku
 
 ## 1. Accounts
 
-1. **Oracle Cloud**: sign up, home region **India South (Hyderabad)**.
+1. **Oracle Cloud**: sign up, home region **India West (Mumbai)**.
 2. **Cloudflare**: sign up (Pages is under Workers & Pages).
 3. **DuckDNS** (duckdns.org): sign in, create a subdomain, for example `poultry-planner-api`. Keep the token.
 
@@ -53,10 +53,10 @@ at `~/.ssh/kukkut_oracle` (public key `~/.ssh/kukkut_oracle.pub`, comment `kukku
 
 1. Compute > Instances > Create instance.
    - Image: **Canonical Ubuntu 24.04** (aarch64).
-   - Shape: **VM.Standard.A1.Flex**, 2 OCPU, 12 GB memory ("Always Free-eligible").
+   - Shape: **VM.Standard.A1.Flex**, 4 OCPU, 24 GB memory (the whole Always Free allowance) ("Always Free-eligible").
    - Networking: create a VCN with a public subnet, assign a public IPv4 address.
    - Add your SSH public key. Boot volume: 50 GB (Always Free covers up to 200 GB in total).
-2. If it says "out of host capacity", try again later or another availability domain.
+2. If it says "out of host capacity" (common in Mumbai, which has one availability domain), run `python deploy/oracle/claim_instance.py --ssh-key ~/.ssh/kukkut_oracle.pub`. It needs `pip install oci` and an API key in `~/.oci/config` (Profile > Tokens and keys > Add API key). It creates the network with ports 22, 80 and 443 open, then asks for the server every 60 s until Oracle has room, and prints the public IP. It refuses sizes above the Always Free allowance.
 3. Networking > the VCN > the subnet's security list > add ingress rules for TCP **80** and **443** from `0.0.0.0/0`.
 4. In DuckDNS, set your subdomain's IP to the instance's public IP.
 
