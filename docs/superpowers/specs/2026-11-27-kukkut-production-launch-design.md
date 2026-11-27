@@ -177,7 +177,7 @@ The AI layer comes before going live so the public app never launches with answe
 
 ## Risks
 
-- Oracle ARM capacity in Mumbai: mitigated by Pay-As-You-Go upgrade or retries.
+- Oracle ARM capacity in Mumbai: mitigated by retries at other times and in other availability domains.
 - Free-tier API limits: the chain, caps and cache keep hosted calls low; `local` is the last resort.
 - Free addresses (`pages.dev`, `duckdns.org`) look less polished than a domain; a domain can be added later without
   code changes (settings only).
