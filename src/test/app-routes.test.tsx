@@ -1,6 +1,6 @@
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '@/App';
 import { I18nProvider } from '@/context/I18nContext';
 import { AuthProvider } from '@/context/AuthContext';
@@ -33,6 +33,12 @@ function wrap(ui: React.ReactElement) {
     </MemoryRouter>
   );
 }
+
+// The workspace page is lazy-loaded and large. Under a full parallel run its first import can take longer than a
+// test's wait, so whichever test touched it first used to fail now and then. Load it once, up front.
+beforeAll(async () => {
+  await import('@/pages/Index');
+}, 60_000);
 
 beforeEach(() => {
   vi.clearAllMocks();
