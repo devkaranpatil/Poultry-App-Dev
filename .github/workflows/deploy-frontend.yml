@@ -1,0 +1,66 @@
+name: Deploy frontend
+
+# Builds the browser app and uploads it to the Cloudflare Pages project "kukkut" (https://kukkut.pages.dev) on every
+# push to main that touches it. The project was made by direct upload, which Cloudflare cannot switch to its own Git
+# builds, so this workflow does the building.
+#
+# Repository settings it needs (Settings > Secrets and variables > Actions):
+#   secret    CLOUDFLARE_API_TOKEN           a token with Account > Cloudflare Pages > Edit
+#   variable  CLOUDFLARE_ACCOUNT_ID
+#   variable  VITE_API_BASE_URL              https://kukkut-api.duckdns.org
+#   variable  VITE_SUPABASE_URL
+#   variable  VITE_SUPABASE_PUBLISHABLE_KEY  the publishable key; it ships in the browser bundle anyway
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "backend/**"
+      - "docs/**"
+      - "deploy/**"
+      - "datasets/**"
+      - "**/*.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  deployments: write
+
+concurrency:
+  group: deploy-frontend
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build and upload to Cloudflare Pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build
+        run: npm run build
+        env:
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+
+      - name: Refuse a build that points at localhost
+        run: |
+          if grep -rq "localhost:5000" dist/assets; then
+            echo "dist still calls localhost:5000: set the VITE_API_BASE_URL variable" >&2
+            exit 1
+          fi
+
+      - name: Upload
+        run: npx --yes wrangler@4.169.0 pages deploy dist --project-name=kukkut --branch=main --commit-hash="$GITHUB_SHA"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
