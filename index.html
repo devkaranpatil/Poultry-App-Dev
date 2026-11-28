@@ -8,6 +8,20 @@
     <meta name="robots" content="index, follow" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <!-- The home page's largest paint is the hero photo; start loading it with the HTML rather than after the app has
+         rendered. Only on "/", since every route is served this file. Same srcset and sizes as the <img> in Landing.tsx. -->
+    <script>
+      if (location.pathname === "/") {
+        var hero = document.createElement("link");
+        hero.rel = "preload";
+        hero.as = "image";
+        hero.type = "image/webp";
+        hero.setAttribute("imagesrcset", "/images/shed-golden-hour-800.webp 800w, /images/shed-golden-hour-1600.webp 1600w");
+        hero.setAttribute("imagesizes", "(min-width: 1024px) 50vw, 100vw");
+        hero.setAttribute("fetchpriority", "high");
+        document.head.appendChild(hero);
+      }
+    </script>
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon-180.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Kukkut" />

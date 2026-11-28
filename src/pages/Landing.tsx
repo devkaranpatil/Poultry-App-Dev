@@ -129,12 +129,9 @@ export default function Landing() {
               </motion.div>
             </div>
 
-            <motion.figure
-              initial={reduce ? false : { opacity: 0, scale: 0.98 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.9, ease }}
-              className="relative sm:pb-6 lg:ml-6"
-            >
+            {/* The photo is the page's largest paint, so it is shown at once (no fade): a fade kept it "not painted" for
+                about 0.9 s on a phone. index.html preloads it on the home page. */}
+            <figure className="relative sm:pb-6 lg:ml-6">
               <Photo
                 name="shed-golden-hour"
                 widths={[1600, 800]}
@@ -152,7 +149,7 @@ export default function Landing() {
               >
                 <ExampleEstimate />
               </motion.div>
-            </motion.figure>
+            </figure>
           </div>
         </section>
 
