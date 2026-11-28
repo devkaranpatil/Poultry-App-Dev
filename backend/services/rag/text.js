@@ -69,7 +69,54 @@ const QUERY_SYNONYMS = {
   biosecurity: ["hygiene", "disinfection"],
   feeder: ["feeding", "feed"],
   drinker: ["water", "drinking"],
+  lasota: ["sota"], // the TNAU schedule writes "RDV La Sota"; people type "LaSota"
+  sota: ["lasota"],
 };
+
+/** Optimal string alignment distance (Levenshtein plus swapped neighbours), stopping early past `limit`. */
+function editDistance(a, b, limit) {
+  if (Math.abs(a.length - b.length) > limit) return limit + 1;
+  let prev2 = null;
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i += 1) {
+    const row = [i];
+    let best = i;
+    for (let j = 1; j <= b.length; j += 1) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      let value = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + cost);
+      if (prev2 && i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) value = Math.min(value, prev2[j - 2] + 1);
+      row.push(value);
+      best = Math.min(best, value);
+    }
+    if (best > limit) return limit + 1;
+    prev2 = prev;
+    prev = row;
+  }
+  return prev[b.length];
+}
+
+/**
+ * A misspelled question word ("distnce", "pouttry") mapped to the documents' own word ("distance", "poultry"), or
+ * null. Only for Latin-script words of 5+ letters the documents do not contain; one edit allowed, two from 7 letters.
+ * The closest word wins, then the one in most passages. `vocabulary` maps each document token to its passage count.
+ */
+function correctToken(token, vocabulary) {
+  if (token.length < 5 || !/^[a-z]+$/.test(token) || vocabulary.has(token)) return null;
+  const limit = token.length >= 7 ? 2 : 1;
+  let best = null;
+  let bestDistance = limit + 1;
+  let bestCount = 0;
+  for (const [word, count] of vocabulary) {
+    if (Math.abs(word.length - token.length) > limit || word[0] !== token[0]) continue;
+    const distance = editDistance(token, word, limit);
+    if (distance < bestDistance || (distance === bestDistance && count > bestCount)) {
+      best = word;
+      bestDistance = distance;
+      bestCount = count;
+    }
+  }
+  return bestDistance <= limit ? best : null;
+}
 
 /** The question's tokens plus their synonyms, without duplicates. */
 function expandQueryTokens(tokens) {
@@ -251,4 +298,4 @@ function fixDegreeSigns(text) {
   );
 }
 
-module.exports = { chunkText, expandQueryTokens, fixDegreeSigns, focusPassage, splitQuestion, stem, tokenize, wordCount };
+module.exports = { chunkText, correctToken, expandQueryTokens, fixDegreeSigns, focusPassage, splitQuestion, stem, tokenize, wordCount };

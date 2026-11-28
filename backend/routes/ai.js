@@ -313,6 +313,9 @@ router.post("/chat", requireAuth, aiRateLimiter, requireAiConfigured, async (req
       `Answer in ${project.language}.`,
       "",
       `Question: ${sent[sent.length - 1].content}${standalone ? ` (meaning: ${standalone})` : ""}`,
+      // Models follow the question's language over an instruction before it: a question typed in English in the
+      // Hindi app came back in English. Said again last, where it is read last.
+      ...(project.language === "English" ? [] : ["", `Write the answer in ${project.language}, in Devanagari script, even if the question is in English.`]),
     ].join("\n"),
   };
 

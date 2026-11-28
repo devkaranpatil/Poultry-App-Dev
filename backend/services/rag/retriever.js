@@ -2,7 +2,7 @@
 // reciprocal-rank fusion. Works with keywords alone until the embeddings are ready, and across languages
 // (a Hindi question finding an English passage) once they are.
 
-const { expandQueryTokens, tokenize } = require("./text");
+const { correctToken, expandQueryTokens, tokenize } = require("./text");
 
 const BM25_K1 = 1.4;
 const BM25_B = 0.75;
@@ -52,7 +52,10 @@ function createRetriever(chunks) {
 
   function keywordScores(query) {
     const scores = new Float64Array(count);
-    const queryTokens = expandQueryTokens([...new Set(tokenize(query))]);
+    // A word the documents never use is probably misspelled: search for the documents' nearest word instead.
+    const typed = [...new Set(tokenize(query))];
+    const corrected = typed.map((token) => (docFreq.has(token) ? token : correctToken(token, docFreq) || token));
+    const queryTokens = expandQueryTokens([...new Set(corrected)]);
     for (const token of queryTokens) {
       const df = docFreq.get(token);
       if (!df) continue;

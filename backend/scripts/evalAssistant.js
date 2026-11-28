@@ -32,6 +32,12 @@ const REPORT_DIR = path.resolve(__dirname, "../.data");
 
 const onlyArg = process.argv.find((arg) => arg.startsWith("--only="));
 const only = onlyArg ? new Set(onlyArg.slice("--only=".length).split(",")) : null;
+// --delay-ms=25000: wait between questions. Groq's free tier allows about 7,000 input tokens a minute and a question
+// sends about 2,700, so without a pause most questions fall through to the next provider and the run measures that
+// one instead of the one asked for.
+const delayArg = process.argv.find((arg) => arg.startsWith("--delay-ms="));
+const delayMs = delayArg ? Math.max(0, Number.parseInt(delayArg.slice("--delay-ms=".length), 10) || 0) : 0;
+const pause = () => (delayMs ? new Promise((resolve) => setTimeout(resolve, delayMs)) : Promise.resolve());
 
 async function main() {
   const evalSet = JSON.parse(fs.readFileSync(EVAL_FILE, "utf8"));
@@ -65,6 +71,7 @@ async function main() {
             locale: question.locale || "en",
             messages: [...(question.history || []), { role: "user", content: question.question }],
           };
+    if (question.kind !== "http") await pause();
     const askedAt = Date.now();
     const response = await fetch(`${base}/chat`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     const text = await response.text();
