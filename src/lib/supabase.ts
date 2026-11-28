@@ -1,21 +1,29 @@
-import { createClient } from "@supabase/supabase-js";
+import { AuthClient } from "@supabase/auth-js";
 
 const url = String(import.meta.env.VITE_SUPABASE_URL || "").trim();
 const key = String(import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || "").trim();
 
 export const isSupabaseConfigured = Boolean(url && key);
 
+const baseUrl = (url || "http://localhost:54321").replace(/\/+$/, "");
+const publishableKey = key || "missing-publishable-key";
+
+// The app only signs people in with Supabase; its data goes through the Kukkut API. So this is Supabase's auth
+// client on its own, built the way @supabase/supabase-js builds it, without the database, storage, realtime and
+// functions clients that made up most of the home page's JavaScript.
 // PKCE keeps OAuth and password-recovery codes useless to anyone who only sees the redirect URL.
 // The placeholders only let the app load (and show a clear error on sign-in) when the env is missing.
-export const supabase = createClient(url || "http://localhost:54321", key || "missing-publishable-key", {
-  auth: {
+export const supabase = {
+  auth: new AuthClient({
+    url: `${baseUrl}/auth/v1`,
+    headers: { Authorization: `Bearer ${publishableKey}`, apikey: publishableKey },
     flowType: "pkce",
     persistSession: true,
     autoRefreshToken: true,
     detectSessionInUrl: true,
     storageKey: "farm.auth.session",
-  },
-});
+  }),
+};
 
 // The recovery event fires while the client exchanges the emailed ?code=, which can happen before
 // React has subscribed. Listening here, at module load, makes sure it is never missed.

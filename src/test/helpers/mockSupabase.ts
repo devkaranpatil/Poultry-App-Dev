@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import type { Session } from '@supabase/supabase-js';
+import type { Session } from '@supabase/auth-js';
 
 type Listener = (event: string, session: Session | null) => void;
 

@@ -1,4 +1,4 @@
-import type { User } from "@supabase/supabase-js";
+import type { User } from "@supabase/auth-js";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 
 export interface AuthUser {
