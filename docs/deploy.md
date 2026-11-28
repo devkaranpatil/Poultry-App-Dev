@@ -23,7 +23,7 @@ address from DuckDNS with HTTPS by Caddy. Chosen on 2026-11-08; prices and limit
 - **Addresses:** `*.pages.dev` and `*.duckdns.org` until a domain is bought. A domain is the first thing worth paying
   for (it also unlocks Resend email).
 
-## Checklist (status 2026-11-28: API live at https://kukkut-api.duckdns.org, frontend not yet on Cloudflare)
+## Checklist (status 2026-11-28: live at https://kukkut.pages.dev with the API at https://kukkut-api.duckdns.org)
 
 Done already: the code, scripts and this guide are on `main`; an SSH key for the server exists on the owner's laptop
 at `~/.ssh/kukkut_oracle` (public key `~/.ssh/kukkut_oracle.pub`, comment `kukkut-oracle`). Left, in order:
@@ -37,9 +37,9 @@ at `~/.ssh/kukkut_oracle` (public key `~/.ssh/kukkut_oracle.pub`, comment `kukku
 - [x] Copy the documents and the search cache, with `-i ~/.ssh/kukkut_oracle` on each `scp` (step 4)
 - [x] `backend/.env` on the server: take `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `DATABASE_URL` from this
       laptop's `backend/.env` (never commit them), add the production values in step 4, then start the service
-- [ ] Cloudflare Pages project from the GitHub repo, with `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` from
+- [x] Cloudflare Pages project from the GitHub repo, with `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` from
       this laptop's `.env` and `VITE_API_BASE_URL` set to the DuckDNS address (step 5)
-- [ ] `CORS_ORIGINS` on the server set to the `pages.dev` address once Cloudflare gives it; restart the service
+- [x] `CORS_ORIGINS` on the server set to the `pages.dev` address once Cloudflare gives it; restart the service
 - [ ] Supabase sign-in URLs for the `pages.dev` address (step 6)
 - [ ] The launch checks (step 7)
 
@@ -120,7 +120,11 @@ Workers & Pages > Create > Pages > Connect to Git > `devkaranpatil/Poultry-App-D
 | Environment variables | `NODE_VERSION=20`, `VITE_API_BASE_URL=https://poultry-planner-api.duckdns.org`, `VITE_SUPABASE_URL=https://<project-ref>.supabase.co`, `VITE_SUPABASE_PUBLISHABLE_KEY=<publishable key>` |
 
 `public/_redirects` sends every path to `index.html`, so links such as `/estimate` and `/visualizer?step=cost` open
-directly. Each push to `main` redeploys the frontend.
+directly. Each push to `main` redeploys the frontend once the project is connected to Git.
+
+The `kukkut` project was created on 2026-11-28 by direct upload (`npx wrangler pages deploy dist --project-name=kukkut --branch=main`,
+built with `VITE_API_BASE_URL=https://kukkut-api.duckdns.org`), so it does not yet rebuild on push: connect it to
+the repository under Workers & Pages > kukkut > Settings > Builds, with the environment variables above.
 
 ## 6. Supabase
 
