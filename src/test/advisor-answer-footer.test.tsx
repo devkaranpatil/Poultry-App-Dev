@@ -62,6 +62,49 @@ describe('advisor answer footer', () => {
     expect(screen.getByText(/Thanks\./)).toBeInTheDocument();
   });
 
+  it('hides the mic where the browser has no speech recognition', () => {
+    renderChat(fakeAi([]));
+    expect(screen.queryByRole('button', { name: 'Ask by voice' })).not.toBeInTheDocument();
+  });
+
+  it('puts the spoken question in the box for checking instead of sending it', () => {
+    class FakeRecognition {
+      static last: FakeRecognition;
+      lang = '';
+      interimResults = false;
+      continuous = true;
+      onresult: ((e: unknown) => void) | null = null;
+      onerror = null;
+      onend: (() => void) | null = null;
+      start = vi.fn();
+      stop = vi.fn();
+      abort = vi.fn();
+      constructor() {
+        FakeRecognition.last = this;
+      }
+    }
+    (window as unknown as Record<string, unknown>).webkitSpeechRecognition = FakeRecognition;
+    try {
+      const onDraftChange = vi.fn();
+      const ai = fakeAi([]);
+      window.localStorage.setItem('farm.locale', 'en');
+      render(
+        <MemoryRouter>
+          <I18nProvider>
+            <AdvisorChat ai={ai} ready suggestions={[]} draft="" onDraftChange={onDraftChange} />
+          </I18nProvider>
+        </MemoryRouter>
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Ask by voice' }));
+      expect(FakeRecognition.last.lang).toBe('en-IN');
+      FakeRecognition.last.onresult?.({ resultIndex: 0, results: [Object.assign([{ transcript: 'feed cost per bird' }], { isFinal: true })] });
+      expect(onDraftChange).toHaveBeenCalledWith('feed cost per bird');
+      expect(ai.sendChat).not.toHaveBeenCalled();
+    } finally {
+      delete (window as unknown as Record<string, unknown>).webkitSpeechRecognition;
+    }
+  });
+
   it('shows nothing extra for an answer from an older server without details', () => {
     renderChat(fakeAi([question, { role: 'assistant', content: '1 sq ft.' }]));
     expect(screen.queryByText(/Answered by/)).not.toBeInTheDocument();

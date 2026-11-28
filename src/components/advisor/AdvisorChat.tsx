@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, ArrowUp, BookOpen, Bot, ChevronDown, Clock, Loader2, LogIn, MessageCircle, Sparkles, Square, ThumbsDown, ThumbsUp, Trash2 } from 'lucide-react';
+import { AlertTriangle, ArrowUp, BookOpen, Bot, ChevronDown, Clock, Loader2, LogIn, MessageCircle, Mic, MicOff, Sparkles, Square, ThumbsDown, ThumbsUp, Trash2 } from 'lucide-react';
+import { useSpeechInput } from '@/hooks/useSpeechInput';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { useI18n } from '@/context/I18nContext';
@@ -202,7 +203,9 @@ export interface AdvisorChatProps {
 
 /** The advisor conversation: example questions, the messages with their sources, and the question box. */
 export function AdvisorChat({ ai, ready, suggestions, draft, onDraftChange, inputRef, onOpenSummary, wide = false }: AdvisorChatProps) {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
+  // Voice questions fill the question box; the person checks the text and sends it.
+  const speech = useSpeechInput({ locale: language, onText: onDraftChange });
   const endRef = useRef<HTMLDivElement>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const messages = ai?.messages;
@@ -357,8 +360,22 @@ export function AdvisorChat({ ai, ready, suggestions, draft, onDraftChange, inpu
               aria-label={t('ai.chatPlaceholder')}
               maxLength={2000}
               rows={1}
-              className="min-h-[56px] resize-none rounded-xl py-3.5 pr-14 text-sm"
+              className={cn('min-h-[56px] resize-none rounded-xl py-3.5 text-sm', speech.supported ? 'pr-24' : 'pr-14')}
             />
+            {speech.supported && !ai.chatStreaming ? (
+              <Button
+                type="button"
+                size="icon"
+                variant={speech.listening ? 'secondary' : 'ghost'}
+                className={cn('absolute bottom-2 right-14 h-10 w-10 rounded-lg', speech.listening && 'text-primary')}
+                onClick={() => (speech.listening ? speech.stop() : speech.start(draft))}
+                aria-label={speech.listening ? t('ai.voiceStop') : t('ai.voiceStart')}
+                aria-pressed={speech.listening}
+                title={speech.listening ? t('ai.voiceStop') : t('ai.voiceStart')}
+              >
+                {speech.listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+              </Button>
+            ) : null}
             {ai.chatStreaming ? (
               <Button
                 type="button"
@@ -376,6 +393,15 @@ export function AdvisorChat({ ai, ready, suggestions, draft, onDraftChange, inpu
               </Button>
             )}
           </form>
+          {speech.listening ? (
+            <p className="mt-2 text-[12px] font-medium text-primary" role="status">
+              {t('ai.listening')}
+            </p>
+          ) : speech.error ? (
+            <p className="mt-2 text-[12px] text-destructive" role="alert">
+              {t(speech.error === 'denied' ? 'ai.voiceDenied' : speech.error === 'no-speech' ? 'ai.voiceNoSpeech' : 'ai.voiceFailed')}
+            </p>
+          ) : null}
           <p className="mt-2 text-[12px] leading-snug text-muted-foreground">{t('ai.disclaimer')}</p>
         </div>
       </div>
