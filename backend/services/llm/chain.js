@@ -1,13 +1,14 @@
-// The order in which answers are asked for: the Qwen model on this server first (private, free, no quota), then
-// the hosted models as fallbacks: an open model on an OpenAI-style API ("primary"), then NVIDIA's API. Set by
-// LLM_CHAIN. The server model answers one question at a time, so while it is busy, or when its first word is too
-// slow in coming, the question goes to the next provider instead of waiting behind it.
+// The order in which answers are asked for, set by LLM_CHAIN. Default: a hosted open model on an OpenAI-style API
+// ("primary", answers in seconds), then NVIDIA's API, then the Qwen model on this server as the last resort (private
+// and free, but on the free ARM server its first word took over 45 s; measured 2026-11-28). The server model answers
+// one question at a time, so while it is busy, or when its first word is too slow in coming, the question goes to
+// the next provider instead of waiting behind it.
 
 const { ProviderError, createOpenAiCompatibleProvider } = require("./providers/openaiCompatible");
 const { ModelBusyError } = require("./engine");
 
 const NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1";
-const DEFAULT_CHAIN = "local,primary,nvidia";
+const DEFAULT_CHAIN = "primary,nvidia,local";
 const DEFAULT_LOCAL_TIMEOUT_MS = 45_000;
 const NVIDIA_DEFAULT_BODY = { chat_template_kwargs: { enable_thinking: false } };
 

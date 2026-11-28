@@ -158,11 +158,11 @@ describe('providersFromEnv', () => {
     expect(providers[0].label()).toBe('nvidia:nvidia/nemotron');
   });
 
-  it('defaults to the local model first, then primary and nvidia, and leaves keyless providers unavailable', () => {
+  it('defaults to primary, then nvidia, then the local model last, and leaves keyless providers unavailable', () => {
     const providers = providersFromEnv({}, engine);
-    expect(providers.map((p: Json) => p.name)).toEqual(['local', 'primary', 'nvidia']);
+    expect(providers.map((p: Json) => p.name)).toEqual(['primary', 'nvidia', 'local']);
+    expect(providers[0].isAvailable()).toBe(false);
     expect(providers[1].isAvailable()).toBe(false);
-    expect(providers[2].isAvailable()).toBe(false);
   });
 
   it('lets the local model hand a question on while it is busy only when a provider follows it', async () => {
