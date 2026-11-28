@@ -58,7 +58,7 @@ Measured, with the date and the source:
 | Load test, 3 virtual users, 90 s | 125 requests, 0 failed; p95 249 ms (health), 496 ms (full farm calculation) | k6 in GitHub Actions, 2026-11-29 |
 | OWASP ZAP baseline of the API | 0 failures, 5 header warnings (3 fixed since) | GitHub Actions, 2026-11-29 |
 | Lighthouse, mobile: accessibility, best practices, SEO | 100, 100, 100 on the home, estimate and state pages | GitHub Actions, 2026-11-29 |
-| Lighthouse, mobile: performance | home 46, estimate 70, state pages 100; home preload cut from 3.0 MB to 1.1 MB of JS since | GitHub Actions, 2026-11-29 |
+| Lighthouse, mobile: performance | home 46 → 60 (LCP 7.4 → 4.8 s), estimate 70 → 84, state pages 100, after cutting the home page's JavaScript from 3.0 MB to 1.1 MB | GitHub Actions, 2026-11-29 |
 | Tests | about 650 unit and integration tests, Playwright journeys at 360 px and desktop | `npm run ci`, `npm run test:e2e` |
 
 ## Lessons
@@ -81,4 +81,4 @@ Measured, with the date and the source:
 - Dated local price quotes to replace the figures still marked "verify".
 - Trials with growers, integrators and bank officers; the in-app feedback form and the admin page's 👎 list decide
   what to fix next.
-- Home page performance on mobile to 90: the measurement after the bundle change, then the fonts and the hero.
+- Home page performance on mobile from 60 to 90: the remaining main bundle (650 KB), the fonts and the hero.
