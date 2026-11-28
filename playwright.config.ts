@@ -61,8 +61,11 @@ export default defineConfig({
         CORS_ORIGINS: WEB_URL,
         AUTH_RATE_LIMIT_MAX: "1000",
         RATE_LIMIT_MAX: "5000",
-        // The end-to-end tests run with the AI model "not installed", whatever is on this machine.
+        // The end-to-end tests run with the AI model "not installed", whatever is on this machine. LLM_CHAIN=local
+        // also leaves out the hosted models: with their keys in a laptop's backend/.env the advisor was "set up",
+        // the tests expecting it not to be failed, and a run could spend real hosted calls.
         LLM_MODELS_DIR: "e2e-no-models",
+        LLM_CHAIN: "local",
         AI_WARMUP: "off",
       },
     },

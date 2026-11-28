@@ -19,7 +19,7 @@ import { deleteMyAccount, fetchMyData, saveFile } from '@/services/account.servi
 /** "Your data" on the Account page: download everything Kukkut keeps, or delete the account (India's DPDP Act). */
 export function YourDataCard() {
   const { t } = useI18n();
-  const { token, logout } = useAuth();
+  const { token } = useAuth();
   const navigate = useNavigate();
   const [downloading, setDownloading] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -49,10 +49,9 @@ export function YourDataCard() {
       const result = await deleteMyAccount(token);
       setDialogOpen(false);
       if (result.profileDeleted) {
-        // Leave the account page first: signed out while still on it, its sign-in guard sends the person to /login.
-        // React batches a navigation and a sign-out made together, so sign out once the home page has rendered.
+        // The home page ends the session when it arrives (Landing.tsx). Signed out here, the sign-in guard of this
+        // page would send the person to /login while the home page was still loading.
         navigate('/', { replace: true, state: { accountDeleted: true } });
-        window.setTimeout(logout, 0);
       } else {
         setNotice(t('account.deletedShared'));
       }

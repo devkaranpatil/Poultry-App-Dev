@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '@/context/I18nContext';
 
@@ -17,12 +17,19 @@ vi.mock('@/services/account.service', () => ({
 
 import { YourDataCard } from '@/components/account/YourDataCard';
 
+function Where() {
+  const location = useLocation();
+  const marker = (location.state as { accountDeleted?: boolean } | null)?.accountDeleted ? ' accountDeleted' : '';
+  return <p data-testid="location">{`${location.pathname}${marker}`}</p>;
+}
+
 function renderCard() {
   window.localStorage.setItem('farm.locale', 'en');
   render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={['/account']}>
       <I18nProvider>
         <YourDataCard />
+        <Where />
       </I18nProvider>
     </MemoryRouter>
   );
@@ -42,7 +49,7 @@ describe('Your data card', () => {
     expect(fetchMyData).toHaveBeenCalledWith('tok');
   });
 
-  it('only deletes after DELETE is typed, then signs out', async () => {
+  it('only deletes after DELETE is typed, then goes home to sign out there', async () => {
     deleteMyAccount.mockResolvedValue({ profileDeleted: true, signInDeleted: true });
     renderCard();
     fireEvent.click(screen.getByRole('button', { name: 'Delete my account' }));
@@ -53,8 +60,10 @@ describe('Your data card', () => {
     fireEvent.change(screen.getByLabelText('Type DELETE to confirm'), { target: { value: 'DELETE' } });
     expect(confirm).toBeEnabled();
     fireEvent.click(confirm);
-    await waitFor(() => expect(logout).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/ accountDeleted'));
     expect(deleteMyAccount).toHaveBeenCalledWith('tok');
+    // The session ends on the home page (Landing.tsx), not here: see e2e/journeys.spec.ts.
+    expect(logout).not.toHaveBeenCalled();
   });
 
   it('keeps the person signed in and explains when the sign-in is shared with another app', async () => {

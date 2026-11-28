@@ -47,6 +47,10 @@ for (const [label, size] of [
       await page.getByLabel("Type DELETE to confirm").fill("DELETE");
       await confirm.click();
       await expect(page).toHaveURL(/\/$/, { timeout: 15_000 });
+      await expect(page.getByText("Your account has been deleted.")).toBeVisible();
+      // Signed out: the account page now asks for a sign-in.
+      await page.goto("/account");
+      await expect(page).toHaveURL(/\/login/);
       expect(errors).toEqual([]);
     });
   });

@@ -1,5 +1,6 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { toast } from "@/components/ui/sonner";
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowRight, Bot, FileSpreadsheet, FileText, Landmark, MessageSquare, ShieldCheck, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -52,7 +53,18 @@ const ease = [0.16, 1, 0.3, 1] as const;
 
 export default function Landing() {
   const { t } = useI18n();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, logout } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  // "Delete my account" comes here first and the session ends here: ended on /account, its sign-in guard would
+  // send the person to /login before this page had loaded.
+  useEffect(() => {
+    if (!(location.state as { accountDeleted?: boolean } | null)?.accountDeleted) return;
+    logout();
+    toast.success(t("account.deletedDone"));
+    navigate("/", { replace: true, state: null });
+  }, [location.state, logout, navigate, t]);
   const reduce = useReducedMotion();
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authMode, setAuthMode] = useState<"login" | "signup">("signup");
