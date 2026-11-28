@@ -6,7 +6,7 @@
 //
 // Each question goes through the real /api/ai/chat route with the sample farm from the evaluation set, moved to
 // the state, district and bird it was asked about. Answers already cached cost nothing; new ones are stored by the
-// route's own rules (only checked answers from a hosted model).
+// route's own rules (only answers that finished and whose every figure checked out).
 
 const fs = require("fs");
 const path = require("path");
@@ -34,13 +34,12 @@ function selectPrewarmJobs(rowsByLocale, baseProject, assumptions) {
 }
 
 /**
- * What one reply means for the run: already cached, newly stored, answered but not storable, failed, or answered
- * by the local model, which means the hosted budget is gone (local answers take minutes and are never stored).
+ * What one reply means for the run: already cached, newly stored, answered but not storable, or failed. Answers
+ * from the server's own model are stored like any other: run this at night, when the model is idle.
  */
 function outcomeOf(ok, trailer) {
   if (!ok) return "failed";
   if (trailer.cached) return "cached";
-  if (trailer.provider === "local") return "local";
   return trailer.cacheId ? "stored" : "notStored";
 }
 
@@ -74,7 +73,7 @@ async function main() {
 
   await knowledge.warmEmbeddings();
   const server = await startAiServer();
-  const tally = { cached: 0, stored: 0, notStored: 0, failed: 0, local: 0 };
+  const tally = { cached: 0, stored: 0, notStored: 0, failed: 0 };
   for (const job of jobs) {
     try {
       const response = await fetch(`${server.base}/chat`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(job.body) });
@@ -83,10 +82,6 @@ async function main() {
       const trailer = at >= 0 ? JSON.parse(text.slice(at + MARKER.length)) : {};
       const outcome = outcomeOf(response.ok, trailer);
       tally[outcome] += 1;
-      if (outcome === "local") {
-        console.log("The hosted models are unavailable or out of budget; stopping (local answers are never stored).");
-        break;
-      }
     } catch (err) {
       tally.failed += 1;
       console.error(`  [${job.locale}] ${job.question}: ${err.message}`);

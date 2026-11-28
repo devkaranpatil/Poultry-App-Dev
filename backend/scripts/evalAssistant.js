@@ -50,7 +50,7 @@ async function main() {
   const started = Date.now();
   await knowledge.warmEmbeddings();
   log(`# ${cases.length} questions, embeddings ready in ${Math.round((Date.now() - started) / 1000)} s`);
-  log(`# provider chain: ${process.env.LLM_CHAIN || "primary,nvidia,local"}`);
+  log(`# provider chain: ${process.env.LLM_CHAIN || "local,primary,nvidia"}`);
   log(`# status ${await (await fetch(`${base}/status`)).text()}`);
 
   const byKind = {};

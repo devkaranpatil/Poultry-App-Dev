@@ -1,10 +1,15 @@
-// The order in which answers are asked for: a hosted open model first (seconds), NVIDIA's API next, and the
-// model on this server last (always there, but minutes per answer on free ARM cores). Set by LLM_CHAIN.
+// The order in which answers are asked for: the Qwen model on this server first (private, free, no quota), then
+// the hosted models as fallbacks: an open model on an OpenAI-style API ("primary"), then NVIDIA's API. Set by
+// LLM_CHAIN. The server model answers one question at a time, so while it is busy, or when its first word is too
+// slow in coming, the question goes to the next provider instead of waiting behind it.
 
-const { createOpenAiCompatibleProvider } = require("./providers/openaiCompatible");
+const { ProviderError, createOpenAiCompatibleProvider } = require("./providers/openaiCompatible");
+const { ModelBusyError } = require("./engine");
 
 const NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1";
-const DEFAULT_CHAIN = "primary,nvidia,local";
+const DEFAULT_CHAIN = "local,primary,nvidia";
+const DEFAULT_LOCAL_TIMEOUT_MS = 45_000;
+const NVIDIA_DEFAULT_BODY = { chat_template_kwargs: { enable_thinking: false } };
 
 class NoProviderError extends Error {
   constructor() {
@@ -29,15 +34,67 @@ function jsonSetting(value, label) {
   }
 }
 
-/** The model on this server, as a provider. */
-function localProvider(engine) {
+/**
+ * The model on this server, as a provider.
+ * @param {object} [options]
+ * @param {boolean|(() => boolean)} [options.overflow]  while it is busy, refuse at once so the next provider answers
+ *   (only useful when one follows it; alone it should queue). A function is asked on every question.
+ * @param {number} [options.firstTokenTimeoutMs]  stop it and fail when no word has come by then (0: no limit); only
+ *   applied while overflow holds, since with nobody to hand over to a slow answer beats none
+ */
+function localProvider(engine, { overflow = false, firstTokenTimeoutMs = 0 } = {}) {
+  const handsOver = () => (typeof overflow === "function" ? Boolean(overflow()) : overflow);
+  const refuseIfBusy = () => {
+    if (handsOver() && engine.isBusy?.()) throw new ModelBusyError();
+  };
+
+  async function* stream(args) {
+    refuseIfBusy();
+    if (!(firstTokenTimeoutMs > 0) || !handsOver()) {
+      yield* engine.stream(args);
+      return;
+    }
+    const stopper = new AbortController();
+    const signal = args.signal ? AbortSignal.any([args.signal, stopper.signal]) : stopper.signal;
+    const iterator = engine.stream({ ...args, signal })[Symbol.asyncIterator]();
+    let timer;
+    const tooSlow = new Promise((_, reject) => {
+      timer = setTimeout(() => {
+        stopper.abort();
+        reject(new ProviderError(`local gave no first word within ${firstTokenTimeoutMs} ms`, { provider: "local" }));
+      }, firstTokenTimeoutMs);
+    });
+    let step;
+    try {
+      step = await Promise.race([iterator.next(), tooSlow]);
+    } catch (err) {
+      await iterator.return?.().catch(() => {});
+      throw err;
+    } finally {
+      clearTimeout(timer);
+    }
+    try {
+      while (!step.done) {
+        yield step.value;
+        step = await iterator.next();
+      }
+    } finally {
+      await iterator.return?.();
+    }
+  }
+
   return {
     name: "local",
     hosted: false,
     label: () => engine.chatModelLabel(), // the bare model name, as /api/ai/status has always reported it
     isAvailable: () => engine.isAvailable(),
-    complete: (args) => engine.complete(args),
-    stream: (args) => engine.stream(args),
+    complete: (args) => {
+      refuseIfBusy();
+      return engine.complete(args);
+    },
+    stream,
+    // Waiting in the model's own queue: the last resort when it refused as busy and nobody after it could answer.
+    queued: { complete: (args) => engine.complete(args), stream: (args) => engine.stream(args) },
   };
 }
 
@@ -56,6 +113,7 @@ function providersFromEnv(env, engine) {
           apiKey: env.LLM_PRIMARY_API_KEY,
           model: env.LLM_PRIMARY_MODEL,
           timeoutMs: positive(env.LLM_PRIMARY_TIMEOUT_MS, 20_000),
+          maxRetryWaitMs: positive(env.LLM_PRIMARY_MAX_RETRY_WAIT_MS, 8000),
           extraBody: jsonSetting(env.LLM_PRIMARY_EXTRA_BODY, "LLM_PRIMARY_EXTRA_BODY"),
         })
       );
@@ -67,11 +125,22 @@ function providersFromEnv(env, engine) {
           apiKey: env.NVIDIA_API_KEY,
           model: env.NVIDIA_MODEL,
           timeoutMs: positive(env.LLM_NVIDIA_TIMEOUT_MS, 30_000),
-          extraBody: jsonSetting(env.NVIDIA_EXTRA_BODY, "NVIDIA_EXTRA_BODY"),
+          maxRetryWaitMs: positive(env.LLM_NVIDIA_MAX_RETRY_WAIT_MS, 8000),
+          // Nemotron reasons before it answers unless told not to, and spends the whole token budget doing so (an
+          // empty answer). NVIDIA_EXTRA_BODY adds to this or overrides it.
+          extraBody: { ...NVIDIA_DEFAULT_BODY, ...jsonSetting(env.NVIDIA_EXTRA_BODY, "NVIDIA_EXTRA_BODY") },
         })
       );
     } else if (name === "local") {
-      providers.push(localProvider(engine));
+      // Refuse while busy and cap the wait for the first word only while a provider after it is configured (has
+      // its key); otherwise queue, since there is nobody to hand the question to.
+      const index = providers.length;
+      providers.push(
+        localProvider(engine, {
+          overflow: () => providers.slice(index + 1).some((provider) => provider.isAvailable() === true),
+          firstTokenTimeoutMs: positive(env.LLM_LOCAL_TIMEOUT_MS, DEFAULT_LOCAL_TIMEOUT_MS),
+        })
+      );
     } else {
       console.warn(`LLM_CHAIN: unknown provider "${name}" ignored`);
     }
@@ -99,6 +168,7 @@ function createChain(providers, { allowHostedCall = async () => true, log = cons
 
   async function complete(args, meta = {}) {
     let lastError = null;
+    let waitable = null; // a local model that refused only because it was busy
     for (const provider of await usable()) {
       if (!(await permitted(provider))) continue;
       try {
@@ -108,9 +178,16 @@ function createChain(providers, { allowHostedCall = async () => true, log = cons
         return result;
       } catch (err) {
         if (args.signal?.aborted) throw err;
+        if (err instanceof ModelBusyError && provider.queued) waitable = provider;
         lastError = err;
         log.warn(`AI provider ${provider.name} failed: ${err.message}`);
       }
+    }
+    if (waitable) {
+      const result = await waitable.queued.complete(args);
+      meta.provider = waitable.name;
+      meta.model = waitable.label();
+      return result;
     }
     throw lastError || new NoProviderError();
   }
@@ -118,15 +195,24 @@ function createChain(providers, { allowHostedCall = async () => true, log = cons
   /** Switches provider only before the first chunk: an answer that has started is never mixed with another. */
   async function* stream(args, meta = {}) {
     let lastError = null;
-    for (const provider of await usable()) {
-      if (!(await permitted(provider))) continue;
+    let waitable = null; // a local model that refused only because it was busy
+    const usableNow = await usable();
+    const attempts = usableNow.map((provider) => ({ provider, open: (a) => provider.stream(a), check: true }));
+    for (let i = 0; i < attempts.length; i += 1) {
+      const { provider, open, check } = attempts[i];
+      if (check && !(await permitted(provider))) continue;
       const report = {}; // the provider says here whether its answer finished on its own
-      const iterator = provider.stream({ ...args, report })[Symbol.asyncIterator]();
+      const iterator = open({ ...args, report })[Symbol.asyncIterator]();
       let step;
       try {
         step = await iterator.next();
       } catch (err) {
         if (args.signal?.aborted) throw err;
+        if (err instanceof ModelBusyError && provider.queued && !waitable) {
+          waitable = provider;
+          // Everyone after it failed too: wait in the local model's queue rather than fail the question.
+          attempts.push({ provider, open: (a) => provider.queued.stream(a), check: false });
+        }
         lastError = err;
         log.warn(`AI provider ${provider.name} failed: ${err.message}`);
         continue;

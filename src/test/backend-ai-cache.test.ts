@@ -126,7 +126,27 @@ describe('chat answer cache', () => {
     expect(trailer.cacheId).toBeNull();
   });
 
-  it('does not cache an answer from the local model', async () => {
+  it('caches a local answer that finished on its own and checks out, like a hosted one', async () => {
+    const local = {
+      name: 'local',
+      hosted: false,
+      label: () => 'Qwen3-4B',
+      isAvailable: () => true,
+      complete: async () => 'roof',
+      stream: async function* (args: Json) {
+        if (args.report) args.report.complete = true;
+        yield 'Local answer about monitor roofs.';
+      },
+    };
+    setProvidersForTesting([local]);
+    const first = await ask(user('cache-local-done'), [{ role: 'user', content: 'Tell me about monitor roofs' }]);
+    expect(trailerOf(first.text)).toMatchObject({ provider: 'local', cached: false });
+    expect(trailerOf(first.text).cacheId).not.toBeNull();
+    const again = await ask(user('cache-local-done-2'), [{ role: 'user', content: 'Tell me about monitor roofs' }]);
+    expect(trailerOf(again.text).cached).toBe(true);
+  });
+
+  it('does not cache a local answer that does not say it finished', async () => {
     const reply = await ask(user('cache-local'), [{ role: 'user', content: 'Tell me about roofs' }]);
     expect(trailerOf(reply.text)).toMatchObject({ provider: 'local', cacheId: null });
   });

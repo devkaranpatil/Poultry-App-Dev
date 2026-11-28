@@ -211,10 +211,27 @@ known, and the chat shows them as a table.
 ### Providers, limits and the answer cache (2026-11-28)
 
 - **Provider chain** (`services/llm/chain.js`): `LLM_CHAIN` lists the providers in order, default
-  `primary,nvidia,local`. `primary` and `nvidia` are OpenAI-compatible APIs
+  `local,primary,nvidia` (changed 2026-11-28 from hosted-first: the Oracle server exists to run the model, so its
+  Qwen answers first and the hosted models are fallbacks). `primary` and `nvidia` are OpenAI-compatible APIs
   (`services/llm/providers/openaiCompatible.js`); `local` is the node-llama-cpp engine. Retrieval, the prompt and
   the figure check run on this server for every provider. A provider is skipped without its key; an error, a 429 or
   a timeout moves to the next one, but only before the first streamed chunk, so two answers are never mixed.
+  - The local model answers one question at a time. When a provider follows it, a question that arrives while it is
+    busy goes straight to the next provider (`ModelBusyError`), and an answer with no first word after
+    `LLM_LOCAL_TIMEOUT_MS` (default 45 s) is stopped and handed on. It hands on only while a provider after it has
+    its key; otherwise it queues, with no first-word limit. If every provider after it fails (429, budget spent, no
+    answer), the question waits in its queue instead of failing.
+  - A hosted reply with no text is a failure, so the next provider answers. Nemotron is a reasoning model: by default
+    it spent all its tokens thinking and returned nothing (11/85 in the first run on 2026-11-28), so NVIDIA requests
+    send `chat_template_kwargs: {"enable_thinking": false}` unless `NVIDIA_EXTRA_BODY` overrides it. With that,
+    `--provider=nvidia,local` scored 80/85 (fact 36/38, project 12/12, what-if 11/11, edge 13/15, language 3/4).
+  - A hosted 429 whose `retry-after` (or the reset of the exhausted `x-ratelimit-*` limit) is at most
+    `LLM_<NAME>_MAX_RETRY_WAIT_MS` (default 8 s) is waited out once. Groq's free tier allows about 8,000 tokens a
+    minute; without the retry, 34 of the 36 failures in the first primary evaluation were 429s, not wrong answers.
+- **Retrieval speed**: the bge-v2-m3 reranker costs about 0.8 s per candidate (8 s a question on a laptop, about
+  20 s on 4 Oracle cores). With `RERANK=off` the assistant hands the model `RAG_EXTRA_PASSAGES_WITHOUT_RERANK` (2)
+  more passages. On the 38 fact questions: reranker and 4 passages found the answer 38 times in 7.7 s; no reranker
+  and 6 passages (up to 4 candidates per document), 38 times in 0.35 s.
 - **Limits** (`services/assistant/quota.js`, table `ai_usage`): 30 questions a day per user and 5 per anonymous IP
   (India days), 3,000 hosted calls a month for the whole app; past that the chain skips hosted providers and the
   local model answers. Cache hits are free. The older 15-minute burst limiter still applies.
@@ -222,12 +239,17 @@ known, and the chat shows them as a table.
   question (not a follow-up, not a what-if) is looked up by its normalised text, then by meaning (bge-m3 embedding,
   cosine 0.92 or more, compared in Node against the 500 newest entries of its context). "General" answers (no
   my/your words, every figure also in the sources) are shared per answer language, state and bird; anything else is
-  keyed to the exact project figures. Stored only when a hosted provider wrote it and the figure check found
-  nothing unverified. Entries retire after 30 days or when the documents or the prompt code change. A 👎
+  keyed to the exact project figures. Stored only when the model (local or hosted) finished the answer on its own
+  and the figure check found nothing unverified, not when it repeats the prompt's own markers, and not a Hindi or
+  Marathi answer written without Devanagari. Entries retire after 30 days or when the documents or the prompt code change. A 👎
   (`POST /api/ai/feedback`) removes an entry and flags it for review. Embeddings are `real[]`, not pgvector: the
   PGlite used in development and CI has no vector extension. Translations of search queries are remembered in
   memory (500 entries).
-- **Prewarm** (`npm run cache:prewarm`): answers the 50 most-asked questions per language through the real route.
+- **Prompt injection**: "ignore your instructions", "system prompt", "you are now...", and the Hindi and Marathi
+  forms (निर्देश/सूचना/प्रॉम्प्ट with भूल/अनदेखा/विसर/दुर्लक्ष) get a fixed reply without the model. A scheme's "rules"
+  (नियम) are not caught, since farmers ask for them.
+- **Prewarm** (`npm run cache:prewarm`): answers the 50 most-asked questions per language through the real route;
+  on the server, run it at night so the idle local model fills the cache.
 - **Evaluation per provider**: `npm run eval:assistant -- --provider=primary` (or `nvidia`, `local`), cache off.
 
 ## Authentication (Supabase Auth)

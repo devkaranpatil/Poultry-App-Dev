@@ -17,11 +17,13 @@ describe('liftUserLimits', () => {
 });
 
 describe('outcomeOf', () => {
-  it('sorts each reply, and spots the local model so the run can stop', () => {
+  it('sorts each reply, whichever model wrote it', () => {
     expect(outcomeOf(true, { cached: true, provider: 'primary' })).toBe('cached');
     expect(outcomeOf(true, { cacheId: 'x', provider: 'primary' })).toBe('stored');
     expect(outcomeOf(true, { cacheId: null, provider: 'primary' })).toBe('notStored');
-    expect(outcomeOf(true, { cacheId: null, provider: 'local' })).toBe('local');
+    // The server's own model is the main one: its answers are stored like any other, not a sign to stop.
+    expect(outcomeOf(true, { cacheId: 'y', provider: 'local' })).toBe('stored');
+    expect(outcomeOf(true, { cacheId: null, provider: 'local' })).toBe('notStored');
     expect(outcomeOf(false, {})).toBe('failed');
   });
 });

@@ -150,7 +150,9 @@ function productionNormsDocument() {
       section: `${row.bird_type}, ${row.housing}`,
       tags: { bird: row.bird_type },
       text:
-        `Production norms for ${row.bird_type} in a ${row.housing} shed: ` +
+        // The label in words ("Layer in cages"): with the key alone, "caged layer" found the floor layer's norms
+        // first and the model quoted them.
+        `Production norms for ${row.bird_type}${NORMS.birdTypes[row.bird_type] ? ` (${NORMS.birdTypes[row.bird_type].label})` : ""} in a ${row.housing} shed: ` +
         [
           part("floor space", row.sqft_per_bird, " sq ft per bird"),
           part("rearing", row.rearing_days, " days"),

@@ -60,6 +60,53 @@ function createThinkFilter() {
   return { push, flush };
 }
 
+/** "1h2m3.5s", "36.582s", "50ms" (the x-ratelimit-reset-* format) in milliseconds, or null. */
+function parseDurationMs(value) {
+  const text = String(value || "").trim();
+  if (!text) return null;
+  let total = 0;
+  let matched = false;
+  for (const [, amount, unit] of text.matchAll(/(\d+(?:\.\d+)?)(ms|h|m|s)/g)) {
+    matched = true;
+    total += Number(amount) * { ms: 1, s: 1000, m: 60_000, h: 3_600_000 }[unit];
+  }
+  return matched ? total : null;
+}
+
+/**
+ * How long a rate-limited API asks us to wait, in ms, or null when it does not say. retry-after (seconds or a
+ * date) wins; otherwise the reset time of the limit that is used up (tokens per minute on Groq's free tier).
+ * The requests reset is read only when requests are the exhausted limit: it is shown even when plenty remain.
+ */
+function retryWaitMs(headers) {
+  const retryAfter = headers.get("retry-after");
+  if (retryAfter) {
+    const seconds = Number(retryAfter);
+    if (Number.isFinite(seconds)) return Math.max(0, seconds * 1000);
+    const at = Date.parse(retryAfter);
+    if (Number.isFinite(at)) return Math.max(0, at - Date.now());
+  }
+  if (headers.get("x-ratelimit-remaining-requests") === "0") {
+    return parseDurationMs(headers.get("x-ratelimit-reset-requests"));
+  }
+  return parseDurationMs(headers.get("x-ratelimit-reset-tokens"));
+}
+
+function sleep(ms, signal) {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(signal.reason);
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(signal.reason);
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
 const jsonInstruction = (schema) =>
   `\n\nReply with one JSON object only, no other text, matching this JSON Schema:\n${JSON.stringify(schema)}`;
 
@@ -76,6 +123,9 @@ function createOpenAiCompatibleProvider({
   extraBody = {},
   maxAnswerTokens = 450,
   maxJsonTokens = 1000,
+  // A rate limit that clears within this long is waited out once; a longer one fails at once, so the next
+  // provider in the chain answers instead of the user waiting.
+  maxRetryWaitMs = 8000,
   fetchImpl = (...args) => fetch(...args),
 }) {
   const url = `${String(baseUrl || "").replace(/\/+$/, "")}/chat/completions`;
@@ -96,7 +146,7 @@ function createOpenAiCompatibleProvider({
   }
 
   /** Sends the request. The timer keeps running until the caller calls stop() (after the body, or the first token). */
-  async function post(body, signal) {
+  async function post(body, signal, attempt = 0) {
     const timer = new AbortController();
     const timeout = setTimeout(() => timer.abort(), timeoutMs);
     const stop = () => clearTimeout(timeout);
@@ -119,6 +169,14 @@ function createOpenAiCompatibleProvider({
     }
     if (!response.ok) {
       stop();
+      if (response.status === 429 && attempt === 0) {
+        const wait = retryWaitMs(response.headers);
+        if (wait !== null && wait <= maxRetryWaitMs) {
+          await response.body?.cancel().catch(() => {});
+          await sleep(wait, signal);
+          return post(body, signal, attempt + 1);
+        }
+      }
       const detail = (await response.text().catch(() => "")).slice(0, 300);
       throw new ProviderError(`${name} answered HTTP ${response.status}: ${detail}`, { provider: name, status: response.status });
     }
@@ -141,6 +199,8 @@ function createOpenAiCompatibleProvider({
     }
     const filter = createThinkFilter();
     const text = (filter.push(String(data?.choices?.[0]?.message?.content ?? "")) + filter.flush()).trim();
+    // A reasoning model that spent every token thinking answers with no text: a failure, so the next provider answers.
+    if (!text) throw new ProviderError(`${name} returned no answer text`, { provider: name });
     if (!args.schema) return text;
     try {
       return parseJsonReply(text);
@@ -208,6 +268,9 @@ function createOpenAiCompatibleProvider({
         }
       }
       const rest = visible(filter.flush());
+      // Nothing shown at all (all of it was reasoning, or an empty reply): fail before the first chunk, so the chain
+      // hands the question to the next provider instead of sending an empty answer.
+      if (!started) throw new ProviderError(`${name} returned no answer text (finish: ${finishReason || "none"})`, { provider: name });
       if (args.report) args.report.complete = finished && finishReason !== "length";
       if (rest) yield rest;
     } finally {
@@ -226,4 +289,4 @@ function createOpenAiCompatibleProvider({
   };
 }
 
-module.exports = { ProviderError, createOpenAiCompatibleProvider, createThinkFilter };
+module.exports = { ProviderError, createOpenAiCompatibleProvider, createThinkFilter, retryWaitMs };

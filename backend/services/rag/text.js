@@ -50,6 +50,8 @@ const QUERY_SYNONYMS = {
   housing: ["shed", "house"],
   chicken: ["bird", "poultry"],
   hen: ["layer", "bird"],
+  caged: ["cage"], // the stemmer keeps "-ed"; without this "caged layer" ranked the floor layer's norms first
+  cage: ["caged"],
   bird: ["chicken", "poultry"],
   chick: ["chicks", "brooding"],
   egg: ["layer", "laying"],

@@ -121,8 +121,10 @@ async function searchOne(query, { k, boosts }) {
   const useReranker = await engine.hasReranker().catch(() => false);
   const pool = useReranker ? Math.max(RERANK_POOL, k * 2) : k;
   // Five candidates per document for the reranker; measured on datasets/eval, three lost answers that sit in
-  // the fourth or fifth passage of a guide.
-  const hits = kb.retriever.search(query, { queryVector, boosts, k: pool, perDocument: useReranker ? 5 : 3 });
+  // the fourth or fifth passage of a guide. Without it, four: the foot-dip answer (lime and bleaching powder) is
+  // the biosecurity guideline's fourth passage, and with three the 38 fact questions found 37 answers, with four 38.
+  // The final context still takes at most maxPerDocument from one document.
+  const hits = kb.retriever.search(query, { queryVector, boosts, k: pool, perDocument: useReranker ? 5 : 4 });
   let passages = hits.map((hit, index) => ({
     n: index + 1,
     id: hit.chunk.id,
@@ -207,6 +209,11 @@ async function search(query, { k = 4, boosts = [] } = {}) {
   };
 }
 
+/** Whether a reranker orders the candidates (false when RERANK=off or its model file is missing). */
+async function rerankerInUse() {
+  return engine.hasReranker().catch(() => false);
+}
+
 /** What is loaded, for the status endpoint and the server log. */
 function describe() {
   const kb = knowledge();
@@ -220,4 +227,4 @@ function describe() {
   };
 }
 
-module.exports = { describe, search, useChunksForTesting, warmEmbeddings };
+module.exports = { describe, rerankerInUse, search, useChunksForTesting, warmEmbeddings };

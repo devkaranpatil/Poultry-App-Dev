@@ -33,8 +33,17 @@ function questionBoosts(query) {
     .map(([bird]) => ({ tag: "birdKind", value: bird, factor: 1.15 }));
 }
 
+// Without a reranker the right passage often sits fifth or sixth, so the model is handed a little more to read.
+// Measured on the 38 fact questions: 4 passages held the answer 34 times, 6 held it 38 times (with the reranker,
+// 4 held it 38 times), for about 230 more prompt tokens instead of 8 to 20 s of reranking on a CPU.
+function extraWithoutReranker() {
+  const n = Number(process.env.RAG_EXTRA_PASSAGES_WITHOUT_RERANK);
+  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 2;
+}
+
 async function retrieve(query, config, k) {
-  return knowledge.search(query, { k, boosts: [...projectBoosts(config), ...questionBoosts(query)] });
+  const wider = (await knowledge.rerankerInUse()) ? k : k + extraWithoutReranker();
+  return knowledge.search(query, { k: wider, boosts: [...projectBoosts(config), ...questionBoosts(query)] });
 }
 
 /** The last few turns, starting on a user turn, so the model sees context without a long prompt. */

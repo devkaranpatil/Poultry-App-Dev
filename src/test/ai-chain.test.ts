@@ -3,7 +3,7 @@ import { createRequire } from 'module';
 import { afterEach, describe, expect, it } from 'vitest';
 
 const require = createRequire(import.meta.url);
-const { createChain, providersFromEnv, NoProviderError } = require('../../backend/services/llm/chain');
+const { createChain, localProvider, providersFromEnv, NoProviderError } = require('../../backend/services/llm/chain');
 const { createLru } = require('../../backend/utils/lru');
 const ai = require('../../backend/services/ai');
 
@@ -158,11 +158,107 @@ describe('providersFromEnv', () => {
     expect(providers[0].label()).toBe('nvidia:nvidia/nemotron');
   });
 
-  it('defaults to primary, nvidia, local and leaves keyless providers unavailable', () => {
+  it('defaults to the local model first, then primary and nvidia, and leaves keyless providers unavailable', () => {
     const providers = providersFromEnv({}, engine);
-    expect(providers.map((p: Json) => p.name)).toEqual(['primary', 'nvidia', 'local']);
-    expect(providers[0].isAvailable()).toBe(false);
+    expect(providers.map((p: Json) => p.name)).toEqual(['local', 'primary', 'nvidia']);
     expect(providers[1].isAvailable()).toBe(false);
+    expect(providers[2].isAvailable()).toBe(false);
+  });
+
+  it('lets the local model hand a question on while it is busy only when a provider follows it', async () => {
+    const busy = { ...engine, isBusy: () => true, stream: async function* () { yield 'queued answer'; } };
+    const keyed = { LLM_CHAIN: 'local,primary', LLM_PRIMARY_BASE_URL: 'https://x/v1', LLM_PRIMARY_API_KEY: 'k', LLM_PRIMARY_MODEL: 'm' };
+    const [first] = providersFromEnv(keyed, busy);
+    await expect(first.stream({ system: 's', turns: [] })[Symbol.asyncIterator]().next()).rejects.toMatchObject({ name: 'ModelBusyError' });
+
+    // A provider follows it but has no key: nobody to hand over to, so it queues.
+    const [unkeyed] = providersFromEnv({ LLM_CHAIN: 'local,primary' }, busy);
+    expect((await unkeyed.stream({ system: 's', turns: [] })[Symbol.asyncIterator]().next()).value).toBe('queued answer');
+
+    const [alone] = providersFromEnv({ LLM_CHAIN: 'local' }, busy);
+    const step = await alone.stream({ system: 's', turns: [] })[Symbol.asyncIterator]().next();
+    expect(step.value).toBe('queued answer');
+  });
+});
+
+describe('createChain with a busy local model', () => {
+  const busyEngine = {
+    isAvailable: async () => true,
+    isBusy: () => true,
+    chatModelLabel: () => 'Qwen3-4B',
+    complete: async () => 'queued reply',
+    stream: async function* () { yield 'queued '; yield 'answer'; },
+  };
+
+  it('waits in the local queue when every hosted provider after it fails', async () => {
+    const local = localProvider(busyEngine, { overflow: true });
+    const nvidia = fake('nvidia', { fail: true });
+    const chain = createChain([local, nvidia.provider], { log: quiet });
+    const meta: Json = {};
+    expect(await collect(chain.stream({ system: 's', turns }, meta))).toBe('queued answer');
+    expect(meta.provider).toBe('local');
+    expect(nvidia.calls).toHaveLength(1);
+    expect(await chain.complete({ system: 's', turns }, {})).toBe('queued reply');
+  });
+
+  it('waits in the local queue when the hosted budget is spent', async () => {
+    const local = localProvider(busyEngine, { overflow: true });
+    const nvidia = fake('nvidia');
+    const chain = createChain([local, nvidia.provider], { log: quiet, allowHostedCall: async () => false });
+    expect(await collect(chain.stream({ system: 's', turns }, {}))).toBe('queued answer');
+    expect(nvidia.calls).toHaveLength(0);
+  });
+
+  it('hands over to a hosted provider when one answers', async () => {
+    const local = localProvider(busyEngine, { overflow: true });
+    const nvidia = fake('nvidia', { chunks: ['nemotron answer'] });
+    const meta: Json = {};
+    expect(await collect(createChain([local, nvidia.provider], { log: quiet }).stream({ system: 's', turns }, meta))).toBe('nemotron answer');
+    expect(meta.provider).toBe('nvidia');
+  });
+
+  it('skips the first-word limit when nobody follows it', async () => {
+    const seen: { aborted?: boolean } = {};
+    const slow = {
+      ...busyEngine,
+      isBusy: () => false,
+      stream: async function* (args: Json) { await new Promise((r) => setTimeout(r, 60)); seen.aborted = args.signal?.aborted; yield 'slow but whole'; },
+    };
+    const provider = localProvider(slow, { overflow: () => false, firstTokenTimeoutMs: 10 });
+    expect(await collect(provider.stream({ system: 's', turns: [] }))).toBe('slow but whole');
+    expect(seen.aborted).toBeFalsy();
+  });
+});
+
+describe('localProvider', () => {
+  const slowEngine = (delayMs: number, seen: { signal?: AbortSignal }) => ({
+    isAvailable: async () => true,
+    isBusy: () => false,
+    chatModelLabel: () => 'Qwen3-4B',
+    complete: async () => 'done',
+    stream: async function* (args: Json) {
+      seen.signal = args.signal;
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+      if (args.signal?.aborted) return;
+      yield 'late first word';
+      yield ' and the rest';
+    },
+  });
+
+  it('gives up when the first word takes longer than the limit, and stops the model', async () => {
+    const seen: { signal?: AbortSignal } = {};
+    const provider = localProvider(slowEngine(200, seen), { overflow: true, firstTokenTimeoutMs: 30 });
+    await expect(provider.stream({ system: 's', turns: [] })[Symbol.asyncIterator]().next()).rejects.toMatchObject({ name: 'ProviderError' });
+    expect(seen.signal?.aborted).toBe(true);
+  });
+
+  it('keeps streaming once the first word arrives in time, however long the rest takes', async () => {
+    const seen: { signal?: AbortSignal } = {};
+    const provider = localProvider(slowEngine(10, seen), { overflow: true, firstTokenTimeoutMs: 100 });
+    const pieces: string[] = [];
+    for await (const piece of provider.stream({ system: 's', turns: [] })) pieces.push(piece);
+    expect(pieces.join('')).toBe('late first word and the rest');
+    expect(seen.signal?.aborted).toBe(false);
   });
 });
 

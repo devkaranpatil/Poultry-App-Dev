@@ -147,6 +147,12 @@ function loadReranker() {
 let queueTail = Promise.resolve();
 let queued = 0;
 
+/** Whether a chat request is running or waiting: the chain then hands a new question to the next provider. */
+function isBusy() {
+  if (testEngine) return Boolean(testEngine.isBusy?.());
+  return queued > 0;
+}
+
 /** Waits for earlier chat requests, then resolves with a function that releases the next one. */
 async function acquireChatSlot() {
   if (queued >= MAX_QUEUED_REQUESTS) throw new ModelBusyError();
@@ -182,7 +188,7 @@ async function grammarFor(llama, schema) {
  * Runs one conversation turn. `turns` is [{ role: "user" | "assistant", content }] ending with the user.
  * Returns the reply text, or the parsed object when `schema` is given.
  */
-async function runChat({ system, turns, schema, signal, onText, maxTokens, temperature, lane }) {
+async function runChat({ system, turns, schema, signal, onText, maxTokens, temperature, lane, report }) {
   const { LlamaChatSession } = await importLlamaModule();
   const { llama, chatSequence, helperSequence } = await loadChat();
   const options = getRuntimeOptions();
@@ -201,7 +207,8 @@ async function runChat({ system, turns, schema, signal, onText, maxTokens, tempe
     }
     const last = turns[turns.length - 1].content;
     const grammar = schema ? await grammarFor(llama, schema) : undefined;
-    const reply = await session.prompt(isQwen3() ? `${last} /no_think` : last, {
+    if (report) report.complete = false;
+    const { responseText: reply, stopReason } = await session.promptWithMeta(isQwen3() ? `${last} /no_think` : last, {
       grammar,
       signal,
       stopOnAbortSignal: true,
@@ -214,6 +221,8 @@ async function runChat({ system, turns, schema, signal, onText, maxTokens, tempe
       budgets: { thoughtTokens: 0 },
       onTextChunk: onText,
     });
+    // The answer ended on its own, not at the token limit or on a stop: only then may the caller keep it.
+    if (report) report.complete = stopReason === "eogToken" || stopReason === "stopGenerationTrigger";
     const clean = stripThinking(reply);
     return grammar ? grammar.parse(clean) : clean;
   } finally {
@@ -409,6 +418,7 @@ module.exports = {
   hasEmbeddings,
   hasReranker,
   isAvailable,
+  isBusy,
   rerank,
   setEngineForTesting,
   status,

@@ -102,6 +102,19 @@ describe('openai-compatible provider', () => {
     await expect(provider(base).complete({ system: 's', turns: [{ role: 'user', content: 'q' }], schema: {} })).rejects.toBeInstanceOf(ProviderError);
   });
 
+  it('fails an empty reply, as from a reasoning model that spent every token thinking', async () => {
+    const base = await fakeApi((_req, _body, res) => {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ choices: [{ message: { content: null, reasoning_content: 'thinking...' }, finish_reason: 'length' }] }));
+    });
+    await expect(provider(base).complete({ system: 's', turns: [{ role: 'user', content: 'q' }] })).rejects.toBeInstanceOf(ProviderError);
+  });
+
+  it('fails a stream that shows no text before it ends, so the chain can hand over', async () => {
+    const base = await fakeApi((_req, _body, res) => sse(res, ['', '  ']));
+    await expect(collect(provider(base).stream({ system: 's', turns: [{ role: 'user', content: 'q' }] }))).rejects.toBeInstanceOf(ProviderError);
+  });
+
   it('reports HTTP 429 with its status', async () => {
     const base = await fakeApi((_req, _body, res) => {
       res.writeHead(429);
@@ -111,6 +124,65 @@ describe('openai-compatible provider', () => {
       name: 'ProviderError',
       status: 429,
     });
+  });
+
+  it('waits out a short rate limit the API names, then retries once', async () => {
+    let calls = 0;
+    const base = await fakeApi((_req, _body, res) => {
+      calls += 1;
+      if (calls === 1) {
+        res.writeHead(429, { 'x-ratelimit-reset-tokens': '50ms' });
+        res.end('tokens per minute');
+        return;
+      }
+      reply(res, 'Answer after the wait.');
+    });
+    const text = await provider(base).complete({ system: 's', turns: [{ role: 'user', content: 'q' }] });
+    expect(text).toBe('Answer after the wait.');
+    expect(calls).toBe(2);
+  });
+
+  it('reads retry-after in seconds and streams after the wait', async () => {
+    let calls = 0;
+    const base = await fakeApi((_req, _body, res) => {
+      calls += 1;
+      if (calls === 1) {
+        res.writeHead(429, { 'retry-after': '0.05' });
+        res.end('slow down');
+        return;
+      }
+      sse(res, ['Streamed ', 'after the wait.']);
+    });
+    const pieces: string[] = [];
+    for await (const piece of provider(base).stream({ system: 's', turns: [{ role: 'user', content: 'q' }] })) pieces.push(piece);
+    expect(pieces.join('')).toBe('Streamed after the wait.');
+    expect(calls).toBe(2);
+  });
+
+  it('gives up at once when the named wait is longer than the limit, so the next provider can answer', async () => {
+    let calls = 0;
+    const base = await fakeApi((_req, _body, res) => {
+      calls += 1;
+      res.writeHead(429, { 'retry-after': '40' });
+      res.end('slow down');
+    });
+    const started = Date.now();
+    await expect(
+      provider(base, { maxRetryWaitMs: 1000 }).complete({ system: 's', turns: [{ role: 'user', content: 'q' }] })
+    ).rejects.toMatchObject({ name: 'ProviderError', status: 429 });
+    expect(calls).toBe(1);
+    expect(Date.now() - started).toBeLessThan(1000);
+  });
+
+  it('retries a rate limit only once', async () => {
+    let calls = 0;
+    const base = await fakeApi((_req, _body, res) => {
+      calls += 1;
+      res.writeHead(429, { 'retry-after': '0.02' });
+      res.end('slow down');
+    });
+    await expect(provider(base).complete({ system: 's', turns: [{ role: 'user', content: 'q' }] })).rejects.toMatchObject({ status: 429 });
+    expect(calls).toBe(2);
   });
 
   it('streams the pieces, without the think block and the leading blank lines', async () => {

@@ -309,6 +309,17 @@ describe('question handling', () => {
     const tokens = expandQueryTokens(tokenize('maximum subsidy for chicken shed'));
     for (const word of ['max', 'assistance', 'house', 'bird']) expect(tokens).toContain(tokenize(word)[0]);
   });
+
+  it('finds "layer-cage" passages for a question about caged layers (the stemmer keeps "-ed")', () => {
+    expect(expandQueryTokens(tokenize('each caged layer'))).toContain('cage');
+  });
+});
+
+describe('production norms passages', () => {
+  it('name each bird type in words as well as by its key', () => {
+    const cage = buildCorpus().chunks.find((c: Chunk) => c.docId === 'dataset-production-norms' && c.text.startsWith('Production norms for layer-cage'));
+    expect(cage?.text).toMatch(/^Production norms for layer-cage \(Layer in cages\) in a /);
+  });
 });
 
 describe('reranking', () => {

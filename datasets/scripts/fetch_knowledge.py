@@ -3,6 +3,7 @@ for the assistant's retrieval index (backend/services/rag).
 
     python datasets/scripts/fetch_knowledge.py            # fetch what is missing, rebuild text
     python datasets/scripts/fetch_knowledge.py --refresh  # download everything again
+    python datasets/scripts/fetch_knowledge.py --only=tnau-housing,tnau-disease   # rebuild some sources' text
 
 Output (git-ignored; some sources are copyrighted):
     datasets/knowledge/raw/<id>.<pdf|html>
@@ -80,36 +81,144 @@ def ocr_pdf(path: Path, lang: str) -> str:
     return "\n\n".join(pages)
 
 
+TABLE_CELL_MAX_CHARS = 150  # a row with a longer cell is page layout, not data: its cells stay paragraphs
+HEADER_CELL_MAX_CHARS = 40
+
+
+def _cell(text: str) -> str:
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _is_header(cells: list[str]) -> bool:
+    """A table's first row names its columns: short cells, none of them a bare figure, at least two filled."""
+    filled = [cell for cell in cells if cell]
+    figure = re.compile(r"[\d\s.,%/\-–>+<]+")
+    return len(filled) >= 2 and all(len(cell) <= HEADER_CELL_MAX_CHARS and not figure.fullmatch(cell) for cell in filled)
+
+
 class _TextExtractor(HTMLParser):
-    BLOCKS = {"p", "div", "br", "tr", "li", "h1", "h2", "h3", "h4", "h5", "h6", "table", "ul", "ol", "section"}
+    """
+    HTML to text. Table rows are rebuilt from their cells: pages exported from Word put a <p> in every cell, and
+    without this each cell landed on a line of its own, so "14th day" and "IBD Vaccine" were no longer one row
+    (the model read the broiler vaccination schedule a row off). A data row under a header row reads
+    "Age: 14th day; Vaccine: IBD Vaccine; Route of administration: I/O or I/N." so it survives the search
+    collapsing whitespace; layout tables (long cells) keep each cell as paragraphs.
+    """
+
+    BLOCKS = {"p", "div", "br", "li", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "section"}
 
     def __init__(self) -> None:
         super().__init__()
         self.parts: list[str] = []
         self.skip = 0
+        self.frames: list[dict] = []  # open tables, rows and cells, innermost last
+
+    def _buffer(self) -> list[str]:
+        for frame in reversed(self.frames):
+            if frame["kind"] == "cell":
+                return frame["buf"]
+        return self.parts
+
+    def _close_cell(self) -> None:
+        cell = self.frames.pop()
+        self.frames[-1]["cells"].append("".join(cell["buf"]))
+
+    def _close_row(self) -> None:
+        if self.frames and self.frames[-1]["kind"] == "cell":
+            self._close_cell()
+        row = self.frames.pop()
+        table = next((frame for frame in reversed(self.frames) if frame["kind"] == "table"), None)
+        self._buffer().append(self._render_row(row["cells"], table))
+
+    def _close_until(self, kind: str) -> None:
+        while self.frames:
+            top = self.frames[-1]["kind"]
+            if top == "cell":
+                self._close_cell()
+            elif top == "row":
+                self._close_row()
+            else:
+                self.frames.pop()
+            if top == kind:
+                return
+
+    def _render_row(self, raw_cells: list[str], table) -> str:
+        cells = [_cell(text) for text in raw_cells]
+        if not any(cells):
+            return "\n"
+        if len(cells) < 2 or any(len(cell) > TABLE_CELL_MAX_CHARS for cell in cells):
+            return "\n\n" + "\n\n".join(text.strip() for text in raw_cells if text.strip()) + "\n\n"
+        if table is not None and table["header"] is None:
+            table["header"] = cells if _is_header(cells) else []
+            if table["header"]:
+                return "\n\n" + " | ".join(cells) + "\n\n"
+        header = table["header"] if table is not None else []
+        last = table["last"] if table is not None else None
+        if header and last and len(cells) < len(header):
+            # A cell spanning rows (rowspan) appears in the first of them only: carry it down.
+            cells = last[: len(header) - len(cells)] + cells
+        if table is not None and header and len(cells) == len(header):
+            table["last"] = cells
+        if header and len(header) == len(cells):
+            pairs = [f"{name}: {value}" if name else value for name, value in zip(header, cells) if value]
+            return "\n\n" + "; ".join(pairs) + ".\n\n"
+        return "\n\n" + " | ".join(cell for cell in cells if cell) + ".\n\n"
 
     def handle_starttag(self, tag, attrs):
         if tag in ("script", "style", "noscript", "head"):
             self.skip += 1
-        elif tag in self.BLOCKS:
-            self.parts.append("\n")
+            return
+        if self.skip:
+            return
+        if tag == "table":
+            self._buffer().append("\n")
+            self.frames.append({"kind": "table", "header": None, "last": None})
+        elif tag == "tr":
+            if self.frames and self.frames[-1]["kind"] in ("row", "cell"):
+                self._close_until("row")  # a row the page left open
+            self.frames.append({"kind": "row", "cells": []})
         elif tag in ("td", "th"):
-            self.parts.append(" | ")
+            if self.frames and self.frames[-1]["kind"] == "cell":
+                self._close_cell()  # a cell the page left open
+            if not self.frames or self.frames[-1]["kind"] != "row":
+                self.frames.append({"kind": "row", "cells": []})
+            self.frames.append({"kind": "cell", "buf": []})
+        elif tag in self.BLOCKS:
+            self._buffer().append("\n")
 
     def handle_endtag(self, tag):
         if tag in ("script", "style", "noscript", "head"):
             self.skip = max(0, self.skip - 1)
+            return
+        if self.skip:
+            return
+        if tag in ("td", "th"):
+            if self.frames and self.frames[-1]["kind"] == "cell":
+                self._close_cell()
+        elif tag == "tr":
+            if self.frames and self.frames[-1]["kind"] in ("row", "cell"):
+                self._close_until("row")
+        elif tag == "table":
+            if any(frame["kind"] == "table" for frame in self.frames):
+                self._close_until("table")
+            self._buffer().append("\n")
         elif tag in self.BLOCKS:
-            self.parts.append("\n")
+            self._buffer().append("\n")
 
     def handle_data(self, data):
         if not self.skip:
-            self.parts.append(data)
+            self._buffer().append(data)
+
+    def close(self):
+        super().close()
+        while self.frames:
+            self._close_until(self.frames[-1]["kind"])
 
 
 def _blocks_to_text(markup: str) -> str:
     parser = _TextExtractor()
     parser.feed(markup)
+    parser.close()
     return html.unescape("".join(parser.parts))
 
 
@@ -157,7 +266,8 @@ def tidy(text: str) -> str:
     lines = [line.strip() for line in text.split("\n")]
     # Drop bare page numbers and rows of dots or dashes.
     lines = [line for line in lines if not re.fullmatch(r"(page )?\d{1,3}|[.\-_=\s|]{1,}", line, flags=re.I)]
-    lines = [line for line in lines if line.count(" | ") < 4]  # site navigation bars
+    # Site navigation bars; a table row with figures in it is data and stays.
+    lines = [line for line in lines if line.count(" | ") < 4 or re.search(r"\d", line)]
     text = "\n".join(lines)
     return re.sub(r"\n{3,}", "\n\n", text).strip() + "\n"
 
@@ -174,11 +284,15 @@ def trim(text: str, source: dict) -> str:
 
 def main() -> None:
     refresh = "--refresh" in sys.argv
+    only_arg = next((arg for arg in sys.argv if arg.startswith("--only=")), None)
+    only = set(only_arg[len("--only="):].split(",")) if only_arg else None
     manifest = json.loads((ROOT / "manifest.json").read_text(encoding="utf-8"))
     RAW.mkdir(parents=True, exist_ok=True)
     TEXT.mkdir(parents=True, exist_ok=True)
 
     for source in manifest["sources"]:
+        if only is not None and source["id"] not in only:
+            continue
         extension = "pdf" if source["format"] == "pdf" else "html"
         raw_path = RAW / f"{source['id']}.{extension}"
         if refresh or not raw_path.exists():
