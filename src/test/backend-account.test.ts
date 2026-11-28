@@ -52,6 +52,14 @@ describe('Download my data', () => {
   it('needs a signed-in user', async () => {
     expect((await request(app).get('/api/auth/me/export')).status).toBe(401);
   });
+
+  it('lets the website (another origin) read the file name it suggests', async () => {
+    // Without this a browser hides Content-Disposition from cross-origin code, and the file saved without its date
+    // (found by the end-to-end test, e2e/journeys.spec.ts).
+    const { token } = await signedInWithData('cors@example.test');
+    const response = await request(app).get('/api/auth/me/export').set(bearer(token)).set('Origin', 'http://localhost:5390');
+    expect(String(response.headers['access-control-expose-headers']).toLowerCase()).toContain('content-disposition');
+  });
 });
 
 describe('Delete my account', () => {

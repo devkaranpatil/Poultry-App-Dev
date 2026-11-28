@@ -49,8 +49,10 @@ export function YourDataCard() {
       const result = await deleteMyAccount(token);
       setDialogOpen(false);
       if (result.profileDeleted) {
-        logout();
+        // Leave the account page first: signed out while still on it, its sign-in guard sends the person to /login.
+        // React batches a navigation and a sign-out made together, so sign out once the home page has rendered.
         navigate('/', { replace: true, state: { accountDeleted: true } });
+        window.setTimeout(logout, 0);
       } else {
         setNotice(t('account.deletedShared'));
       }

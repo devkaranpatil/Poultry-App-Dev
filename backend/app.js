@@ -66,6 +66,9 @@ app.use(
       error.status = 403;
       return callback(error);
     },
+    // The site is on another origin: without this the browser hides these headers from it, and "Download my data"
+    // could not read the file name the API suggests.
+    exposedHeaders: ["Content-Disposition", "X-Request-Id"],
   })
 );
 
