@@ -11,6 +11,7 @@ import { BadgeCheck, KeyRound, Link2, Mail, ShieldCheck, Sparkles, UserRound, XC
 import { Logo } from "@/components/brand/Logo";
 import { cn } from "@/lib/utils";
 import { APP_NAME } from "@/config/app";
+import { YourDataCard } from "@/components/account/YourDataCard";
 
 export default function AccountPage() {
   const { t } = useI18n();
@@ -206,6 +207,8 @@ export default function AccountPage() {
               </div>
             </Card>
           </div>
+
+          <YourDataCard />
 
           <Card className="rounded-card p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">

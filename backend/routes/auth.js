@@ -1,7 +1,7 @@
 const crypto = require("crypto");
 const express = require("express");
-const { users } = require("../repositories");
-const { getSupabaseUser } = require("../services/supabaseAuth");
+const { users, account } = require("../repositories");
+const { getSupabaseUser, forgetToken } = require("../services/supabaseAuth");
 const { success, failure } = require("../utils/response");
 
 const router = express.Router();
@@ -100,6 +100,37 @@ async function requireAuth(req, res, next) {
 // The backend only verifies the resulting session and keeps the app profile.
 router.get("/me", requireAuth, async (req, res) => {
   return success(res, { user: sanitizeUser(req.user) }, 200, req);
+});
+
+// "Download my data": everything Kukkut keeps about the signed-in person, as a JSON file.
+router.get("/me/export", requireAuth, async (req, res) => {
+  try {
+    const data = await account.exportFor(req.user);
+    const exportedAt = new Date().toISOString();
+    res.setHeader("content-type", "application/json; charset=utf-8");
+    res.setHeader("content-disposition", `attachment; filename="kukkut-my-data-${exportedAt.slice(0, 10)}.json"`);
+    res.setHeader("cache-control", "no-store");
+    return res.status(200).send(JSON.stringify({ app: "Kukkut", exportedAt, ...data }, null, 2));
+  } catch (err) {
+    console.error("Account export:", err?.message || err);
+    return failure(res, "Could not prepare your data. Please try again.", 500, undefined, req);
+  }
+});
+
+// "Delete my account": the person must type DELETE. See account.deleteFor for what is removed.
+router.delete("/me", requireAuth, async (req, res) => {
+  if (req.body?.confirm !== "DELETE") {
+    return failure(res, "Type DELETE to confirm that your account and saved farms should be removed", 400, undefined, req);
+  }
+  try {
+    const result = await account.deleteFor(req.user);
+    forgetToken(req.authToken);
+    console.log(JSON.stringify({ level: "info", type: "account-deleted", requestId: req.requestId, ...result }));
+    return success(res, result, 200, req);
+  } catch (err) {
+    console.error("Account delete:", err?.message || err);
+    return failure(res, "Could not delete the account. Please try again.", 500, undefined, req);
+  }
 });
 
 module.exports = router;

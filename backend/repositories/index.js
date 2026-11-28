@@ -124,4 +124,50 @@ const configurations = {
   },
 };
 
-module.exports = { CONFIG_TYPE, users, configurations, isUuid };
+/* ===================== the user's own data (DPDP: download and delete) ===================== */
+
+const account = {
+  /** Everything Kukkut keeps about one person, for "Download my data". */
+  async exportFor(user) {
+    const savedFarms = await configurations.listByUser(user.id);
+    const { rows } = await query("select period, count from ai_usage where subject = $1 order by period", [`user:${user.id}`]);
+    return {
+      profile: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        emailVerified: Boolean(user.emailVerified),
+        createdAt: user.createdAt || null,
+        lastLoginAt: user.lastLoginAt || null,
+      },
+      savedFarms,
+      aiUsage: rows.map((row) => ({ period: row.period, count: Number(row.count) })),
+    };
+  },
+
+  /**
+   * "Delete my account". Kukkut's own data always goes: its saved farms and AI usage counters. The profile and the
+   * Supabase sign-in user are shared with the polyhouse planner (same database), so they go only when no other app's
+   * setups remain. The sign-in user is removed directly in auth.users, which the API's connection may change in
+   * Supabase; a development database has no auth schema, so there it is reported as not removed.
+   */
+  async deleteFor(user) {
+    await query("delete from saved_configurations where user_id = $1 and config_type = $2", [user.id, CONFIG_TYPE]);
+    await query("delete from ai_usage where subject = $1", [`user:${user.id}`]);
+    const others = await query("select count(*)::int as n from saved_configurations where user_id = $1", [user.id]);
+    if (others.rows[0].n > 0) return { profileDeleted: false, signInDeleted: false };
+
+    await query("delete from app_users where id = $1", [user.id]);
+    let signInDeleted = false;
+    if (isUuid(user.authUserId)) {
+      const { rows } = await query("select to_regclass('auth.users') is not null as present");
+      if (rows[0].present) {
+        const removed = await query("delete from auth.users where id = $1", [user.authUserId]);
+        signInDeleted = removed.rowCount > 0;
+      }
+    }
+    return { profileDeleted: true, signInDeleted };
+  },
+};
+
+module.exports = { CONFIG_TYPE, users, configurations, account, isUuid };

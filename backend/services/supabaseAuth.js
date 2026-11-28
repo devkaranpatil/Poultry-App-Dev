@@ -26,6 +26,11 @@ function clearTokenCache() {
   cache.clear();
 }
 
+/** Drops one token from the cache, for example after its user deleted their account. */
+function forgetToken(token) {
+  cache.delete(crypto.createHash("sha256").update(String(token)).digest("hex"));
+}
+
 /**
  * Returns the Supabase user for an access token, or null when the token is invalid or expired.
  * Throws when Supabase cannot be reached or the backend is misconfigured, so callers answer 5xx
@@ -63,4 +68,4 @@ async function getSupabaseUser(token) {
   return normalized;
 }
 
-module.exports = { getSupabaseUser, isSupabaseAuthConfigured, clearTokenCache };
+module.exports = { getSupabaseUser, isSupabaseAuthConfigured, clearTokenCache, forgetToken };
