@@ -1,7 +1,7 @@
 import { ContentPage } from "@/components/layout/SiteChrome";
 import { useI18n } from "@/context/I18nContext";
 
-const SECTIONS = ["collect", "use", "share", "security", "choices", "contact"] as const;
+const SECTIONS = ["collect", "use", "share", "retention", "cookies", "security", "choices", "rights", "contact"] as const;
 
 export default function PrivacyPolicyPage() {
   const { t } = useI18n();

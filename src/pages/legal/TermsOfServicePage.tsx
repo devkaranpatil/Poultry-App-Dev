@@ -1,7 +1,7 @@
 import { ContentPage } from "@/components/layout/SiteChrome";
 import { useI18n } from "@/context/I18nContext";
 
-const SECTIONS = ["use", "accounts", "estimates", "availability", "liability", "contact"] as const;
+const SECTIONS = ["use", "accounts", "estimates", "advice", "availability", "liability", "contact"] as const;
 
 export default function TermsOfServicePage() {
   const { t } = useI18n();

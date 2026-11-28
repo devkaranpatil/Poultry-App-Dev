@@ -1,7 +1,19 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
-import { Locale, messages } from "@/i18n/messages";
+import { Locale, isLocaleLoaded, loadLocale, messages } from "@/i18n/messages";
 
 const STORAGE_KEY = "farm.locale";
+
+/** The language saved on this device, if any. main.tsx loads its wording before the first render. */
+export function storedLocale(): Locale {
+  if (typeof window === "undefined") return "en";
+  try {
+    const stored = window.localStorage.getItem(STORAGE_KEY);
+    return stored === "hi" || stored === "mr" || stored === "en" ? stored : "en";
+  } catch {
+    // Storage blocked (private mode, site data off): start in English.
+    return "en";
+  }
+}
 
 interface I18nContextType {
   language: Locale;
@@ -25,16 +37,28 @@ export function translate(language: Locale, key: string, vars?: Record<string, s
 }
 
 export function I18nProvider({ children }: { children: React.ReactNode }) {
-  const [language, setLanguageState] = useState<Locale>(() => {
-    if (typeof window === "undefined") return "en";
-    let stored: string | null = null;
-    try {
-      stored = window.localStorage.getItem(STORAGE_KEY);
-    } catch {
-      // Storage blocked (private mode, site data off): start in English.
+  const [language, setLanguageState] = useState<Locale>(storedLocale);
+  // Bumped when a language's wording arrives, so the screen re-renders in it.
+  const [wordingReady, setWordingReady] = useState(() => isLocaleLoaded(language));
+
+  useEffect(() => {
+    if (isLocaleLoaded(language)) {
+      setWordingReady(true);
+      return;
     }
-    return stored === "hi" || stored === "mr" || stored === "en" ? stored : "en";
-  });
+    let active = true;
+    setWordingReady(false);
+    loadLocale(language)
+      .then(() => {
+        if (active) setWordingReady(true);
+      })
+      .catch(() => {
+        // Offline before the language was ever loaded: keep English rather than break the page.
+      });
+    return () => {
+      active = false;
+    };
+  }, [language]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -54,7 +78,8 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
       setLanguage: setLanguageState,
       t: (key, vars) => translate(language, key, vars),
     }),
-    [language]
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- wordingReady changes what translate() returns
+    [language, wordingReady]
   );
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;

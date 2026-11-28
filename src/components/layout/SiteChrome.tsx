@@ -136,6 +136,9 @@ export function SiteFooter() {
           <Link to="/terms" className="hover:text-foreground">
             {t('landing.terms')}
           </Link>
+          <Link to="/cookies" className="hover:text-foreground">
+            {t('landing.cookies')}
+          </Link>
         </nav>
       </div>
       <div className="border-t border-border">

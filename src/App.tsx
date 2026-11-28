@@ -25,6 +25,7 @@ const GoogleCallbackPage = lazy(() => import("./pages/auth/GoogleCallbackPage"))
 const AccountPage = lazy(() => import("./pages/auth/AccountPage"));
 const PrivacyPolicyPage = lazy(() => import("./pages/legal/PrivacyPolicyPage"));
 const TermsOfServicePage = lazy(() => import("./pages/legal/TermsOfServicePage"));
+const CookiePolicyPage = lazy(() => import("./pages/legal/CookiePolicyPage"));
 const SupportPage = lazy(() => import("./pages/SupportPage"));
 const AdminPage = lazy(() => import("./pages/AdminPage"));
 
@@ -173,6 +174,7 @@ const AppRoutes = () => {
         <Route path="/oauth/google/callback" element={<GoogleCallbackPage />} />
         <Route path="/privacy" element={<PrivacyPolicyPage />} />
         <Route path="/terms" element={<TermsOfServicePage />} />
+        <Route path="/cookies" element={<CookiePolicyPage />} />
         <Route path="/support" element={<SupportPage />} />
         <Route path="*" element={<NotFound />} />
       </Routes>

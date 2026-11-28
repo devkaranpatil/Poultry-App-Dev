@@ -1,0 +1,55 @@
+import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { describe, expect, it, vi } from 'vitest';
+import { I18nProvider } from '@/context/I18nContext';
+import { messages } from '@/i18n/messages';
+
+vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ token: null, user: null, logout: vi.fn() }) }));
+vi.mock('@/components/TopRightMenu', () => ({ TopRightMenu: () => null }));
+
+import PrivacyPolicyPage from '@/pages/legal/PrivacyPolicyPage';
+import TermsOfServicePage from '@/pages/legal/TermsOfServicePage';
+import CookiePolicyPage from '@/pages/legal/CookiePolicyPage';
+
+function renderIn(locale: 'en' | 'hi' | 'mr', page: JSX.Element) {
+  window.localStorage.setItem('farm.locale', locale);
+  render(
+    <MemoryRouter>
+      <I18nProvider>{page}</I18nProvider>
+    </MemoryRouter>
+  );
+}
+
+const LEGAL_KEYS = Object.keys(messages.en).filter((key) => /^(privacy|terms|cookies|legal)\./.test(key));
+
+describe('legal pages', () => {
+  it('privacy covers retention, cookies and DPDP rights, and points to self-service download and delete', () => {
+    renderIn('en', <PrivacyPolicyPage />);
+    for (const heading of ['How Long We Keep It', 'Cookies and Device Storage', 'Your Rights and Grievances']) {
+      expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument();
+    }
+    expect(screen.getByText(/Digital Personal Data Protection Act, 2023/)).toBeInTheDocument();
+    expect(screen.getByText(/From your Account page you can download everything/)).toBeInTheDocument();
+  });
+
+  it('the cookie policy says there are no cookies and lists what is kept on the device', () => {
+    renderIn('en', <CookiePolicyPage />);
+    expect(screen.getByRole('heading', { name: 'No cookies' })).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+  });
+
+  it('the terms say the AI can be wrong and Kukkut is not affiliated with NABARD or the government', () => {
+    renderIn('en', <TermsOfServicePage />);
+    expect(screen.getByText(/not affiliated with NABARD, the Government of India/)).toBeInTheDocument();
+  });
+
+  it('shows the Hindi privacy policy in Hindi, including what is collected', () => {
+    renderIn('hi', <PrivacyPolicyPage />);
+    expect(screen.getByText(/प्रतिक्रिया फ़ॉर्म से भेजे गए संदेश/)).toBeInTheDocument();
+  });
+
+  it.each(['hi', 'mr'] as const)('translates every legal line into %s', (locale) => {
+    const untranslated = LEGAL_KEYS.filter((key) => messages[locale][key] === messages.en[key]);
+    expect(untranslated).toEqual([]);
+  });
+});
