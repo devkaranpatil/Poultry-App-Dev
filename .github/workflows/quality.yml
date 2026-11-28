@@ -36,7 +36,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
       - name: Run Lighthouse
@@ -68,7 +68,7 @@ jobs:
           console.log(lines.join('\n'));
           process.exit(failed ? 1 : 0);
           EOF
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: lighthouse
@@ -96,7 +96,7 @@ jobs:
           const rows = alerts.map((a) => '| ' + a.riskdesc + ' | ' + a.name + ' | ' + a.count + ' |');
           require('fs').appendFileSync(process.env.GITHUB_STEP_SUMMARY, '## OWASP ZAP baseline\n\n| Risk | Alert | Count |\n|---|---|---|\n' + (rows.join('\n') || '| - | No alerts | - |') + '\n');
           "
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: zap
@@ -109,7 +109,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Run k6
         run: |
           # The k6 image runs as a non-root user, so the summary goes to a directory it may write to.
@@ -120,7 +120,7 @@ jobs:
         if: always()
         run: |
           { echo '## k6 load test'; echo; echo '```'; sed -n '/checks\.\.\./,$p' k6.txt | head -40; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: k6
