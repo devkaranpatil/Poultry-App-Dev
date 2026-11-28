@@ -135,6 +135,19 @@ Authentication > URL Configuration: Site URL `https://<project>.pages.dev`; Redi
 `https://<project>.pages.dev/oauth/google/callback` and `https://<project>.pages.dev/reset-password`. Google sign-in and
 SMTP as in `backend/.env.example`.
 
+### As set up on 2026-11-28
+
+- Google Cloud project `kukkut`: an External consent screen named Kukkut, published to production (only the email
+  and profile scopes, so no Google review), with home, privacy (`/privacy`) and terms (`/terms`) links and the
+  authorized domain `kukkut.pages.dev`. Web OAuth client "Kukkut Supabase sign-in": JavaScript origins
+  `https://kukkut.pages.dev` and `http://localhost:8080`, redirect URI
+  `https://pfsdufwnnabuivhdzhmp.supabase.co/auth/v1/callback`. Its ID and secret are in Supabase > Providers > Google.
+- Supabase redirect URLs: `/oauth/google/callback`, `/reset-password` and `/login` on kukkut.pages.dev, plus
+  `http://localhost:8080/**`.
+- Auth emails: Supabase's built-in mailer delivers only to the project's team members, so new users never got their
+  confirmation link. Custom SMTP uses Gmail (`smtp.gmail.com`, port 465, the owner's Gmail with an app password from
+  myaccount.google.com/apppasswords, about 500 messages a day). Move to Resend once the app has its own domain.
+
 ## 7. Check the launch
 
 - `https://<project>.pages.dev` loads; `/estimate` gives a result without an account.
