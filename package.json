@@ -10,7 +10,7 @@
   "scripts": {
     "start": "node scripts/start.mjs",
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && node scripts/statePages.mjs",
     "build:dev": "vite build --mode development",
     "lint": "eslint .",
     "preview": "vite preview",

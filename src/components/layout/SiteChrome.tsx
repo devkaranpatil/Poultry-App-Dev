@@ -123,6 +123,10 @@ export function SiteFooter() {
           <Link to="/estimate" className="hover:text-foreground">
             {t('landing.tryEstimate')}
           </Link>
+          {/* Static pages built by scripts/statePages.mjs, outside the app: a full page load, not a router link. */}
+          <a href="/poultry-farm-cost/" className="hover:text-foreground">
+            {t('site.costByState')}
+          </a>
           <Link to="/support" className="hover:text-foreground">
             {t('landing.contact')}
           </Link>
