@@ -118,6 +118,8 @@ const AppRoutes = () => {
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route path="/estimate" element={<Estimate />} />
+        {/* "Try demo": the workspace with a sample farm, no sign-in, nothing saved. */}
+        <Route path="/demo" element={<Index demo />} />
         <Route
           path="/visualizer"
           element={

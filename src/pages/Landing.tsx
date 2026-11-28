@@ -110,8 +110,8 @@ export default function Landing() {
                     <Link to="/visualizer">{t("home.openWorkspace")}</Link>
                   </Button>
                 ) : (
-                  <Button asChild size="lg" variant="ghost">
-                    <a href="#how-it-works">{t("home.howItWorks")}</a>
+                  <Button asChild size="lg" variant="outline">
+                    <Link to="/demo?step=cost">{t("landing.tryDemo")}</Link>
                   </Button>
                 )}
               </motion.div>

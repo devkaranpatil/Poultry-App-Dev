@@ -32,6 +32,7 @@ import { useAiAssistant } from '@/hooks/useAiAssistant';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { WIDE_QUERY, useMediaQuery } from '@/hooks/use-media-query';
 import { SHARE_PARAM, buildShareUrl, decodeShareParam, loadDraft, saveDraft } from '@/lib/configPersistence';
+import { DEMO_FARM } from '@/lib/demoFarm';
 import { takeEstimateHandoff } from '@/lib/estimateHandoff';
 import { defaultPoultryAssumptions, type PoultryAssumptions } from '@/lib/poultryFinance';
 import { poultryLoanTerms, type LoanTerms } from '@/lib/loan';
@@ -55,7 +56,7 @@ const EMPTY_CONFIG: FarmConfig = normalizeFarmConfig({
 /** Debounce before results refresh automatically after an edit. */
 const AUTO_CALCULATE_DELAY_MS = 600;
 
-type InitialSource = 'shared' | 'estimate' | 'draft' | 'empty';
+type InitialSource = 'shared' | 'estimate' | 'draft' | 'empty' | 'demo';
 
 /** The step lives in the address (?step=cost), so the phone's back button and a refresh keep the user where they were. */
 const STEP_PARAM = 'step';
@@ -73,7 +74,8 @@ function readRailCollapsed() {
 }
 type MobileDesignView = 'setup' | 'model';
 
-function readInitialConfig(): { config: FarmConfig; source: InitialSource; overrides?: Record<string, number> } {
+function readInitialConfig(demo = false): { config: FarmConfig; source: InitialSource; overrides?: Record<string, number> } {
+  if (demo) return { config: DEMO_FARM, source: 'demo' };
   const shared = decodeShareParam(new URLSearchParams(window.location.search).get(SHARE_PARAM));
   if (shared) return { config: shared, source: 'shared' };
   // "Save and refine" on the estimate: the same farm, with the prices the user set there.
@@ -84,7 +86,11 @@ function readInitialConfig(): { config: FarmConfig; source: InitialSource; overr
   return { config: EMPTY_CONFIG, source: 'empty' };
 }
 
-const Index = () => {
+/**
+ * The workspace. With `demo`, it opens the sample farm without sign-in ("Try demo"): changes work but are not kept,
+ * and the visitor's own saved draft is left alone.
+ */
+const Index = ({ demo = false }: { demo?: boolean }) => {
   const { t, language } = useI18n();
   const isMobile = useIsMobile();
   const isWide = useMediaQuery(WIDE_QUERY);
@@ -93,7 +99,7 @@ const Index = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const { token } = useAuth();
 
-  const [initial] = useState(readInitialConfig);
+  const [initial] = useState(() => readInitialConfig(demo));
   const [config, setConfig] = useState<FarmConfig>(initial.config);
   // Bumped whenever a complete setup arrives from outside the form.
   const [restoredConfigVersion, setRestoredConfigVersion] = useState(initial.source === 'empty' ? 0 : 1);
@@ -171,9 +177,10 @@ const Index = () => {
   }, []);
 
   useEffect(() => {
+    if (demo) return; // the demo never overwrites the visitor's own draft
     const timer = window.setTimeout(() => saveDraft(config), 300);
     return () => window.clearTimeout(timer);
-  }, [config]);
+  }, [config, demo]);
 
   // Each bird and farming model has its own production figures, prices and loan terms; the counted subsidy carries over.
   const lastFamilyRef = useRef(`${config.birdType}|${config.farmingModel}`);
@@ -536,6 +543,14 @@ const Index = () => {
             <TopRightMenu />
           </div>
         </div>
+        {demo ? (
+          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-t border-border bg-accent/60 px-3 py-2 text-center text-[13px] text-accent-foreground">
+            <span>{t('demo.banner')}</span>
+            <Link to="/signup" className="font-semibold text-primary underline-offset-2 hover:underline">
+              {t('demo.signup')}
+            </Link>
+          </div>
+        ) : null}
       </header>
 
       {isWide ? null : <JourneySwitcher {...journey} />}
