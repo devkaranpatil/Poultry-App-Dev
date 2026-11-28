@@ -65,6 +65,10 @@ export default defineConfig({
           if (id.includes("node_modules/@radix-ui")) {
             return "radix-ui";
           }
+          // Loaded on demand by src/lib/monitoring.ts, only when a Sentry DSN is set.
+          if (id.includes("node_modules/@sentry")) {
+            return "monitoring";
+          }
           if (
             id.includes("node_modules/date-fns") ||
             id.includes("node_modules/recharts")

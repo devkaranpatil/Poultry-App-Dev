@@ -120,6 +120,10 @@ app.use((req, res) => {
   return failure(res, "Route not found", 404, { path: req.originalUrl }, req);
 });
 
+// Reports errors that become 5xx responses to Sentry (when SENTRY_DSN is set), then hands them on.
+const { Sentry, monitoringEnabled } = require("./instrument");
+if (monitoringEnabled) Sentry.setupExpressErrorHandler(app);
+
 app.use((err, req, res, next) => {
   // Client errors raised by middleware (CORS rejection, malformed or oversized
   // JSON bodies) carry their own 4xx status and a message safe to return.

@@ -8,6 +8,9 @@ for (const envPath of [path.resolve(__dirname, ".env"), path.resolve(__dirname, 
   }
 }
 
+// Sentry must be set up before Express and the routes are loaded.
+require("./instrument");
+
 const app = require("./app");
 const { connectDb } = require("./config/db");
 
