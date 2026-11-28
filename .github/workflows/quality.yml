@@ -1,0 +1,128 @@
+name: Quality
+
+# Measures the live site (phase 5 of the launch plan):
+#   - Lighthouse, mobile, on the home page, the estimate and a state page: after every frontend deploy and weekly.
+#     Accessibility below 90 or SEO below 95 fails the job; performance below 90 is reported, not failed, because one
+#     run on a shared CI machine is noisy.
+#   - OWASP ZAP baseline (passive) scan of the API: weekly and by hand. Report only.
+#   - k6 load test of the API: by hand only (deploy/load/k6.js).
+# Reports are attached to each run as artifacts and summarised on the run page.
+
+on:
+  workflow_run:
+    workflows: [Deploy frontend]
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: "30 3 * * 1" # Mondays 09:00 India time
+  workflow_dispatch:
+    inputs:
+      load_test:
+        description: Also run the k6 load test against the live API
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality
+  cancel-in-progress: true
+
+jobs:
+  lighthouse:
+    name: Lighthouse (mobile)
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run Lighthouse
+        run: |
+          mkdir -p lighthouse
+          for page in "home|https://kukkut.pages.dev/" "estimate|https://kukkut.pages.dev/estimate" "state|https://kukkut.pages.dev/poultry-farm-cost/maharashtra/"; do
+            name="${page%%|*}"; url="${page#*|}"
+            npx --yes lighthouse@13.6.0 "$url" --quiet --chrome-flags="--headless=new --no-sandbox" \
+              --only-categories=performance,accessibility,best-practices,seo \
+              --output=json --output=html --output-path="lighthouse/$name"
+          done
+      - name: Check the scores
+        run: |
+          node - <<'EOF'
+          const fs = require('fs');
+          const floors = { accessibility: 90, seo: 95 };
+          let failed = false;
+          const lines = ['| Page | Performance | Accessibility | Best practices | SEO | LCP | TBT |', '|---|---|---|---|---|---|---|'];
+          for (const name of ['home', 'estimate', 'state']) {
+            const report = JSON.parse(fs.readFileSync(`lighthouse/${name}.report.json`, 'utf8'));
+            const score = (id) => Math.round(report.categories[id].score * 100);
+            for (const [id, floor] of Object.entries(floors)) {
+              if (score(id) < floor) { failed = true; console.log(`::error::${name}: ${id} ${score(id)} is below ${floor}`); }
+            }
+            if (score('performance') < 90) console.log(`::warning::${name}: performance ${score('performance')} is below the 90 target`);
+            lines.push(`| ${name} | ${score('performance')} | ${score('accessibility')} | ${score('best-practices')} | ${score('seo')} | ${report.audits['largest-contentful-paint'].displayValue} | ${report.audits['total-blocking-time'].displayValue} |`);
+          }
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Lighthouse, mobile\n\n${lines.join('\n')}\n`);
+          console.log(lines.join('\n'));
+          process.exit(failed ? 1 : 0);
+          EOF
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lighthouse
+          path: lighthouse/
+          retention-days: 30
+
+  zap:
+    name: OWASP ZAP baseline (API)
+    if: github.event_name != 'workflow_run'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Passive scan
+        run: |
+          mkdir -p zap && chmod 777 zap
+          # -I: warnings do not fail the job; the report is read by a person.
+          docker run --rm -v "$PWD/zap:/zap/wrk" ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py -t https://kukkut-api.duckdns.org/api/health -r zap-report.html -J zap-report.json -I
+      - name: Summary
+        if: always()
+        run: |
+          node -e "
+          const r = require('./zap/zap-report.json');
+          const alerts = (r.site || []).flatMap((s) => s.alerts || []);
+          const rows = alerts.map((a) => '| ' + a.riskdesc + ' | ' + a.name + ' | ' + a.count + ' |');
+          require('fs').appendFileSync(process.env.GITHUB_STEP_SUMMARY, '## OWASP ZAP baseline\n\n| Risk | Alert | Count |\n|---|---|---|\n' + (rows.join('\n') || '| - | No alerts | - |') + '\n');
+          "
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: zap
+          path: zap/
+          retention-days: 30
+
+  load:
+    name: k6 load test (API)
+    if: github.event_name == 'workflow_dispatch' && inputs.load_test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run k6
+        run: |
+          docker run --rm -v "$PWD/deploy/load:/scripts" grafana/k6:0.57.0 run \
+            --summary-export=/scripts/k6-summary.json /scripts/k6.js | tee k6.txt
+      - name: Summary
+        if: always()
+        run: |
+          { echo '## k6 load test'; echo; echo '```'; sed -n '/checks\.\.\./,$p' k6.txt | head -40; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: k6
+          path: |
+            k6.txt
+            deploy/load/k6-summary.json
+          retention-days: 30
