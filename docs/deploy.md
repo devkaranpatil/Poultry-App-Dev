@@ -42,7 +42,12 @@ at `~/.ssh/kukkut_oracle` (public key `~/.ssh/kukkut_oracle.pub`, comment `kukku
 - [x] `CORS_ORIGINS` on the server set to the `pages.dev` address once Cloudflare gives it; restart the service
 - [x] Supabase sign-in URLs for the `pages.dev` address (step 6)
 - [x] The launch checks (step 7; `deploy/smoke.sh` passed 7 of 7 on 2026-11-28)
-- [ ] `harden.sh` on the server, the deploy key and the deploy workflow's secret and variables (step 8)
+- [x] `harden.sh` on the server, the deploy key and the deploy workflow's secret and variables (step 8, 2026-11-28;
+      the first automatic deploy and its smoke tests passed)
+
+The repository is private, so the server pulls over SSH with its own read-only GitHub deploy key
+(`~/.ssh/github_read` on the server, "kukkut-server (read-only)" under the repo's Deploy keys; remote
+`git@github.com:devkaranpatil/Poultry-App-Dev.git`). GitHub's host key on the server came from `gh api meta`.
 
 ## 1. Accounts
 
