@@ -5,8 +5,9 @@ import { assumptionSource } from '@/lib/poultrySources';
 import type { AdvisorReport } from '@/services/ai.service';
 import { optionKey, type CalculationResult, type FarmConfig } from '@/types/farm';
 
-/** Exports are always English: the PDF fonts cannot render Devanagari. */
+/** The PDF and Excel exports are English (jsPDF cannot shape Devanagari); the printable report passes its own language. */
 const en = (key: string, vars?: Record<string, string | number>) => translate('en', key, vars);
+export type ReportTranslate = (key: string, vars?: Record<string, string | number>) => string;
 
 /** The biosecurity measures the report lists (DAHD guidelines and NABARD's lending terms). */
 export const BIOSECURITY_KEYS = ['bio.footbath', 'bio.anteroom', 'bio.allInAllOut', 'bio.visitors', 'bio.quarantine', 'bio.disposal', 'bio.pests', 'bio.disinfect', 'bio.vaccination'];
@@ -59,6 +60,8 @@ export interface BuildReportInput {
   advisor?: AdvisorReport | null;
   snapshot?: string | null;
   generatedAt?: Date;
+  /** Labels in this language; English when not given. */
+  translate?: ReportTranslate;
 }
 
 const MEAT_FIELDS = ['saleInrPerKg', 'chickInr', 'feedInrPerKg', 'vaccineInrPerBird', 'mortalityPct', 'saleWeightKg', 'fcr', 'rearingDays', 'cleaningDays', 'labourInrPerBird', 'otherCostInrPerBird'];
@@ -67,19 +70,20 @@ const LAYER_FIELDS = ['eggInr', 'chickInr', 'feedInrPerKg', 'vaccineInrPerBird',
 
 export function buildReportData(input: BuildReportInput): ReportData {
   const { config, result } = input;
+  const tr: ReportTranslate = input.translate ?? en;
   const cost = result.cost;
   const assumptions = result.assumptions;
   const financials = result.returns;
   const items = [
-    { label: en('cost.civil'), amount: cost.civilCost },
-    { label: en('cost.roofSheet'), amount: cost.roofSheetCost },
-    { label: en('cost.sideWalls'), amount: cost.sideWallCost },
-    { label: en('cost.entry'), amount: cost.entryCost },
-    { label: en('cost.equipment'), amount: cost.equipmentCost },
-    { label: en('cost.feedStore'), amount: cost.feedStoreCost },
-    { label: en('cost.fencing'), amount: cost.fencingCost },
-    { label: en('cost.water'), amount: cost.waterSupplyCost },
-    { label: en('cost.electrical'), amount: cost.electricalCost },
+    { label: tr('cost.civil'), amount: cost.civilCost },
+    { label: tr('cost.roofSheet'), amount: cost.roofSheetCost },
+    { label: tr('cost.sideWalls'), amount: cost.sideWallCost },
+    { label: tr('cost.entry'), amount: cost.entryCost },
+    { label: tr('cost.equipment'), amount: cost.equipmentCost },
+    { label: tr('cost.feedStore'), amount: cost.feedStoreCost },
+    { label: tr('cost.fencing'), amount: cost.fencingCost },
+    { label: tr('cost.water'), amount: cost.waterSupplyCost },
+    { label: tr('cost.electrical'), amount: cost.electricalCost },
   ].filter((item) => item.amount !== 0);
   const itemsTotal = items.reduce((sum, item) => sum + item.amount, 0) || 1;
   const wc = cost.workingCapital;
@@ -89,20 +93,20 @@ export function buildReportData(input: BuildReportInput): ReportData {
 
   return {
     generatedAt: input.generatedAt ?? new Date(),
-    title: en('report.title'),
+    title: tr('report.title'),
     location: [config.district, config.state].filter(Boolean).join(', '),
     config,
     labels: {
-      housing: en(optionKey('housing', config.housingSystem)),
-      roof: en(optionKey('roof', config.roofType)),
-      frame: en(optionKey('frame', config.frameMaterial)),
-      roofSheet: en(optionKey('roofSheet', config.roofSheet)),
-      sideWalls: en(optionKey('sideWalls', config.sideWalls)),
-      entry: en(optionKey('entry', config.entry)),
-      bird: en(optionKey('bird', config.birdType)),
-      feeding: en(optionKey('feeding', config.feedingSystem)),
-      farmingModel: en(optionKey('farming', config.farmingModel)),
-      category: en(optionKey('category', config.beneficiaryCategory)),
+      housing: tr(optionKey('housing', config.housingSystem)),
+      roof: tr(optionKey('roof', config.roofType)),
+      frame: tr(optionKey('frame', config.frameMaterial)),
+      roofSheet: tr(optionKey('roofSheet', config.roofSheet)),
+      sideWalls: tr(optionKey('sideWalls', config.sideWalls)),
+      entry: tr(optionKey('entry', config.entry)),
+      bird: tr(optionKey('bird', config.birdType)),
+      feeding: tr(optionKey('feeding', config.feedingSystem)),
+      farmingModel: tr(optionKey('farming', config.farmingModel)),
+      category: tr(optionKey('category', config.beneficiaryCategory)),
     },
     result,
     assumptions,
@@ -110,18 +114,18 @@ export function buildReportData(input: BuildReportInput): ReportData {
     loan: computeLoanPlan(financials.capitalCost, financials.subsidyAmount, financials, input.loanTerms ?? poultryLoanTerms(config.birdType)),
     costItems: items.map((item) => ({ ...item, share: item.amount / itemsTotal })),
     workingItems: [
-      { label: en('cost.chicks', { chicks: wc.chicks.toLocaleString('en-IN') }), amount: wc.chickCost },
-      { label: en('cost.feed'), amount: wc.feedCost },
-      { label: en('cost.insurance'), amount: wc.insuranceCost },
-      { label: en('cost.vaccines'), amount: wc.vaccineCost },
-      { label: en('cost.labour'), amount: wc.labourCost },
+      { label: tr('cost.chicks', { chicks: wc.chicks.toLocaleString('en-IN') }), amount: wc.chickCost },
+      { label: tr('cost.feed'), amount: wc.feedCost },
+      { label: tr('cost.insurance'), amount: wc.insuranceCost },
+      { label: tr('cost.vaccines'), amount: wc.vaccineCost },
+      { label: tr('cost.labour'), amount: wc.labourCost },
     ].filter((item) => item.amount > 0),
     assumptionRows: fields.map((field) => {
       const source = assumptionSource(config.birdType, config.farmingModel, field, config.state);
-      return { field, label: en(`assumption.${field}`), value: values[field], source: source?.document ?? null, verified: source?.verified ?? false };
+      return { field, label: tr(`assumption.${field}`), value: values[field], source: source?.document ?? null, verified: source?.verified ?? false };
     }),
     siting: result.siting.map((rule) => ({ description: rule.description, distanceM: rule.distanceM, ticked: Boolean(ticks[rule.id]), source: rule.source.document })),
-    biosecurity: BIOSECURITY_KEYS.map((key) => en(key)),
+    biosecurity: BIOSECURITY_KEYS.map((key) => tr(key)),
     advisor: input.advisor ?? null,
     snapshot: input.snapshot ?? null,
   };

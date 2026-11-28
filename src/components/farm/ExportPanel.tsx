@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, Download, FileSpreadsheet, FileText, Loader2 } from 'lucide-react';
+import { Check, Download, FileSpreadsheet, FileText, Loader2, Printer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { toast } from '@/components/ui/sonner';
@@ -27,7 +27,7 @@ interface ExportPanelProps {
 type Format = 'pdf' | 'xlsx';
 
 export function ExportPanel({ config, result, assumptions, loanTerms, sitingTicks, ai, includeAdvisor: includeAdvisorProp, onIncludeAdvisorChange }: ExportPanelProps) {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const [busy, setBusy] = useState<Format | null>(null);
   const [includeSnapshot, setIncludeSnapshot] = useState(true);
   const [ownIncludeAdvisor, setOwnIncludeAdvisor] = useState(true);
@@ -62,6 +62,27 @@ export function ExportPanel({ config, result, assumptions, loanTerms, sitingTick
       toast.error(t('export.failed'));
     } finally {
       setBusy(null);
+    }
+  };
+
+  /** The report in the app's language, printed by the browser (which lays out Hindi and Marathi correctly). */
+  const printInLanguage = async () => {
+    if (!result) return;
+    try {
+      const data = buildReportData({
+        config,
+        result,
+        assumptions,
+        loanTerms,
+        sitingTicks,
+        advisor: includeAdvisor && hasAdvisor ? ai?.advisor : null,
+        translate: t,
+      });
+      const { printReport, renderReportHtml } = await import('@/lib/export/printReport');
+      printReport(renderReportHtml(data, { t, locale: language }));
+    } catch (error) {
+      console.error('Print failed:', error);
+      toast.error(t('export.failed'));
     }
   };
 
@@ -121,6 +142,15 @@ export function ExportPanel({ config, result, assumptions, loanTerms, sitingTick
             {busy === format ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
             {busy === format ? t('export.preparing') : t(format === 'pdf' ? 'export.downloadPdf' : 'export.downloadXlsx')}
           </Button>
+          {format === 'pdf' ? (
+            <>
+              <Button variant="outline" className="mt-2 w-full" onClick={() => void printInLanguage()} disabled={busy !== null}>
+                <Printer className="mr-2 h-4 w-4" />
+                {t('report.print.print')}
+              </Button>
+              <p className="mt-1.5 text-[12px] leading-snug text-muted-foreground">{t('report.print.printHint')}</p>
+            </>
+          ) : null}
         </div>
       ))}
 
