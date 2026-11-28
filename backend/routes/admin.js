@@ -31,7 +31,7 @@ const int = (value) => Number(value || 0);
 const iso = (value) => (value ? new Date(value).toISOString() : null);
 
 async function overview() {
-  const [users, recent, farms, days, months, cache, byProvider, asked, top, review] = await Promise.all([
+  const [users, recent, farms, days, months, cache, byProvider, asked, top, review, feedbackTotal, feedbackRecent] = await Promise.all([
     query("select count(*)::int as n from app_users"),
     query(
       `select name, email, email_verified, created_at, last_login_at from app_users
@@ -59,6 +59,13 @@ async function overview() {
     query(
       `select id, question, answer, language, provider, model, flagged_at from ai_answer_cache
        where flagged_at is not null order by flagged_at desc limit 50`
+    ),
+    query("select count(*)::int as n from app_feedback"),
+    // A visitor's message shows the reply address they left; a signed-in person's, their account email.
+    query(
+      `select f.id, f.kind, f.message, f.page, coalesce(u.email, f.contact) as email, f.created_at
+       from app_feedback f left join app_users u on u.id = f.user_id
+       order by f.created_at desc, f.id limit 50`
     ),
   ]);
 
@@ -104,6 +111,17 @@ async function overview() {
       model: row.model,
       flaggedAt: iso(row.flagged_at),
     })),
+    feedback: {
+      total: int(feedbackTotal.rows[0].n),
+      recent: feedbackRecent.rows.map((row) => ({
+        id: row.id,
+        kind: row.kind,
+        message: row.message,
+        page: row.page,
+        email: row.email,
+        createdAt: iso(row.created_at),
+      })),
+    },
   };
 }
 

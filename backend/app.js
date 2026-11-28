@@ -10,6 +10,8 @@ const configurationRoutes = require("./routes/configurations");
 const aiRoutes = require("./routes/ai");
 const riskRoutes = require("./routes/risk");
 const adminRoutes = require("./routes/admin");
+const feedbackRoutes = require("./routes/feedback");
+const { buildOpenApi, docsPage } = require("./docs/openapi");
 const { requestMeta } = require("./middleware/requestMeta");
 const { createRateLimiter } = require("./middleware/rateLimit");
 const { success, failure } = require("./utils/response");
@@ -20,6 +22,7 @@ const pkg = require("./package.json");
 const isProduction = String(process.env.NODE_ENV || "development").toLowerCase() === "production";
 
 app.set("trust proxy", 1);
+app.disable("x-powered-by");
 
 const allowedOrigins = String(process.env.CORS_ORIGINS || "")
   .split(",")
@@ -80,6 +83,10 @@ app.use((req, res, next) => {
   res.setHeader("x-frame-options", "SAMEORIGIN");
   res.setHeader("referrer-policy", "strict-origin-when-cross-origin");
   res.setHeader("cache-control", "no-store");
+  // HTTPS only from now on (browsers ignore this over plain http, so local development is unaffected), and no
+  // embedding of API responses by other sites. CORS fetches from the website are not affected by the CORP header.
+  res.setHeader("strict-transport-security", "max-age=31536000; includeSubDomains");
+  res.setHeader("cross-origin-resource-policy", "same-origin");
   next();
 });
 
@@ -88,7 +95,7 @@ app.get("/", (req, res) => {
     res,
     {
       message: "Backend is running",
-      docsHint: "Use /api/health or /api/farm/* endpoints",
+      docsHint: "API reference at /api/docs (OpenAPI at /api/openapi.json)",
     },
     200,
     req
@@ -112,6 +119,11 @@ app.get("/api/meta", (req, res) => {
   );
 });
 
+// The API reference: OpenAPI built from the routes' own validators, and Swagger UI to read it.
+const openApi = buildOpenApi();
+app.get("/api/openapi.json", (req, res) => res.json(openApi));
+app.get("/api/docs", (req, res) => res.type("html").send(docsPage));
+
 app.use("/api/health", healthRoutes);
 app.use("/api/location", locationRoutes);
 app.use("/api/farm", farmRoutes);
@@ -120,6 +132,7 @@ app.use("/api/configurations", configurationRoutes);
 app.use("/api/ai", aiRoutes);
 app.use("/api/risk", riskRoutes);
 app.use("/api/admin", adminRoutes);
+app.use("/api/feedback", feedbackRoutes);
 
 app.use((req, res) => {
   return failure(res, "Route not found", 404, { path: req.originalUrl }, req);

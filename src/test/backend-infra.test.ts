@@ -62,6 +62,7 @@ describe('database module', () => {
       'ai_answer_cache',
       'ai_question_stats',
       'ai_usage',
+      'app_feedback',
       'app_users',
       'cost_norms',
       'district_climate_monthly',
@@ -125,5 +126,9 @@ describe('app wiring', () => {
     const response = await request(app).get('/api/health');
     expect(response.headers['x-content-type-options']).toBe('nosniff');
     expect(response.headers['x-frame-options']).toBe('SAMEORIGIN');
+    // From the OWASP ZAP baseline scan of the live API (2026-11-29).
+    expect(response.headers['x-powered-by']).toBeUndefined();
+    expect(response.headers['strict-transport-security']).toBe('max-age=31536000; includeSubDomains');
+    expect(response.headers['cross-origin-resource-policy']).toBe('same-origin');
   });
 });

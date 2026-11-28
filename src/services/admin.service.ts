@@ -19,7 +19,13 @@ export interface AdminOverview {
   };
   topQuestions: Array<{ question: string; locale: string; state: string; birdType: string; asked: number; lastAskedAt: string | null }>;
   review: Array<{ id: string; question: string; answer: string; language: string; provider: string; model: string | null; flaggedAt: string | null }>;
+  feedback: {
+    total: number;
+    recent: Array<{ id: string; kind: FeedbackKind; message: string; page: string | null; email: string | null; createdAt: string | null }>;
+  };
 }
+
+export type FeedbackKind = 'problem' | 'idea' | 'praise' | 'other';
 
 export class AdminError extends Error {
   constructor(

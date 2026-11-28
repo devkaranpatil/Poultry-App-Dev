@@ -2,6 +2,7 @@ import { Clock, Mail } from "lucide-react";
 import { ContentPage } from "@/components/layout/SiteChrome";
 import { useI18n } from "@/context/I18nContext";
 import { SUPPORT_EMAIL } from "@/config/app";
+import { FeedbackForm } from "@/components/account/FeedbackForm";
 
 export default function SupportPage() {
   const { t } = useI18n();
@@ -27,6 +28,9 @@ export default function SupportPage() {
             <span className="mt-1 block text-[15px] text-muted-foreground">{t("support.responseTimeValue")}</span>
           </span>
         </div>
+      </div>
+      <div className="mt-6">
+        <FeedbackForm />
       </div>
     </ContentPage>
   );

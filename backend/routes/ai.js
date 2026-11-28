@@ -416,6 +416,7 @@ router.post("/feedback", requireAuth, async (req, res) => {
 });
 
 module.exports = router;
+module.exports.feedbackSchema = feedbackSchema;
 module.exports.__testables = {
   sanitizeAssumptions,
   buildProjectFacts,

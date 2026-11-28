@@ -12,6 +12,7 @@ import { APP_NAME } from '@/config/app';
 // The owner's page. English only: it is not shown to growers.
 const PROVIDER: Record<string, string> = { primary: 'Qwen (hosted)', nvidia: 'NVIDIA Nemotron', local: 'Server model' };
 const LANGUAGE: Record<string, string> = { en: 'English', hi: 'Hindi', mr: 'Marathi' };
+const KIND: Record<string, string> = { problem: 'Problem', idea: 'Idea', praise: 'Praise', other: 'Other' };
 const day = (value: string | null) => (value ? new Date(value).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '–');
 
 function Stat({ label, value, note }: { label: string; value: ReactNode; note?: string }) {
@@ -182,6 +183,20 @@ export default function AdminPage() {
                         </Button>
                       </span>
                     </div>
+                  </li>
+                ))}
+              </ul>
+            </Section>
+
+            <Section title={`Feedback (${data.feedback.total})`} empty={data.feedback.recent.length === 0}>
+              <ul className="space-y-3">
+                {data.feedback.recent.map((item) => (
+                  <li key={item.id} className="rounded-lg border border-border p-3">
+                    <p className="whitespace-pre-wrap text-sm">{item.message}</p>
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      {KIND[item.kind] ?? item.kind} · {item.email ?? 'no reply address'}
+                      {item.page ? ` · ${item.page}` : ''} · {day(item.createdAt)}
+                    </p>
                   </li>
                 ))}
               </ul>

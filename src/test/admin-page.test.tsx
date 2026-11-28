@@ -24,6 +24,10 @@ const overview: AdminOverview = {
   cache: { answers: 6, hits: 2, hitRate: 0.25, byProvider: [{ provider: 'primary', answers: 6, hits: 2 }] },
   topQuestions: [{ question: 'Space per bird?', locale: 'en', state: '', birdType: '', asked: 7, lastAskedAt: null }],
   review: [{ id: 'r-1', question: 'Bad one?', answer: 'Wrong.', language: 'English', provider: 'nvidia', model: null, flaggedAt: '2026-11-28T11:00:00Z' }],
+  feedback: {
+    total: 1,
+    recent: [{ id: 'f-1', kind: 'idea', message: 'Please add quail.', page: '/support', email: 'visitor@example.test', createdAt: '2026-11-28T12:00:00Z' }],
+  },
 };
 
 function renderPage() {
@@ -53,6 +57,9 @@ describe('Admin page', () => {
     expect(await screen.findByText('25%')).toBeInTheDocument();
     expect(screen.getByText('Space per bird?')).toBeInTheDocument();
     expect(screen.getByText('Marked not helpful (1)')).toBeInTheDocument();
+    expect(screen.getByText('Feedback (1)')).toBeInTheDocument();
+    expect(screen.getByText('Please add quail.')).toBeInTheDocument();
+    expect(screen.getByText(/Idea · visitor@example.test · \/support/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Discard/ }));
     await waitFor(() => expect(screen.getByText('Marked not helpful (0)')).toBeInTheDocument());
     expect(reviewAnswer).toHaveBeenCalledWith('tok', 'r-1', 'discard');

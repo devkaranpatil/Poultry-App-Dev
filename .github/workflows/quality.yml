@@ -112,8 +112,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Run k6
         run: |
-          docker run --rm -v "$PWD/deploy/load:/scripts" grafana/k6:0.57.0 run \
-            --summary-export=/scripts/k6-summary.json /scripts/k6.js | tee k6.txt
+          # The k6 image runs as a non-root user, so the summary goes to a directory it may write to.
+          mkdir -p k6-out && chmod 777 k6-out
+          docker run --rm -v "$PWD/deploy/load:/scripts:ro" -v "$PWD/k6-out:/out" grafana/k6:0.57.0 run \
+            --summary-export=/out/k6-summary.json /scripts/k6.js | tee k6.txt
       - name: Summary
         if: always()
         run: |
@@ -124,5 +126,5 @@ jobs:
           name: k6
           path: |
             k6.txt
-            deploy/load/k6-summary.json
+            k6-out/k6-summary.json
           retention-days: 30

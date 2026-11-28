@@ -124,12 +124,45 @@ const configurations = {
   },
 };
 
+/* ===================== feedback from the app's form ===================== */
+
+function feedbackFromRow(row) {
+  return {
+    id: row.id,
+    kind: row.kind,
+    message: row.message,
+    page: row.page,
+    contact: row.contact,
+    createdAt: iso(row.created_at),
+  };
+}
+
+const feedback = {
+  async insert({ userId, kind, message, page, contact }) {
+    const { rows } = await query(
+      `insert into app_feedback (user_id, kind, message, page, contact) values ($1, $2, $3, $4, $5)
+       returning id, kind, message, page, contact, created_at`,
+      [userId ?? null, kind, message, page ?? null, contact ?? null]
+    );
+    return feedbackFromRow(rows[0]);
+  },
+
+  async listByUser(userId) {
+    const { rows } = await query(
+      "select id, kind, message, page, contact, created_at from app_feedback where user_id = $1 order by created_at",
+      [userId]
+    );
+    return rows.map(feedbackFromRow);
+  },
+};
+
 /* ===================== the user's own data (DPDP: download and delete) ===================== */
 
 const account = {
   /** Everything Kukkut keeps about one person, for "Download my data". */
   async exportFor(user) {
     const savedFarms = await configurations.listByUser(user.id);
+    const sentFeedback = await feedback.listByUser(user.id);
     const { rows } = await query("select period, count from ai_usage where subject = $1 order by period", [`user:${user.id}`]);
     return {
       profile: {
@@ -142,11 +175,12 @@ const account = {
       },
       savedFarms,
       aiUsage: rows.map((row) => ({ period: row.period, count: Number(row.count) })),
+      feedback: sentFeedback,
     };
   },
 
   /**
-   * "Delete my account". Kukkut's own data always goes: its saved farms and AI usage counters. The profile and the
+   * "Delete my account". Kukkut's own data always goes: its saved farms, AI usage counters and sent feedback. The profile and the
    * Supabase sign-in user are shared with the polyhouse planner (same database), so they go only when no other app's
    * setups remain. The sign-in user is removed directly in auth.users, which the API's connection may change in
    * Supabase; a development database has no auth schema, so there it is reported as not removed.
@@ -154,6 +188,7 @@ const account = {
   async deleteFor(user) {
     await query("delete from saved_configurations where user_id = $1 and config_type = $2", [user.id, CONFIG_TYPE]);
     await query("delete from ai_usage where subject = $1", [`user:${user.id}`]);
+    await query("delete from app_feedback where user_id = $1", [user.id]);
     const others = await query("select count(*)::int as n from saved_configurations where user_id = $1", [user.id]);
     if (others.rows[0].n > 0) return { profileDeleted: false, signInDeleted: false };
 
@@ -170,4 +205,4 @@ const account = {
   },
 };
 
-module.exports = { CONFIG_TYPE, users, configurations, account, isUuid };
+module.exports = { CONFIG_TYPE, users, configurations, feedback, account, isUuid };

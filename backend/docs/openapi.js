@@ -1,0 +1,273 @@
+// The API's OpenAPI 3.1 description, served at /api/openapi.json and shown with Swagger UI at /api/docs.
+// Request bodies are generated from the same zod schemas the routes validate with, so the docs cannot drift from
+// what the API accepts. Responses are described by hand: every JSON answer is wrapped as { success, ..., meta }.
+const { z } = require("zod");
+const schemas = require("../validators/requestSchemas");
+const { schema: feedbackBody } = require("../routes/feedback");
+const { feedbackSchema: aiFeedbackBody } = require("../routes/ai");
+const pkg = require("../package.json");
+
+function fromZod(schema) {
+  const json = z.toJSONSchema(schema, { io: "input", unrepresentable: "any" });
+  delete json.$schema;
+  return json;
+}
+
+const meta = {
+  type: "object",
+  properties: { timestamp: { type: "string", format: "date-time" }, requestId: { type: ["string", "null"] } },
+};
+
+/** A success answer: { success: true, ...fields, meta }. */
+function ok(description, properties = {}) {
+  return {
+    description,
+    content: {
+      "application/json": {
+        schema: { type: "object", properties: { success: { const: true }, ...properties, meta } },
+      },
+    },
+  };
+}
+
+const errorResponse = (description) => ({ description, content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } } });
+const body = (schema, required = true) => ({ required, content: { "application/json": { schema } } });
+const signedIn = [{ bearerAuth: [] }];
+const shed = { type: "object", description: "A shed setup, as the workspace saves it (see SavedConfig).", additionalProperties: true };
+
+const projectBody = {
+  type: "object",
+  properties: {
+    config: shed,
+    assumptions: { $ref: "#/components/schemas/Assumptions" },
+    locale: { type: "string", enum: ["en", "hi", "mr"], description: "The answer's language; unknown values mean English." },
+  },
+};
+
+function buildOpenApi() {
+  return {
+    openapi: "3.1.0",
+    info: {
+      title: "Kukkut API",
+      version: pkg.version,
+      description: [
+        "Plan a poultry farm in India and see whether it pays: the farm calculator, Monte Carlo risk, saved farms,",
+        "the AI advisor and the account. Sign-in is with Supabase Auth: send the session's access token as",
+        "`Authorization: Bearer <token>`. All answers are JSON except `/api/ai/chat`, which streams text.",
+        "Limits: 120 requests a minute per IP across the API, plus tighter limits on the AI, risk and feedback routes",
+        "(429 with a `retry-after` header).",
+      ].join(" "),
+      license: { name: "Source on GitHub", url: "https://github.com/devkaranpatil/Poultry-App-Dev" },
+    },
+    servers: [{ url: "https://kukkut-api.duckdns.org", description: "Production" }, { url: "http://localhost:5000", description: "Local" }],
+    tags: [
+      { name: "Farm", description: "The calculator. Public: reads no account data." },
+      { name: "Risk", description: "Monte Carlo over prices, mortality, feed conversion, build cost and outbreaks." },
+      { name: "Saved farms", description: "The signed-in person's saved setups." },
+      { name: "AI", description: "The advisor, answering from official documents and the farm's own figures." },
+      { name: "Account", description: "Profile, download my data, delete my account (DPDP)." },
+      { name: "Feedback", description: "The in-app feedback form." },
+      { name: "Admin", description: "The owner's page. Only confirmed emails in ADMIN_EMAILS; everyone else gets 403." },
+      { name: "System", description: "Health and reference data." },
+    ],
+    components: {
+      securitySchemes: { bearerAuth: { type: "http", scheme: "bearer", description: "A Supabase Auth access token." } },
+      schemas: {
+        Error: {
+          type: "object",
+          properties: { success: { const: false }, message: { type: "string" }, meta },
+          required: ["success", "message"],
+        },
+        Assumptions: fromZod(schemas.poultryAssumptions),
+        SavedConfig: fromZod(schemas.saveConfigurationBody),
+        CalculateRequest: fromZod(schemas.poultryCalculateRequest),
+        RiskRequest: fromZod(schemas.poultryRiskRequest),
+        Feedback: fromZod(feedbackBody),
+        AnswerVote: fromZod(aiFeedbackBody),
+        ChatMessage: {
+          type: "object",
+          properties: { role: { type: "string", enum: ["user", "assistant"] }, content: { type: "string", maxLength: schemas.MAX_MESSAGE_CHARS } },
+          required: ["content"],
+        },
+      },
+    },
+    paths: {
+      "/api/health": {
+        get: { tags: ["System"], summary: "Is the API up, and is the database connected", responses: { 200: ok("Up"), 503: errorResponse("The database is down") } },
+      },
+      "/api/location/states-districts": {
+        get: { tags: ["System"], summary: "States and districts for the location pickers", responses: { 200: ok("The list") } },
+      },
+      "/api/farm/calculate": {
+        post: {
+          tags: ["Farm"],
+          summary: "Cost, flock, earnings, schemes, loan and siting for one shed",
+          description: "Every figure comes from the poultry calculator, with NABARD 2023-24 unit costs and each price's source.",
+          requestBody: body({ $ref: "#/components/schemas/CalculateRequest" }),
+          responses: { 200: ok("The calculation", { data: { type: "object" } }), 400: errorResponse("An invalid setup") },
+        },
+      },
+      "/api/farm/calculate-area": {
+        post: {
+          tags: ["Farm"],
+          summary: "Floor area from length and width",
+          requestBody: body({ type: "object", properties: { length: { type: "number" }, width: { type: "number" } }, required: ["length", "width"] }),
+          responses: { 200: ok("The area in square metres", { area: { type: "number" } }), 400: errorResponse("Not positive numbers") },
+        },
+      },
+      "/api/risk/simulate": {
+        post: {
+          tags: ["Risk"],
+          summary: "Monte Carlo risk for one shed",
+          requestBody: body({ $ref: "#/components/schemas/RiskRequest" }),
+          responses: {
+            200: ok("Profit and payback percentiles and the chance of a loss"),
+            400: errorResponse("An invalid setup"),
+            422: errorResponse("The shed holds no birds"),
+            429: errorResponse("Too many simulations"),
+          },
+        },
+      },
+      "/api/configurations": {
+        get: { tags: ["Saved farms"], summary: "The person's saved farms", security: signedIn, responses: { 200: ok("Saved farms"), 401: errorResponse("Not signed in") } },
+        post: {
+          tags: ["Saved farms"],
+          summary: "Save a farm (a farm with the same name is overwritten)",
+          security: signedIn,
+          requestBody: body({ $ref: "#/components/schemas/SavedConfig" }),
+          responses: { 200: ok("Updated"), 201: ok("Created"), 400: errorResponse("Invalid"), 401: errorResponse("Not signed in") },
+        },
+      },
+      "/api/configurations/{id}": {
+        delete: {
+          tags: ["Saved farms"],
+          summary: "Delete a saved farm",
+          security: signedIn,
+          parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+          responses: { 200: ok("Deleted"), 401: errorResponse("Not signed in"), 404: errorResponse("Not found") },
+        },
+      },
+      "/api/ai/status": {
+        get: { tags: ["AI"], summary: "Is the advisor available, and how far the document search has loaded", responses: { 200: ok("Status") } },
+      },
+      "/api/ai/chat": {
+        post: {
+          tags: ["AI"],
+          summary: "Ask the advisor (streams the answer as text)",
+          description: [
+            "The answer streams as text/plain. It ends with a sources marker followed by JSON: the cited documents,",
+            "figures found in neither the sources nor the project, which model answered and, for a saved answer, its",
+            "cache id (for a 👍/👎). A first question may be served from the answer cache. Counted against the",
+            "person's daily limit.",
+          ].join(" "),
+          security: signedIn,
+          requestBody: body({
+            allOf: [
+              projectBody,
+              {
+                type: "object",
+                properties: { messages: { type: "array", minItems: 1, maxItems: schemas.MAX_CHAT_TURNS, items: { $ref: "#/components/schemas/ChatMessage" } } },
+                required: ["messages"],
+              },
+            ],
+          }),
+          responses: {
+            200: { description: "The streamed answer", content: { "text/plain": { schema: { type: "string" } } } },
+            400: errorResponse("No question"),
+            401: errorResponse("Not signed in"),
+            429: errorResponse("The daily limit is reached; the message says when it resets"),
+            503: errorResponse("The advisor is not available"),
+          },
+        },
+      },
+      "/api/ai/advisor": {
+        post: {
+          tags: ["AI"],
+          summary: "A review of the whole project: verdict, strengths, risks, recommendations",
+          security: signedIn,
+          requestBody: body(projectBody),
+          responses: { 200: ok("The review", { report: { type: "object" }, model: { type: "string" }, sources: { type: "array" } }), 401: errorResponse("Not signed in"), 429: errorResponse("Limit reached") },
+        },
+      },
+      "/api/ai/feedback": {
+        post: {
+          tags: ["AI"],
+          summary: "👍 or 👎 on a saved answer (👎 takes it out of the cache and onto the admin review list)",
+          security: signedIn,
+          requestBody: body({ $ref: "#/components/schemas/AnswerVote" }),
+          responses: { 200: ok("Recorded", { updated: { type: "boolean" } }), 400: errorResponse("Invalid"), 401: errorResponse("Not signed in") },
+        },
+      },
+      "/api/auth/me": {
+        get: { tags: ["Account"], summary: "The signed-in person's profile", security: signedIn, responses: { 200: ok("Profile", { user: { type: "object" } }), 401: errorResponse("Not signed in") } },
+        delete: {
+          tags: ["Account"],
+          summary: "Delete my account: saved farms, AI usage, feedback, the profile and the sign-in",
+          security: signedIn,
+          requestBody: body({ type: "object", properties: { confirm: { const: "DELETE" } }, required: ["confirm"] }),
+          responses: {
+            200: ok("Deleted", { profileDeleted: { type: "boolean" }, signInDeleted: { type: "boolean" } }),
+            400: errorResponse("DELETE was not typed"),
+            401: errorResponse("Not signed in"),
+          },
+        },
+      },
+      "/api/auth/me/export": {
+        get: {
+          tags: ["Account"],
+          summary: "Download my data (a JSON file)",
+          security: signedIn,
+          responses: { 200: { description: "Profile, saved farms, AI usage and feedback", content: { "application/json": { schema: { type: "object" } } } }, 401: errorResponse("Not signed in") },
+        },
+      },
+      "/api/feedback": {
+        post: {
+          tags: ["Feedback"],
+          summary: "Send feedback (signed in or not)",
+          description: "With a token the message is linked to the account; a bad token is refused. Five messages per 10 minutes per IP.",
+          security: [{}, { bearerAuth: [] }],
+          requestBody: body({ $ref: "#/components/schemas/Feedback" }),
+          responses: { 201: ok("Received", { id: { type: "string", format: "uuid" } }), 400: errorResponse("Invalid"), 401: errorResponse("Bad token"), 429: errorResponse("Too many") },
+        },
+      },
+      "/api/admin/overview": {
+        get: {
+          tags: ["Admin"],
+          summary: "People, farms, AI use, cache hit rate, most-asked questions, the 👎 review list and feedback",
+          security: signedIn,
+          responses: { 200: ok("The overview", { overview: { type: "object" } }), 401: errorResponse("Not signed in"), 403: errorResponse("Not an administrator") },
+        },
+      },
+      "/api/admin/review/{id}": {
+        post: {
+          tags: ["Admin"],
+          summary: "Restore or discard a 👎 answer",
+          security: signedIn,
+          parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+          requestBody: body({ type: "object", properties: { action: { type: "string", enum: ["restore", "discard"] } }, required: ["action"] }),
+          responses: { 200: ok("Done"), 403: errorResponse("Not an administrator"), 404: errorResponse("Not found") },
+        },
+      },
+    },
+  };
+}
+
+// Swagger UI from a pinned CDN build; the page only reads /api/openapi.json.
+const SWAGGER_VERSION = "5.17.14";
+const docsPage = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kukkut API</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@${SWAGGER_VERSION}/swagger-ui.css">
+<style>body{margin:0;background:#fff}</style>
+</head>
+<body>
+<div id="docs"></div>
+<script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@${SWAGGER_VERSION}/swagger-ui-bundle.js" crossorigin="anonymous"></script>
+<script>window.ui = SwaggerUIBundle({ url: "/api/openapi.json", dom_id: "#docs", deepLinking: true, tryItOutEnabled: false });</script>
+</body>
+</html>`;
+
+module.exports = { buildOpenApi, docsPage };
