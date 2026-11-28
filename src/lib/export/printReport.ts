@@ -1,4 +1,5 @@
 import type { Locale } from '@/i18n/messages';
+import { formatINR } from '@/lib/format';
 import { PROJECTION_YEARS } from '@/lib/poultryFinance';
 import type { ReportData, ReportTranslate } from './reportData';
 
@@ -15,11 +16,8 @@ const esc = (value: unknown) =>
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
 
-/** ₹12,34,567 (Indian grouping); a loss is −₹18,094, not ₹-18,094. */
-export function rupees(value: number): string {
-  const rounded = Math.round(Number.isFinite(value) ? value : 0);
-  return `${rounded < 0 ? '−' : ''}₹${Math.abs(rounded).toLocaleString('en-IN')}`;
-}
+/** ₹12,34,567 (Indian grouping); a loss is -₹18,094. */
+const rupees = formatINR;
 const num = (value: number, digits = 1) => (Number.isFinite(value) ? value : 0).toLocaleString('en-IN', { maximumFractionDigits: digits });
 
 function table(rows: Array<[string, string]>, head?: [string, string]): string {

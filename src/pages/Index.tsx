@@ -33,6 +33,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { WIDE_QUERY, useMediaQuery } from '@/hooks/use-media-query';
 import { SHARE_PARAM, buildShareUrl, decodeShareParam, loadDraft, saveDraft } from '@/lib/configPersistence';
 import { DEMO_FARM } from '@/lib/demoFarm';
+import { buildShareMessage, whatsappUrl } from '@/lib/shareText';
 import { takeEstimateHandoff } from '@/lib/estimateHandoff';
 import { defaultPoultryAssumptions, type PoultryAssumptions } from '@/lib/poultryFinance';
 import { poultryLoanTerms, type LoanTerms } from '@/lib/loan';
@@ -267,10 +268,13 @@ const Index = ({ demo = false }: { demo?: boolean }) => {
 
   const handleShare = useCallback(async () => {
     const url = buildShareUrl(config);
-    // On a phone, hand the link to the phone's own share sheet (WhatsApp, SMS, email); elsewhere copy it.
+    // The key figures travel with the link, so the message makes sense in a WhatsApp chat on its own.
+    const message = buildShareMessage({ t, config, result: activeResult, url });
+    const sendOnWhatsApp = { label: t('share.whatsapp'), onClick: () => window.open(whatsappUrl(message), '_blank', 'noopener') };
+    // On a phone, hand it to the phone's own share sheet (WhatsApp, SMS, email); elsewhere copy the link.
     if (isMobile && typeof navigator.share === 'function') {
       try {
-        await navigator.share({ title: t('app.shareTitle'), url });
+        await navigator.share({ title: t('app.shareTitle'), text: message.slice(0, message.lastIndexOf(url)).trim(), url });
         return;
       } catch (error) {
         if ((error as Error)?.name === 'AbortError') return;
@@ -278,11 +282,11 @@ const Index = ({ demo = false }: { demo?: boolean }) => {
     }
     try {
       await navigator.clipboard.writeText(url);
-      toast.success(t('app.linkCopied'));
+      toast.success(t('app.linkCopied'), { action: sendOnWhatsApp });
     } catch {
-      toast.error(t('app.linkCopyFailed'), { description: url });
+      toast.error(t('app.linkCopyFailed'), { description: url, action: sendOnWhatsApp });
     }
-  }, [config, t, isMobile]);
+  }, [config, t, isMobile, activeResult]);
 
   const handleConfigPatch = useCallback(
     (patch: Partial<FarmConfig>) => setConfig((prev) => normalizeFarmConfig({ ...prev, ...patch })),

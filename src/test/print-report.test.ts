@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { translate } from '@/context/I18nContext';
 import { buildReportData } from '@/lib/export/reportData';
-import { renderReportHtml, rupees } from '@/lib/export/printReport';
+import { renderReportHtml } from '@/lib/export/printReport';
 import type { Locale } from '@/i18n/messages';
 import { SAMPLE_CONFIG, sampleResult } from './helpers/poultryResult';
 
@@ -37,9 +37,12 @@ describe('printable report', () => {
   });
 
   it('puts the minus sign before the rupee sign for a loss', () => {
-    expect(rupees(-18094.4)).toBe('−₹18,094');
-    expect(rupees(1234567)).toBe('₹12,34,567');
-    expect(rupees(Number.NaN)).toBe('₹0');
+    const loss = sampleResult(SAMPLE_CONFIG, { saleInrPerKg: 60 });
+    expect(loss.returns.annualProfit).toBeLessThan(0);
+    const t = (key: string, vars?: Record<string, string | number>) => translate('en', key, vars);
+    const page = renderReportHtml(buildReportData({ config: SAMPLE_CONFIG, result: loss, translate: t }), { t, locale: 'en' });
+    expect(page).toContain(`-₹${Math.abs(Math.round(loss.returns.annualProfit)).toLocaleString('en-IN')}`);
+    expect(page).not.toContain('₹-');
   });
 
   it('escapes text that came from the user', () => {
