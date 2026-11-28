@@ -10,6 +10,46 @@ and Marathi.
 It is honest by design: every figure shows its official source, unverified prices are marked "verify", a loss is shown
 as a loss, and the AI advisor answers only from official documents and the project's own numbers.
 
+**[Try it live](https://kukkut.pages.dev)** · **[Try the demo farm](https://kukkut.pages.dev/demo)** (no sign-up) ·
+**[API reference](https://kukkut-api.duckdns.org/api/docs)** · **[Case study](docs/case-study.md)** ·
+**[Architecture decisions](docs/adr/README.md)**
+
+## In numbers
+
+| What | Result |
+|---|---|
+| AI advisor evaluation, 85 questions | 80/85 (from 65 before the retrieval fixes) |
+| Time to the first word of a new AI answer | 1.2 to 5 s (was 221 s with the server's model first); a repeated question about 1 s |
+| Load test, k6, 3 virtual users | 125 requests, 0 failed; p95 249 ms health, 496 ms full farm calculation |
+| Lighthouse mobile, accessibility / best practices / SEO | 100 / 100 / 100 on the home, estimate and state pages |
+| OWASP ZAP baseline of the API | 0 failures |
+| Tests | about 650 unit and integration tests, Playwright journeys at 360 px and desktop |
+| Running cost | ₹0: free tiers only |
+
+Measured 2026-11-28 and 29; how each was measured is in the [case study](docs/case-study.md).
+
+## How it fits together
+
+```mermaid
+flowchart LR
+  user[Browser or phone<br/>React, Vite, Three.js, PWA] -->|HTTPS| pages[Cloudflare Pages<br/>kukkut.pages.dev]
+  user -->|HTTPS, Bearer token| caddy[Caddy on an Oracle<br/>Always Free ARM server]
+  user -->|sign-in| auth[Supabase Auth]
+  caddy --> api[Express API<br/>calculator, risk, saved farms,<br/>account, admin, /api/docs]
+  api --> db[(Supabase Postgres<br/>farms, AI usage,<br/>answer cache, feedback)]
+  api --> rag[Search inside the API<br/>BM25 + bge-m3 + reranker<br/>over 34 official documents]
+  api --> chain{Provider chain}
+  chain -->|1| hosted[Hosted open model]
+  chain -->|2| nvidia[NVIDIA API]
+  chain -->|3, last resort| local[Qwen3-4B on the server]
+  gha[GitHub Actions] -->|deploy, smoke test, rollback| caddy
+  gha -->|deploy| pages
+```
+
+**Stack:** React 18, TypeScript, Vite, Tailwind, Radix, Three.js (React Three Fiber) · Express 5, zod, node-llama-cpp ·
+Postgres on Supabase (PGlite in development and CI) · Vitest, Playwright, k6, Lighthouse, OWASP ZAP · Cloudflare Pages,
+Oracle Cloud, Caddy, GitHub Actions, Sentry, UptimeRobot.
+
 ## Quick start
 
 You need [Node.js](https://nodejs.org) 20.19+ or 22.12+ and git.
@@ -47,7 +87,9 @@ Create a free project at [supabase.com](https://supabase.com), then fill in:
 
 ### The AI advisor
 
-The advisor runs inside the API on open-source models (`node-llama-cpp`); nothing is sent to an outside AI service.
+On a laptop the advisor runs inside the API on open-source models (`node-llama-cpp`), and nothing is sent to an outside
+AI service. In production it asks a hosted open model first, then NVIDIA's API, and the server's own model last
+(`LLM_CHAIN`, see [ADR 0003](docs/adr/0003-provider-chain.md)); repeated questions come from an answer cache.
 
 ```sh
 npm start -- --with-ai                       # the chat, search and reranking models, about 3 GB, once
@@ -83,8 +125,13 @@ the evaluation set scores 78 of 85 (`cd backend && npm run eval:assistant`).
 - **Site and rules:** CPCB consent and siting distances above 5,000 birds, and the district's heat-stress months
   (NASA POWER climate).
 - **Risk:** a Monte Carlo simulation of mortality, feed conversion, prices, build cost and outbreaks.
-- **Report:** a PDF in the order of a bank DPR, and Excel with live formulas that match the app's figures.
-- **Save, compare and share** setups.
+- **Report:** a PDF in the order of a bank DPR, in English, Hindi or Marathi, and Excel with live formulas that match
+  the app's figures.
+- **Save, compare and share** setups, including a WhatsApp share with the farm's key figures.
+- **Account:** download my data and delete my account (India's DPDP Act); an in-app feedback form; the owner's admin
+  page (people, AI use, cache hit rate, most-asked questions, 👎 answers, feedback).
+- **Works on a phone:** installable, saved farms open offline, voice questions to the advisor, static cost pages for
+  28 states.
 
 The workspace is a guided journey in three phases: **Plan the shed** (Design, Site & rules), **Check the money**
 (Cost, Earnings, Loan, Risk) and **Share it** (AI summary, Report). Each step answers one question and opens with an
@@ -126,14 +173,17 @@ production the API needs `NODE_ENV=production`, `SUPABASE_URL`, `SUPABASE_PUBLIS
 
 ## Status and limits
 
-A working prototype, not yet launched. Before inviting users ([docs/launch-readiness.md](docs/launch-readiness.md)):
+Live at [kukkut.pages.dev](https://kukkut.pages.dev) since November 2026, with monitoring, nightly backups and
+automatic deploys with rollback. Before inviting users widely ([docs/launch-readiness.md](docs/launch-readiness.md)):
 dated local price quotes, a native review of the Hindi and Marathi wording, a poultry expert's review of the key
 calculations, and trials with growers and lenders.
 
 What users should know: at today's default prices the default 14 x 7 m Maharashtra shed loses money (the app shows
 this and the defaults are not tuned to hide it); several rates are unverified and marked so; schemes cover 11 states;
-PDF reports are English only; the AI can be wrong, so check important figures against the cited source.
+the Hindi and Marathi reports await a native review; the AI can be wrong, so check important figures against the
+cited source.
 
-More: [project status](docs/project-status.md), [backend architecture](docs/backend-architecture.md),
+More: [case study](docs/case-study.md), [architecture decisions](docs/adr/README.md),
+[project status](docs/project-status.md), [backend architecture](docs/backend-architecture.md),
 [3D shed](docs/3d-scene.md), [open tasks](docs/remaining/README.md). Kukkut began as a polyhouse planner (GreenhouseIQ),
 kept on the `polyhouse` git tag; the migration is in [docs/migration](docs/migration/README.md).
