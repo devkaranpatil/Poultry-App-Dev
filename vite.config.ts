@@ -62,25 +62,13 @@ export default defineConfig({
           ) {
             return "motion-icons";
           }
-          if (id.includes("node_modules/@radix-ui")) {
-            return "radix-ui";
-          }
           // Loaded on demand by src/lib/monitoring.ts, only when a Sentry DSN is set.
           if (id.includes("node_modules/@sentry")) {
             return "monitoring";
           }
-          if (
-            id.includes("node_modules/date-fns") ||
-            id.includes("node_modules/recharts")
-          ) {
-            return "data-viz";
-          }
-          if (id.includes("node_modules/jspdf") || id.includes("node_modules/html2canvas")) {
-            return "reporting";
-          }
-          if (id.includes("node_modules")) {
-            return "vendor";
-          }
+          // Everything else is split by the bundler along the lazy routes and dynamic imports. Grouping it by hand
+          // (a catch-all "vendor", jsPDF with html2canvas, date-fns with recharts) put code that only the workspace
+          // or a report needs into chunks the home page preloads: Lighthouse mobile performance 46 (2026-11-28).
           return undefined;
         },
       },
