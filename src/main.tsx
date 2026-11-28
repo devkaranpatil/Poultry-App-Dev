@@ -10,6 +10,8 @@ import "@fontsource/martel/700.css";
 import "@fontsource/martel/800.css";
 import "./index.css";
 import { initMonitoring } from "./lib/monitoring";
+import { registerServiceWorker } from "./lib/serviceWorker";
 
 initMonitoring();
+registerServiceWorker();
 createRoot(document.getElementById("root")!).render(<App />);
