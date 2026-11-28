@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
+import { applyPageMeta } from "@/lib/pageMeta";
 
 const LANDING_HEADER_OFFSET = 96;
 
@@ -23,6 +24,10 @@ function scrollToHashTarget(pathname: string, hash: string, attempt = 0) {
 export function RouteNavigationManager() {
   const location = useLocation();
   const previousPathRef = useRef(location.pathname);
+
+  useEffect(() => {
+    applyPageMeta(location.pathname);
+  }, [location.pathname]);
 
   useEffect(() => {
     const pathChanged = previousPathRef.current !== location.pathname;

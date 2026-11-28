@@ -149,7 +149,7 @@ function page({ title, description, canonical, body, jsonLd }) {
 <body>
 <header><a class="brand" href="/">${LOGO}Kukkut</a><a href="/estimate">Free estimate</a></header>
 <main>${body}</main>
-<footer>Kukkut is a free planning tool. Figures here are copied from the cited official documents; your own costs will differ. Not financial advice: check current rates and scheme rules with your bank and the state animal husbandry department. <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></footer>
+<footer>Kukkut is a free planning tool. Figures here are copied from the cited official documents; your own costs will differ. Not financial advice: check current rates and scheme rules with your bank and the state animal husbandry department. <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/cookies">Cookies</a></footer>
 <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "d3e05acdfc694a8da3adda04d4393df0"}'></script>
 </body>
 </html>
@@ -253,13 +253,76 @@ function renderIndex(data) {
   });
 }
 
+// Search engines and AI answer engines are welcome on the public pages; signed-in pages are not for indexing. The AI
+// crawlers are named so the choice is explicit (they are allowed by "*" anyway).
+const AI_CRAWLERS = ['GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'ClaudeBot', 'Claude-SearchBot', 'PerplexityBot', 'Google-Extended', 'Applebot-Extended', 'CCBot'];
+const PRIVATE_PATHS = ['/admin', '/account', '/dashboard'];
+
+export function renderRobots() {
+  const rules = ['Allow: /', ...PRIVATE_PATHS.map((p) => `Disallow: ${p}`)].join('\n');
+  const groups = ['*', ...AI_CRAWLERS].map((agent) => `User-agent: ${agent}\n${rules}`).join('\n\n');
+  return `${groups}
+
+Sitemap: ${SITE}/sitemap.xml
+`;
+}
+
+/** /llms.txt: a plain-text summary for AI answer engines, which mostly read pages without running JavaScript. */
+export function renderLlmsTxt(data) {
+  const states = data.states.map((state) => `- [${state}](${SITE}/poultry-farm-cost/${slugify(state)}/): NABARD unit costs, schemes and climate`);
+  return `# Kukkut
+
+> Kukkut is a free poultry farm planner for India. It designs a broiler or layer shed in 3D, costs it against NABARD's 2023-24 unit costs, shows the yearly profit, payback and break-even price, checks the NLM-EDP, AHIDF and state subsidy schemes and the bank loan, runs a Monte Carlo risk check, and prints a bank-ready report in English, Hindi or Marathi.
+
+Every figure in Kukkut carries its official source, unverified prices are marked "verify", and a project that loses money is shown as a loss. Kukkut is independent and is not affiliated with NABARD or any government. Its figures are planning aids, not financial advice.
+
+## Use it
+
+- [Free estimate](${SITE}/estimate): cost, flock and profit of a shed in a minute, no sign-up
+- [Demo farm](${SITE}/demo): a finished broiler farm near Nagpur, open without signing up
+- [Home](${SITE}/): what Kukkut does, for farmers, contract growers, consultants and bank officers
+
+## Poultry farm cost by state
+
+- [All states](${SITE}/poultry-farm-cost/)
+${states.join('\n')}
+
+## What it covers
+
+- Birds: broilers, layers in cages or on litter, improved desi breeds
+- Sheds: open-sided, environment-controlled (tunnel fans and cooling pads), backyard
+- Cost: NABARD 2023-24 unit costs scaled to the shed, equipment per bird, first batch's working capital
+- Earnings: batches a year or the layer cycle, feed, running costs, profit, payback, break-even price; independent or contract farming
+- Schemes: NLM-EDP, AHIDF and state schemes, each with why it applies or not; bank loan up to 90% with EMI and debt cover
+- Site and rules: CPCB consent and siting distances above 5,000 birds, district heat-stress months from NASA POWER climate data
+- AI advisor: answers from about 34 official documents and the farm's own figures, citing them
+
+## Policies
+
+- [Privacy](${SITE}/privacy)
+- [Terms](${SITE}/terms)
+- [Cookies](${SITE}/cookies): none are set
+
+## For developers
+
+- [API reference](https://kukkut-api.duckdns.org/api/docs)
+- [Source code and case study](https://github.com/devkaranpatil/Poultry-App-Dev)
+`;
+}
+
 /** Every file to write, by path inside dist/. */
 export function buildStatePages(data = loadStateData()) {
   const files = { 'poultry-farm-cost/index.html': renderIndex(data) };
   for (const state of data.states) files[`poultry-farm-cost/${slugify(state)}/index.html`] = renderStatePage(state, data);
-  const urls = ['/', '/estimate', '/demo', '/poultry-farm-cost/', ...data.states.map((s) => `/poultry-farm-cost/${slugify(s)}/`), '/privacy', '/terms', '/support'];
-  files['sitemap.xml'] = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${SITE}${u}</loc></url>`).join('\n')}\n</urlset>\n`;
-  files['robots.txt'] = `User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /account\n\nSitemap: ${SITE}/sitemap.xml\n`;
+  const urls = ['/', '/estimate', '/demo', '/poultry-farm-cost/', ...data.states.map((s) => `/poultry-farm-cost/${slugify(s)}/`), '/privacy', '/terms', '/cookies', '/support'];
+  const lastmod = new Date().toISOString().slice(0, 10);
+  files['sitemap.xml'] = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${urls.map((u) => `  <url><loc>${SITE}${u}</loc><lastmod>${lastmod}</lastmod></url>`).join('\n')}
+</urlset>
+`;
+  files['robots.txt'] = renderRobots();
+  files['llms.txt'] = renderLlmsTxt(data);
   return files;
 }
 
