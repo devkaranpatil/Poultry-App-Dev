@@ -2,6 +2,8 @@
 
 **Plan a poultry farm in India and see whether it pays, before you build.**
 
+![The demo farm's shed in the 3D designer, orbiting](docs/media/shed-3d.gif)
+
 Kukkut (कुक्कुट, from कुक्कुटपालन, poultry farming in Hindi and Marathi) is for farmers planning a new or bigger shed, and
 for the bank and subsidy officers who read their plans. Design the shed in 3D, cost it against NABARD's unit costs, see
 the yearly profit, the schemes and bank loan that apply, the risks, and export a bank-ready report, in English, Hindi
@@ -23,10 +25,13 @@ as a loss, and the AI advisor answers only from official documents and the proje
 | Load test, k6, 3 virtual users | 125 requests, 0 failed; p95 249 ms health, 496 ms full farm calculation |
 | Lighthouse mobile, accessibility / best practices / SEO | 100 / 100 / 100 on the home, estimate and state pages |
 | OWASP ZAP baseline of the API | 0 failures |
+| Lighthouse mobile, performance | state pages 100, estimate 84, home 60 (JavaScript cut from 3.0 MB to 0.7 MB since; to be remeasured) |
 | Tests | about 650 unit and integration tests, Playwright journeys at 360 px and desktop |
 | Running cost | ₹0: free tiers only |
 
-Measured 2026-11-28 and 29; how each was measured is in the [case study](docs/case-study.md).
+Measured 2026-11-28 and 29; how each was measured is in the [case study](docs/case-study.md). Lighthouse, OWASP ZAP and k6
+run in the [Quality workflow](https://github.com/devkaranpatil/Poultry-App-Dev/actions/workflows/quality.yml): Lighthouse
+after every frontend deploy, ZAP weekly, k6 on demand. Each run attaches its full report.
 
 ## How it fits together
 
@@ -130,6 +135,8 @@ the evaluation set scores 78 of 85 (`cd backend && npm run eval:assistant`).
 - **Save, compare and share** setups, including a WhatsApp share with the farm's key figures.
 - **Account:** download my data and delete my account (India's DPDP Act); an in-app feedback form; the owner's admin
   page (people, AI use, cache hit rate, most-asked questions, 👎 answers, feedback).
+- **Privacy by default:** no cookies, no ads or cross-site tracking, cookie-free visit counts; privacy, terms and cookie
+  policies in all three languages, with India's DPDP rights.
 - **Works on a phone:** installable, saved farms open offline, voice questions to the advisor, static cost pages for
   28 states.
 
