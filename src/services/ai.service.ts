@@ -78,11 +78,25 @@ const replyTrailerSchema = z.union([
     sources: sourceList,
     unverified: z.array(z.coerce.string()).catch([]),
     scenario: scenarioSchema.optional().catch(undefined),
+    provider: z.string().optional().catch(undefined),
+    cached: z.boolean().optional().catch(undefined),
+    cacheId: z.string().optional().catch(undefined),
   }),
-  sourceList.transform((sources) => ({ sources, unverified: [] as string[], scenario: undefined })), // the older bare-array form
+  // the older bare-array form
+  sourceList.transform((sources) => ({ sources, unverified: [] as string[], scenario: undefined, provider: undefined, cached: undefined, cacheId: undefined })),
 ]);
 
-export interface ChatMessage {
+/** Which model wrote an answer ("primary", "nvidia" or "local"), whether it came from the saved answers, and the
+ * saved answer's id, which 👍/👎 refer to. All missing from servers older than the answer cache. */
+export interface AiReplyMeta {
+  provider?: string;
+  cached?: boolean;
+  cacheId?: string;
+}
+
+export type AiVote = 'up' | 'down';
+
+export interface ChatMessage extends AiReplyMeta {
   role: 'user' | 'assistant';
   content: string;
   sources?: AiSource[];
@@ -90,6 +104,8 @@ export interface ChatMessage {
   unverified?: string[];
   /** A "what if" the planner calculated for this answer. */
   scenario?: AiScenario;
+  /** The user's 👍 or 👎 on this answer, once sent. */
+  vote?: AiVote;
 }
 
 export interface AiProjectContext {
@@ -102,7 +118,7 @@ export interface AiProjectContext {
 export class AiRequestError extends Error {
   constructor(
     message: string,
-    readonly code: 'AI_NOT_CONFIGURED' | 'AI_UNAVAILABLE' | 'AI_BUSY' | 'RATE_LIMITED' | 'UNKNOWN' = 'UNKNOWN'
+    readonly code: 'AI_NOT_CONFIGURED' | 'AI_UNAVAILABLE' | 'AI_BUSY' | 'RATE_LIMITED' | 'DAILY_LIMIT' | 'UNKNOWN' = 'UNKNOWN'
   ) {
     super(message);
     this.name = 'AiRequestError';
@@ -122,7 +138,9 @@ async function toAiError(response: Response): Promise<AiRequestError> {
   const payload = await response.json().catch(() => ({}));
   const code =
     response.status === 429
-      ? 'RATE_LIMITED'
+      ? payload?.code === 'AI_DAILY_LIMIT'
+        ? 'DAILY_LIMIT' // today's questions are used up; they come back at midnight, India time
+        : 'RATE_LIMITED' // too many in a few minutes
       : payload?.code === 'AI_NOT_CONFIGURED' || payload?.code === 'AI_UNAVAILABLE' || payload?.code === 'AI_BUSY'
         ? payload.code
         : 'UNKNOWN';
@@ -187,6 +205,7 @@ interface ReplyParts {
   sources: AiSource[] | undefined;
   unverified: string[];
   scenario?: AiScenario;
+  meta: AiReplyMeta;
 }
 
 /** Splits a streamed reply into the answer to display and the sources the backend appended after it. */
@@ -196,16 +215,35 @@ function splitReply(raw: string): ReplyParts {
     let sources: AiSource[] | undefined;
     let unverified: string[] = [];
     let scenario: AiScenario | undefined;
+    let meta: AiReplyMeta = {};
     try {
       const trailer = replyTrailerSchema.safeParse(JSON.parse(raw.slice(markerAt + SOURCES_MARKER.length)));
-      if (trailer.success) ({ sources, unverified, scenario } = trailer.data);
+      if (trailer.success) {
+        const { provider, cached, cacheId } = trailer.data;
+        ({ sources, unverified, scenario } = trailer.data);
+        meta = { provider, cached, cacheId };
+      }
     } catch {
       sources = undefined; // the JSON has not fully arrived yet
     }
-    return { answer: raw.slice(0, markerAt).trimEnd(), sources, unverified, scenario };
+    return { answer: raw.slice(0, markerAt).trimEnd(), sources, unverified, scenario, meta };
   }
   const partialAt = endsWithPartialMarker(raw);
-  return { answer: partialAt >= 0 ? raw.slice(0, partialAt) : raw, sources: undefined, unverified: [] };
+  return { answer: partialAt >= 0 ? raw.slice(0, partialAt) : raw, sources: undefined, unverified: [], meta: {} };
+}
+
+/** Sends 👍 or 👎 for a saved answer. A 👎 takes the answer out of the saved answers for review. Never throws. */
+export async function sendAiFeedback(token: string, cacheId: string, vote: AiVote): Promise<boolean> {
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/ai/feedback`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ cacheId, vote }),
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -219,15 +257,15 @@ export async function streamChat(
   messages: ChatMessage[],
   onText: (textSoFar: string) => void,
   signal?: AbortSignal,
-  onSources?: (sources: AiSource[], unverified: string[], scenario?: AiScenario) => void
+  onSources?: (sources: AiSource[], unverified: string[], scenario: AiScenario | undefined, meta: AiReplyMeta) => void
 ): Promise<string> {
   const outgoing = messages.map(({ role, content }) => ({ role, content })); // sources are display-only
   const response = await postAi('/api/ai/chat', token, buildBody(context, { messages: outgoing }), signal);
   if (!response.ok) throw await toAiError(response);
   if (!response.body) {
-    const { answer, sources, unverified, scenario } = splitReply(await response.text());
+    const { answer, sources, unverified, scenario, meta } = splitReply(await response.text());
     onText(answer);
-    if (sources) onSources?.(sources, unverified, scenario);
+    if (sources) onSources?.(sources, unverified, scenario, meta);
     return answer;
   }
 
@@ -252,8 +290,8 @@ export async function streamChat(
     show(splitReply(raw).answer);
   }
   raw += decoder.decode();
-  const { answer, sources, unverified, scenario } = splitReply(raw);
+  const { answer, sources, unverified, scenario, meta } = splitReply(raw);
   show(answer);
-  if (sources) onSources?.(sources, unverified, scenario);
+  if (sources) onSources?.(sources, unverified, scenario, meta);
   return answer;
 }

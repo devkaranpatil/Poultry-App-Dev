@@ -3,6 +3,7 @@ import {
   AiRequestError,
   getAiStatus,
   requestAdvisorReport,
+  sendAiFeedback,
   streamChat,
 } from '@/services/ai.service';
 import { createConfiguration, deleteConfiguration, listConfigurations } from '@/services/configuration.service';
@@ -102,6 +103,40 @@ describe('ai.service', () => {
     expect(sources.map((source) => source.n)).toEqual([1, 2]);
     expect(sources[1].url).toBeNull();
     expect(unverified).toEqual(['50kg']);
+  });
+
+  it('passes on which model answered, whether it was a saved answer, and its id for feedback', async () => {
+    const id = '0b6f9c3a-1d2e-4f5a-8b7c-9d0e1f2a3b4c';
+    const trailer = JSON.stringify({ sources: [], unverified: [], provider: 'local', cached: false, cacheId: id });
+    mockFetch(streamResponse(['Answer.', `\n\n[[AI_SOURCES]]${trailer}`]));
+    let meta: unknown;
+    await streamChat('tok', { config, locale: 'en' }, [{ role: 'user', content: 'Q' }], () => undefined, undefined, (_s, _u, _w, m) => {
+      meta = m;
+    });
+    expect(meta).toEqual({ provider: 'local', cached: false, cacheId: id });
+  });
+
+  it('leaves the reply details empty when an older server sends none', async () => {
+    mockFetch(streamResponse(['Answer.', `\n\n[[AI_SOURCES]]${JSON.stringify({ sources: [], unverified: [] })}`]));
+    let meta: unknown = 'not called';
+    await streamChat('tok', { config, locale: 'en' }, [{ role: 'user', content: 'Q' }], () => undefined, undefined, (_s, _u, _w, m) => {
+      meta = m;
+    });
+    expect(meta).toEqual({ provider: undefined, cached: undefined, cacheId: undefined });
+  });
+
+  it('sends a vote on a saved answer to /api/ai/feedback', async () => {
+    const fetchMock = mockFetch(jsonResponse({ success: true, updated: true }));
+    await expect(sendAiFeedback('tok', 'c-1', 'down')).resolves.toBe(true);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(String(url)).toMatch(/\/api\/ai\/feedback$/);
+    expect(init).toMatchObject({ method: 'POST', headers: { Authorization: 'Bearer tok' } });
+    expect(JSON.parse(String(init.body))).toEqual({ cacheId: 'c-1', vote: 'down' });
+  });
+
+  it('reports a failed vote as false instead of throwing', async () => {
+    mockFetch(jsonResponse({ success: false }, 500));
+    await expect(sendAiFeedback('tok', 'c-1', 'up')).resolves.toBe(false);
   });
 
   it('surfaces a mid-stream failure marker as an error, keeping the partial text', async () => {

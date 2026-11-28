@@ -3,11 +3,14 @@ import {
   AiRequestError,
   getAiStatus,
   requestAdvisorReport,
+  sendAiFeedback,
   streamChat,
   type AdvisorReport,
+  type AiReplyMeta,
   type AiScenario,
   type AiSource,
   type AiStatus,
+  type AiVote,
   type ChatMessage,
 } from '@/services/ai.service';
 import type { PoultryAssumptions } from '@/lib/poultryFinance';
@@ -28,11 +31,17 @@ interface Keyed<T> {
 }
 
 /** i18n key describing why an AI request failed. */
-export type AiErrorKey = 'ai.errorNotConfigured' | 'ai.errorRateLimited' | 'ai.errorBusy' | 'ai.errorUnavailable';
+export type AiErrorKey =
+  | 'ai.errorNotConfigured'
+  | 'ai.errorRateLimited'
+  | 'ai.errorDailyLimit'
+  | 'ai.errorBusy'
+  | 'ai.errorUnavailable';
 
 function toErrorKey(err: unknown): AiErrorKey {
   if (err instanceof AiRequestError) {
     if (err.code === 'AI_NOT_CONFIGURED') return 'ai.errorNotConfigured';
+    if (err.code === 'DAILY_LIMIT') return 'ai.errorDailyLimit';
     if (err.code === 'RATE_LIMITED') return 'ai.errorRateLimited';
     if (err.code === 'AI_BUSY') return 'ai.errorBusy';
   }
@@ -99,18 +108,20 @@ export function useAiAssistant({ token, config, assumptions, locale }: UseAiAssi
       let sources: AiSource[] | undefined;
       let unverified: string[] | undefined;
       let scenario: AiScenario | undefined;
+      let meta: AiReplyMeta = {};
       const updateReply = (reply: string) =>
-        setMessages((prev) => [...prev.slice(0, -1), { role: 'assistant', content: reply, sources, unverified, scenario }]);
+        setMessages((prev) => [...prev.slice(0, -1), { role: 'assistant', content: reply, sources, unverified, scenario, ...meta }]);
 
       try {
-        await streamChat(token, context, history, updateReply, controller.signal, (found, unsupported, whatIf) => {
+        await streamChat(token, context, history, updateReply, controller.signal, (found, unsupported, whatIf, details) => {
           sources = found;
           unverified = unsupported;
           scenario = whatIf;
+          meta = details;
           setMessages((prev) => {
             const last = prev[prev.length - 1];
             return last?.role === 'assistant'
-              ? [...prev.slice(0, -1), { ...last, sources: found, unverified: unsupported, scenario: whatIf }]
+              ? [...prev.slice(0, -1), { ...last, sources: found, unverified: unsupported, scenario: whatIf, ...details }]
               : prev;
           });
         });
@@ -127,6 +138,19 @@ export function useAiAssistant({ token, config, assumptions, locale }: UseAiAssi
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [token, messages, chatStreaming, configKey, assumptions, locale]
+  );
+
+  /** Records 👍 or 👎 on an answer the server saved. The vote shows at once; it is taken back if sending fails. */
+  const rateAnswer = useCallback(
+    async (index: number, vote: AiVote) => {
+      const target = messages[index];
+      if (!token || !target?.cacheId || target.vote) return;
+      const setVote = (next: AiVote | undefined) =>
+        setMessages((prev) => prev.map((message, i) => (i === index ? { ...message, vote: next } : message)));
+      setVote(vote);
+      if (!(await sendAiFeedback(token, target.cacheId, vote))) setVote(undefined);
+    },
+    [token, messages]
   );
 
   const stopChat = useCallback(() => chatAbortRef.current?.abort(), []);
@@ -147,6 +171,7 @@ export function useAiAssistant({ token, config, assumptions, locale }: UseAiAssi
     chatStreaming,
     chatError,
     sendChat,
+    rateAnswer,
     stopChat,
     resetChat,
   };

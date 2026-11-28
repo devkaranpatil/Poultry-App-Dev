@@ -10,7 +10,8 @@
     "dev": "nodemon index.js",
     "eval:assistant": "node scripts/evalAssistant.js",
     "cache:prewarm": "node scripts/prewarmCache.js",
-    "db:keepalive": "node scripts/keepAlive.js"
+    "db:keepalive": "node scripts/keepAlive.js",
+    "db:check-migrations": "node scripts/checkMigrations.js"
   },
   "dependencies": {
     "@sentry/node": "11.12.0",

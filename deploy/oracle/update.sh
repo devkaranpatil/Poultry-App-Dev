@@ -72,6 +72,18 @@ if [ "$target" = "$current" ]; then
   exit 0
 fi
 
+# The database must already have every migration the new code expects (backend/scripts/checkMigrations.js).
+if [ -f backend/scripts/checkMigrations.js ]; then
+  migrations="$(mktemp -d)"
+  git archive "$target" supabase/migrations | tar -x -C "$migrations"
+  if ! (cd backend && MIGRATIONS_DIR="$migrations/supabase/migrations" node scripts/checkMigrations.js); then
+    rm -rf "$migrations"
+    echo "Not deploying $(git rev-parse --short "$target"): apply its database migrations first" >&2
+    exit 1
+  fi
+  rm -rf "$migrations"
+fi
+
 echo "== Deploying $(git rev-parse --short "$current") -> $(git rev-parse --short "$target")"
 echo "$current" > "$STATE_DIR/previous"
 switch_to "$target"

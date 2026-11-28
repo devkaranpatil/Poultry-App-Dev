@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, ArrowUp, BookOpen, Bot, ChevronDown, Loader2, LogIn, MessageCircle, Sparkles, Square, Trash2 } from 'lucide-react';
+import { AlertTriangle, ArrowUp, BookOpen, Bot, ChevronDown, Clock, Loader2, LogIn, MessageCircle, Sparkles, Square, ThumbsDown, ThumbsUp, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { useI18n } from '@/context/I18nContext';
 import type { AiAssistant } from '@/hooks/useAiAssistant';
-import type { AiScenario, ChatMessage } from '@/services/ai.service';
+import type { AiScenario, AiVote, ChatMessage } from '@/services/ai.service';
 import { formatINRCompact, formatNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { AiNotConfigured } from './AdvisorReview';
@@ -91,7 +91,53 @@ function SourceList({ message }: { message: ChatMessage }) {
   );
 }
 
-function MessageBubble({ message, pending }: { message: ChatMessage; pending: boolean }) {
+const PROVIDER_LABEL: Record<string, string> = { primary: 'ai.provider.primary', nvidia: 'ai.provider.nvidia', local: 'ai.provider.local' };
+
+/** Who wrote a finished answer, a note when the slow server model did, and 👍/👎 on answers the server saved. */
+function AnswerFooter({ message, onVote }: { message: ChatMessage; onVote?: (vote: AiVote) => void }) {
+  const { t } = useI18n();
+  const labelKey = message.cached ? 'ai.provider.saved' : message.provider ? PROVIDER_LABEL[message.provider] : undefined;
+  if (!labelKey && !message.cacheId) return null;
+  const voteButton = (vote: AiVote, label: string, Icon: typeof ThumbsUp) => (
+    <button
+      type="button"
+      onClick={() => onVote?.(vote)}
+      disabled={Boolean(message.vote) || !onVote}
+      aria-label={label}
+      aria-pressed={message.vote === vote}
+      title={label}
+      className={cn(
+        'flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:hover:bg-transparent',
+        message.vote === vote && 'text-primary',
+        message.vote && message.vote !== vote && 'opacity-40'
+      )}
+    >
+      <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+    </button>
+  );
+  return (
+    <div className="mt-3 border-t border-border pt-2">
+      {message.provider === 'local' && !message.cached ? (
+        <p className="mb-2 flex items-start gap-1.5 text-xs leading-snug text-muted-foreground" role="note">
+          <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          {t('ai.slowMode')}
+        </p>
+      ) : null}
+      <div className="flex items-center justify-between gap-2">
+        {labelKey ? <span className="text-[12px] text-muted-foreground">{t('ai.answeredBy', { name: t(labelKey) })}</span> : <span />}
+        {message.cacheId ? (
+          <span className="flex items-center">
+            {message.vote ? <span className="mr-1 text-[12px] text-muted-foreground">{t('ai.feedbackThanks')}</span> : null}
+            {voteButton('up', t('ai.helpful'), ThumbsUp)}
+            {voteButton('down', t('ai.notHelpful'), ThumbsDown)}
+          </span>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function MessageBubble({ message, pending, onVote }: { message: ChatMessage; pending: boolean; onVote?: (vote: AiVote) => void }) {
   const { t } = useI18n();
   if (message.role === 'user') {
     return (
@@ -126,6 +172,7 @@ function MessageBubble({ message, pending }: { message: ChatMessage; pending: bo
           </p>
         ) : null}
         <SourceList message={message} />
+        {pending ? null : <AnswerFooter message={message} onVote={onVote} />}
       </div>
     </div>
   );
@@ -254,7 +301,12 @@ export function AdvisorChat({ ai, ready, suggestions, draft, onDraftChange, inpu
                 </Button>
               </div>
               {ai.messages.map((message, index) => (
-                <MessageBubble key={index} message={message} pending={ai.chatStreaming && index === ai.messages.length - 1} />
+                <MessageBubble
+                  key={index}
+                  message={message}
+                  pending={ai.chatStreaming && index === ai.messages.length - 1}
+                  onVote={(vote) => void ai.rateAnswer(index, vote)}
+                />
               ))}
             </div>
           )}
