@@ -26,6 +26,7 @@ const AccountPage = lazy(() => import("./pages/auth/AccountPage"));
 const PrivacyPolicyPage = lazy(() => import("./pages/legal/PrivacyPolicyPage"));
 const TermsOfServicePage = lazy(() => import("./pages/legal/TermsOfServicePage"));
 const SupportPage = lazy(() => import("./pages/SupportPage"));
+const AdminPage = lazy(() => import("./pages/AdminPage"));
 
 const queryClient = new QueryClient();
 
@@ -138,6 +139,14 @@ const AppRoutes = () => {
           element={
             <RequireAuth>
               <AccountPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/admin"
+          element={
+            <RequireAuth>
+              <AdminPage />
             </RequireAuth>
           }
         />

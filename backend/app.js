@@ -9,6 +9,7 @@ const authRoutes = require("./routes/auth");
 const configurationRoutes = require("./routes/configurations");
 const aiRoutes = require("./routes/ai");
 const riskRoutes = require("./routes/risk");
+const adminRoutes = require("./routes/admin");
 const { requestMeta } = require("./middleware/requestMeta");
 const { createRateLimiter } = require("./middleware/rateLimit");
 const { success, failure } = require("./utils/response");
@@ -115,6 +116,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/configurations", configurationRoutes);
 app.use("/api/ai", aiRoutes);
 app.use("/api/risk", riskRoutes);
+app.use("/api/admin", adminRoutes);
 
 app.use((req, res) => {
   return failure(res, "Route not found", 404, { path: req.originalUrl }, req);
