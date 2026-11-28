@@ -30,9 +30,13 @@ fi
 
 echo "== Firewall: open HTTP and HTTPS"
 # Oracle's Ubuntu images allow only SSH in iptables. The VCN security list must allow 80 and 443 as well (docs/deploy.md).
+# The rules go above the image's catch-all REJECT: a fixed position (6) landed below it on a 2026-11 image, and the
+# ports stayed closed.
 for port in 80 443; do
-  sudo iptables -C INPUT -p tcp --dport "$port" -m state --state NEW -j ACCEPT 2>/dev/null ||
-    sudo iptables -I INPUT 6 -p tcp --dport "$port" -m state --state NEW -j ACCEPT
+  if ! sudo iptables -C INPUT -p tcp --dport "$port" -m state --state NEW -j ACCEPT 2>/dev/null; then
+    reject="$(sudo iptables -L INPUT --line-numbers -n | awk '/REJECT/ {print $1; exit}')"
+    sudo iptables -I INPUT "${reject:-1}" -p tcp --dport "$port" -m state --state NEW -j ACCEPT
+  fi
 done
 sudo netfilter-persistent save
 

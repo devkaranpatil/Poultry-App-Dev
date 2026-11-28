@@ -23,19 +23,19 @@ address from DuckDNS with HTTPS by Caddy. Chosen on 2026-11-08; prices and limit
 - **Addresses:** `*.pages.dev` and `*.duckdns.org` until a domain is bought. A domain is the first thing worth paying
   for (it also unlocks Resend email).
 
-## Checklist (status 2026-11-08: prepared, not deployed)
+## Checklist (status 2026-11-28: API live at https://kukkut-api.duckdns.org, frontend not yet on Cloudflare)
 
 Done already: the code, scripts and this guide are on `main`; an SSH key for the server exists on the owner's laptop
 at `~/.ssh/kukkut_oracle` (public key `~/.ssh/kukkut_oracle.pub`, comment `kukkut-oracle`). Left, in order:
 
-- [ ] Oracle Cloud account, home region **India West (Mumbai)** (the owner's account, 2026-11-27) (step 1)
-- [ ] The server: Ubuntu 24.04, VM.Standard.A1.Flex, 4 OCPU, 24 GB, 50 GB disk; paste the contents of
+- [x] Oracle Cloud account, home region **India West (Mumbai)** (the owner's account, 2026-11-27) (step 1)
+- [x] The server: Ubuntu 24.04, VM.Standard.A1.Flex, 4 OCPU, 24 GB, 50 GB disk; paste the contents of
       `~/.ssh/kukkut_oracle.pub` as its SSH key; note its public IP (step 2)
-- [ ] Ingress rules for TCP 80 and 443 in the subnet's security list (step 2)
-- [ ] DuckDNS subdomain pointing at the public IP, for example `kukkut-api.duckdns.org` (step 1 and 2)
-- [ ] Log in: `ssh -i ~/.ssh/kukkut_oracle ubuntu@<server-ip>`, then run `setup.sh` (step 3)
-- [ ] Copy the documents and the search cache, with `-i ~/.ssh/kukkut_oracle` on each `scp` (step 4)
-- [ ] `backend/.env` on the server: take `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `DATABASE_URL` from this
+- [x] Ingress rules for TCP 80 and 443 in the subnet's security list (step 2)
+- [x] DuckDNS subdomain pointing at the public IP, for example `kukkut-api.duckdns.org` (step 1 and 2)
+- [x] Log in: `ssh -i ~/.ssh/kukkut_oracle ubuntu@<server-ip>`, then run `setup.sh` (step 3)
+- [x] Copy the documents and the search cache, with `-i ~/.ssh/kukkut_oracle` on each `scp` (step 4)
+- [x] `backend/.env` on the server: take `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `DATABASE_URL` from this
       laptop's `backend/.env` (never commit them), add the production values in step 4, then start the service
 - [ ] Cloudflare Pages project from the GitHub repo, with `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` from
       this laptop's `.env` and `VITE_API_BASE_URL` set to the DuckDNS address (step 5)
