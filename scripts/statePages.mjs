@@ -150,6 +150,7 @@ function page({ title, description, canonical, body, jsonLd }) {
 <header><a class="brand" href="/">${LOGO}Kukkut</a><a href="/estimate">Free estimate</a></header>
 <main>${body}</main>
 <footer>Kukkut is a free planning tool. Figures here are copied from the cited official documents; your own costs will differ. Not financial advice: check current rates and scheme rules with your bank and the state animal husbandry department. <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></footer>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "d3e05acdfc694a8da3adda04d4393df0"}'></script>
 </body>
 </html>
 `;
