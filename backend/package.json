@@ -9,7 +9,8 @@
     "models:download": "node scripts/downloadModels.js",
     "dev": "nodemon index.js",
     "eval:assistant": "node scripts/evalAssistant.js",
-    "cache:prewarm": "node scripts/prewarmCache.js"
+    "cache:prewarm": "node scripts/prewarmCache.js",
+    "db:keepalive": "node scripts/keepAlive.js"
   },
   "dependencies": {
     "cors": "^2.8.5",

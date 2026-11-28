@@ -41,7 +41,8 @@ at `~/.ssh/kukkut_oracle` (public key `~/.ssh/kukkut_oracle.pub`, comment `kukku
       this laptop's `.env` and `VITE_API_BASE_URL` set to the DuckDNS address (step 5)
 - [x] `CORS_ORIGINS` on the server set to the `pages.dev` address once Cloudflare gives it; restart the service
 - [x] Supabase sign-in URLs for the `pages.dev` address (step 6)
-- [ ] The launch checks (step 7)
+- [x] The launch checks (step 7; `deploy/smoke.sh` passed 7 of 7 on 2026-11-28)
+- [ ] `harden.sh` on the server, the deploy key and the deploy workflow's secret and variables (step 8)
 
 ## 1. Accounts
 
@@ -155,6 +156,40 @@ SMTP as in `backend/.env.example`.
 - Ask the advisor a question on Cost and wait for the answer (minutes on this server).
 - Reset a password: the email arrives (watch the Supabase email limit).
 
+Automated version: `bash deploy/smoke.sh` checks the API health and database, the assistant, a farm calculation,
+CORS for the frontend's origin, the home page and `/estimate`, and (with `SUPABASE_URL` and
+`SUPABASE_PUBLISHABLE_KEY` set) that Google sign-in is enabled.
+
+## 8. Hardening, timers and the deploy key
+
+Once, on the server, after `setup.sh`:
+
+```sh
+DEPLOY_PUBKEY="$(cat github-actions-deploy.pub)" bash /opt/poultry/deploy/oracle/harden.sh
+```
+
+It turns on automatic security upgrades, makes SSH keys-only with no root login, installs the PostgreSQL 17 client and
+three daily timers (UTC): `poultry-backup` 21:00 (`deploy/oracle/backup.sh`), `poultry-prewarm` 21:30
+(`npm run cache:prewarm`) and `poultry-keepalive` 06:00 (`npm run db:keepalive`, so the free Supabase project never
+pauses). With `DEPLOY_PUBKEY` it also adds GitHub Actions' deploy key, which may run only
+`deploy/oracle/ssh-deploy.sh` (`deploy <sha>` or `rollback`).
+
+Backups: `~/backups/kukkut-<UTC time>.sql.gz`, the newest 7 kept, the `public` schema only (the sign-in accounts are in
+Supabase's `auth` schema, which Supabase manages). Set `BACKUP_UPLOAD_URL` in `backend/.env` to an Object Storage
+pre-authenticated request URL (ending in `/o/`) to copy each one off the server too. `BACKUP_DATABASE_URL` overrides
+the connection; otherwise a transaction-pooler `DATABASE_URL` (port 6543) is switched to the session port 5432.
+Restore into an empty database: `gunzip -c kukkut-<time>.sql.gz | psql "$DATABASE_URL"`.
+
 ## Updating
 
-Frontend: push to `main`. API: on the server, `bash /opt/poultry/deploy/oracle/update.sh`.
+Frontend: push to `main` (`.github/workflows/deploy-frontend.yml`).
+
+API: after CI passes on `main`, `.github/workflows/deploy-api.yml` runs `deploy <sha>` over SSH, then
+`deploy/smoke.sh`, and `rollback` if a smoke test fails. `deploy/oracle/update.sh` itself rolls back when the API is
+not healthy within 120 s, reinstalls packages only when `backend/package*.json` changed, and keeps the commit that ran
+before in `/opt/poultry/.deploy/previous`. By hand on the server: `bash /opt/poultry/deploy/oracle/update.sh`
+(latest `main`), `... update.sh <sha>` or `... update.sh --rollback`.
+
+The workflow needs the secret `ORACLE_DEPLOY_SSH_KEY` (private half of the deploy key) and the variables `ORACLE_HOST`
+and `ORACLE_SSH_KNOWN_HOSTS` (`ssh-keyscan -t ed25519,ecdsa <server-ip>`, checked against the server's own
+`/etc/ssh/ssh_host_*_key.pub`).

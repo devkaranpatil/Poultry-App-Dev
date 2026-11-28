@@ -1,0 +1,63 @@
+name: Deploy API
+
+# After CI passes on main, deploys that commit to the Oracle server over SSH (deploy/oracle/update.sh, which rolls
+# back by itself if the API does not come up healthy), then runs deploy/smoke.sh against the live site and rolls the
+# API back if a smoke test fails.
+#
+# Repository settings it needs (Settings > Secrets and variables > Actions):
+#   secret    ORACLE_DEPLOY_SSH_KEY     private half of the deploy key; on the server its public half may only run
+#                                       deploy/oracle/ssh-deploy.sh (see that file)
+#   variable  ORACLE_HOST               the server's public IP
+#   variable  ORACLE_SSH_KNOWN_HOSTS    the server's host keys (ssh-keyscan output), so CI never trusts on first use
+#   variables VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY  (shared with the frontend deploy; used by the smoke test)
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-api
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to Oracle and smoke-test
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SHA }}
+
+      - name: SSH key
+        env:
+          DEPLOY_KEY: ${{ secrets.ORACLE_DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ vars.ORACLE_SSH_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Deploy
+        run: ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "ubuntu@${{ vars.ORACLE_HOST }}" "deploy $SHA"
+
+      - name: Smoke tests
+        id: smoke
+        run: bash deploy/smoke.sh
+        env:
+          SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+
+      - name: Roll back after failed smoke tests
+        if: failure() && steps.smoke.outcome == 'failure'
+        run: ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "ubuntu@${{ vars.ORACLE_HOST }}" rollback
