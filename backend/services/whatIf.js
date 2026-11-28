@@ -297,7 +297,7 @@ function scenarioBlock(plan) {
   }
   return [
     `PLANNER WHAT-IF (calculated by the planner; quote these figures exactly and do not calculate your own). Change: ${changeText}.`,
-    "Answer with the WITH THE CHANGE figures; mention the NOW figures only to compare.",
+    "Answer with the WITH THE CHANGE figures; mention the NOW figures only to compare. Always give the capital cost and the profit a year with the change, then anything else the question asks about (shed size, payback).",
     "WITH THE CHANGE:",
     ...figureLines(plan.scenario),
     "NOW (the project as it is):",
