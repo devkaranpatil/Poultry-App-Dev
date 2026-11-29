@@ -56,4 +56,135 @@ function evaluate(input, birds) {
 
 const ownMoney = (evaluation, loan) => (loan === "yes" ? evaluation.ownMoneyWithLoanInr : evaluation.ownMoneyWithoutLoanInr);
 
-module.exports = { MIN_BIRDS, MAX_BIRDS, housingFor, evaluate, ownMoney };
+
+const EXAMPLE_SIZES = { broiler: [1000, 5000, 10000], "layer-cage": [1000, 5000, 10000], "layer-floor": [100, 1000, 5000], desi: [100, 500, 2000] };
+
+function summarise(e, loan = "no") {
+  const r = e.result.returns;
+  return {
+    birds: e.birds,
+    shedCount: e.layout.shedCount,
+    shed: { length: e.layout.length, width: e.layout.width },
+    footprint: e.layout.footprint,
+    land: e.layout.land,
+    ownMoneyInr: ownMoney(e, loan),
+    projectCostInr: e.result.cost.projectCost,
+    monthlyProfitInr: e.monthlyProfitInr,
+    paybackYears: r.paybackYears,
+    breakEvenPrice: r.breakEvenPrice,
+    sections: e.sections,
+    config: e.config,
+  };
+}
+
+/** Largest n in [lo, hi] with ok(n), assuming ok is true then false as n grows; null when ok(lo) is false. */
+function largest(lo, hi, ok) {
+  if (!ok(lo)) return null;
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    if (ok(mid)) lo = mid;
+    else hi = mid - 1;
+  }
+  return lo;
+}
+
+/** Smallest n in [lo, hi] with ok(n), assuming ok is false then true; null when ok(hi) is false. */
+function smallest(lo, hi, ok) {
+  if (!ok(hi)) return null;
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (ok(mid)) hi = mid;
+    else lo = mid + 1;
+  }
+  return lo;
+}
+
+/** evaluate() with a cache, so each flock size is calculated once per request. */
+function memo(input) {
+  const cache = new Map();
+  return (birds) => {
+    if (!cache.has(birds)) cache.set(birds, evaluate(input, birds));
+    return cache.get(birds);
+  };
+}
+
+function lossLimit(e) {
+  return { code: "loss-making", breakEvenPrice: e.result.returns.breakEvenPrice, product: e.result.returns.product, monthlyProfitInr: e.monthlyProfitInr };
+}
+
+const UNSUPPORTED = { kind: "none", limits: [{ code: "unsupported-setup" }] };
+
+function planFarm(input) {
+  const hasBirds = input.birds > 0;
+  const hasBudget = input.budgetInr > 0;
+  const hasIncome = input.incomeMonthlyInr > 0;
+
+  if (hasBudget && input.loan === "unsure") {
+    return { kind: "compare", withLoan: planFarm({ ...input, loan: "yes" }), withoutLoan: planFarm({ ...input, loan: "no" }) };
+  }
+  const at = memo(input);
+  if (!hasBirds && !hasBudget && !hasIncome) {
+    return { kind: "examples", examples: (EXAMPLE_SIZES[input.birdType] ?? []).map((b) => at(b)).filter(Boolean).map((e) => summarise(e)) };
+  }
+
+  const loan = input.loan === "yes" ? "yes" : "no";
+  // A size the calculator rejects (null) never counts as meeting a goal.
+  const fitsBudget = (n) => { const e = at(n); return e !== null && ownMoney(e, loan) <= input.budgetInr; };
+  const fitsLand = (n) => { const e = at(n); return e !== null && e.layout.land?.fits !== false; };
+  const meetsIncome = (n) => { const e = at(n); return e !== null && e.monthlyProfitInr >= input.incomeMonthlyInr; };
+
+  // Caps from money and land.
+  let maxByBudget = Infinity;
+  if (hasBudget) {
+    const best = largest(MIN_BIRDS, MAX_BIRDS, fitsBudget);
+    if (best === null) {
+      const smallestFarm = at(MIN_BIRDS);
+      if (!smallestFarm) return UNSUPPORTED;
+      return { kind: "none", limits: [{ code: "budget-below-minimum", minimumInr: ownMoney(smallestFarm, loan), minimumBirds: MIN_BIRDS }] };
+    }
+    maxByBudget = best;
+  }
+  let maxByLand = Infinity;
+  if (input.land) {
+    const best = largest(MIN_BIRDS, MAX_BIRDS, fitsLand);
+    if (best === null) {
+      const smallestFarm = at(MIN_BIRDS);
+      if (!smallestFarm) return UNSUPPORTED;
+      return { kind: "none", limits: [{ code: "land-too-small", landNeededSqm: smallestFarm.layout.footprint.areaSqm }] };
+    }
+    maxByLand = best;
+  }
+
+  // The flock the farmer is aiming at.
+  let target;
+  if (hasBirds) {
+    target = Math.max(MIN_BIRDS, Math.min(MAX_BIRDS, Math.floor(input.birds)));
+  } else if (hasIncome) {
+    const biggest = at(MAX_BIRDS);
+    if (!biggest) return UNSUPPORTED;
+    if (biggest.monthlyProfitInr <= 0) return { kind: "none", limits: [lossLimit(biggest)] };
+    const needed = smallest(MIN_BIRDS, MAX_BIRDS, meetsIncome);
+    if (needed === null) return { kind: "none", limits: [{ code: "income-above-max", maxBirds: MAX_BIRDS, monthlyProfitInr: biggest.monthlyProfitInr }] };
+    target = needed;
+  } else {
+    target = maxByBudget;
+  }
+
+  const asked = at(target);
+  const plan = at(Math.min(target, maxByBudget, maxByLand));
+  if (!asked || !plan) return UNSUPPORTED;
+
+  // Check the target against every limit: money first, then land, then income.
+  const limits = [];
+  if (hasBudget && target > maxByBudget) limits.push({ code: "budget-short", maxBirds: maxByBudget, neededInr: ownMoney(asked, loan), budgetInr: input.budgetInr });
+  if (input.land && target > maxByLand) limits.push({ code: "land-short", maxBirds: maxByLand, landNeededSqm: asked.layout.footprint.areaSqm, availableSqm: asked.layout.land.availableSqm });
+  if (hasIncome && plan.monthlyProfitInr < input.incomeMonthlyInr) {
+    limits.push(plan.monthlyProfitInr <= 0 ? lossLimit(plan) : { code: "income-short", monthlyProfitInr: plan.monthlyProfitInr, incomeMonthlyInr: input.incomeMonthlyInr });
+  }
+  // Birds asked with no income goal: still planned if it loses money, and said so.
+  if (!hasIncome && plan.monthlyProfitInr < 0) limits.push(lossLimit(plan));
+
+  return { kind: "plan", plan: summarise(plan, loan), goal: { reached: limits.length === 0, limits } };
+}
+
+module.exports = { MIN_BIRDS, MAX_BIRDS, housingFor, evaluate, ownMoney, planFarm, summarise };
