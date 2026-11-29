@@ -4,5 +4,9 @@
   "eavesHeight": { "min": 1.5, "max": 3.5 },
   "ridgeHeight": { "min": 2, "max": 6 },
   "stockingDensity": { "min": 0.4, "max": 5 },
-  "openShedMaxWidth": 12
+  "openShedMaxWidth": 12,
+  "openShedRecommendedWidth": 7.6,
+  "plannerMaxShedLength": 60,
+  "plannerShedGap": 10,
+  "shedCount": { "min": 1, "max": 50 }
 }
