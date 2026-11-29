@@ -115,15 +115,20 @@ A single primary button: "Open my farm" → section home. "Save to my account" b
 1. Floor area = birds x space per bird (`floorAreaFor`, existing, sourced).
 2. **Width.** TNAU housing: open-sided sheds in the tropics no wider than 22-25 ft (about 7.6 m);
    wider needs ridge ventilation; environment-controlled sheds may be 40 ft or more. The app's current
-   `openShedMaxWidth` is 12 m. **Proposed change (owner to confirm):** default open-shed width cap
-   7.6 m; up to 12 m only with ridge ventilation selected (shown as a note). Small farms use a
-   narrower width so the shed is not a square.
+   `openShedMaxWidth` is 12 m. **Decided 2026-11-29:** the planner suggests open-sided sheds at most
+   7.6 m wide (new limit `openShedRecommendedWidth`, TNAU). The 3D designer still accepts up to 12 m
+   (the existing hard limit, so saved projects keep working) but shows a warning between 7.6 and
+   12 m unless ridge ventilation is selected. Small farms use a narrower width so the shed is not a
+   square.
 3. **Length / number of sheds.** TNAU states the length "can be of any extent", decided by birds and
    land. So:
    - Land known: shed length is capped by the plot's long side minus setbacks; more sheds are added
      side by side when one does not fit.
-   - Land unknown: one shed per bird group, with a **planner default maximum length** the farmer can
-     edit, labelled "planner default, not an official norm" and shown with the verify mark.
+   - Land unknown: one shed per bird group up to a **planner default maximum length of 60 m
+     (about 200 ft)**; longer is split into equal sheds. The farmer can edit it. It is labelled
+     "planner default, not an official norm" and shown with the verify mark. Reason for 60 m: keeps
+     one shed manageable for a small team and keeps cross-ventilation even along the shed; it is a
+     judgement, not a sourced figure.
    - Layers reared from day-old: separate brooder, grower and layer sheds per TNAU layout guidance,
      with TNAU's distances (chick to grower 50-100 ft; grower to layer at least 100 m) used in the
      land check.
@@ -189,7 +194,8 @@ Every new figure has `source` and `verified`.
 | Hot-weather water increase | +30-50% above 32°C vs 21°C | Ontario OMAFRA (2023) | false |
 | Layer feed calcium | **open item** | IS 1374:2024 (BIS, Chicken feeds) to be read | n/a |
 | Gap between same-type sheds | **open item** | none found | n/a |
-| Max shed length (no land given) | planner default | none: labelled as a default | false |
+| Open-shed recommended width | 7.6 m (`poultry-limits.json`) | TNAU housing (bundled) | true |
+| Max shed length (no land given) | 60 m, editable | none: planner default, labelled as such | false |
 
 The water figures were read from search-result summaries on 2026-11-29; the plan's first task reads
 the OMAFRA document itself and records the exact table before they enter the data file.
@@ -202,9 +208,8 @@ the OMAFRA document itself and records the exact table before they enter the dat
    (TNAU equipment page) without a number.
 2. Gap between sheds of the same type: search state animal-husbandry / NABARD layouts.
 3. An Indian source for water intake to replace or confirm the Ontario figures.
-4. The 12 m vs 22-25 ft width conflict: the owner confirms the change in section 5.2.
-5. The planner default maximum shed length (used only when land is unknown): the owner picks the
-   value; it is labelled as a default, never as a norm.
+Resolved 2026-11-29 (owner delegated the call): width handling (section 5.2) and the 60 m default
+length (section 5.3).
 
 ## 10. Architecture and files
 
