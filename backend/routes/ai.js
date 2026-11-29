@@ -179,8 +179,13 @@ function parseChatTurns(messages) {
 /**
  * A "what if" question is answered by the planner: the model only reads which change is asked about (on the helper
  * lane, so the chat's warm context survives), the calculator produces both sets of figures. Null for any other
- * question, or when reading the change fails (the chat then answers as usual).
+ * question; WHAT_IF_FAILED when reading the change fails, so the chat can tell the model not to estimate.
  */
+const WHAT_IF_FAILED = Symbol("what-if failed");
+// The change is a small JSON object (about 200 tokens). Asking for the default 1,000 hit Groq's free-tier limit of
+// 1,000 output tokens a minute, which counts the tokens requested, and the question lost its planner figures.
+const WHAT_IF_MAX_TOKENS = 400;
+
 async function planWhatIf(req, project, question) {
   if (!whatIfService.looksLikeWhatIf(question)) return null;
   const facts = project.facts;
@@ -207,6 +212,7 @@ async function planWhatIf(req, project, question) {
       prompt: `Project now: ${JSON.stringify(now)}\nQuestion: ${question}`,
       schema: whatIfService.WHAT_IF_SCHEMA,
       lane: "helper",
+      maxTokens: WHAT_IF_MAX_TOKENS,
     });
     return whatIfService.planScenario({
       rawConfig: req.body.config,
@@ -218,7 +224,7 @@ async function planWhatIf(req, project, question) {
     });
   } catch (err) {
     console.error("What-if extraction failed:", err?.message || err);
-    return null;
+    return WHAT_IF_FAILED;
   }
 }
 
@@ -295,7 +301,9 @@ router.post("/chat", requireAuth, aiRateLimiter, requireAiConfigured, async (req
     return handleAiError(err, req, res, "AI retrieval");
   }
 
-  const whatIf = await planWhatIf(req, project, standalone || turns[turns.length - 1].content);
+  const planned = await planWhatIf(req, project, standalone || turns[turns.length - 1].content);
+  const whatIfFailed = planned === WHAT_IF_FAILED;
+  const whatIf = whatIfFailed ? null : planned;
   timing.whatIf = Date.now();
 
   // The system message is the same for every question about this project, so the model keeps it warm; the
@@ -308,6 +316,7 @@ router.post("/chat", requireAuth, aiRateLimiter, requireAiConfigured, async (req
       sourcesBlock(retrieved.passages),
       "",
       ...(whatIf ? [whatIfService.scenarioBlock(whatIf), ""] : []),
+      ...(whatIfFailed ? [whatIfService.UNAVAILABLE_BLOCK, ""] : []),
       CHAT_GUIDANCE,
       // Repeated here because a small model otherwise answers in the language of the question.
       `Answer in ${project.language}.`,

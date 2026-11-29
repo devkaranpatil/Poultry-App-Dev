@@ -277,7 +277,7 @@ const breakEven = (figure) =>
 
 const figureLines = (figure) => [
   `Birds: ${figure.birds.toLocaleString("en-IN")}`,
-  `Build cost: ${inr(figure.capitalCostInr)}`,
+  `Build cost (capital cost): ${inr(figure.capitalCostInr)}`,
   `Cost financed (with the first batch): ${inr(figure.financedCostInr)}`,
   `Subsidy counted: ${inr(figure.subsidyInr)}`,
   `Net investment: ${inr(figure.netInvestmentInr)}`,
@@ -308,4 +308,11 @@ function scenarioBlock(plan) {
     .join("\n");
 }
 
-module.exports = { ASSUMPTION_FIELDS, EXTRACTION_SYSTEM, WHAT_IF_SCHEMA, applyChanges, groundExtraction, looksLikeWhatIf, planScenario, scenarioBlock };
+/**
+ * For a what-if question whose change could not be read (the provider failed or hit a rate limit). Without it the
+ * model worked out its own figures ("feed at Rs 45 adds about Rs 2.22 lakh a year"), which the planner never said.
+ */
+const UNAVAILABLE_BLOCK =
+  "PLANNER WHAT-IF: this is a what-if question, but the planner could not calculate the change just now. Do not calculate or estimate figures for the change yourself. Say the planner could not work it out at the moment, give the project's current figures only if they help, and suggest changing the value in the planner to see the new cost and profit, or asking again in a minute.";
+
+module.exports = { ASSUMPTION_FIELDS, EXTRACTION_SYSTEM, UNAVAILABLE_BLOCK, WHAT_IF_SCHEMA, applyChanges, groundExtraction, looksLikeWhatIf, planScenario, scenarioBlock };

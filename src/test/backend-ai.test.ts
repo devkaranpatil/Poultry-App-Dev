@@ -351,6 +351,8 @@ describe('AI chat', () => {
     const extraction = fake.calls.find((call) => call.schema);
     if (!extraction) throw new Error('expected the change to be read with a schema');
     expect(extraction.lane).toBe('helper');
+    // Small enough to fit Groq's free tier of 1,000 output tokens a minute, which counts the tokens requested.
+    expect(extraction.maxTokens).toBe(400);
     const chat = fake.calls.find((call) => call.system?.includes('PROJECT FACTS'));
     const asked = chat?.turns[chat.turns.length - 1].content;
     expect(asked).toContain('PLANNER WHAT-IF');
@@ -360,6 +362,30 @@ describe('AI chat', () => {
     const { scenario } = JSON.parse(response.text.split('[[AI_SOURCES]]')[1]);
     expect(scenario.scenario.birds).toBe(5005);
     expect(scenario.scenario.annualProfitInr).toBeGreaterThan(scenario.baseline.annualProfitInr);
+  });
+
+  it('tells the model not to estimate when the what-if change cannot be read', async () => {
+    const fake = fakeEngine({
+      complete: (call: Call) => {
+        if (call.schema) throw new Error('primary answered HTTP 429');
+        return 'unused';
+      },
+      stream: () => textStream(['The planner could not work this out just now.']),
+    });
+    setAiClientForTesting(fake.engine);
+    const response = await request(app)
+      .post('/api/ai/chat')
+      .set(auth())
+      .send({ config: shedConfig, messages: [{ role: 'user', content: 'What if feed costs Rs 45 per kg?' }] });
+
+    expect(response.status).toBe(200);
+    const chat = fake.calls.find((call) => call.system?.includes('PROJECT FACTS'));
+    const asked = chat?.turns[chat.turns.length - 1].content;
+    expect(asked).toContain('could not calculate the change just now');
+    expect(asked).toContain('Do not calculate or estimate figures');
+    expect(asked).not.toContain('WITH THE CHANGE');
+    const { scenario } = JSON.parse(response.text.split('[[AI_SOURCES]]')[1]);
+    expect(scenario).toBeUndefined();
   });
 
   it('does not run the what-if step for an ordinary question', async () => {
