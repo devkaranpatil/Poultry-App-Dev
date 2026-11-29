@@ -11,6 +11,7 @@ import { RouteNavigationManager } from "@/components/RouteNavigationManager";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { safeRedirectPath } from "@/lib/utils";
 import { CommandPalette } from "@/components/CommandPalette";
+import { InstallAppPrompt } from "@/components/InstallAppPrompt";
 
 const Index = lazy(() => import("./pages/Index"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
@@ -87,6 +88,7 @@ const App = () => (
               <RouteNavigationManager />
               <CommandPalette />
               <AppRoutes />
+              <InstallAppPrompt />
             </BrowserRouter>
           </TooltipProvider>
         </AuthProvider>
