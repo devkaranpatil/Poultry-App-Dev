@@ -94,6 +94,8 @@ The seven failures, and what was done the same day:
 The code fixes have unit tests; none is yet confirmed by the model (rerun only those questions with
 `npm run eval:assistant -- --only=whatif-puf,whatif-5000,project-siting,brooding-reduce,hi-broiler-space`).
 
+- **2026-11-30:** `POST /api/farm/plan` (farmer-first redesign, plan 1 of 3): sheds from birds or goals, section costs that sum to the project cost, sourced water/drinker/feeder figures. Calcium and the shed gap are still unsourced (spec section 9).
+
 ## How it is verified
 
 | Check | Command | Last result (2026-10-20) |

@@ -183,7 +183,7 @@ describe('planner.planFarm fixes', () => {
       expect(ex.birds).toBeLessThanOrEqual(r.landMaxBirds);
     }
     const birds = r.examples.map((e: { birds: number }) => e.birds);
-    expect(birds).toEqual([...new Set(birds)].sort((a: number, b: number) => a - b));
+    expect(birds).toEqual([...new Set<number>(birds)].sort((a: number, b: number) => a - b));
   });
 
   it('land only, plot too small for any farm: land-too-small', () => {
