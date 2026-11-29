@@ -45,10 +45,20 @@ function feedersFor(birdType, birds) {
   return f.kind === "linear-space" ? { kind: f.kind, metres: Math.ceil((birds * f.cmPerBird) / 100) } : { kind: f.kind };
 }
 
+// Uses the laying-phase rate as the steady-state figure (the grower phase is lower).
 function manurePerWeek(bird, birds) {
   const m = bird.manureKgPerBirdPerWeek;
   if (m === undefined || m === null) return null;
   return Math.round(birds * (typeof m === "number" ? m : m.layer));
+}
+
+// Meat and desi birds lose a share of each batch; egg birds lose a share over the laying period.
+function mortalityFor(assumptions, bird) {
+  const batch = assumptions.mortalityPct ?? bird.mortalityPct;
+  if (batch !== undefined && batch !== null) return { mortalityPct: batch, mortalityKind: "batch" };
+  const laying = assumptions.layingMortalityPct ?? bird.layingMortalityPct;
+  if (laying !== undefined && laying !== null) return { mortalityPct: laying, mortalityKind: "laying" };
+  return { mortalityPct: null, mortalityKind: null };
 }
 
 function sectionQuantities(result, config) {
@@ -68,7 +78,7 @@ function sectionQuantities(result, config) {
       feeders: feedersFor(config.birdType, birds),
       calcium: null, // open item: no sourced figure yet (spec section 9)
     },
-    chickens: { birds, mortalityPct: result.assumptions.mortalityPct ?? bird.mortalityPct },
+    chickens: { birds, ...mortalityFor(result.assumptions, bird) },
     manure: { kgPerWeek: manurePerWeek(bird, birds) },
     climate: { hotMonths: result.climate.heatStress?.severeMonths ?? [] },
     money: { projectCostInr: result.cost.projectCost, monthlyProfitInr: Math.round(result.returns.annualProfit / 12) },
