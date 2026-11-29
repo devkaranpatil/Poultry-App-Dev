@@ -148,7 +148,7 @@ describe('DesignSidebar', () => {
     fireEvent.change(width, { target: { value: '500' } });
     fireEvent.blur(width);
     expect(onPatch).toHaveBeenLastCalledWith({ width: 18 });
-    expect(screen.getByText(/wider than 12 m ventilates poorly/)).toBeInTheDocument();
+    expect(screen.getByText(/wider than 7.6 m ventilates poorly/)).toBeInTheDocument();
   });
 
   it('marks a tab done once its part is chosen', () => {

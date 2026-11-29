@@ -17,7 +17,7 @@ import {
   HOUSING_OPTIONS,
   INDIAN_DISTRICTS,
   INDIAN_STATES,
-  OPEN_SHED_MAX_WIDTH,
+  OPEN_SHED_RECOMMENDED_WIDTH,
   ROOF_OPTIONS,
   ROOF_SHEET_OPTIONS,
   SIDE_WALL_OPTIONS,
@@ -325,9 +325,9 @@ export function DesignSidebar({
             ) : null}
           </div>
         </div>
-        {config.housingSystem !== 'environment-controlled' && config.width > OPEN_SHED_MAX_WIDTH ? (
+        {config.housingSystem !== 'environment-controlled' && config.roofType !== 'monitor' && config.width > OPEN_SHED_RECOMMENDED_WIDTH ? (
           <p className="rounded-md border border-warning/40 bg-warning/10 px-2.5 py-2 text-xs text-foreground" role="note">
-            {t('design.tooWide', { max: OPEN_SHED_MAX_WIDTH })}
+            {t('design.tooWide', { max: OPEN_SHED_RECOMMENDED_WIDTH })}
           </p>
         ) : null}
         <p className="text-xs leading-relaxed text-muted-foreground">{t('viewport.dragHint')}</p>
