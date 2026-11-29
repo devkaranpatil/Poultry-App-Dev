@@ -1,0 +1,5 @@
+# Reviewed 2026-11-29: not secrets.
+# A localStorage key name ('farm.estimateHandoff.v1').
+80f90ec298d798d959f246b87985e78b2bee6e35:src/lib/estimateHandoff.ts:generic-api-key:8
+# The fake publishable key the e2e tests give their local mock auth server.
+c3f3a6f10b485971a390cc1ed36484dbeb015eea:playwright.config.ts:generic-api-key:13
