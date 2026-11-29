@@ -3,7 +3,7 @@
 
 const LOAN = require("../../../shared/poultry-loan.json");
 const { runPoultryCalculation } = require("./calculator");
-const { layoutSheds } = require("./shedLayout");
+const { layoutSheds, landAreaSqm } = require("./shedLayout");
 const { buildSections } = require("./sections");
 
 const MIN_BIRDS = 20;
@@ -41,7 +41,8 @@ function evaluate(input, birds) {
   });
   if (calc.errors) return null;
   const { config, result } = calc;
-  const share = LOAN.loanSharePct[input.birdType] / 100;
+  // Backyard flocks skip the loan (spec), so their own money is the full financed cost.
+  const share = housingSystem === "backyard" ? 0 : LOAN.loanSharePct[input.birdType] / 100;
   return {
     birds: result.flock.birds,
     config,
@@ -114,7 +115,9 @@ function lossLimit(e) {
 
 const UNSUPPORTED = { kind: "none", limits: [{ code: "unsupported-setup" }] };
 
-function planFarm(input) {
+function planFarm(rawInput) {
+  // Land with no usable size (empty, or one side only) is no land at all.
+  const input = rawInput.land && landAreaSqm(rawInput.land) === null ? { ...rawInput, land: null } : rawInput;
   const hasBirds = input.birds > 0;
   const hasBudget = input.budgetInr > 0;
   const hasIncome = input.incomeMonthlyInr > 0;
@@ -123,6 +126,7 @@ function planFarm(input) {
     return { kind: "compare", withLoan: planFarm({ ...input, loan: "yes" }), withoutLoan: planFarm({ ...input, loan: "no" }) };
   }
   const at = memo(input);
+  const atNoLand = memo({ ...input, land: null });
   // A size the calculator rejects (null) never counts as meeting a goal.
   const loan = input.loan === "yes" ? "yes" : "no";
   const fitsBudget = (n) => { const e = at(n); return e !== null && ownMoney(e, loan) <= input.budgetInr; };
@@ -184,12 +188,18 @@ function planFarm(input) {
   const plan = at(Math.min(target, maxByBudget, maxByLand));
   if (!asked || !plan) return UNSUPPORTED;
 
+  // Money only on a setup that loses money: no plan, rather than the largest loss-making farm the money covers.
+  if (!hasBirds && !hasIncome && plan.monthlyProfitInr < 0) {
+    return { kind: "none", limits: [{ ...lossLimit(plan), affordableBirds: plan.birds }] };
+  }
+
   // Name every limit; the one that sets the plan (fewest birds) comes first, then income and loss.
   const limits = [];
+  if (hasBirds && input.birds < MIN_BIRDS) limits.push({ code: "birds-below-min", minBirds: MIN_BIRDS });
   if (hasBirds && input.birds > MAX_BIRDS) limits.push({ code: "birds-above-max", maxBirds: MAX_BIRDS });
   const caps = [];
   if (hasBudget && target > maxByBudget) caps.push({ code: "budget-short", maxBirds: maxByBudget, neededInr: ownMoney(asked, loan), budgetInr: input.budgetInr });
-  if (input.land && target > maxByLand) caps.push({ code: "land-short", maxBirds: maxByLand, landNeededSqm: asked.layout.footprint.areaSqm, availableSqm: asked.layout.land.availableSqm });
+  if (input.land && target > maxByLand) caps.push({ code: "land-short", maxBirds: maxByLand, landNeededSqm: (atNoLand(target) ?? asked).layout.footprint.areaSqm, availableSqm: asked.layout.land.availableSqm });
   limits.push(...caps.sort((x, y) => x.maxBirds - y.maxBirds));
   if (hasIncome && plan.monthlyProfitInr < input.incomeMonthlyInr) {
     limits.push(plan.monthlyProfitInr <= 0 ? lossLimit(plan) : { code: "income-short", monthlyProfitInr: plan.monthlyProfitInr, incomeMonthlyInr: input.incomeMonthlyInr });

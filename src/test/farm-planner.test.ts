@@ -213,3 +213,80 @@ describe('planner.planFarm fixes', () => {
     expect(r.withLoan.plan.ownMoneyInr).toBe(planner.ownMoney(planner.evaluate(LAYERS, r.withLoan.plan.birds), 'yes'));
   });
 });
+
+describe('planner.planFarm final review fixes', () => {
+  const DESI = { ...PUNE, birdType: 'desi' };
+  type Summ = { sections: { totalInr: number }[]; projectCostInr: number };
+  const sumsToCost = (s: Summ) => expect(s.sections.reduce((t, x) => t + x.totalInr, 0)).toBe(s.projectCostInr);
+  type Result = { kind: string; plan?: Summ; examples?: Summ[]; withLoan?: Result; withoutLoan?: Result };
+  const summaries = (r: Result): Summ[] => {
+    if (r.kind === 'compare') return [...summaries(r.withLoan!), ...summaries(r.withoutLoan!)];
+    if (r.kind === 'plan') return [r.plan!];
+    if (r.kind === 'examples') return r.examples!;
+    return [];
+  };
+
+  it.each([{}, { lengthM: 30 }])('unusable land %j is ignored, not reported as a 50,000-bird plot', (land) => {
+    const r = planner.planFarm({ ...LAYERS, land });
+    expect(r.kind).toBe('examples');
+    expect('landMaxBirds' in r).toBe(false);
+  });
+
+  it('money only on a loss-making setup: no plan, names the loss and what the money covers', () => {
+    const r = planner.planFarm({ ...BROILERS, budgetInr: 2_000_000, loan: 'no' });
+    expect(r.kind).toBe('none');
+    expect(r.limits).toHaveLength(1);
+    expect(r.limits[0].code).toBe('loss-making');
+    expect(r.limits[0].monthlyProfitInr).toBeLessThan(0);
+    expect(r.limits[0].breakEvenPrice).toBeGreaterThan(0);
+    expect(r.limits[0].affordableBirds).toBeGreaterThan(0);
+  });
+
+  it('backyard desi flocks skip the loan; larger desi flocks keep the share', () => {
+    const small = planner.evaluate(DESI, 200);
+    expect(small.config.housingSystem).toBe('backyard');
+    expect(small.ownMoneyWithLoanInr).toBe(small.ownMoneyWithoutLoanInr);
+    const big = planner.evaluate(DESI, 2000);
+    expect(big.ownMoneyWithLoanInr).toBe(Math.round(big.ownMoneyWithoutLoanInr * 0.1));
+  });
+
+  it('desi 100 birds is a backyard plan', () => {
+    expect(planner.planFarm({ ...DESI, birds: 100 }).plan.config.housingSystem).toBe('backyard');
+  });
+
+  it('sections sum to the project cost on every planner output', () => {
+    const land = { lengthM: 60, widthM: 60 };
+    const inputs: Record<string, unknown>[] = [
+      ...['broiler', 'layer-cage', 'layer-floor', 'desi'].map((birdType) => ({ ...PUNE, birdType, birds: 1000 })),
+      { ...DESI, birds: 100 }, { ...DESI, birds: 2000 },
+      { ...LAYERS, budgetInr: 800000, loan: 'yes' },
+      { ...LAYERS, budgetInr: 800000, loan: 'unsure' },
+      LAYERS, { ...LAYERS, land },
+      { ...BROILERS, land }, { ...DESI, land },
+    ];
+    let count = 0;
+    for (const i of inputs) for (const s of summaries(planner.planFarm(i))) { sumsToCost(s); count++; }
+    expect(count).toBeGreaterThan(15);
+  });
+
+  it('money + income: a plan meeting both is found (about 382 layers on Rs 77k own money, ~Rs 10k a month)', () => {
+    const r = planner.planFarm({ ...LAYERS, budgetInr: 500000, loan: 'yes', incomeMonthlyInr: 10000 });
+    expect(r.kind).toBe('plan');
+    expect(r.plan.monthlyProfitInr).toBeGreaterThanOrEqual(10000);
+    expect(r.plan.ownMoneyInr).toBeLessThanOrEqual(500000);
+    expect(r.goal.reached).toBe(true);
+  });
+
+  it('land-short landNeededSqm is the unconstrained footprint of the planned size', () => {
+    const r = planner.planFarm({ ...BROILERS, birds: 5000, land: { lengthM: 30, widthM: 30 } });
+    const free = planner.evaluate({ ...BROILERS, land: null }, 5000);
+    expect(limitOf(r, 'land-short').landNeededSqm).toBe(free.layout.footprint.areaSqm);
+  });
+
+  it('birds below the minimum are flagged', () => {
+    const r = planner.planFarm({ ...LAYERS, birds: 5 });
+    expect(codes(r)).toContain('birds-below-min');
+    expect(limitOf(r, 'birds-below-min').minBirds).toBe(planner.MIN_BIRDS);
+    expect(r.goal.reached).toBe(false);
+  });
+});
