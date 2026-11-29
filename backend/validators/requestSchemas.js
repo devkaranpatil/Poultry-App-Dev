@@ -139,6 +139,29 @@ const poultryRiskRequest = z.object({
     .prefault({}),
 });
 
+const PLAN_BIRD_TYPES = ["broiler", "layer-cage", "layer-floor", "desi"];
+
+const farmPlanRequest = z
+  .object({
+    birdType: z.enum(PLAN_BIRD_TYPES, { error: "Choose eggs, meat or desi birds" }),
+    state: z.string({ error: "Choose your state" }).trim().min(1, { error: "Choose your state" }).max(60),
+    district: z.string().trim().max(80).default(""),
+    birds: z.number({ error: "Birds must be a number" }).int().min(1).max(100000).optional(),
+    budgetInr: finite.positive().max(1_000_000_000).optional(),
+    loan: z.enum(["yes", "no", "unsure"]).optional(),
+    incomeMonthlyInr: finite.positive().max(100_000_000).optional(),
+    land: z
+      .object({
+        acres: finite.positive().max(10000).optional(),
+        guntha: finite.positive().max(400000).optional(),
+        areaSqm: finite.positive().max(40_000_000).optional(),
+        lengthM: finite.positive().max(10000).optional(),
+        widthM: finite.positive().max(10000).optional(),
+      })
+      .optional(),
+  })
+  .refine((d) => d.budgetInr === undefined || d.loan !== undefined, { error: "Say whether you will take a bank loan", path: ["loan"] });
+
 module.exports = {
   CONFIG_TYPES,
   POULTRY_ASSUMPTION_FIELDS,
@@ -152,5 +175,6 @@ module.exports = {
   poultryAssumptions,
   poultryCalculateRequest,
   poultryRiskRequest,
+  farmPlanRequest,
   saveConfigurationBody,
 };

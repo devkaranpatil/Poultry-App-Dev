@@ -3,8 +3,9 @@
 
 const express = require("express");
 const { success, failure } = require("../utils/response");
-const { firstIssue, poultryCalculateRequest } = require("../validators/requestSchemas");
+const { firstIssue, poultryCalculateRequest, farmPlanRequest } = require("../validators/requestSchemas");
 const { runPoultryCalculation, normalizePoultryConfig } = require("../services/poultry/calculator");
+const { planFarm } = require("../services/poultry/planner");
 const { buildReference } = require("../services/referenceData");
 
 const router = express.Router();
@@ -34,6 +35,17 @@ router.post("/calculate", async (req, res) => {
   } catch (err) {
     console.error("Farm calculation error:", err);
     return failure(res, "Failed to calculate the farm", 500, undefined, req);
+  }
+});
+
+router.post("/plan", (req, res) => {
+  const parsed = farmPlanRequest.safeParse(req.body ?? {});
+  if (!parsed.success) return failure(res, firstIssue(parsed.error), 400, undefined, req);
+  try {
+    return success(res, { data: planFarm(parsed.data) }, 200, req);
+  } catch (err) {
+    console.error("Farm plan error:", err);
+    return failure(res, "Failed to plan the farm", 500, undefined, req);
   }
 });
 
