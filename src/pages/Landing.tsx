@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { toast } from "@/components/ui/sonner";
-import { motion, useReducedMotion } from "framer-motion";
 import { ArrowRight, Bot, FileSpreadsheet, FileText, Landmark, MessageSquare, ShieldCheck, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
@@ -49,7 +48,6 @@ function Photo({
   );
 }
 
-const ease = [0.16, 1, 0.3, 1] as const;
 
 export default function Landing() {
   const { t } = useI18n();
@@ -65,7 +63,6 @@ export default function Landing() {
     toast.success(t("account.deletedDone"));
     navigate("/", { replace: true, state: null });
   }, [location.state, logout, navigate, t]);
-  const reduce = useReducedMotion();
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authMode, setAuthMode] = useState<"login" | "signup">("signup");
 
@@ -83,9 +80,6 @@ export default function Landing() {
       </Link>
     </Button>
   );
-
-  const enter = (delay: number) =>
-    reduce ? {} : { initial: { opacity: 0, y: 18 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.7, delay, ease } };
 
   const navLinks = [
     { href: "#how-it-works", label: t("home.howItWorks") },
@@ -106,16 +100,16 @@ export default function Landing() {
         <section className="relative overflow-hidden">
           <div className="mx-auto grid max-w-7xl items-center gap-12 px-4 pb-20 pt-10 sm:px-6 lg:grid-cols-[1.1fr_1fr] lg:gap-14 lg:px-8 lg:pb-24 lg:pt-16">
             <div>
-              <motion.h1
-                {...enter(0)}
+              {/* The heading is shown at once: on a phone it is the largest paint, and a fade held it back. */}
+              <h1
                 className="font-display text-[2.2rem] font-extrabold leading-[1.16] text-foreground sm:text-[2.8rem] xl:text-[3.05rem]"
               >
                 {t("landing.heroTitle")}
-              </motion.h1>
-              <motion.p {...enter(0.08)} className="mt-6 max-w-[34rem] text-lg leading-relaxed text-muted-foreground">
+              </h1>
+              <p className="hero-enter mt-6 max-w-[34rem] text-lg leading-relaxed text-muted-foreground">
                 {t("home.heroDesc")}
-              </motion.p>
-              <motion.div {...enter(0.16)} className="mt-9 flex flex-wrap items-center gap-3">
+              </p>
+              <div className="hero-enter mt-9 [animation-delay:80ms] flex flex-wrap items-center gap-3">
                 {startAction}
                 {isAuthenticated ? (
                   <Button asChild size="lg" variant="outline">
@@ -126,7 +120,7 @@ export default function Landing() {
                     <Link to="/demo?step=cost">{t("landing.tryDemo")}</Link>
                   </Button>
                 )}
-              </motion.div>
+              </div>
             </div>
 
             {/* The photo is the page's largest paint, so it is shown at once (no fade): a fade kept it "not painted" for
@@ -141,14 +135,11 @@ export default function Landing() {
                 priority
                 className="aspect-[4/3] w-full rounded-card object-cover shadow-elevated"
               />
-              <motion.div
-                initial={reduce ? false : { opacity: 0, y: 24 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.7, delay: 0.45, ease }}
-                className="relative z-10 -mt-16 px-4 sm:absolute sm:-bottom-14 sm:-left-8 sm:mt-0 sm:px-0"
+              <div
+                className="hero-enter relative z-10 [animation-delay:450ms] -mt-16 px-4 sm:absolute sm:-bottom-14 sm:-left-8 sm:mt-0 sm:px-0"
               >
                 <ExampleEstimate />
-              </motion.div>
+              </div>
             </figure>
           </div>
         </section>

@@ -65,7 +65,8 @@ describe('AuthContext', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'logout' }));
     expect(screen.getByText('out')).toBeInTheDocument();
-    expect(supa.signOut).toHaveBeenCalledWith({ scope: 'local' });
+    // The auth client loads on first use, so sign-out reaches it one tick later.
+    await waitFor(() => expect(supa.signOut).toHaveBeenCalledWith({ scope: 'local' }));
   });
 
   it('restores a stored session and stays signed out without one', async () => {

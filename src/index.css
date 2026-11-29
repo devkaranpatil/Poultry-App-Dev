@@ -304,6 +304,13 @@
   }
 }
 
+/* The home page's hero lines rise in once on load (CSS, so the page needs no animation library to paint). */
+@media (prefers-reduced-motion: no-preference) {
+  .hero-enter {
+    animation: reveal-up 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+}
+
 @keyframes reveal-up {
   from {
     opacity: 0;

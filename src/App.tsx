@@ -1,7 +1,5 @@
 import { Suspense, lazy } from "react";
-import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
-import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
@@ -81,16 +79,13 @@ const App = () => (
     <ThemeProvider>
       <I18nProvider>
         <AuthProvider>
-          <TooltipProvider>
-            <Toaster />
-            <Sonner position="top-center" closeButton />
-            <BrowserRouter>
-              <RouteNavigationManager />
-              <CommandPalette />
-              <AppRoutes />
-              <InstallAppPrompt />
-            </BrowserRouter>
-          </TooltipProvider>
+          <Sonner position="top-center" closeButton />
+          <BrowserRouter>
+            <RouteNavigationManager />
+            <CommandPalette />
+            <AppRoutes />
+            <InstallAppPrompt />
+          </BrowserRouter>
         </AuthProvider>
       </I18nProvider>
     </ThemeProvider>

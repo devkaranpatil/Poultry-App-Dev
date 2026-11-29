@@ -1,6 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Session } from "@supabase/auth-js";
-import { supabase, wasRecoveryDetected } from "@/lib/supabase";
 import {
   login as loginRequest,
   logout as logoutRequest,
@@ -34,19 +33,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true;
+    let unsubscribe = () => {};
 
-    // Keep this callback synchronous: awaiting Supabase calls inside it can deadlock the client.
-    const { data } = supabase.auth.onAuthStateChange((event, next) => {
-      if (!active) return;
-      setSession(next);
-      if (event === "PASSWORD_RECOVERY") setIsRecovery(true);
-      if (event === "SIGNED_OUT") setIsRecovery(false);
-    });
+    // The auth client is loaded after the first paint, so the home page does not wait for it. Until it answers,
+    // isLoading stays true and the sign-in guards wait, as they did for getSession before.
+    import("@/lib/supabase")
+      .then(async ({ supabase, wasRecoveryDetected }) => {
+        if (!active) return;
+        // Keep this callback synchronous: awaiting Supabase calls inside it can deadlock the client.
+        const { data } = supabase.auth.onAuthStateChange((event, next) => {
+          if (!active) return;
+          setSession(next);
+          if (event === "PASSWORD_RECOVERY") setIsRecovery(true);
+          if (event === "SIGNED_OUT") setIsRecovery(false);
+        });
+        unsubscribe = () => data.subscription.unsubscribe();
 
-    // getSession waits for a pending ?code= exchange (OAuth or recovery link) before answering.
-    supabase.auth
-      .getSession()
-      .then(({ data: current }) => {
+        // getSession waits for a pending ?code= exchange (OAuth or recovery link) before answering.
+        const { data: current } = await supabase.auth.getSession();
         if (!active) return;
         setSession(current.session);
         if (wasRecoveryDetected()) setIsRecovery(true);
@@ -58,7 +62,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     return () => {
       active = false;
-      data.subscription.unsubscribe();
+      unsubscribe();
     };
   }, []);
 
@@ -80,6 +84,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const refreshUser = useCallback(async () => {
+    const { supabase } = await import("@/lib/supabase");
     const { data } = await supabase.auth.getUser();
     if (data.user) setSession((current) => (current ? { ...current, user: data.user } : current));
   }, []);

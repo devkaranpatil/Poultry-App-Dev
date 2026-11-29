@@ -5,7 +5,14 @@ import { cn } from "@/lib/utils";
 
 const TooltipProvider = TooltipPrimitive.Provider;
 
-const Tooltip = TooltipPrimitive.Root;
+// Each tooltip brings its own provider (as current shadcn/ui does), so the app root does not need one and pages
+// without tooltips, such as the home page, never load Radix Tooltip and its positioning library. The nearest
+// provider wins, so pass delayDuration to the Tooltip itself.
+const Tooltip = ({ delayDuration, ...props }: React.ComponentProps<typeof TooltipPrimitive.Root>) => (
+  <TooltipPrimitive.Provider delayDuration={delayDuration}>
+    <TooltipPrimitive.Root delayDuration={delayDuration} {...props} />
+  </TooltipPrimitive.Provider>
+);
 
 const TooltipTrigger = TooltipPrimitive.Trigger;
 

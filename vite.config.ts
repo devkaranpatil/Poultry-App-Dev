@@ -56,11 +56,13 @@ export default defineConfig({
           ) {
             return "app-framework";
           }
-          if (
-            id.includes("node_modules/framer-motion") ||
-            id.includes("node_modules/lucide-react")
-          ) {
-            return "motion-icons";
+          // framer-motion only animates numbers in the workspace; kept apart from the icons so the home page,
+          // which needs the icons, does not download it.
+          if (id.includes("node_modules/framer-motion") || id.includes("node_modules/motion-")) {
+            return "motion";
+          }
+          if (id.includes("node_modules/lucide-react")) {
+            return "icons";
           }
           // Loaded on demand by src/lib/monitoring.ts, only when a Sentry DSN is set.
           if (id.includes("node_modules/@sentry")) {

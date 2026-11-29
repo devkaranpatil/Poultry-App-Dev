@@ -1,5 +1,4 @@
 import type { User } from "@supabase/auth-js";
-import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 
 export interface AuthUser {
   id: string;
@@ -33,15 +32,23 @@ export function toAuthUser(user: User): AuthUser {
   };
 }
 
-function assertConfigured() {
+// Supabase's auth client is loaded the first time it is used, so it is not part of the home page's first download.
+async function authClient() {
+  const { supabase } = await import("@/lib/supabase");
+  return supabase.auth;
+}
+
+async function configuredAuthClient() {
+  const { isSupabaseConfigured, supabase } = await import("@/lib/supabase");
   if (!isSupabaseConfigured) {
     throw new Error("Sign-in is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY in .env.");
   }
+  return supabase.auth;
 }
 
 export async function signup(input: { name: string; email: string; password: string }) {
-  assertConfigured();
-  const { data, error } = await supabase.auth.signUp({
+  const client = await configuredAuthClient();
+  const { data, error } = await client.signUp({
     email: input.email.trim(),
     password: input.password,
     options: {
@@ -56,27 +63,29 @@ export async function signup(input: { name: string; email: string; password: str
 }
 
 export async function login(input: { email: string; password: string }) {
-  assertConfigured();
-  const { data, error } = await supabase.auth.signInWithPassword({ email: input.email.trim(), password: input.password });
+  const client = await configuredAuthClient();
+  const { data, error } = await client.signInWithPassword({ email: input.email.trim(), password: input.password });
   if (error) throw new Error(error.message);
   return data.session;
 }
 
 export async function logout() {
+  const client = await authClient();
   // "local" ends this browser's session only, not the user's sessions on other devices.
-  await supabase.auth.signOut({ scope: "local" });
+  await client.signOut({ scope: "local" });
 }
 
 export async function requestPasswordReset(email: string) {
-  assertConfigured();
-  const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+  const client = await configuredAuthClient();
+  const { error } = await client.resetPasswordForEmail(email.trim(), {
     redirectTo: `${window.location.origin}/reset-password`,
   });
   if (error) throw new Error(error.message);
 }
 
 export async function updatePassword(password: string) {
-  const { error } = await supabase.auth.updateUser({ password });
+  const client = await authClient();
+  const { error } = await client.updateUser({ password });
   if (error) throw new Error(error.message);
 }
 
@@ -100,8 +109,8 @@ export function consumePostAuthRedirect() {
 }
 
 export async function signInWithGoogle() {
-  assertConfigured();
-  const { error } = await supabase.auth.signInWithOAuth({
+  const client = await configuredAuthClient();
+  const { error } = await client.signInWithOAuth({
     provider: "google",
     options: { redirectTo: `${window.location.origin}${GOOGLE_CALLBACK_PATH}` },
   });
@@ -109,8 +118,8 @@ export async function signInWithGoogle() {
 }
 
 export async function linkGoogleAccount() {
-  assertConfigured();
-  const { error } = await supabase.auth.linkIdentity({
+  const client = await configuredAuthClient();
+  const { error } = await client.linkIdentity({
     provider: "google",
     options: { redirectTo: `${window.location.origin}${GOOGLE_CALLBACK_PATH}` },
   });
@@ -118,10 +127,11 @@ export async function linkGoogleAccount() {
 }
 
 export async function unlinkGoogleAccount() {
-  const { data, error } = await supabase.auth.getUserIdentities();
+  const client = await authClient();
+  const { data, error } = await client.getUserIdentities();
   if (error) throw new Error(error.message);
   const google = data.identities.find((identity) => identity.provider === "google");
   if (!google) return;
-  const result = await supabase.auth.unlinkIdentity(google);
+  const result = await client.unlinkIdentity(google);
   if (result.error) throw new Error(result.error.message);
 }
