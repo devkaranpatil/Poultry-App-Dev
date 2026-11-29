@@ -170,3 +170,46 @@ describe('planner.planFarm', () => {
     expect(planner.evaluate({ ...PUNE, birdType }, planner.MAX_BIRDS).layout.capped).toBe(false);
   });
 });
+
+describe('planner.planFarm fixes', () => {
+  it('land only: examples are cut down to fit the plot', () => {
+    // 10x10 m is too small even for 20 floor layers (144 sq m needed), so a 20x20 m plot is used here.
+    const r = planner.planFarm({ ...LAYERS, land: { lengthM: 20, widthM: 20 } });
+    expect(r.kind).toBe('examples');
+    expect(r.landMaxBirds).toBeGreaterThan(0);
+    expect(r.examples.length).toBeGreaterThan(0);
+    for (const ex of r.examples) {
+      expect(ex.land.fits).not.toBe(false);
+      expect(ex.birds).toBeLessThanOrEqual(r.landMaxBirds);
+    }
+    const birds = r.examples.map((e: { birds: number }) => e.birds);
+    expect(birds).toEqual([...new Set(birds)].sort((a: number, b: number) => a - b));
+  });
+
+  it('land only, plot too small for any farm: land-too-small', () => {
+    const r = planner.planFarm({ ...LAYERS, land: { lengthM: 3, widthM: 3 } });
+    expect(r.kind).toBe('none');
+    expect(codes(r)).toEqual(['land-too-small']);
+  });
+
+  it('names the limit that binds first: land before money when land is tighter', () => {
+    const r = planner.planFarm({ ...LAYERS, birds: 5000, budgetInr: 3_000_000, loan: 'no', land: { lengthM: 20, widthM: 20 } });
+    expect(codes(r)[0]).toBe('land-short');
+    expect(codes(r)).toContain('land-short');
+  });
+
+  it('birds above the ceiling are flagged, not trimmed silently', () => {
+    const r = planner.planFarm({ ...LAYERS, birds: 60000 });
+    expect(codes(r)).toContain('birds-above-max');
+    expect(r.goal.reached).toBe(false);
+    expect(limitOf(r, 'birds-above-max').maxBirds).toBe(planner.MAX_BIRDS);
+  });
+
+  it('loan unsure: each plan fits the money and uses the right loan share', () => {
+    const budget = 500000;
+    const r = planner.planFarm({ ...LAYERS, budgetInr: budget, loan: 'unsure' });
+    expect(r.withLoan.plan.ownMoneyInr).toBeLessThanOrEqual(budget);
+    expect(r.withoutLoan.plan.ownMoneyInr).toBeLessThanOrEqual(budget);
+    expect(r.withLoan.plan.ownMoneyInr).toBe(planner.ownMoney(planner.evaluate(LAYERS, r.withLoan.plan.birds), 'yes'));
+  });
+});

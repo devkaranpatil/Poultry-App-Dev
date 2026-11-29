@@ -123,15 +123,33 @@ function planFarm(input) {
     return { kind: "compare", withLoan: planFarm({ ...input, loan: "yes" }), withoutLoan: planFarm({ ...input, loan: "no" }) };
   }
   const at = memo(input);
-  if (!hasBirds && !hasBudget && !hasIncome) {
-    return { kind: "examples", examples: (EXAMPLE_SIZES[input.birdType] ?? []).map((b) => at(b)).filter(Boolean).map((e) => summarise(e)) };
-  }
-
-  const loan = input.loan === "yes" ? "yes" : "no";
   // A size the calculator rejects (null) never counts as meeting a goal.
+  const loan = input.loan === "yes" ? "yes" : "no";
   const fitsBudget = (n) => { const e = at(n); return e !== null && ownMoney(e, loan) <= input.budgetInr; };
   const fitsLand = (n) => { const e = at(n); return e !== null && e.layout.land?.fits !== false; };
   const meetsIncome = (n) => { const e = at(n); return e !== null && e.monthlyProfitInr >= input.incomeMonthlyInr; };
+
+  // Land fit is not strictly monotone near shed-count steps, so the answer always fits but may be a few birds
+  // below the true maximum.
+  const landCap = () => {
+    if (!input.land) return Infinity;
+    const best = largest(MIN_BIRDS, MAX_BIRDS, fitsLand);
+    if (best === null) {
+      const smallestFarm = at(MIN_BIRDS);
+      if (!smallestFarm) return UNSUPPORTED;
+      return { kind: "none", limits: [{ code: "land-too-small", landNeededSqm: smallestFarm.layout.footprint.areaSqm }] };
+    }
+    return best;
+  };
+
+  // Nothing to aim at: example farms, cut down to fit the plot when land is given.
+  if (!hasBirds && !hasBudget && !hasIncome) {
+    const cap = landCap();
+    if (cap === UNSUPPORTED || cap?.kind === "none") return cap;
+    const sizes = [...new Set((EXAMPLE_SIZES[input.birdType] ?? []).map((b) => Math.min(b, cap)))].sort((a, b) => a - b);
+    const examples = sizes.map((b) => at(b)).filter(Boolean).map((e) => summarise(e));
+    return input.land ? { kind: "examples", examples, landMaxBirds: cap } : { kind: "examples", examples };
+  }
 
   // Caps from money and land.
   let maxByBudget = Infinity;
@@ -144,16 +162,8 @@ function planFarm(input) {
     }
     maxByBudget = best;
   }
-  let maxByLand = Infinity;
-  if (input.land) {
-    const best = largest(MIN_BIRDS, MAX_BIRDS, fitsLand);
-    if (best === null) {
-      const smallestFarm = at(MIN_BIRDS);
-      if (!smallestFarm) return UNSUPPORTED;
-      return { kind: "none", limits: [{ code: "land-too-small", landNeededSqm: smallestFarm.layout.footprint.areaSqm }] };
-    }
-    maxByLand = best;
-  }
+  const maxByLand = landCap();
+  if (maxByLand === UNSUPPORTED || maxByLand?.kind === "none") return maxByLand;
 
   // The flock the farmer is aiming at.
   let target;
@@ -174,10 +184,13 @@ function planFarm(input) {
   const plan = at(Math.min(target, maxByBudget, maxByLand));
   if (!asked || !plan) return UNSUPPORTED;
 
-  // Check the target against every limit: money first, then land, then income.
+  // Name every limit; the one that sets the plan (fewest birds) comes first, then income and loss.
   const limits = [];
-  if (hasBudget && target > maxByBudget) limits.push({ code: "budget-short", maxBirds: maxByBudget, neededInr: ownMoney(asked, loan), budgetInr: input.budgetInr });
-  if (input.land && target > maxByLand) limits.push({ code: "land-short", maxBirds: maxByLand, landNeededSqm: asked.layout.footprint.areaSqm, availableSqm: asked.layout.land.availableSqm });
+  if (hasBirds && input.birds > MAX_BIRDS) limits.push({ code: "birds-above-max", maxBirds: MAX_BIRDS });
+  const caps = [];
+  if (hasBudget && target > maxByBudget) caps.push({ code: "budget-short", maxBirds: maxByBudget, neededInr: ownMoney(asked, loan), budgetInr: input.budgetInr });
+  if (input.land && target > maxByLand) caps.push({ code: "land-short", maxBirds: maxByLand, landNeededSqm: asked.layout.footprint.areaSqm, availableSqm: asked.layout.land.availableSqm });
+  limits.push(...caps.sort((x, y) => x.maxBirds - y.maxBirds));
   if (hasIncome && plan.monthlyProfitInr < input.incomeMonthlyInr) {
     limits.push(plan.monthlyProfitInr <= 0 ? lossLimit(plan) : { code: "income-short", monthlyProfitInr: plan.monthlyProfitInr, incomeMonthlyInr: input.incomeMonthlyInr });
   }
