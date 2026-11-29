@@ -1,6 +1,6 @@
 ---
 date: 2026-11-29
-status: draft, awaiting owner review
+status: approved by owner 2026-11-30
 branch: farmer-first-redesign
 ---
 
