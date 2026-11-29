@@ -2,6 +2,7 @@
   "name": "kukkut-backend",
   "version": "1.0.0",
   "private": true,
+  "license": "SEE LICENSE IN ../LICENSE",
   "description": "Kukkut API: the poultry calculations, schemes, risk simulation, saved setups and the AI advisor that answers from official documents on this server",
   "main": "index.js",
   "scripts": {

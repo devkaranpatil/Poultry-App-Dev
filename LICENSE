@@ -1,0 +1,30 @@
+Kukkut: poultry farm planner
+Copyright (c) 2026 Karan Patil. All rights reserved.
+
+This repository is public so that its source code can be read and evaluated. It is source-available, not open
+source. Making it public does not grant any license to the code.
+
+What you may do
+- Read the source code and its history, on GitHub or in a copy of this repository.
+- Run a private local copy, only to evaluate the work (for example as part of a hiring review), and delete it
+  afterwards.
+- Use GitHub's own features (viewing and forking within GitHub) as GitHub's Terms of Service allow.
+
+What you may not do without written permission from the copyright holder
+- Copy, modify, merge, translate or create derivative works from this code, in whole or in part.
+- Deploy, host or run it as a service, website or app for anyone other than yourself for evaluation.
+- Publish, distribute, sublicense, sell or include it in another product or service, commercial or not.
+- Use its text, figures, data files, design, images or 3D models in other work.
+- Use the name "Kukkut" or its logo for another product or service.
+
+Third-party material
+Open-source libraries listed in package.json and backend/package.json, and documents and data published by
+others (government guidelines, NABARD, scheme notifications and the other sources named in the datasets),
+remain under their own licenses and terms. This notice does not restrict any right you have under them.
+
+To ask for permission, contact the copyright holder through https://github.com/devkaranpatil.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO
+THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM, OUT OF OR IN CONNECTION WITH
+THE SOFTWARE OR ITS USE.

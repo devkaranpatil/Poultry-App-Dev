@@ -1,6 +1,7 @@
 {
   "name": "kukkut",
   "private": true,
+  "license": "SEE LICENSE IN LICENSE",
   "version": "0.0.0",
   "description": "Kukkut: plan a poultry farm in India and see whether it pays. Design the shed in 3D, cost it against NABARD unit costs, check schemes, the bank loan and the risks, and export a bank-ready report, in English, Hindi and Marathi.",
   "type": "module",

@@ -194,3 +194,10 @@ More: [case study](docs/case-study.md), [architecture decisions](docs/adr/README
 [project status](docs/project-status.md), [backend architecture](docs/backend-architecture.md),
 [3D shed](docs/3d-scene.md), [open tasks](docs/remaining/README.md). Kukkut began as a polyhouse planner (GreenhouseIQ),
 kept on the `polyhouse` git tag; the migration is in [docs/migration](docs/migration/README.md).
+
+## License
+
+Source-available, not open source: **all rights reserved**. The code is public so it can be read and evaluated; it may
+not be copied, changed, deployed or reused without written permission. Running a private copy only to evaluate the
+work is allowed. Third-party libraries and source documents keep their own licenses. See [LICENSE](LICENSE).
+
