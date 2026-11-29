@@ -35,13 +35,15 @@ function layoutSheds({ birds, birdType, housingSystem, stockingDensity = null, l
   const margin = gap / 2;
 
   const width = up1(Math.min(widthCap(housingSystem), Math.max(LIMITS.width.min, Math.sqrt(areaSqm / LENGTH_TO_WIDTH))));
-  const plotLength = land && land.lengthM > 0 ? land.lengthM - 2 * margin : null;
+  // The plot's long side sets the cap, so the order the sides are given in does not matter.
+  const shaped = Boolean(land && land.lengthM > 0 && land.widthM > 0);
+  const plotLength = shaped ? Math.max(land.lengthM, land.widthM) - 2 * margin : null;
   const maxLengthSource = plotLength !== null && plotLength < maxShedLengthM ? "land" : "planner-default";
   const maxLength = Math.max(LIMITS.length.min, Math.min(LIMITS.length.max, maxShedLengthM, plotLength ?? Infinity));
 
   const totalLength = areaSqm / width;
   const shedCount = Math.min(LIMITS.shedCount.max, Math.max(1, Math.ceil(totalLength / maxLength - 1e-9)));
-  let length = Math.max(LIMITS.length.min, up1(totalLength / shedCount));
+  let length = Math.min(LIMITS.length.max, Math.max(LIMITS.length.min, up1(totalLength / shedCount)));
   // Rounding must never house fewer birds than asked: lengthen by 0.1 m until it does.
   const perShed = () => Math.floor((length * width * SQFT_PER_SQM) / space + 1e-9);
   while (perShed() * shedCount < wanted && length < LIMITS.length.max) length = up1(length + 0.1);
@@ -56,14 +58,13 @@ function layoutSheds({ birds, birdType, housingSystem, stockingDensity = null, l
   const availableSqm = land ? landAreaSqm(land) : null;
   let landCheck = null;
   if (availableSqm !== null) {
-    const shaped = land.lengthM > 0 && land.widthM > 0;
     const fits = shaped
       ? (footprint.lengthM <= land.lengthM && footprint.widthM <= land.widthM) || (footprint.lengthM <= land.widthM && footprint.widthM <= land.lengthM)
       : footprint.areaSqm <= availableSqm;
     landCheck = { availableSqm, fits };
   }
 
-  return { shedCount, length, width, birdsPerShed, birds: birdsPerShed * shedCount, footprint, land: landCheck, maxLengthSource };
+  return { shedCount, length, width, birdsPerShed, birds: birdsPerShed * shedCount, footprint, land: landCheck, maxLengthSource, capped: birdsPerShed * shedCount < wanted };
 }
 
 module.exports = { layoutSheds, landAreaSqm, SQM_PER_ACRE, SQM_PER_GUNTHA };

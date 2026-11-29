@@ -31,9 +31,31 @@ describe('layoutSheds', () => {
   });
 
   it('lets a long plot set the shed length', () => {
-    const l = layoutSheds({ birds: 3000, birdType: 'broiler', housingSystem: 'open-sided', land: { lengthM: 50, widthM: 80 } });
-    expect(l.length).toBeLessThanOrEqual(50 - 10);
+    const l = layoutSheds({ birds: 3000, birdType: 'broiler', housingSystem: 'open-sided', land: { lengthM: 30, widthM: 50 } });
+    expect(l.length).toBeLessThanOrEqual(40);
     expect(l.maxLengthSource).toBe('land');
+  });
+
+  it('gives the same answer whichever way round the plot sides are given', () => {
+    const a = layoutSheds({ birds: 3000, birdType: 'broiler', housingSystem: 'open-sided', land: { lengthM: 30, widthM: 100 } });
+    const b = layoutSheds({ birds: 3000, birdType: 'broiler', housingSystem: 'open-sided', land: { lengthM: 100, widthM: 30 } });
+    expect(a.shedCount).toBe(b.shedCount);
+    expect(a.length).toBe(b.length);
+    expect(a.land.fits).toBe(b.land.fits);
+  });
+
+  it('never exceeds 150 m or 50 sheds, and says when it is capped', () => {
+    const l = layoutSheds({ birds: 5000000, birdType: 'broiler', housingSystem: 'open-sided' });
+    expect(l.length).toBeLessThanOrEqual(150);
+    expect(l.shedCount).toBeLessThanOrEqual(50);
+    expect(l.capped).toBe(true);
+    expect(layoutSheds({ birds: 100, birdType: 'layer-floor', housingSystem: 'open-sided' }).capped).toBe(false);
+  });
+
+  it('treats a plot with only one side as unknown land', () => {
+    const l = layoutSheds({ birds: 3000, birdType: 'broiler', housingSystem: 'open-sided', land: { lengthM: 30 } });
+    expect(l.land).toBeNull();
+    expect(l.maxLengthSource).toBe('planner-default');
   });
 
   it('says a plot is too small, without negative lengths', () => {
