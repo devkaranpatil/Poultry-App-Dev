@@ -21,6 +21,7 @@ function summary(overrides: Partial<PlanSummary> = {}): PlanSummary {
   return {
     birds: 1000,
     shedCount: 2,
+    shedLengthSource: 'planner-default',
     birdsPerShed: 500,
     floorAreaSqm: 456,
     shed: { length: 30, width: 7.6 },

@@ -46,7 +46,7 @@ export function AskAiSection({ plan, sectionId }: { plan: PlanSummary; sectionId
         <section aria-label={title} className="space-y-3">
           <h2 className="font-display text-lg font-extrabold">{title}</h2>
           <p className="text-[14px] text-muted-foreground">{t('farm.ask.time')}</p>
-          <div className="h-[28rem]">
+          <div className="h-[min(28rem,70dvh)]">
             <AdvisorChat ai={ai} ready suggestions={suggestions} draft={draft} onDraftChange={setDraft} inputRef={inputRef} wide />
           </div>
         </section>

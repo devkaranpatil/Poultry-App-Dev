@@ -3,6 +3,8 @@ import { AlertTriangle, CheckCircle2, XCircle } from 'lucide-react';
 import { Money } from '@/components/system/Display';
 import { useI18n } from '@/context/I18nContext';
 import { formatNumber } from '@/lib/format';
+import norms from '../../../../shared/poultry-norms.json';
+import poultryLimits from '../../../../shared/poultry-limits.json';
 import { optionKey } from '@/types/farm';
 import type { ClimateQuantities, PlanLimit, PlanSummary } from '@/types/plan';
 import { landAreaText, limitMessage } from './limitText';
@@ -45,6 +47,8 @@ export function PlanCards({ plan, goal, showGoal }: { plan: PlanSummary; goal: {
   const { t } = useI18n();
   const climate = plan.sections.find((s) => s.id === 'climate')?.quantities as ClimateQuantities | undefined;
   const loss = plan.monthlyProfitInr < 0;
+  const sources = (norms as unknown as { sources: Record<string, { verified: boolean }> }).sources;
+  const orientationUnverified = climate ? sources[climate.orientationSource]?.verified === false : false;
 
   return (
     <div className="grid gap-5 md:grid-cols-2">
@@ -56,6 +60,9 @@ export function PlanCards({ plan, goal, showGoal }: { plan: PlanSummary; goal: {
           <Row label={t('start.result.floorArea')}>{t('start.result.sqm', { value: formatNumber(Math.round(plan.floorAreaSqm)) })}</Row>
           <Row label={t('start.result.shedType')}>{t(optionKey('housing', plan.housingSystem))}</Row>
         </dl>
+        {plan.shedLengthSource === 'planner-default' && plan.shedCount > 1 && (
+          <p className="text-[13px] text-muted-foreground">{t('start.result.lengthDefault', { max: poultryLimits.plannerMaxShedLength })}</p>
+        )}
       </Card>
 
       <Card title={t('start.result.birds')} testId="result-birds">
@@ -91,7 +98,10 @@ export function PlanCards({ plan, goal, showGoal }: { plan: PlanSummary; goal: {
               : t('start.result.noHotMonths')}
           </p>
           {climate.basis === 'state' && <p className="text-[13px] text-muted-foreground">{t('start.result.stateAverage')}</p>}
-          <p>{climate.orientation === 'north-south' ? t('start.result.orientNorthSouth') : t('start.result.orientEastWest')}</p>
+          <p>
+            {climate.orientation === 'north-south' ? t('start.result.orientNorthSouth') : t('start.result.orientEastWest')}
+            {orientationUnverified && <span className="text-muted-foreground"> ({t('farm.unverified')})</span>}
+          </p>
         </Card>
       )}
 

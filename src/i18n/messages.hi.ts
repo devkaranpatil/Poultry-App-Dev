@@ -1362,4 +1362,8 @@ export const hi: Record<string, string> = {
   "start.limit.unsupported": "इस तरह का फार्म अभी नहीं बना सकते। कोई और पक्षी चुनें।",
   "start.unit.eggs": "प्रति अंडा",
   "start.unit.meat": "प्रति किलो ज़िंदा वज़न",
+  "start.result.lengthDefault": "शेड {max} मीटर तक लंबे रखे जाते हैं, इसलिए बड़े झुंड के लिए ज़्यादा शेड बनते हैं। यह प्लानर का तय किया हुआ मान है, सरकारी मानक नहीं।",
+  "start.result.invalid": "आपके कुछ जवाबों को जाँचना होगा।",
+  "start.chip.lakh": "₹{n} लाख",
+  "start.chip.thousand": "₹{n} हज़ार",
 };

@@ -335,3 +335,11 @@ describe('plan summary facts for the result screen', () => {
     expect(planner.planFarm({ ...PUNE_PLAN, birdType: 'desi', birds: 200 }).plan.housingSystem).toBe('backyard');
   });
 });
+
+describe('where the shed length limit comes from', () => {
+  it('is the planner default without land, and the plot with a narrow plot', () => {
+    const PUNE_LEN = { state: 'Maharashtra', district: 'Pune', birdType: 'broiler' };
+    expect(planner.planFarm({ ...PUNE_LEN, birds: 6000 }).plan.shedLengthSource).toBe('planner-default');
+    expect(planner.planFarm({ ...PUNE_LEN, birds: 6000, land: { lengthM: 40, widthM: 40 } }).plan.shedLengthSource).toBe('land');
+  });
+});

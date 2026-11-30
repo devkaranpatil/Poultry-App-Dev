@@ -1459,6 +1459,10 @@ export const messages: Record<Locale, Record<string, string>> = {
     "farm.ask.money.1": "How do I lower my project cost?",
     "farm.ask.money.2": "Can I get a bank loan for this farm?",
     "farm.ask.money.3": "When will the farm pay back?",
+    "start.result.lengthDefault": "Sheds are kept to {max} m long, so a big flock is split into more sheds. This is a planner default, not an official norm.",
+    "start.result.invalid": "Some of your answers need checking.",
+    "start.chip.lakh": "₹{n} L",
+    "start.chip.thousand": "₹{n}k",
   },
   hi: {},
   mr: {}

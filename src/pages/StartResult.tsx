@@ -45,7 +45,11 @@ export default function StartResult() {
       </div>
     );
   } else if (status.kind === 'error') {
-    body = (
+    body = status.invalid ? (
+      <div role="alert" className="rounded-card border border-destructive/30 bg-destructive/[0.07] p-5">
+        <p className="text-[15px] font-semibold text-destructive">{t('start.result.invalid')}</p>
+      </div>
+    ) : (
       <div role="alert" className="rounded-card border border-destructive/30 bg-destructive/[0.07] p-5">
         <p className="text-[15px] font-semibold text-destructive">{t('start.result.error')}</p>
         <Button type="button" className="mt-3" onClick={retry}>
@@ -56,7 +60,9 @@ export default function StartResult() {
     );
   } else {
     const data = status.data;
-    if (data.kind === 'plan') body = <PlanCards plan={data.plan} goal={data.goal} showGoal={gaveGoal} />;
+    if (data.kind === 'compare' && data.withLoan.kind === 'plan' && data.withLoan.plan.housingSystem === 'backyard') {
+      body = <PlanCards plan={data.withLoan.plan} goal={data.withLoan.goal} showGoal={gaveGoal} />;
+    } else if (data.kind === 'plan') body = <PlanCards plan={data.plan} goal={data.goal} showGoal={gaveGoal} />;
     else if (data.kind === 'examples') body = <ExamplesView examples={data.examples} onPick={(birds) => update({ birds: String(birds), birdsFromExample: true })} />;
     else if (data.kind === 'compare') body = <CompareView withLoan={data.withLoan} withoutLoan={data.withoutLoan} onUse={(loan) => update({ loan })} />;
     else body = <NoPlanView limits={data.limits} onSmallest={(birds) => update({ birds: String(birds), budget: '', loan: null, birdsFromExample: true })} />;

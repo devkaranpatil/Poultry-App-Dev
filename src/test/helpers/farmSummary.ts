@@ -5,6 +5,7 @@ export function farmSummary(overrides: Partial<PlanSummary> = {}): PlanSummary {
   return {
     birds: 6000,
     shedCount: 2,
+    shedLengthSource: 'planner-default',
     shed: { length: 60, width: 7.6 },
     footprint: { lengthM: 70, widthM: 25.2, areaSqm: 1764 },
     land: null,

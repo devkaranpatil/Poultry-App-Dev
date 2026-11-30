@@ -53,6 +53,8 @@ export function CompareView({ withLoan, withoutLoan, onUse }: { withLoan: PlanRe
     <section aria-label={title} className="surface flex flex-col gap-4 p-5">
       <h3 className="font-display text-lg font-extrabold">{title}</h3>
       {result.kind === 'plan' && <Mini plan={result.plan} />}
+      {result.kind === 'plan' &&
+        (result.goal.limits.length === 0 ? <p className="text-[14px]">{t('start.result.goalReached')}</p> : <LimitList limits={result.goal.limits.slice(0, 1)} />)}
       {result.kind === 'none' && <LimitList limits={result.limits} />}
       {result.kind === 'plan' && (
         <Button type="button" className="mt-auto" onClick={() => onUse(loan)}>

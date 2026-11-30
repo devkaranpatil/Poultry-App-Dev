@@ -29,8 +29,9 @@ export function useStartPlan(): {
       })
       .catch((error: Error) => {
         if (controller.signal.aborted || error.name === 'AbortError') return;
-        // A 4xx means the answers themselves were refused: retrying cannot help, so the page sends them back.
-        const invalid = error instanceof RequestError && error.status >= 400 && error.status < 500;
+        // A 400 or 422 means the answers themselves were refused: retrying cannot help, so the page sends them back.
+        // Other 4xx (a 429 rate limit, say) are not about the answers, so they keep "Try again".
+        const invalid = error instanceof RequestError && (error.status === 400 || error.status === 422);
         setStatus({ kind: 'error', invalid });
       });
     return () => controller.abort();

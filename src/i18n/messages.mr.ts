@@ -1348,4 +1348,8 @@ export const mr: Record<string, string> = {
   "start.limit.unsupported": "अशा प्रकारचा फार्म अजून ठरवता येत नाही. दुसरा पक्षी निवडा.",
   "start.unit.eggs": "प्रति अंडे",
   "start.unit.meat": "प्रति किलो जिवंत वजन",
+  "start.result.lengthDefault": "शेड {max} मीटरपर्यंत लांब ठेवले जातात, म्हणून मोठ्या कळपासाठी जास्त शेड बनतात. हे प्लॅनरने ठरवलेले मूल्य आहे, सरकारी मानक नाही.",
+  "start.result.invalid": "तुमची काही उत्तरे तपासावी लागतील.",
+  "start.chip.lakh": "₹{n} लाख",
+  "start.chip.thousand": "₹{n} हजार",
 };
