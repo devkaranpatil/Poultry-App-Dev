@@ -95,6 +95,7 @@ The code fixes have unit tests; none is yet confirmed by the model (rerun only t
 `npm run eval:assistant -- --only=whatif-puf,whatif-5000,project-siting,brooding-reduce,hi-broiler-space`).
 
 - **2026-11-30:** `POST /api/farm/plan` (farmer-first redesign, plan 1 of 3): sheds from birds or goals, section costs that sum to the project cost, sourced water/drinker/feeder figures. Calcium and the shed gap are still unsourced (spec section 9).
+- **2026-11-30:** Farmer-first Plan 2: `/start` asks the setup questions (bird, goals, loan when money is given, place, land) and `/start/result` shows the suggested farm from `POST /api/farm/plan`, with example farms, the loan comparison and plain reasons when no plan fits. Not yet linked from the landing page; 'Open my farm' and 'Save to my account' come with Plan 3. Hindi and Marathi awaiting native review. Shed orientation source (DAHD 2015): not yet verified.
 
 ## How it is verified
 
