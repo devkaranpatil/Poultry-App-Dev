@@ -1,5 +1,6 @@
 import indiaLocations from '../../shared/india-locations.json';
 import poultryLimits from '../../shared/poultry-limits.json';
+import type { PlanSection } from '@/types/plan';
 import type { BatchDates, PoultryAssumptions, PoultryReturns } from '@/lib/poultryFinance';
 import {
   DEFAULT_POULTRY_CONFIG,
@@ -317,6 +318,12 @@ export interface ReferenceContext {
 }
 
 export interface CalculationResult {
+  /** Identical sheds this result covers (1 when the farm has one shed). */
+  shedCount: number;
+  /** The seven farm sections with their cost lines and quantities (backend/services/poultry/sections.js). */
+  sections: PlanSection[];
+  /** The annual profit divided by twelve, rounded by the server. */
+  monthlyProfitInr: number;
   area: number;
   areaSqft: number;
   volume: number;
