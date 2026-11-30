@@ -1,24 +1,34 @@
 import type { ReactNode } from 'react';
-import { Link, Navigate, useParams } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { ChevronRight, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PageHeader } from '@/components/system/Display';
 import { SiteFooter, SiteHeader } from '@/components/layout/SiteChrome';
-import { SECTION_ORDER, headline, sectionTitleKey } from '@/components/farm/sections/sectionContent';
+import { SectionPage } from '@/components/farm/sections/SectionPage';
+import { SECTION_ORDER, headline, isSectionId, sectionTitleKey } from '@/components/farm/sections/sectionContent';
+import { AuthModal } from '@/components/auth/AuthModal';
+import { useAuth } from '@/context/AuthContext';
 import { useI18n } from '@/context/I18nContext';
+import { handOffToWorkspace, planToFarmConfig } from '@/lib/planConfig';
 import { useStartPlan } from '@/lib/useStartPlan';
-import type { PlanSummary } from '@/types/plan';
+import type { PlanSummary, SectionId } from '@/types/plan';
 
 /** The farm home (spec section 6): one card per section with its headline figure. Unsaved: built from the answers. */
 export default function StartFarm() {
   const { t } = useI18n();
   const { section } = useParams();
   const { answers, request, status, retry } = useStartPlan();
+  const navigate = useNavigate();
+  const { isAuthenticated } = useAuth();
+  const [authOpen, setAuthOpen] = useState(false);
+  const [authMode, setAuthMode] = useState<'login' | 'signup'>('signup');
 
   if (!answers || !request) return <Navigate to="/start" replace />;
   if (status.kind === 'done' && status.data.kind !== 'plan') return <Navigate to="/start/result" replace />;
   if (status.kind === 'error' && status.invalid) return <Navigate to="/start" replace />;
+  if (section !== undefined && !isSectionId(section)) return <Navigate to="/start/farm" replace />;
 
   let body: ReactNode = null;
   if (status.kind === 'loading') {
@@ -39,16 +49,23 @@ export default function StartFarm() {
         </Button>
       </div>
     );
-  } else if (status.data.kind === 'plan' && section === undefined) {
-    body = <FarmHome plan={status.data.plan} />;
+  } else if (status.data.kind === 'plan') {
+    const current = status.data.plan;
+    const customise = () => {
+      handOffToWorkspace(planToFarmConfig(current.config));
+      if (isAuthenticated) navigate('/visualizer');
+      else setAuthOpen(true);
+    };
+    body = section === undefined ? <FarmHome plan={current} /> : <SectionPage plan={current} sectionId={section as SectionId} onCustomise={customise} />;
   }
 
   return (
     <div className="min-h-screen bg-background text-foreground">
       <SiteHeader />
       <main className="mx-auto max-w-5xl px-4 pb-24 pt-8 sm:px-6 lg:pt-14">
-        <PageHeader title={t('farm.title')} description={t('farm.subtitle')} />
+        {section === undefined && <PageHeader title={t('farm.title')} description={t('farm.subtitle')} />}
         <div className="mt-8">{body}</div>
+        <AuthModal open={authOpen} mode={authMode} onOpenChange={setAuthOpen} onModeChange={setAuthMode} redirectTo="/visualizer" />
       </main>
       <SiteFooter />
     </div>
