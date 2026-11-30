@@ -203,9 +203,10 @@ function createAnswerCache({
     const contextKey = kind === "general" ? keys.general : keys.project;
     const vector = await vectorFor(question);
     const { rows } = await run(
-      `insert into ai_answer_cache (kind, context_key, language, question, norm, embedding, answer, trailer, provider, model, version_tag)
-       values ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11) returning id`,
-      [kind, contextKey, language, question, normalizeQuestion(question), vector, answer, JSON.stringify(trailer || {}), provider, model || null, versionTag]
+      // created_at comes from the same clock that judges age in lookups, not the database's own now().
+      `insert into ai_answer_cache (kind, context_key, language, question, norm, embedding, answer, trailer, provider, model, version_tag, created_at)
+       values ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11, $12) returning id`,
+      [kind, contextKey, language, question, normalizeQuestion(question), vector, answer, JSON.stringify(trailer || {}), provider, model || null, versionTag, now().toISOString()]
     );
     candidates.delete(contextKey);
     return rows[0].id;
