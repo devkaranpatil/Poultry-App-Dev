@@ -59,6 +59,7 @@ const Index = ({ demo = false }: { demo?: boolean }) => {
   const [searchParams, setSearchParams] = useSearchParams();
   const { token } = useAuth();
   const farm = useFarmWorkspace({ demo });
+  const { replaceConfig } = farm;
 
   const stepParam = searchParams.get(STEP_PARAM);
   const step: StepId = isStepId(stepParam) ? stepParam : 'design';
@@ -196,12 +197,12 @@ const Index = ({ demo = false }: { demo?: boolean }) => {
   }, [advisorOpen]);
 
   const startRecommended = useCallback(() => {
-    farm.replaceConfig({ ...DEFAULT_CONFIG, state: '', district: '' });
+    replaceConfig({ ...DEFAULT_CONFIG, state: '', district: '' });
     goToStep('design');
     setMobileDesignView('setup');
     // Everything but the location is set, so that is what is left to do.
     setDesignTab('location');
-  }, [farm.replaceConfig, goToStep]);
+  }, [replaceConfig, goToStep]);
 
   const designCompleteCard = farm.isVisualizerReady ? (
     <div className="rounded-card border border-primary/25 bg-accent/70 p-4" data-testid="design-complete">
