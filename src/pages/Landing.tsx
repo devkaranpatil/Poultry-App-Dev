@@ -74,7 +74,7 @@ export default function Landing() {
   // One label per intent: "Try a free estimate" starts everything; signed-in users go to their projects.
   const startAction = (
     <Button asChild size="lg">
-      <Link to="/estimate">
+      <Link to="/start">
         {t("landing.tryEstimate")}
         <ArrowRight />
       </Link>
@@ -339,7 +339,7 @@ export default function Landing() {
               <p className="mt-3 text-[17px] text-primary-foreground/85">{t("home.ctaDesc")}</p>
             </div>
             <Button asChild size="lg" className="bg-card text-primary shadow-none hover:bg-card/90">
-              <Link to="/estimate">
+              <Link to="/start">
                 {t("landing.tryEstimate")}
                 <ArrowRight />
               </Link>
