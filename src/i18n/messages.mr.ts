@@ -1289,7 +1289,7 @@ export const mr: Record<string, string> = {
   "start.result.shedCount": "शेडची संख्या",
   "start.result.shedSize": "प्रत्येक शेड",
   "start.result.shedSizeValue": "{length} मी × {width} मी",
-  "start.result.floorArea": "जमिनीचे क्षेत्रफळ, सर्व शेड",
+  "start.result.floorArea": "शेडचे क्षेत्रफळ, सर्व शेड",
   "start.result.sqm": "{value} चौ. मी",
   "start.result.shedType": "शेडचा प्रकार",
   "start.result.sketch": "वरून: {count} शेड शेजारी शेजारी",
