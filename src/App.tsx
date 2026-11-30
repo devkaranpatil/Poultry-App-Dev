@@ -20,6 +20,7 @@ const StartResult = lazy(() => import("./pages/StartResult"));
 const StartFarm = lazy(() => import("./pages/StartFarm"));
 const FarmLayout = lazy(() => import("./pages/farm/FarmLayout"));
 const FarmHome = lazy(() => import("./pages/farm/FarmHome"));
+const FarmOpen = lazy(() => import("./pages/farm/FarmOpen"));
 const FarmSection = lazy(() => import("./pages/farm/FarmSection"));
 const FarmStep = lazy(() => import("./pages/farm/FarmStep"));
 const NotFound = lazy(() => import("./pages/NotFound"));
@@ -134,6 +135,14 @@ const AppRoutes = () => {
           element={
             <RequireAuth>
               <Index />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/farm/open/:projectId"
+          element={
+            <RequireAuth>
+              <FarmOpen />
             </RequireAuth>
           }
         />
