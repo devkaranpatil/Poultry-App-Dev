@@ -73,6 +73,9 @@ function summarise(e, loan = "no") {
     monthlyProfitInr: e.monthlyProfitInr,
     paybackYears: r.paybackYears,
     breakEvenPrice: r.breakEvenPrice,
+    batchesPerYear: Math.round(r.cyclesPerYear * 10) / 10,
+    consentRequired: e.result.siting.some((rule) => rule.id === "pollution-consent"),
+    housingSystem: e.config.housingSystem,
     sections: e.sections,
     config: e.config,
   };

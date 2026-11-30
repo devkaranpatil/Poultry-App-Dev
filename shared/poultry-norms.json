@@ -1,6 +1,12 @@
 {
   "description": "Poultry production, housing and cost norms shared by the frontend and backend. Every number names its source; sources with verified=false are secondary or old and are shown as unverified. See docs/migration/research.md.",
   "sources": {
+    "dahd-biosecurity-2015": {
+      "document": "DAHD, Biosecurity guidelines for poultry farms (2015): shed orientation",
+      "url": null,
+      "year": 2015,
+      "verified": false
+    },
     "nabard-unit-cost-2023": {
       "document": "NABARD Unit Cost 2023-24, Jharkhand Regional Office, D. Poultry Farming",
       "url": "https://www.nabard.org/auth/writereaddata/tender/pub_091023092112779.pdf",
@@ -672,6 +678,12 @@
     }
   },
   "care": {
+    "orientation": {
+      "coldGroups": ["Temperate"],
+      "cold": "north-south",
+      "warm": "east-west",
+      "source": "dahd-biosecurity-2015"
+    },
     "water": {
       "broiler": { "litresPerBirdPerDay": 0.47, "hotLitresPerBirdPerDay": 0.77, "source": "omafra-water-2023" },
       "layer-cage": { "litresPerBirdPerDay": 0.25, "hotLitresPerBirdPerDay": 0.375, "source": "omafra-water-2023" },

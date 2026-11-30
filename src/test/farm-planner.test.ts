@@ -290,3 +290,24 @@ describe('planner.planFarm final review fixes', () => {
     expect(r.goal.reached).toBe(false);
   });
 });
+
+describe('plan summary facts for the result screen', () => {
+  const PUNE_PLAN = { state: 'Maharashtra', district: 'Pune' };
+
+  it('gives batches a year, shed type and no consent for a small farm', () => {
+    const r = planner.planFarm({ ...PUNE_PLAN, birdType: 'broiler', birds: 1000 });
+    expect(r.kind).toBe('plan');
+    expect(r.plan.batchesPerYear).toBeGreaterThan(5);
+    expect(r.plan.batchesPerYear).toBe(Math.round(r.plan.batchesPerYear * 10) / 10);
+    expect(r.plan.housingSystem).toBe('open-sided');
+    expect(r.plan.consentRequired).toBe(false);
+  });
+
+  it('needs pollution consent above 5,000 birds', () => {
+    expect(planner.planFarm({ ...PUNE_PLAN, birdType: 'broiler', birds: 6000 }).plan.consentRequired).toBe(true);
+  });
+
+  it('marks a small desi flock as backyard', () => {
+    expect(planner.planFarm({ ...PUNE_PLAN, birdType: 'desi', birds: 200 }).plan.housingSystem).toBe('backyard');
+  });
+});
