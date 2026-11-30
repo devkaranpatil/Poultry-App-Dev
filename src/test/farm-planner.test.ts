@@ -290,3 +290,48 @@ describe('planner.planFarm final review fixes', () => {
     expect(r.goal.reached).toBe(false);
   });
 });
+
+describe('plan summary facts for the result screen', () => {
+  const PUNE_PLAN = { state: 'Maharashtra', district: 'Pune' };
+
+  it('gives batches a year, shed type and no consent for a small farm', () => {
+    const r = planner.planFarm({ ...PUNE_PLAN, birdType: 'broiler', birds: 1000 });
+    expect(r.kind).toBe('plan');
+    expect(r.plan.batchesPerYear).toBeGreaterThan(5);
+    expect(r.plan.batchesPerYear).toBe(Math.round(r.plan.batchesPerYear * 10) / 10);
+    expect(r.plan.housingSystem).toBe('open-sided');
+    expect(r.plan.consentRequired).toBe(false);
+  });
+
+  it('says whether the farm sells meat or eggs and how many months a flock lasts', () => {
+    const layers = planner.planFarm({ ...PUNE_PLAN, birdType: 'layer-floor', birds: 100 }).plan;
+    expect(layers.product).toBe('eggs');
+    expect(layers.cycleMonths).toBeGreaterThanOrEqual(12);
+    expect(layers.cycleMonths).toBeLessThanOrEqual(24);
+    const broilers = planner.planFarm({ ...PUNE_PLAN, birdType: 'broiler', birds: 1000 }).plan;
+    expect(broilers.product).toBe('meat');
+  });
+
+  it('a budget below the smallest farm is answered by the smallest farm when the budget is dropped', () => {
+    const none = planner.planFarm({ ...PUNE_PLAN, birdType: 'broiler', budgetInr: 10000, loan: 'no' });
+    expect(none.kind).toBe('none');
+    const limit = none.limits.find((l: { code: string }) => l.code === 'budget-below-minimum');
+    expect(limit).toBeDefined();
+    const smallest = planner.planFarm({ ...PUNE_PLAN, birdType: 'broiler', birds: limit.minimumBirds });
+    expect(smallest.kind).toBe('plan');
+  });
+
+  it('needs pollution consent above 5,000 birds', () => {
+    expect(planner.planFarm({ ...PUNE_PLAN, birdType: 'broiler', birds: 6000 }).plan.consentRequired).toBe(true);
+  });
+
+  it('gives birds per shed and the floor area of all sheds', () => {
+    const { plan } = planner.planFarm({ ...PUNE_PLAN, birdType: 'broiler', birds: 6000 });
+    expect(plan.birdsPerShed * plan.shedCount).toBeGreaterThanOrEqual(plan.birds);
+    expect(Math.abs(plan.floorAreaSqm - plan.shedCount * plan.shed.length * plan.shed.width)).toBeLessThan(0.01);
+  });
+
+  it('marks a small desi flock as backyard', () => {
+    expect(planner.planFarm({ ...PUNE_PLAN, birdType: 'desi', birds: 200 }).plan.housingSystem).toBe('backyard');
+  });
+});

@@ -95,16 +95,17 @@ The code fixes have unit tests; none is yet confirmed by the model (rerun only t
 `npm run eval:assistant -- --only=whatif-puf,whatif-5000,project-siting,brooding-reduce,hi-broiler-space`).
 
 - **2026-11-30:** `POST /api/farm/plan` (farmer-first redesign, plan 1 of 3): sheds from birds or goals, section costs that sum to the project cost, sourced water/drinker/feeder figures. Calcium and the shed gap are still unsourced (spec section 9).
+- **2026-11-30:** Farmer-first Plan 2: `/start` asks the setup questions (bird, goals, loan when money is given, place, land) and `/start/result` shows the suggested farm from `POST /api/farm/plan`, with example farms, the loan comparison and plain reasons when no plan fits. Not yet linked from the landing page; 'Open my farm' and 'Save to my account' come with Plan 3. Hindi and Marathi awaiting native review. Shed orientation source (DAHD 2015): not yet verified.
 
 ## How it is verified
 
-| Check | Command | Last result (2026-10-20) |
+| Check | Command | Last result (2026-11-30) |
 |---|---|---|
-| Unit and integration tests | `npm test` | 460 passed (2026-11-02) |
+| Unit and integration tests | `npm test` | 808 passed in 79 files |
 | Coverage floors | `npm run test:coverage` | statements 70.6%, branches 65.1%, functions 68.4%, lines 72.1% (floors 70/60/65/70) |
-| Lint and types | `npm run lint`, `npm run typecheck` | no errors (12 fast-refresh warnings) |
+| Lint and types | `npm run lint`, `npm run typecheck` | no errors, no warnings |
 | Production build | `npm run build` | passes |
-| Browser tests | `CI=true npm run test:e2e`, run one spec file at a time | 44 passed, 2 skipped (auth 11, dashboard 3, editor 11, interactions 6, layout 2, personas 3, scene 1, workspace 5, mobile 2) |
+| Browser tests | `CI=true npm run test:e2e`, run one spec file at a time | Mobile start spec only: 3 passed (`npx playwright test e2e/start-mobile.spec.ts --project=mobile`); full suite last run 2026-10-20: 44 passed, 2 skipped |
 | 3D sweep | `CI=true npm run test:e2e:scene` | 9 passed in 11.4 min on a laptop CPU: every bird, shed type and roof, frame and roof sheet, side walls and entry, feeding system, the controls, tunnel fans, quality levels and the accessible description |
 | Calculation audit | `node backend/scripts/auditCalculations.js` | the six NABARD 2023-24 units reproduced within 1.3% (see `docs/backend-architecture.md`) |
 | Assistant evaluation | `cd backend && npm run eval:assistant` | 78 of 85 on Qwen3-4B on a GPU (2026-11-02), up from 65 before the fixes of 2026-10-23 |

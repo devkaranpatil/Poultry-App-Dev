@@ -80,3 +80,21 @@ describe('sections', () => {
     });
   });
 });
+
+describe('climate section facts', () => {
+  const planner = require('../../backend/services/poultry/planner');
+  const climateOf = (state: string, district: string) =>
+    planner.evaluate({ state, district, birdType: 'broiler' }, 1000).sections.find((s: Section) => s.id === 'climate').quantities;
+
+  it('advises an east-west long axis in warm states and north-south in cold ones', () => {
+    expect(climateOf('Maharashtra', 'Pune').orientation).toBe('east-west');
+    expect(climateOf('Kerala', '').orientation).toBe('east-west');
+    expect(climateOf('Himachal Pradesh', '').orientation).toBe('north-south');
+    expect(climateOf('Maharashtra', 'Pune').orientationSource).toBe('dahd-biosecurity-2015');
+  });
+
+  it('says whether the hot months come from the district or the state average', () => {
+    expect(climateOf('Maharashtra', 'Pune').basis).toBe('district');
+    expect(climateOf('Kerala', '').basis).toBe('state');
+  });
+});

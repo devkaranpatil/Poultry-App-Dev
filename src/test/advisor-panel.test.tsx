@@ -61,6 +61,42 @@ function renderPanel(layout: AdvisorLayout, step: StepId = 'loan') {
 const questionBox = () => screen.getByLabelText(/Ask about your shed/);
 
 describe('Advisor panel', () => {
+  it('takes the cursor and closes with Esc when the advisor is already known to be unavailable', async () => {
+    function Unavailable() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>
+            open advisor
+          </button>
+          <AdvisorPanel
+            layout="dock"
+            open={open}
+            onOpenChange={setOpen}
+            ai={fakeAi({ status: { enabled: false, model: null } })}
+            ready
+            step="loan"
+            onOpenSummary={vi.fn()}
+          />
+        </>
+      );
+    }
+    window.localStorage.setItem('farm.locale', 'en');
+    render(
+      <MemoryRouter>
+        <I18nProvider>
+          <Unavailable />
+        </I18nProvider>
+      </MemoryRouter>
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'open advisor' }));
+    const panel = await screen.findByTestId('advisor-panel');
+    await waitFor(() => expect(panel.contains(document.activeElement)).toBe(true));
+
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    await waitFor(() => expect(panel).toHaveAttribute('data-open', 'false'));
+  });
+
   it('docks beside the step on a laptop, takes the cursor, and closes with Esc keeping the half-typed question', async () => {
     const { openIt } = renderPanel('dock');
     expect(screen.queryByLabelText(/Ask about your shed/)).not.toBeInTheDocument();

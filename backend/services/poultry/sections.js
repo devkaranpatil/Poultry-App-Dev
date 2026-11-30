@@ -61,6 +61,12 @@ function mortalityFor(assumptions, bird) {
   return { mortalityPct: null, mortalityKind: null };
 }
 
+/** DAHD 2015: long axis north-south in cold regions, east-west in hot and humid ones. */
+function orientationFor(climateGroup) {
+  const rule = CARE.orientation;
+  return rule.coldGroups.includes(climateGroup) ? rule.cold : rule.warm;
+}
+
 function sectionQuantities(result, config) {
   const birds = result.flock.birds;
   const bird = NORMS.birdTypes[config.birdType];
@@ -80,7 +86,12 @@ function sectionQuantities(result, config) {
     },
     chickens: { birds, ...mortalityFor(result.assumptions, bird) },
     manure: { kgPerWeek: manurePerWeek(bird, birds) },
-    climate: { hotMonths: result.climate.heatStress?.severeMonths ?? [] },
+    climate: {
+      hotMonths: result.climate.heatStress?.severeMonths ?? [],
+      basis: result.climate.heatStress?.basis ?? null,
+      orientation: orientationFor(result.climate.climateGroup),
+      orientationSource: CARE.orientation.source,
+    },
     money: { projectCostInr: result.cost.projectCost, monthlyProfitInr: Math.round(result.returns.annualProfit / 12) },
   };
 }
