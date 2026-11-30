@@ -73,6 +73,8 @@ const resolveLanguage = (locale) => LANGUAGES[schemas.locale.parse(locale)];
 
 /* ------------------------------ helpers -------------------------------- */
 
+const withSection = (facts, section) => (section ? { ...facts, focusSection: section } : facts);
+
 function prepareProject(req, res) {
   const assumptions = sanitizeAssumptions(req.body?.assumptions);
   const calculation = runCalculation(req.body?.config || {}, assumptions);
@@ -83,7 +85,7 @@ function prepareProject(req, res) {
   return {
     config: calculation.config,
     assumptions,
-    facts: buildProjectFacts(calculation.config, calculation.result),
+    facts: withSection(buildProjectFacts(calculation.config, calculation.result), schemas.sectionId.parse(req.body?.section)),
     language: resolveLanguage(req.body?.locale),
   };
 }

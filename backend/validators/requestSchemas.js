@@ -87,6 +87,9 @@ const chatMessages = z
 /** The interface language; anything unknown falls back to English. */
 const locale = z.enum(["en", "hi", "mr"]).catch("en");
 
+/** The farm section the farmer is reading when they ask the AI; anything unknown is dropped. */
+const sectionId = z.enum(["sheds", "water", "feed", "chickens", "manure", "climate", "money"]).optional().catch(undefined);
+
 /* ------------------------------- risk (Monte Carlo) ------------------------------- */
 
 const finite = z.number({ error: "Must be a number" }).finite();
@@ -174,6 +177,7 @@ module.exports = {
   firstIssue,
   locale,
   poultryAssumptions,
+  sectionId,
   poultryCalculateRequest,
   poultryRiskRequest,
   farmPlanRequest,

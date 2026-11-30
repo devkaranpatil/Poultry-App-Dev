@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { FarmConfig } from '@/types/farm';
 import type { PoultryAssumptions } from '@/lib/poultryFinance';
 import type { Locale } from '@/i18n/messages';
+import type { SectionId } from '@/types/plan';
 import { toFarmPayload } from '@/services/calculation.service';
 
 const API_BASE_URL =
@@ -113,6 +114,8 @@ export interface AiProjectContext {
   /** The farmer's planning assumptions; the server works out every figure from them. */
   assumptions?: Partial<PoultryAssumptions>;
   locale: Locale;
+  /** The farm section the farmer is reading, so the answer starts there. */
+  section?: SectionId;
 }
 
 export class AiRequestError extends Error {
@@ -130,6 +133,7 @@ function buildBody(context: AiProjectContext, extra: Record<string, unknown> = {
     config: toFarmPayload(context.config),
     locale: context.locale,
     assumptions: context.assumptions ?? {},
+    section: context.section,
     ...extra,
   });
 }
