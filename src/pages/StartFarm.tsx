@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PageHeader } from '@/components/system/Display';
 import { SiteFooter, SiteHeader } from '@/components/layout/SiteChrome';
+import { AskAiSection } from '@/components/farm/sections/AskAiSection';
 import { SectionPage } from '@/components/farm/sections/SectionPage';
 import { SECTION_ORDER, headline, isSectionId, sectionTitleKey } from '@/components/farm/sections/sectionContent';
 import { AuthModal } from '@/components/auth/AuthModal';
@@ -56,7 +57,7 @@ export default function StartFarm() {
       if (isAuthenticated) navigate('/visualizer');
       else setAuthOpen(true);
     };
-    body = section === undefined ? <FarmHome plan={current} /> : <SectionPage plan={current} sectionId={section as SectionId} onCustomise={customise} />;
+    body = section === undefined ? <FarmHome plan={current} /> : <SectionPage plan={current} sectionId={section as SectionId} onCustomise={customise} askSlot={<AskAiSection plan={current} sectionId={section as SectionId} />} />;
   }
 
   return (
