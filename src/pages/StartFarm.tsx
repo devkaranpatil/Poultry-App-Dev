@@ -1,14 +1,15 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
-import { ChevronRight, RotateCcw } from 'lucide-react';
+import { RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PageHeader } from '@/components/system/Display';
 import { SiteFooter, SiteHeader } from '@/components/layout/SiteChrome';
 import { AskAiSection } from '@/components/farm/sections/AskAiSection';
+import { SectionHome } from '@/components/farm/sections/SectionHome';
 import { SectionPage } from '@/components/farm/sections/SectionPage';
-import { SECTION_ORDER, headline, isSectionId, sectionTitleKey } from '@/components/farm/sections/sectionContent';
+import { SECTION_ORDER, isSectionId } from '@/components/farm/sections/sectionContent';
 import { AuthModal } from '@/components/auth/AuthModal';
 import { useAuth } from '@/context/AuthContext';
 import { useI18n } from '@/context/I18nContext';
@@ -59,7 +60,7 @@ export default function StartFarm() {
       if (isAuthenticated) navigate('/visualizer');
       else setAuthOpen(true);
     };
-    body = section === undefined ? <FarmHome plan={current} /> : <SectionPage plan={current} sectionId={section as SectionId} onCustomise={customise} askSlot={<AskAiSection plan={current} sectionId={section as SectionId} />} />;
+    body = section === undefined ? <SectionHome facts={current} basePath="/start/farm" /> : <SectionPage plan={current} basePath="/start/farm" sectionId={section as SectionId} onCustomise={customise} askSlot={<AskAiSection plan={current} sectionId={section as SectionId} />} />;
   }
 
   return (
@@ -72,31 +73,5 @@ export default function StartFarm() {
       </main>
       <SiteFooter />
     </div>
-  );
-}
-
-function FarmHome({ plan }: { plan: PlanSummary }) {
-  const { t } = useI18n();
-  const byId = new Map(plan.sections.map((s) => [s.id, s]));
-  return (
-    <nav aria-label={t('farm.title')} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {SECTION_ORDER.map((id) => {
-        const section = byId.get(id);
-        if (!section) return null;
-        return (
-          <Link
-            key={id}
-            to={`/start/farm/${id}`}
-            className="surface flex min-h-28 items-center justify-between gap-3 p-5 transition-colors hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <span>
-              <span className="block font-display text-lg font-extrabold">{t(sectionTitleKey(id))}</span>
-              <span className="mt-1 block text-[15px] text-muted-foreground">{headline(section, t)}</span>
-            </span>
-            <ChevronRight className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
-          </Link>
-        );
-      })}
-    </nav>
   );
 }

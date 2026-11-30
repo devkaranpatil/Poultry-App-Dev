@@ -1,5 +1,6 @@
 import { saveEstimateHandoff } from '@/lib/estimateHandoff';
-import { normalizeFarmConfig, type FarmConfig } from '@/types/farm';
+import { toFarmPayload } from '@/services/calculation.service';
+import { normalizeFarmConfig, type CalculationResult, type FarmConfig } from '@/types/farm';
 import type { PlanResponse, PlanResult, PlanSummary } from '@/types/plan';
 
 /**
@@ -23,4 +24,22 @@ export function planToFarmConfig(planConfig: Record<string, unknown>): FarmConfi
 /** "Save to my account" and "Customise shed": the same hand-off as the estimate's "Save and refine". */
 export function handOffToWorkspace(config: FarmConfig): void {
   saveEstimateHandoff(config, {});
+}
+
+/** What the section pages need to show a farm; a planner plan and a calculated workspace farm both provide it. */
+export type FarmFacts = Pick<PlanSummary, 'birds' | 'shedCount' | 'shed' | 'floorAreaSqm' | 'projectCostInr' | 'ownMoneyInr' | 'monthlyProfitInr' | 'sections' | 'config'>;
+
+/** A workspace farm and its server calculation, as section facts. "Own money" is the financed cost before any loan. */
+export function calcToFacts(config: FarmConfig, result: CalculationResult): FarmFacts {
+  return {
+    birds: result.flock.birds,
+    shedCount: result.shedCount,
+    shed: { length: config.length, width: config.width },
+    floorAreaSqm: result.area,
+    projectCostInr: result.cost.projectCost,
+    ownMoneyInr: result.financedCost,
+    monthlyProfitInr: result.monthlyProfitInr,
+    sections: result.sections,
+    config: toFarmPayload(config),
+  };
 }

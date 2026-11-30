@@ -6,12 +6,12 @@ import { AuthModal } from '@/components/auth/AuthModal';
 import { useAuth } from '@/context/AuthContext';
 import { useI18n } from '@/context/I18nContext';
 import { useAiAssistant } from '@/hooks/useAiAssistant';
-import { planToFarmConfig } from '@/lib/planConfig';
-import type { PlanSummary, SectionId } from '@/types/plan';
+import { planToFarmConfig, type FarmFacts } from '@/lib/planConfig';
+import type { SectionId } from '@/types/plan';
 import { sectionTitleKey } from './sectionContent';
 
 /** "Ask AI about this" (spec section 7): the existing advisor, told which section the farmer is reading. */
-export function AskAiSection({ plan, sectionId }: { plan: PlanSummary; sectionId: SectionId }) {
+export function AskAiSection({ plan, sectionId }: { plan: FarmFacts; sectionId: SectionId }) {
   const { t, language } = useI18n();
   const { isAuthenticated, token } = useAuth();
   const [open, setOpen] = useState(false);
