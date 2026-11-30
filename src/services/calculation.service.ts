@@ -1,6 +1,7 @@
 import type { FarmConfig } from '@/types/farm';
 import type { CalculationResult as FarmCalculationResult } from '@/types/farm';
 import type { PoultryAssumptions } from '@/lib/poultryFinance';
+import type { PlanRequest, PlanResponse } from '@/types/plan';
 
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL?.trim() ||
@@ -41,6 +42,12 @@ export async function calculateFarm(
     { config: toFarmPayload(config), assumptions },
     signal
   );
+  return response.data;
+}
+
+/** The farm that fits the farmer's answers (spec section 4), worked out by the server. */
+export async function planFarm(request: PlanRequest, signal?: AbortSignal): Promise<PlanResponse> {
+  const response = await postJson<{ success: true; data: PlanResponse }>('/api/farm/plan', request, signal);
   return response.data;
 }
 
