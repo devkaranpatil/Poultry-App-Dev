@@ -96,7 +96,12 @@
       "url": "https://eng.ruralvoice.in/how-we-get-chickens-on-our-platesthe-broiler-industry-is-indias-most-successful-example-of-contract-farming",
       "year": 2026,
       "verified": false
-    }
+    },
+    "tnau-layer-management": { "document": "TNAU Agritech Portal, Layer management", "url": "https://agritech.tnau.ac.in/expert_system/poultry/Layer%20Management.html", "year": 2024, "verified": true },
+    "tnau-broiler-management": { "document": "TNAU Agritech Portal, Broiler management", "url": "https://agritech.tnau.ac.in/expert_system/poultry/Broiler%20Management.html", "year": 2024, "verified": true },
+    "tnau-equipment": { "document": "TNAU Agritech Portal, Poultry equipment", "url": "https://agritech.tnau.ac.in/expert_system/poultry/Poultry%20Farm%20Equipments.html", "year": 2024, "verified": true },
+    "omafra-water-2023": { "document": "Ontario OMAFRA, Water requirements of livestock (Factsheet 23-023), poultry table", "url": "https://files.ontario.ca/omafra-water-requirements-livestock-23-023-en-2023-04-25.pdf", "year": 2023, "verified": false },
+    "planner-default": { "document": "Kukkut planner default: a judgement, not an official norm", "url": "docs/superpowers/specs/2026-11-29-farmer-first-redesign-design.md", "year": 2026, "verified": false }
   },
   "housingSystems": {
     "open-sided": {
@@ -665,5 +670,26 @@
         "source": "nabard-layer-model"
       }
     }
+  },
+  "care": {
+    "water": {
+      "broiler": { "litresPerBirdPerDay": 0.47, "hotLitresPerBirdPerDay": 0.77, "source": "omafra-water-2023" },
+      "layer-cage": { "litresPerBirdPerDay": 0.25, "hotLitresPerBirdPerDay": 0.375, "source": "omafra-water-2023" },
+      "layer-floor": { "litresPerBirdPerDay": 0.25, "hotLitresPerBirdPerDay": 0.375, "source": "omafra-water-2023" },
+      "desi": { "litresPerBirdPerDay": 0.25, "hotLitresPerBirdPerDay": 0.375, "source": "omafra-water-2023", "note": "laying-hen figure; no desi-specific source" }
+    },
+    "drinkers": {
+      "broiler": { "kind": "linear-space", "cmPerBird": 3, "source": "tnau-broiler-management" },
+      "layer-cage": { "kind": "nipple", "birdsPerNipple": 3, "source": "tnau-equipment" },
+      "layer-floor": { "kind": "round-18in", "per100Birds": 2, "source": "tnau-layer-management" },
+      "desi": { "kind": "round-18in", "per100Birds": 2, "source": "tnau-layer-management", "note": "layer figure used for desi birds" }
+    },
+    "feeders": {
+      "broiler": { "kind": "linear-space", "cmPerBird": 7, "source": "tnau-broiler-management" },
+      "layer-cage": { "kind": "cage-trough", "source": "tnau-equipment" },
+      "layer-floor": { "kind": "not-sourced", "source": "tnau-layer-management" },
+      "desi": { "kind": "not-sourced", "source": "tnau-layer-management" }
+    },
+    "hotWeatherWaterIncreasePct": { "value": 50, "source": "omafra-water-2023" }
   }
 }

@@ -304,9 +304,9 @@ describe('poultry calculator', () => {
     expect(runPoultryCalculation({ ...SHED, birdType: 'desi', housingSystem: 'backyard', roofSheet: 'thatch' }).config.frameMaterial).toBe('bamboo-wood');
   });
 
-  it('suggests a narrower open shed past 12 m', () => {
+  it('suggests a narrower open shed past 7.6 m', () => {
     const { result } = runPoultryCalculation({ ...SHED, width: 14 });
-    expect(result.climate.advisories.some((text: string) => text.includes('wider than 12 m'))).toBe(true);
+    expect(result.climate.advisories.some((text: string) => text.includes('wider than 7.6 m'))).toBe(true);
   });
 });
 

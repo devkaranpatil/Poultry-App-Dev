@@ -77,6 +77,41 @@ describe('Advisor panel', () => {
     await waitFor(() => expect(questionBox()).toHaveValue('Half-typed question'));
   });
 
+  it('still closes with Esc when the advisor turns out to be unavailable after it opened and took the cursor', async () => {
+    function LateStatus() {
+      const [open, setOpen] = useState(false);
+      const [ai, setAi] = useState(() => fakeAi());
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>
+            open advisor
+          </button>
+          <button type="button" onClick={() => setAi(fakeAi({ status: { enabled: false, model: null } }))}>
+            status arrives
+          </button>
+          <AdvisorPanel layout="dock" open={open} onOpenChange={setOpen} ai={ai} ready step="loan" onOpenSummary={vi.fn()} />
+        </>
+      );
+    }
+    window.localStorage.setItem('farm.locale', 'en');
+    render(
+      <MemoryRouter>
+        <I18nProvider>
+          <LateStatus />
+        </I18nProvider>
+      </MemoryRouter>
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'open advisor' }));
+    await waitFor(() => expect(questionBox()).toHaveFocus());
+
+    // The status answer removes the question box that held the cursor; focus falls back to the page.
+    fireEvent.click(screen.getByRole('button', { name: 'status arrives' }));
+    await waitFor(() => expect(screen.queryByLabelText(/Ask about your shed/)).not.toBeInTheDocument());
+
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    await waitFor(() => expect(screen.getByTestId('advisor-panel')).toHaveAttribute('data-open', 'false'));
+  });
+
   it('opens as its own page on a phone, with a way back to the step', async () => {
     const { openIt } = renderPanel('page', 'earnings');
     openIt();

@@ -34,6 +34,7 @@ function normalizePoultryConfig(input = {}) {
     cageTiers: input.cageTiers === undefined ? 3 : Number(input.cageTiers),
     farmingModel: input.farmingModel || "independent",
     beneficiaryCategory: input.beneficiaryCategory || "general",
+    shedCount: Math.min(LIMITS.shedCount.max, Math.max(LIMITS.shedCount.min, Math.floor(Number(input.shedCount) || 1))),
   };
   if (config.housingSystem === "environment-controlled") config.sideWalls = "closed-tunnel";
   if (config.housingSystem === "backyard") config.frameMaterial = "bamboo-wood";
@@ -46,13 +47,36 @@ function climateAdvisories(climate, config) {
   if (climate.rainfall > HEAVY_RAIN_MM) {
     advisories.push("Heavy rainfall: raise the plinth, widen the roof overhang and drain the site away from the shed.");
   }
-  if (config.housingSystem !== "environment-controlled" && Number(config.width) > LIMITS.openShedMaxWidth) {
-    advisories.push(`An open-sided shed wider than ${LIMITS.openShedMaxWidth} m ventilates poorly across its width (IS 2732 and TNAU: 22 to 25 ft).`);
+  const ridgeVented = config.roofType === "monitor";
+  if (config.housingSystem !== "environment-controlled" && !ridgeVented && Number(config.width) > LIMITS.openShedRecommendedWidth) {
+    advisories.push(`An open-sided shed wider than ${LIMITS.openShedRecommendedWidth} m ventilates poorly across its width unless the roof has a ridge vent (TNAU: 22 to 25 ft).`);
   }
   if (Number(config.length) > 0 && Number(config.width) > 0) {
     advisories.push("Run the long axis east to west so the sun does not shine in along the sides.");
   }
   return advisories;
+}
+
+// The nine capital lines that make up capitalCost in costModel.js (civilWorks = civil + roof sheet + entry + feed
+// store, plus side walls, equipment, fencing, water supply, electrical) and the working-capital lines.
+const PER_SHED_FIELDS = ["civilCost", "roofSheetCost", "sideWallCost", "entryCost", "equipmentCost", "feedStoreCost", "fencingCost", "waterSupplyCost", "electricalCost"];
+const WORKING_FIELDS = ["chickCost", "feedCost", "insuranceCost", "vaccineCost", "labourCost"];
+
+/** One shed's cost times n. Totals are re-added from the scaled lines so they still sum exactly. */
+function scaleCost(one, n, { birds, areaSqft }) {
+  if (n === 1) return one;
+  const cost = { ...one };
+  for (const field of PER_SHED_FIELDS) cost[field] = one[field] * n;
+  const workingCapital = { chicks: one.workingCapital.chicks * n };
+  for (const field of WORKING_FIELDS) workingCapital[field] = one.workingCapital[field] * n;
+  workingCapital.total = WORKING_FIELDS.reduce((sum, field) => sum + workingCapital[field], 0);
+  cost.workingCapital = workingCapital;
+  cost.capitalCost = PER_SHED_FIELDS.reduce((sum, field) => sum + cost[field], 0);
+  cost.projectCost = cost.capitalCost + workingCapital.total;
+  cost.costPerBird = birds > 0 ? Math.round(cost.projectCost / birds) : 0;
+  cost.costPerSqft = areaSqft > 0 ? Math.round(cost.capitalCost / areaSqft) : 0;
+  cost.costRange = { low: one.costRange.low * n, high: one.costRange.high * n };
+  return cost;
 }
 
 /**
@@ -62,12 +86,15 @@ function climateAdvisories(climate, config) {
  * @param {{ bankFinanced?: boolean }} [options]
  */
 function buildPoultryResult(config, assumptions = {}, { bankFinanced = true } = {}) {
-  const birds = flockSize({ ...config, housing: config.housingSystem }) ?? 0;
+  const shedCount = config.shedCount || 1;
+  const birdsPerShed = flockSize({ ...config, housing: config.housingSystem }) ?? 0;
+  const birds = birdsPerShed * shedCount;
   const product = productOf(config.birdType);
   const planning = { ...defaultAssumptions(config.birdType, config.farmingModel, config.stateName), ...assumptions };
   // The cost model prices the first batch at the same chick, feed and vaccine prices the returns use.
   const prices = { ...defaultPrices(config.birdType), chickInr: planning.chickInr, feedInrPerKg: planning.feedInrPerKg, vaccineInrPerBird: planning.vaccineInrPerBird };
-  const { cost, diagnostics } = calculateShedCost(config, birds, prices);
+  const { cost: oneShed, diagnostics } = calculateShedCost(config, birdsPerShed, prices);
+  const cost = scaleCost(oneShed, shedCount, { birds, areaSqft: diagnostics.areaSqft * shedCount });
   // Under contract the integrator brings the chicks and feed, so the farmer finances the shed alone.
   const financedCost = planning.farmingModel === "contract" ? cost.capitalCost : cost.projectCost;
 
@@ -84,11 +111,13 @@ function buildPoultryResult(config, assumptions = {}, { bankFinanced = true } = 
   });
 
   return {
-    area: Number(config.length) * Number(config.width),
-    areaSqft: diagnostics.areaSqft,
-    volume: shedVolume(config),
+    shedCount,
+    area: Number(config.length) * Number(config.width) * shedCount,
+    areaSqft: diagnostics.areaSqft * shedCount,
+    volume: shedVolume(config) * shedCount,
     flock: {
       birds,
+      birdsPerShed,
       product,
       sqftPerBird: spaceFor(config.birdType, config.housingSystem, config.stockingDensity),
       normSqftPerBird: sqftPerBird(config.birdType, config.housingSystem),

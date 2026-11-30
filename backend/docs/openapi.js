@@ -81,6 +81,7 @@ function buildOpenApi() {
         Assumptions: fromZod(schemas.poultryAssumptions),
         SavedConfig: fromZod(schemas.saveConfigurationBody),
         CalculateRequest: fromZod(schemas.poultryCalculateRequest),
+        PlanRequest: fromZod(schemas.farmPlanRequest),
         RiskRequest: fromZod(schemas.poultryRiskRequest),
         Feedback: fromZod(feedbackBody),
         AnswerVote: fromZod(aiFeedbackBody),
@@ -113,6 +114,15 @@ function buildOpenApi() {
           summary: "Floor area from length and width",
           requestBody: body({ type: "object", properties: { length: { type: "number" }, width: { type: "number" } }, required: ["length", "width"] }),
           responses: { 200: ok("The area in square metres", { area: { type: "number" } }), 400: errorResponse("Not positive numbers") },
+        },
+      },
+      "/api/farm/plan": {
+        post: {
+          tags: ["Farm"],
+          summary: "Plan a farm from the farmer's goals: birds, money and loan, monthly income, land",
+          description: "Runs the poultry calculator at candidate flock sizes and returns the farm that fits, its sheds and section costs, and any goal it cannot meet (as codes).",
+          requestBody: body({ $ref: "#/components/schemas/PlanRequest" }),
+          responses: { 200: ok("The plan", { data: { type: "object" } }), 400: errorResponse("Invalid answers") },
         },
       },
       "/api/risk/simulate": {

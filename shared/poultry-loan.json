@@ -1,0 +1,4 @@
+{
+  "description": "Bank loan share of the project cost by bird type, from NABARD model bank projects (margin money 10% for desi birds, 25% otherwise). Scheme subsidies are back-ended, so they do not reduce the money a farmer needs up front.",
+  "loanSharePct": { "broiler": 75, "layer-cage": 75, "layer-floor": 75, "desi": 90 }
+}

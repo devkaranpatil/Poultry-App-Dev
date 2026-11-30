@@ -1,4 +1,5 @@
 import type { BirdType } from '@/types/poultry';
+import loanShares from '../../shared/poultry-loan.json';
 
 // Bank term loan for the poultry farm, the way NABARD's model projects set it up:
 //  - the bank lends a share of the project cost; the farmer brings the rest (the margin);
@@ -31,13 +32,14 @@ export const MAX_POULTRY_LOAN_SHARE_PCT = 90;
  * versions of the polyhouse defaults above). Bird type keys match src/types/poultry.ts.
  */
 export function poultryLoanTerms(birdType: BirdType): LoanTerms {
-  if (birdType === 'desi') return { loanSharePct: 90, interestPct: 12, tenureYears: 5, moratoriumMonths: 0, frequency: 'monthly' };
+  const loanSharePct = loanShares.loanSharePct[birdType];
+  if (birdType === 'desi') return { loanSharePct, interestPct: 12, tenureYears: 5, moratoriumMonths: 0, frequency: 'monthly' };
   if (birdType === 'layer-cage' || birdType === 'layer-floor') {
     // A layer flock earns nothing until it lays at about 20 weeks: one year of grace.
-    return { loanSharePct: 75, interestPct: 12.5, tenureYears: 8, moratoriumMonths: 12, frequency: 'monthly' };
+    return { loanSharePct, interestPct: 12.5, tenureYears: 8, moratoriumMonths: 12, frequency: 'monthly' };
   }
   // Broilers sell their first batch within two months, so repayment starts at once.
-  return { loanSharePct: 75, interestPct: 12.5, tenureYears: 7, moratoriumMonths: 0, frequency: 'monthly' };
+  return { loanSharePct, interestPct: 12.5, tenureYears: 7, moratoriumMonths: 0, frequency: 'monthly' };
 }
 
 /** Where each poultry default comes from; `verified` is false for the app's own assumptions. */

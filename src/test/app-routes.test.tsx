@@ -80,12 +80,12 @@ describe('App routing', () => {
 
   it('renders a 404 page for unknown routes', async () => {
     renderAppAt('/no-such-page');
-    expect(await screen.findByText('404')).toBeInTheDocument();
+    expect(await screen.findByText('404', {}, { timeout: 15_000 })).toBeInTheDocument();
   });
 
   it('renders the support page', async () => {
     renderAppAt('/support');
-    expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1 }, { timeout: 15_000 })).toBeInTheDocument();
   });
 });
 

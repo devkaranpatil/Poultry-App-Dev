@@ -82,6 +82,8 @@ export const DIMENSION_LIMITS: Record<DimensionKey, { min: number; max: number }
 export const STOCKING_DENSITY_LIMITS = poultryLimits.stockingDensity;
 /** An open-sided shed wider than this ventilates poorly across its width. */
 export const OPEN_SHED_MAX_WIDTH = poultryLimits.openShedMaxWidth;
+/** The width the planner suggests for an open-sided shed (TNAU: 22 to 25 ft); wider needs a ridge vent. */
+export const OPEN_SHED_RECOMMENDED_WIDTH = poultryLimits.openShedRecommendedWidth;
 
 export const DEFAULT_CONFIG: FarmConfig = DEFAULT_POULTRY_CONFIG;
 
