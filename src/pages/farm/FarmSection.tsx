@@ -1,3 +1,5 @@
+import type { ComponentProps } from 'react';
+import { useFarm } from '@/context/FarmWorkspaceContext';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { SectionPage } from '@/components/farm/sections/SectionPage';
 import { AskAiSection } from '@/components/farm/sections/AskAiSection';
@@ -7,6 +9,12 @@ import { MONEY_SUBSTEPS } from '@/lib/farmPaths';
 import { FarmStatus } from './FarmStatus';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Ask AI with this farm's own prices, not the defaults. */
+function FarmAskAi(props: Omit<ComponentProps<typeof AskAiSection>, 'assumptions'>) {
+  const farm = useFarm();
+  return <AskAiSection {...props} assumptions={farm.assumptions} />;
+}
 
 /** /farm/:param — a section of the farmer's farm; a saved project's id goes to /farm/open/:id. */
 export default function FarmSection() {
@@ -48,7 +56,7 @@ export default function FarmSection() {
           basePath="/farm"
           extra={extra}
           onCustomise={() => navigate('/farm/design')}
-          askSlot={<AskAiSection plan={facts} sectionId={sectionId} />}
+          askSlot={<FarmAskAi plan={facts} sectionId={sectionId} />}
         />
       )}
     </FarmStatus>

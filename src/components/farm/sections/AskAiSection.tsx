@@ -6,12 +6,13 @@ import { AuthModal } from '@/components/auth/AuthModal';
 import { useAuth } from '@/context/AuthContext';
 import { useI18n } from '@/context/I18nContext';
 import { useAiAssistant } from '@/hooks/useAiAssistant';
+import type { PoultryAssumptions } from '@/lib/poultryFinance';
 import { planToFarmConfig, type FarmFacts } from '@/lib/planConfig';
 import type { SectionId } from '@/types/plan';
 import { sectionTitleKey } from './sectionContent';
 
 /** "Ask AI about this" (spec section 7): the existing advisor, told which section the farmer is reading. */
-export function AskAiSection({ plan, sectionId }: { plan: FarmFacts; sectionId: SectionId }) {
+export function AskAiSection({ plan, sectionId, assumptions = {} }: { plan: FarmFacts; sectionId: SectionId; assumptions?: Partial<PoultryAssumptions> }) {
   const { t, language } = useI18n();
   const { isAuthenticated, token } = useAuth();
   const [open, setOpen] = useState(false);
@@ -20,7 +21,7 @@ export function AskAiSection({ plan, sectionId }: { plan: FarmFacts; sectionId: 
   const [draft, setDraft] = useState('');
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const config = useMemo(() => planToFarmConfig(plan.config), [plan.config]);
-  const ai = useAiAssistant({ token, config, assumptions: {}, locale: language, section: sectionId });
+  const ai = useAiAssistant({ token, config, assumptions, locale: language, section: sectionId });
   const title = t('farm.ask.title', { section: t(sectionTitleKey(sectionId)) });
   const suggestions = [1, 2, 3].map((n) => t(`farm.ask.${sectionId}.${n}`));
 

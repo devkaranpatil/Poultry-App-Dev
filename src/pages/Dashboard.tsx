@@ -198,7 +198,7 @@ export default function Dashboard() {
   }, [items]);
 
   const openSetup = (item: SavedConfiguration) => {
-    navigate(`/farm/${item.id}`);
+    navigate(`/farm/open/${item.id}`);
   };
 
   const startNew = () => {

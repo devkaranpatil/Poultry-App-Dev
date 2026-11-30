@@ -23,12 +23,12 @@ vi.mock('@/hooks/useAiAssistant', () => ({
   },
 }));
 
-function renderAsk() {
+function renderAsk(assumptions?: Record<string, number>) {
   window.localStorage.setItem('farm.locale', 'en');
   return render(
     <MemoryRouter>
       <I18nProvider>
-        <AskAiSection plan={farmSummary()} sectionId="water" />
+        <AskAiSection plan={farmSummary()} sectionId="water" assumptions={assumptions} />
       </I18nProvider>
     </MemoryRouter>
   );
@@ -62,5 +62,16 @@ describe('Ask AI about this', () => {
     const call = state.calls.at(-1) as { section?: string; config?: { shedCount?: number } };
     expect(call.section).toBe('water');
     expect(call.config?.shedCount).toBe(2);
+  });
+
+  it("gives the AI the farm's own prices when it has them", () => {
+    renderAsk({ feedInrPerKg: 41 });
+    const call = state.calls.at(-1) as { assumptions?: Record<string, number> };
+    expect(call.assumptions).toEqual({ feedInrPerKg: 41 });
+  });
+
+  it('sends no price overrides when none are given', () => {
+    renderAsk();
+    expect((state.calls.at(-1) as { assumptions?: unknown }).assumptions).toEqual({});
   });
 });

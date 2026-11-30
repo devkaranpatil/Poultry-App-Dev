@@ -1374,6 +1374,8 @@ export const hi: Record<string, string> = {
   "farm.calcError": "आपका फार्म नहीं निकल पाया, फिर कोशिश करें।",
   "farm.opening": "आपका फार्म खुल रहा है…",
   "farm.notFound": "यह फार्म नहीं मिला।",
+  "farm.openFailed": "आपका फार्म नहीं खुल पाया, फिर कोशिश करें।",
+  "farm.sizeOutOfRange": "कोई माप तय सीमा से बाहर है",
   "farm.toDashboard": "मेरे फार्म पर वापस",
   "farm.back": "सभी हिस्से",
   "farm.section.sheds": "शेड और ज़मीन",

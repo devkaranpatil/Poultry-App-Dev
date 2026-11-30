@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useMemo, useRef, type Dispatch, type SetStateAction } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { DEFAULT_CONFIG, FarmConfig, CalculationResult, normalizeFarmConfig, clampDimension } from '@/types/farm';
 import { calculationKey, useFarmCalculations } from '@/hooks/useFarmCalculations';
 import { toast } from '@/components/ui/sonner';
@@ -88,6 +88,7 @@ export function useFarmWorkspace({ demo = false }: { demo?: boolean } = {}): Far
   const { t, language } = useI18n();
   const isMobile = useIsMobile();
   const navigate = useNavigate();
+  const location = useLocation();
   const { token } = useAuth();
 
   const [initial] = useState(() => readInitialConfig(demo));
@@ -120,10 +121,12 @@ export function useFarmWorkspace({ demo = false }: { demo?: boolean } = {}): Far
   useEffect(() => {
     if (initial.source === 'shared') {
       toast.success(t('app.sharedLoaded'));
-      navigate('/visualizer', { replace: true });
+      // Clear the share param on the page it arrived at (/farm keeps the farm; /visualizer stays /visualizer).
+      navigate({ pathname: location.pathname }, { replace: true });
     } else if (initial.source === 'estimate') {
       toast.success(t('ws.fromEstimate'));
-    } else if (initial.source === 'draft') {
+    } else if (initial.source === 'draft' && !(location.state as { opened?: boolean } | null)?.opened) {
+      // A farm opened from the dashboard already said so; restoring it needs no second message.
       toast(t('app.draftRestored'));
     }
     // Runs once for the initial load only.
@@ -186,7 +189,7 @@ export function useFarmWorkspace({ demo = false }: { demo?: boolean } = {}): Far
     config.district.trim() !== '' &&
     isConfigValid;
 
-  const missingItems = [
+  const missingFields = [
     config.length > 0 ? null : t('left.length'),
     config.width > 0 ? null : t('left.width'),
     config.eavesHeight > 0 ? null : t('left.eaves'),
@@ -194,12 +197,14 @@ export function useFarmWorkspace({ demo = false }: { demo?: boolean } = {}): Far
     config.state.trim() !== '' ? null : t('left.state'),
     config.district.trim() !== '' ? null : t('left.district'),
   ].filter(Boolean) as string[];
+  // A size outside its limits also blocks the farm, so say so instead of showing an empty list.
+  const missingItems = isConfigValid ? missingFields : [...missingFields, t('farm.sizeOutOfRange')];
   const modelMissingItems = [
     config.length > 0 ? null : t('left.length'),
     config.width > 0 ? null : t('left.width'),
   ].filter(Boolean) as string[];
 
-  const setupProgress = Math.round(((6 - missingItems.length) / 6) * 100);
+  const setupProgress = Math.round(((6 - missingFields.length) / 6) * 100);
   // While an automatic refresh is pending, keep showing the previous result
   // (dimmed) instead of flashing empty states on every keystroke.
   const isRefreshing = isVisualizerReady && !hasFreshResult;

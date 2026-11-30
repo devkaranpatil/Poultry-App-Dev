@@ -1369,6 +1369,8 @@ export const messages: Record<Locale, Record<string, string>> = {
     "farm.calcError": "Could not work out your farm, try again.",
     "farm.opening": "Opening your farm…",
     "farm.notFound": "This farm could not be found.",
+    "farm.openFailed": "Could not open your farm, try again.",
+    "farm.sizeOutOfRange": "a size is outside the allowed range",
     "farm.toDashboard": "Back to my farms",
     "farm.back": "All sections",
     "farm.section.sheds": "Sheds & land",

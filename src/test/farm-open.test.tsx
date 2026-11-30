@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '@/context/I18nContext';
@@ -8,8 +8,10 @@ import FarmSection from '@/pages/farm/FarmSection';
 import { loadDraft, saveDraft } from '@/lib/configPersistence';
 import { DEFAULT_CONFIG, normalizeFarmConfig } from '@/types/farm';
 import * as configurationService from '@/services/configuration.service';
+import { toast } from '@/components/ui/sonner';
 import { authMock, makeSession } from './helpers/mockSupabase';
 
+vi.mock('@/components/ui/sonner', () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }));
 vi.mock('@/lib/supabase', async () => (await import('./helpers/mockSupabase')).supabaseModule);
 vi.mock('@/services/configuration.service', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/services/configuration.service')>();
@@ -69,5 +71,23 @@ describe('opening a saved farm', () => {
     renderAt(`/farm/${ID}`);
     expect(await screen.findByText('farm home')).toBeInTheDocument();
     expect(list).toHaveBeenCalled();
+  });
+
+  it('says a failed request is not the same as a missing farm, and retries', async () => {
+    list.mockRejectedValueOnce(new Error('network'));
+    list.mockResolvedValueOnce([{ id: ID, name: 'Nashik shed', config: PUNE, configType: 'poultry', updatedAt: '2026-11-30T00:00:00Z' }]);
+    renderAt(`/farm/open/${ID}`);
+    expect(await screen.findByText('Could not open your farm, try again.')).toBeInTheDocument();
+    expect(screen.queryByText('This farm could not be found.')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('farm home')).toBeInTheDocument();
+  });
+
+  it('shows one toast when opening a saved farm, and marks the hand-off as opened', async () => {
+    list.mockResolvedValue([{ id: ID, name: 'Nashik shed', config: PUNE, configType: 'poultry', updatedAt: '2026-11-30T00:00:00Z' }]);
+    renderAt(`/farm/open/${ID}`);
+    expect(await screen.findByText('farm home')).toBeInTheDocument();
+    expect(vi.mocked(toast)).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(toast)).toHaveBeenCalledWith('Opened "Nashik shed"');
   });
 });
