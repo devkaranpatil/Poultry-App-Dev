@@ -36,6 +36,11 @@ const PAGES: Record<string, PageMeta> = {
     description: 'The sheds, birds, cost and monthly profit of the farm that fits your answers.',
     index: false,
   },
+  '/start/farm': {
+    title: `Your farm | ${APP_NAME}`,
+    description: 'Sheds, water, feed, chickens, manure, climate and money for your poultry farm, section by section.',
+    index: false,
+  },
   '/demo': {
     title: `Demo farm: a broiler shed near Nagpur | ${APP_NAME}`,
     description:

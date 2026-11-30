@@ -1333,6 +1333,8 @@ export const mr: Record<string, string> = {
   "start.result.noPlan": "या उत्तरांवरून फार्म ठरवता आला नाही",
   "start.result.showSmallest": "सर्वात लहान फार्म दाखवा",
   "start.result.landArea": "{sqm} चौ. मी (सुमारे {acres} एकर)",
+  "start.result.openFarm": "माझा फार्म उघडा",
+  "start.result.save": "माझ्या खात्यात जतन करा",
   "start.limit.budgetShort": "तुमच्या पैशात {maxBirds} पक्षी बसतात. तुम्ही मागितलेल्या फार्मला सुमारे {needed} स्वतःचे पैसे लागतील.",
   "start.limit.landShort": "तुमच्या जमिनीत सुमारे {maxBirds} पक्षी बसतात. मागितलेल्या फार्मला {needed} जमीन लागेल; तुमच्याकडे {available} आहे.",
   "start.limit.incomeShort": "हा फार्म महिन्याला सुमारे {profit} कमावतो, तुम्हाला हव्या {goal} पेक्षा कमी.",
