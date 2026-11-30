@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { configureSetup, goToStep, logIn, openAdvisor, openResults, signUp, trackPageErrors } from "./helpers";
+import { SESSION_KEY, configureSetup, goToStep, logIn, openAdvisor, openResults, signUp, trackPageErrors } from "./helpers";
 
 test.describe("workspace", () => {
   test("configure a poultry shed and get its figures", async ({ page }) => {
@@ -154,6 +154,8 @@ test.describe("workspace", () => {
     const email = await signUp(visitor);
     await visitor.getByRole("button", { name: /Settings|E2E Grower|EG/ }).first().click();
     await visitor.getByRole("menuitem", { name: /Log out|Logout/i }).click();
+    // Log out clears the stored session in the background; follow the link only once it is gone.
+    await expect.poll(() => visitor.evaluate((key) => window.localStorage.getItem(key), SESSION_KEY)).toBeNull();
     await visitor.goto(link);
     await expect(visitor).toHaveURL(/\/login/);
     await logIn(visitor, email);

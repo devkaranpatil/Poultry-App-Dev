@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/context/I18nContext';
@@ -26,6 +26,16 @@ export function WizardFrame({
   extra?: ReactNode;
 }) {
   const { t } = useI18n();
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const firstRender = useRef(true);
+  useEffect(() => {
+    // Not on the first screen: the page has just loaded and the browser's own focus order applies.
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    headingRef.current?.focus();
+  }, [index]);
   const progress = t('start.progress', { n: index + 1, total });
   return (
     <section className="mx-auto w-full max-w-2xl" aria-labelledby="start-question">
@@ -33,7 +43,7 @@ export function WizardFrame({
       <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuemin={1} aria-valuemax={total} aria-valuenow={index + 1} aria-label={progress}>
         <span className="block h-full bg-primary transition-[width] duration-300" style={{ width: `${((index + 1) / total) * 100}%` }} />
       </div>
-      <h1 id="start-question" className="mt-8 font-display text-2xl font-extrabold sm:text-3xl">
+      <h1 id="start-question" ref={headingRef} tabIndex={-1} className="mt-8 outline-none font-display text-2xl font-extrabold sm:text-3xl">
         {question}
       </h1>
       <div className="mt-6">{children}</div>

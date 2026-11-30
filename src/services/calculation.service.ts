@@ -7,6 +7,14 @@ const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL?.trim() ||
   (import.meta.env.DEV ? 'http://localhost:5000' : '');
 
+/** A failed request, with the HTTP status. */
+export class RequestError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+    this.name = 'RequestError';
+  }
+}
+
 async function postJson<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${path}`, {
     method: 'POST',
@@ -19,7 +27,7 @@ async function postJson<T>(path: string, body: unknown, signal?: AbortSignal): P
 
   const payload = await response.json().catch(() => ({}));
   if (!response.ok || payload?.success === false) {
-    throw new Error(payload?.message || 'Request failed');
+    throw new RequestError(payload?.message || 'Request failed', response.status);
   }
 
   return payload as T;

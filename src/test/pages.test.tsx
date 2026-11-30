@@ -125,8 +125,11 @@ describe('Landing', () => {
       expect(document.getElementById(id)).not.toBeNull();
     }
     // The main call to action needs no account.
-    // Every start action on the page has the same label and goes to the estimate.
-    for (const link of screen.getAllByRole('link', { name: /Try a free estimate/ })) expect(link).toHaveAttribute('href', '/estimate');
+    // The hero and closing buttons go to the setup questions; the example card and footer links stay on /estimate until Plan 4's redirect.
+    const hrefs = screen.getAllByRole('link', { name: /Try a free estimate/ }).map((link) => link.getAttribute('href'));
+    expect(hrefs[0]).toBe('/start');
+    expect(hrefs.filter((href) => href === '/start').length).toBeGreaterThanOrEqual(2);
+    for (const href of hrefs) expect(['/start', '/estimate']).toContain(href);
     fireEvent.click(screen.getAllByRole('button', { name: /Sign up/i })[0]);
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });

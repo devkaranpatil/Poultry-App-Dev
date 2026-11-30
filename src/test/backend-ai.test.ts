@@ -181,6 +181,14 @@ describe('AI advisor', () => {
     expect(call.schema).toBeTruthy();
   });
 
+  it('reviews the whole project even when a section is sent', async () => {
+    const fake = fakeEngine({ complete: () => ({ summary: 'ok', verdict: 'viable', strengths: [], risks: [], recommendations: [] }) });
+    setAiClientForTesting(fake.engine);
+    await request(app).post('/api/ai/advisor').set(auth()).send({ config: shedConfig, section: 'water' });
+    expect(fake.calls[0].system).not.toContain('focusSection');
+    expect(fake.calls[0].system).not.toContain('section of their farm plan');
+  });
+
   it('rejects an invalid configuration before calling the model', async () => {
     const fake = fakeEngine({ complete: () => ({}) });
     setAiClientForTesting(fake.engine);

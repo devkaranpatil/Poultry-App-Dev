@@ -120,11 +120,11 @@ test.describe("landing page", () => {
     await expect(page.getByRole("dialog")).toBeVisible();
   });
 
-  test("the main button goes to the estimate without asking for an account", async ({ page }) => {
+  test("the main button goes to the setup questions without asking for an account", async ({ page }) => {
     await page.goto("/");
-    // The hero, the closing band and the footer all start the estimate; the hero one is first.
+    // The hero, the closing band and the footer all start the setup questions; the hero one is first.
     await page.getByRole("link", { name: /Try a free estimate/ }).first().click();
-    await expect(page).toHaveURL(/\/estimate$/);
+    await expect(page).toHaveURL(/\/start$/);
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 });

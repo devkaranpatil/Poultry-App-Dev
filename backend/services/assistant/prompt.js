@@ -14,6 +14,7 @@ function buildProjectFacts(config, result) {
   return {
     location: { state: config.stateName, district: config.district || null },
     shed: {
+      shedCount: result.shedCount,
       lengthM: Number(config.length),
       widthM: Number(config.width),
       eavesHeightM: Number(config.eavesHeight),
@@ -137,7 +138,11 @@ function compact(value) {
 const factsBlock = (facts) => `PROJECT FACTS (JSON):\n${JSON.stringify(compact(facts))}`;
 
 /** Instructions plus the project's facts: identical for every request about one project, so the model keeps it warm. */
-const conversationSystem = (project) => [systemInstruction(project.language), "", factsBlock(project.facts)].join("\n");
+const focusLine = (facts) =>
+  facts && facts.focusSection ? `The farmer is reading the "${facts.focusSection}" section of their farm plan; answer about that part of the farm first.` : null;
+
+const conversationSystem = (project) =>
+  [systemInstruction(project.language), focusLine(project.facts), "", factsBlock(project.facts)].filter((line) => line !== null).join("\n");
 
 /** The numbered passages the model may quote, each tagged with where it came from. */
 function sourcesBlock(passages) {

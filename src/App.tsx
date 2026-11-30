@@ -17,6 +17,7 @@ const Landing = lazy(() => import("./pages/Landing"));
 const Estimate = lazy(() => import("./pages/Estimate"));
 const Start = lazy(() => import("./pages/Start"));
 const StartResult = lazy(() => import("./pages/StartResult"));
+const StartFarm = lazy(() => import("./pages/StartFarm"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 const LoginPage = lazy(() => import("./pages/auth/LoginPage"));
 const SignupPage = lazy(() => import("./pages/auth/SignupPage"));
@@ -120,6 +121,8 @@ const AppRoutes = () => {
         <Route path="/estimate" element={<Estimate />} />
         <Route path="/start" element={<Start />} />
         <Route path="/start/result" element={<StartResult />} />
+        <Route path="/start/farm" element={<StartFarm />} />
+        <Route path="/start/farm/:section" element={<StartFarm />} />
         {/* "Try demo": the workspace with a sample farm, no sign-in, nothing saved. */}
         <Route path="/demo" element={<Index demo />} />
         <Route

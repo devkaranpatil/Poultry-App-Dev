@@ -73,6 +73,8 @@ const resolveLanguage = (locale) => LANGUAGES[schemas.locale.parse(locale)];
 
 /* ------------------------------ helpers -------------------------------- */
 
+const withSection = (facts, section) => (section ? { ...facts, focusSection: section } : facts);
+
 function prepareProject(req, res) {
   const assumptions = sanitizeAssumptions(req.body?.assumptions);
   const calculation = runCalculation(req.body?.config || {}, assumptions);
@@ -253,6 +255,7 @@ router.post("/chat", requireAuth, aiRateLimiter, requireAiConfigured, async (req
   if (!turns) return failure(res, "A conversation ending with a user message is required", 400, undefined, req);
   const project = prepareProject(req, res);
   if (!project) return undefined;
+  project.facts = withSection(project.facts, schemas.sectionId.parse(req.body?.section));
 
   if (ASKS_FOR_INSTRUCTIONS.test(turns[turns.length - 1].content)) {
     res.status(200).setHeader("content-type", "text/plain; charset=utf-8");

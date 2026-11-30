@@ -15,6 +15,7 @@ import {
 } from '@/services/ai.service';
 import type { PoultryAssumptions } from '@/lib/poultryFinance';
 import type { Locale } from '@/i18n/messages';
+import type { SectionId } from '@/types/plan';
 import type { FarmConfig } from '@/types/farm';
 
 interface UseAiAssistantInput {
@@ -22,6 +23,7 @@ interface UseAiAssistantInput {
   config: FarmConfig;
   assumptions: Partial<PoultryAssumptions>;
   locale: Locale;
+  section?: SectionId;
 }
 
 /** A result plus the exact configuration it was generated for. */
@@ -50,7 +52,7 @@ function toErrorKey(err: unknown): AiErrorKey {
 
 const isAbort = (err: unknown) => err instanceof DOMException && err.name === 'AbortError';
 
-export function useAiAssistant({ token, config, assumptions, locale }: UseAiAssistantInput) {
+export function useAiAssistant({ token, config, assumptions, locale, section }: UseAiAssistantInput) {
   // Everything the AI reads goes in the key, so changing the setup, the assumptions or the language marks a summary stale.
   const configKey = JSON.stringify({ config, assumptions, locale });
   const [status, setStatus] = useState<AiStatus | null>(null);
@@ -75,6 +77,7 @@ export function useAiAssistant({ token, config, assumptions, locale }: UseAiAssi
     };
   }, []);
 
+  // The section only steers the chat; the whole-project summary never reads it.
   const context = { config, assumptions, locale };
 
   const generateAdvisor = useCallback(async () => {
@@ -113,7 +116,7 @@ export function useAiAssistant({ token, config, assumptions, locale }: UseAiAssi
         setMessages((prev) => [...prev.slice(0, -1), { role: 'assistant', content: reply, sources, unverified, scenario, ...meta }]);
 
       try {
-        await streamChat(token, context, history, updateReply, controller.signal, (found, unsupported, whatIf, details) => {
+        await streamChat(token, { ...context, section }, history, updateReply, controller.signal, (found, unsupported, whatIf, details) => {
           sources = found;
           unverified = unsupported;
           scenario = whatIf;
@@ -137,7 +140,7 @@ export function useAiAssistant({ token, config, assumptions, locale }: UseAiAssi
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [token, messages, chatStreaming, configKey, assumptions, locale]
+    [token, messages, chatStreaming, configKey, assumptions, locale, section]
   );
 
   /** Records 👍 or 👎 on an answer the server saved. The vote shows at once; it is taken back if sending fails. */

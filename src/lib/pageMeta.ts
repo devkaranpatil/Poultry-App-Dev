@@ -36,6 +36,11 @@ const PAGES: Record<string, PageMeta> = {
     description: 'The sheds, birds, cost and monthly profit of the farm that fits your answers.',
     index: false,
   },
+  '/start/farm': {
+    title: `Your farm | ${APP_NAME}`,
+    description: 'Sheds, water, feed, chickens, manure, climate and money for your poultry farm, section by section.',
+    index: false,
+  },
   '/demo': {
     title: `Demo farm: a broiler shed near Nagpur | ${APP_NAME}`,
     description:
@@ -68,7 +73,8 @@ const PRIVATE = { title: APP_NAME, description: HOME.description, index: false }
 
 export function pageMetaFor(pathname: string): PageMeta & { canonical: string } {
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
-  const meta = PAGES[path] ?? PRIVATE;
+  // A farm section page (/start/farm/water) shares the farm page's title and stays out of search results.
+  const meta = PAGES[path] ?? (path.startsWith('/start/farm/') ? PAGES['/start/farm'] : PRIVATE);
   return { ...meta, canonical: `${SITE}${path === '/' ? '/' : path}` };
 }
 

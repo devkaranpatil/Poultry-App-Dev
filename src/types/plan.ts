@@ -39,6 +39,7 @@ export interface ClimateQuantities {
 export interface PlanSummary {
   birds: number;
   shedCount: number;
+  shedLengthSource: 'land' | 'planner-default';
   shed: { length: number; width: number };
   footprint: { lengthM: number; widthM: number; areaSqm: number };
   land: { availableSqm: number; fits: boolean } | null;

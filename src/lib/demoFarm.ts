@@ -18,6 +18,7 @@ export const DEMO_FARM: FarmConfig = {
   birdType: 'broiler',
   stockingDensity: null,
   cageTiers: 3,
+  shedCount: 1,
   feedingSystem: 'manual',
   farmingModel: 'independent',
   beneficiaryCategory: 'general',

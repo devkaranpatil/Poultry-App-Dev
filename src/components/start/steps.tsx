@@ -13,9 +13,6 @@ const BIRD_CHIPS = [100, 500, 1000, 5000, 10000];
 const BUDGET_CHIPS = [100000, 500000, 1000000, 2500000];
 const INCOME_CHIPS = [10000, 25000, 50000, 100000];
 
-/** Chip wording as the spec writes it: ₹5 L, ₹25k. */
-const moneyChip = (n: number) => (n >= 100000 ? `₹${n / 100000} L` : `₹${n / 1000}k`);
-
 function useErrorText() {
   const { t } = useI18n();
   return (error?: AmountError) => (error ? t(`start.error.${error}`) : null);
@@ -115,6 +112,8 @@ export function BirdStep({ answers, onChange }: { answers: StartAnswers; onChang
 
 export function GoalsStep({ answers, onChange }: { answers: StartAnswers; onChange: Change }) {
   const { t } = useI18n();
+  // Chip wording as the spec writes it: ₹5 L, ₹25k.
+  const moneyChip = (n: number) => (n >= 100000 ? t('start.chip.lakh', { n: n / 100000 }) : t('start.chip.thousand', { n: n / 1000 }));
   const errorText = useErrorText();
   const errors = goalErrors(answers);
   return (
