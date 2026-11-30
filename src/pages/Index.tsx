@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useMemo, useRef, lazy, Suspense } from 'react';
+import { useState, useCallback, useEffect, useRef, lazy, Suspense } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Box, CheckCircle2, FolderOpen, Share2, SlidersHorizontal } from 'lucide-react';
 import { DesignSidebar, type DesignTab } from '@/components/farm/DesignSidebar';
@@ -13,51 +13,22 @@ import { AdvisorPanel } from '@/components/advisor/AdvisorPanel';
 import { hasSeenGuide } from '@/lib/guideStorage';
 import { MONEY_STEPS, isStepId, phaseOf, stepIndex, type StepId } from '@/components/workspace/steps';
 import { ProjectFigures } from '@/components/workspace/ProjectFigures';
-import {
-  FarmConfig,
-  DEFAULT_CONFIG,
-  SetupSectionProgress,
-  normalizeFarmConfig,
-  clampDimension,
-} from '@/types/farm';
+import { DEFAULT_CONFIG, SetupSectionProgress } from '@/types/farm';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
-import { calculationKey, useFarmCalculations } from '@/hooks/useFarmCalculations';
+import { useFarmWorkspace } from '@/hooks/useFarmWorkspace';
 import { Button } from '@/components/ui/button';
-import { toast } from '@/components/ui/sonner';
 import { useAuth } from '@/context/AuthContext';
 import { useI18n } from '@/context/I18nContext';
 import { TopRightMenu } from '@/components/TopRightMenu';
 import { Logo } from '@/components/brand/Logo';
-import { useAiAssistant } from '@/hooks/useAiAssistant';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { WIDE_QUERY, useMediaQuery } from '@/hooks/use-media-query';
-import { SHARE_PARAM, buildShareUrl, decodeShareParam, loadDraft, saveDraft } from '@/lib/configPersistence';
-import { DEMO_FARM } from '@/lib/demoFarm';
-import { buildShareMessage, whatsappUrl } from '@/lib/shareText';
-import { takeEstimateHandoff } from '@/lib/estimateHandoff';
-import { defaultPoultryAssumptions, type PoultryAssumptions } from '@/lib/poultryFinance';
-import { poultryLoanTerms, type LoanTerms } from '@/lib/loan';
 import { cn } from '@/lib/utils';
 
 const MiddlePanel = lazy(async () => {
   const module = await import('@/components/farm/MiddlePanel');
   return { default: module.MiddlePanel };
 });
-
-const EMPTY_CONFIG: FarmConfig = normalizeFarmConfig({
-  ...DEFAULT_CONFIG,
-  length: 0,
-  width: 0,
-  eavesHeight: 0,
-  ridgeHeight: 0,
-  state: '',
-  district: '',
-});
-
-/** Debounce before results refresh automatically after an edit. */
-const AUTO_CALCULATE_DELAY_MS = 600;
-
-type InitialSource = 'shared' | 'estimate' | 'draft' | 'empty' | 'demo';
 
 /** The step lives in the address (?step=cost), so the phone's back button and a refresh keep the user where they were. */
 const STEP_PARAM = 'step';
@@ -75,35 +46,20 @@ function readRailCollapsed() {
 }
 type MobileDesignView = 'setup' | 'model';
 
-function readInitialConfig(demo = false): { config: FarmConfig; source: InitialSource; overrides?: Record<string, number> } {
-  if (demo) return { config: DEMO_FARM, source: 'demo' };
-  const shared = decodeShareParam(new URLSearchParams(window.location.search).get(SHARE_PARAM));
-  if (shared) return { config: shared, source: 'shared' };
-  // "Save and refine" on the estimate: the same farm, with the prices the user set there.
-  const handoff = takeEstimateHandoff();
-  if (handoff) return { config: handoff.config, source: 'estimate', overrides: handoff.overrides };
-  const draft = loadDraft();
-  if (draft && JSON.stringify(draft) !== JSON.stringify(EMPTY_CONFIG)) return { config: draft, source: 'draft' };
-  return { config: EMPTY_CONFIG, source: 'empty' };
-}
-
 /**
  * The workspace. With `demo`, it opens the sample farm without sign-in ("Try demo"): changes work but are not kept,
  * and the visitor's own saved draft is left alone.
  */
 const Index = ({ demo = false }: { demo?: boolean }) => {
-  const { t, language } = useI18n();
+  const { t } = useI18n();
   const isMobile = useIsMobile();
   const isWide = useMediaQuery(WIDE_QUERY);
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const { token } = useAuth();
+  const farm = useFarmWorkspace({ demo });
 
-  const [initial] = useState(() => readInitialConfig(demo));
-  const [config, setConfig] = useState<FarmConfig>(initial.config);
-  // Bumped whenever a complete setup arrives from outside the form.
-  const [restoredConfigVersion, setRestoredConfigVersion] = useState(initial.source === 'empty' ? 0 : 1);
   const stepParam = searchParams.get(STEP_PARAM);
   const step: StepId = isStepId(stepParam) ? stepParam : 'design';
   const [visited, setVisited] = useState<ReadonlySet<StepId>>(() => new Set<StepId>(['design', step]));
@@ -139,160 +95,8 @@ const Index = ({ demo = false }: { demo?: boolean }) => {
     setSelectedPart(tab === 'location' ? null : tab);
   }, []);
   const [mobileDesignView, setMobileDesignView] = useState<MobileDesignView>('setup');
-  // One switch for the AI summary in the report, shown on the summary step and in the export options.
-  const [includeAiSummary, setIncludeAiSummary] = useState(true);
-  const [guideOpen, setGuideOpen] = useState(() => initial.source === 'empty' && !hasSeenGuide());
-  const [loanTerms, setLoanTerms] = useState<LoanTerms>(() => poultryLoanTerms(initial.config.birdType));
-  // The setup form's filled-in fields live here so they survive leaving the Design step.
-  const [setupTouched, setSetupTouched] = useState<Record<string, boolean>>({});
+  const [guideOpen, setGuideOpen] = useState(() => farm.initialSource === 'empty' && !hasSeenGuide());
   const [, setSectionProgress] = useState<SetupSectionProgress>({ size: false, shed: false, birds: false, location: false });
-  const [isConfigValid, setIsConfigValid] = useState(true);
-  const [isSavedDialogOpen, setIsSavedDialogOpen] = useState(false);
-  // The siting rules the farmer has confirmed on the Site step; the report warns about the rest.
-  const [sitingTicks, setSitingTicks] = useState<Record<string, boolean>>({});
-  const [financeAssumptions, setFinanceAssumptions] = useState<PoultryAssumptions>(() => ({
-    ...defaultPoultryAssumptions(initial.config.birdType, initial.config.farmingModel, initial.config.state),
-    ...(initial.overrides ?? {}),
-  }));
-
-  const { calculate, isLoading, result, error: calculationError, lastCalculatedKey } = useFarmCalculations();
-  // A result belongs to a setup and the assumptions it was worked out with: editing a price recalculates too.
-  const currentConfigKey = calculationKey(config, financeAssumptions);
-  const hasFreshResult = lastCalculatedKey === currentConfigKey;
-  const activeResult = hasFreshResult ? result : null;
-  const activeCalculationError = hasFreshResult ? calculationError : null;
-
-  // Tell the user where the starting setup came from, then drop the share param
-  // so a refresh restores their own (possibly edited) draft instead.
-  useEffect(() => {
-    if (initial.source === 'shared') {
-      toast.success(t('app.sharedLoaded'));
-      navigate('/visualizer', { replace: true });
-    } else if (initial.source === 'estimate') {
-      toast.success(t('ws.fromEstimate'));
-    } else if (initial.source === 'draft') {
-      toast(t('app.draftRestored'));
-    }
-    // Runs once for the initial load only.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    if (demo) return; // the demo never overwrites the visitor's own draft
-    const timer = window.setTimeout(() => saveDraft(config), 300);
-    return () => window.clearTimeout(timer);
-  }, [config, demo]);
-
-  // Each bird and farming model has its own production figures, prices and loan terms; the counted subsidy carries over.
-  const lastFamilyRef = useRef(`${config.birdType}|${config.farmingModel}`);
-  useEffect(() => {
-    const family = `${config.birdType}|${config.farmingModel}`;
-    if (lastFamilyRef.current === family) return;
-    const birdChanged = lastFamilyRef.current.split('|')[0] !== config.birdType;
-    lastFamilyRef.current = family;
-    setFinanceAssumptions((prev) => ({ ...defaultPoultryAssumptions(config.birdType, config.farmingModel, config.state), subsidyInr: prev.subsidyInr }));
-    if (birdChanged) setLoanTerms(poultryLoanTerms(config.birdType));
-  }, [config.birdType, config.farmingModel, config.state]);
-
-  // Another state has its own sale and egg price: follow it, unless the user had set their own.
-  const lastStateRef = useRef(config.state);
-  useEffect(() => {
-    if (lastStateRef.current === config.state) return;
-    const before = defaultPoultryAssumptions(config.birdType, config.farmingModel, lastStateRef.current) as unknown as Record<string, unknown>;
-    const after = defaultPoultryAssumptions(config.birdType, config.farmingModel, config.state) as unknown as Record<string, unknown>;
-    lastStateRef.current = config.state;
-    setFinanceAssumptions((prev) => {
-      const next = { ...prev } as unknown as Record<string, unknown>;
-      for (const field of ['saleInrPerKg', 'eggInr']) {
-        if (typeof before[field] === 'number' && next[field] === before[field]) next[field] = after[field];
-      }
-      return next as unknown as PoultryAssumptions;
-    });
-  }, [config.state, config.birdType, config.farmingModel]);
-
-  const area = config.length * config.width;
-  // The 3D scene's geometry scales with the dimensions, so never hand it values
-  // beyond the supported limits even while the user is mid-way through typing.
-  const modelConfig = useMemo<FarmConfig>(
-    () => ({
-      ...config,
-      length: clampDimension('length', config.length),
-      width: clampDimension('width', config.width),
-      eavesHeight: clampDimension('eavesHeight', config.eavesHeight),
-      ridgeHeight: clampDimension('ridgeHeight', config.ridgeHeight),
-    }),
-    [config]
-  );
-  const hasValidHeightRelation = config.ridgeHeight > config.eavesHeight;
-  const isModelRenderable = config.length > 0 && config.width > 0;
-  const isVisualizerReady =
-    config.length > 0 &&
-    config.width > 0 &&
-    config.eavesHeight > 0 &&
-    hasValidHeightRelation &&
-    config.state.trim() !== '' &&
-    config.district.trim() !== '' &&
-    isConfigValid;
-
-  const missingItems = [
-    config.length > 0 ? null : t('left.length'),
-    config.width > 0 ? null : t('left.width'),
-    config.eavesHeight > 0 ? null : t('left.eaves'),
-    hasValidHeightRelation ? null : t('left.ridge'),
-    config.state.trim() !== '' ? null : t('left.state'),
-    config.district.trim() !== '' ? null : t('left.district'),
-  ].filter(Boolean) as string[];
-  const modelMissingItems = [
-    config.length > 0 ? null : t('left.length'),
-    config.width > 0 ? null : t('left.width'),
-  ].filter(Boolean) as string[];
-
-  const setupProgress = Math.round(((6 - missingItems.length) / 6) * 100);
-  // While an automatic refresh is pending, keep showing the previous result
-  // (dimmed) instead of flashing empty states on every keystroke.
-  const isRefreshing = isVisualizerReady && !hasFreshResult;
-  const displayedResult = activeResult ?? (isRefreshing && !calculationError ? result : null);
-
-  const handleCalculate = useCallback(() => {
-    void calculate(config, financeAssumptions);
-  }, [config, financeAssumptions, calculate]);
-
-  // Keep insights in step with the configuration once it is complete and valid.
-  useEffect(() => {
-    if (!isVisualizerReady || hasFreshResult) return;
-    const timer = window.setTimeout(() => void calculate(config, financeAssumptions), AUTO_CALCULATE_DELAY_MS);
-    return () => window.clearTimeout(timer);
-    // currentConfigKey captures every change of the setup and the assumptions.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentConfigKey, isVisualizerReady, hasFreshResult, calculate]);
-
-  const handleShare = useCallback(async () => {
-    const url = buildShareUrl(config);
-    // The key figures travel with the link, so the message makes sense in a WhatsApp chat on its own.
-    const message = buildShareMessage({ t, config, result: activeResult, url });
-    const sendOnWhatsApp = { label: t('share.whatsapp'), onClick: () => window.open(whatsappUrl(message), '_blank', 'noopener') };
-    // On a phone, hand it to the phone's own share sheet (WhatsApp, SMS, email); elsewhere copy the link.
-    if (isMobile && typeof navigator.share === 'function') {
-      try {
-        await navigator.share({ title: t('app.shareTitle'), text: message.slice(0, message.lastIndexOf(url)).trim(), url });
-        return;
-      } catch (error) {
-        if ((error as Error)?.name === 'AbortError') return;
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(url);
-      toast.success(t('app.linkCopied'), { action: sendOnWhatsApp });
-    } catch {
-      toast.error(t('app.linkCopyFailed'), { description: url, action: sendOnWhatsApp });
-    }
-  }, [config, t, isMobile, activeResult]);
-
-  const handleConfigPatch = useCallback(
-    (patch: Partial<FarmConfig>) => setConfig((prev) => normalizeFarmConfig({ ...prev, ...patch })),
-    []
-  );
-
   const middlePanel = (
     <ErrorBoundary
       fallback={(reset) => (
@@ -317,21 +121,16 @@ const Index = ({ demo = false }: { demo?: boolean }) => {
         }
       >
         <MiddlePanel
-          config={modelConfig}
-          isReady={isModelRenderable}
-          missingItems={modelMissingItems}
-          onConfigChange={handleConfigPatch}
+          config={farm.modelConfig}
+          isReady={farm.isModelRenderable}
+          missingItems={farm.modelMissingItems}
+          onConfigChange={farm.patchConfig}
           selectedPart={selectedPart}
           onSelectedPartChange={selectOnModel}
         />
       </Suspense>
     </ErrorBoundary>
   );
-
-  const ai = useAiAssistant({ token, config, assumptions: financeAssumptions, locale: language });
-
-  // Every figure comes from the server's calculation for this setup and these assumptions.
-  const financials = displayedResult?.returns ?? null;
 
   const goToStep = useCallback(
     (next: StepId) => {
@@ -388,24 +187,23 @@ const Index = ({ demo = false }: { demo?: boolean }) => {
   const [advisorUnread, setAdvisorUnread] = useState(false);
   const wasStreaming = useRef(false);
   useEffect(() => {
-    const streaming = Boolean(ai.chatStreaming);
+    const streaming = Boolean(farm.ai.chatStreaming);
     if (wasStreaming.current && !streaming && !advisorOpen) setAdvisorUnread(true);
     wasStreaming.current = streaming;
-  }, [ai.chatStreaming, advisorOpen]);
+  }, [farm.ai.chatStreaming, advisorOpen]);
   useEffect(() => {
     if (advisorOpen) setAdvisorUnread(false);
   }, [advisorOpen]);
 
   const startRecommended = useCallback(() => {
-    setConfig(normalizeFarmConfig({ ...DEFAULT_CONFIG, state: '', district: '' }));
-    setRestoredConfigVersion((version) => version + 1);
+    farm.replaceConfig({ ...DEFAULT_CONFIG, state: '', district: '' });
     goToStep('design');
     setMobileDesignView('setup');
     // Everything but the location is set, so that is what is left to do.
     setDesignTab('location');
-  }, [goToStep]);
+  }, [farm.replaceConfig, goToStep]);
 
-  const designCompleteCard = isVisualizerReady ? (
+  const designCompleteCard = farm.isVisualizerReady ? (
     <div className="rounded-card border border-primary/25 bg-accent/70 p-4" data-testid="design-complete">
       <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
         <CheckCircle2 className="h-4 w-4 text-primary" />
@@ -421,14 +219,14 @@ const Index = ({ demo = false }: { demo?: boolean }) => {
 
   const designSidebar = (
     <DesignSidebar
-      config={config}
-      onConfigChange={handleConfigPatch}
-      onValidationChange={setIsConfigValid}
+      config={farm.config}
+      onConfigChange={farm.patchConfig}
+      onValidationChange={farm.setIsConfigValid}
       onProgressChange={setSectionProgress}
-      restoredConfigVersion={restoredConfigVersion}
+      restoredConfigVersion={farm.restoredConfigVersion}
       footer={designCompleteCard}
-      touched={setupTouched}
-      onTouchedChange={setSetupTouched}
+      touched={farm.setupTouched}
+      onTouchedChange={farm.setSetupTouched}
       tab={designTab}
       onTabChange={openDesignTab}
     />
@@ -468,19 +266,20 @@ const Index = ({ demo = false }: { demo?: boolean }) => {
     </div>
   );
 
-  const busy = isVisualizerReady ? isLoading || isRefreshing : null;
-  const journey = { current: step, onSelect: goToStep, designComplete: isVisualizerReady, visited, busy };
-  const advisorReady = Boolean(activeResult && isVisualizerReady);
-  const showFigures = MONEY_STEPS.has(step) && displayedResult && isVisualizerReady;
+  const busy = farm.isVisualizerReady ? farm.busy : null;
+  const journey = { current: step, onSelect: goToStep, designComplete: farm.isVisualizerReady, visited, busy };
+  const advisorReady = Boolean(farm.activeResult && farm.isVisualizerReady);
+  const displayedResult = farm.displayedResult;
+  const showFigures = MONEY_STEPS.has(step) && displayedResult && farm.isVisualizerReady;
   // The ask box on the money steps: a typed or suggested question opens the advisor and is asked at once.
   const askAdvisor = (question?: string) => {
-    if (question && advisorReady && ai.status?.enabled !== false && !ai.chatStreaming) void ai.sendChat(question);
+    if (question && advisorReady && farm.ai.status?.enabled !== false && !farm.ai.chatStreaming) void farm.ai.sendChat(question);
     setAdvisorOpen(true);
   };
   const advisorProps = {
     open: advisorOpen,
     onOpenChange: setAdvisorOpen,
-    ai: token ? ai : undefined,
+    ai: token ? farm.ai : undefined,
     ready: advisorReady,
     step,
     onOpenSummary: () => goToStep('summary'),
@@ -504,10 +303,10 @@ const Index = ({ demo = false }: { demo?: boolean }) => {
             <span className="hidden h-6 w-px bg-border sm:block" aria-hidden="true" />
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold text-foreground">
-                {config.district ? `${config.district}, ${config.state}` : t('app.untitledProject')}
+                {farm.config.district ? `${farm.config.district}, ${farm.config.state}` : t('app.untitledProject')}
               </p>
               <p className="hidden text-[12px] text-muted-foreground sm:block">
-                {t('app.setup')} {setupProgress}% · {isVisualizerReady ? t('app.complete') : t('app.inProgress')}
+                {t('app.setup')} {farm.setupProgress}% · {farm.isVisualizerReady ? t('app.complete') : t('app.inProgress')}
               </p>
             </div>
           </div>
@@ -519,8 +318,8 @@ const Index = ({ demo = false }: { demo?: boolean }) => {
                   variant="ghost"
                   size="sm"
                   className="h-10"
-                  onClick={() => void handleShare()}
-                  disabled={!isModelRenderable}
+                  onClick={() => void farm.share()}
+                  disabled={!farm.isModelRenderable}
                   title={t('app.shareHint')}
                   aria-label={t('app.share')}
                 >
@@ -528,7 +327,7 @@ const Index = ({ demo = false }: { demo?: boolean }) => {
                   <span className="hidden lg:inline">{t('app.share')}</span>
                 </Button>
                 {token ? (
-                  <Button variant="ghost" size="sm" className="h-10" onClick={() => setIsSavedDialogOpen(true)} aria-label={t('app.savedButton')}>
+                  <Button variant="ghost" size="sm" className="h-10" onClick={() => farm.setSavedOpen(true)} aria-label={t('app.savedButton')}>
                     <FolderOpen className="h-4 w-4 lg:mr-1.5" />
                     <span className="hidden lg:inline">{t('app.savedButton')}</span>
                   </Button>
@@ -539,9 +338,9 @@ const Index = ({ demo = false }: { demo?: boolean }) => {
               ref={menuRef}
               onAskAdvisor={step === 'design' ? undefined : () => setAdvisorOpen(true)}
               advisorUnread={advisorUnread}
-              onShare={isMobile ? () => void handleShare() : undefined}
-              shareDisabled={!isModelRenderable}
-              onOpenSaved={isMobile && token ? () => setIsSavedDialogOpen(true) : undefined}
+              onShare={isMobile ? () => void farm.share() : undefined}
+              shareDisabled={!farm.isModelRenderable}
+              onOpenSaved={isMobile && token ? () => farm.setSavedOpen(true) : undefined}
               onOpenGuide={() => setGuideOpen(true)}
             />
             <TopRightMenu />
@@ -563,7 +362,7 @@ const Index = ({ demo = false }: { demo?: boolean }) => {
         {isWide ? <JourneyRail {...journey} collapsed={step === 'design' ? !railOpenOnDesign : railCollapsed} onCollapsedChange={changeRailCollapsed} /> : null}
 
         <div className="relative flex min-w-0 flex-1 flex-col">
-          {showFigures ? <ProjectFigures result={displayedResult} refreshing={isLoading || isRefreshing} /> : null}
+          {showFigures ? <ProjectFigures result={displayedResult} refreshing={farm.busy} /> : null}
           <main
             ref={mainRef}
             id="workspace-main"
@@ -578,25 +377,25 @@ const Index = ({ demo = false }: { demo?: boolean }) => {
                 <StepViews
                   step={step}
                   onNavigate={goToStep}
-                  config={config}
+                  config={farm.config}
                   result={displayedResult}
-                  isLoading={isLoading || isRefreshing}
-                  calculationError={activeCalculationError}
-                  onRetry={handleCalculate}
-                  ready={isVisualizerReady}
-                  missingItems={missingItems}
-                  assumptions={financeAssumptions}
-                  onAssumptionsChange={setFinanceAssumptions}
-                  financials={financials}
-                  sitingTicks={sitingTicks}
-                  onSitingTicksChange={setSitingTicks}
-                  loanTerms={loanTerms}
-                  onLoanTermsChange={setLoanTerms}
-                  ai={token ? ai : undefined}
-                  includeAiSummary={includeAiSummary}
-                  onIncludeAiSummaryChange={setIncludeAiSummary}
-                  onShare={() => void handleShare()}
-                  onOpenSaved={token ? () => setIsSavedDialogOpen(true) : undefined}
+                  isLoading={farm.busy}
+                  calculationError={farm.calculationError}
+                  onRetry={farm.retry}
+                  ready={farm.isVisualizerReady}
+                  missingItems={farm.missingItems}
+                  assumptions={farm.assumptions}
+                  onAssumptionsChange={farm.setAssumptions}
+                  financials={farm.financials}
+                  sitingTicks={farm.sitingTicks}
+                  onSitingTicksChange={farm.setSitingTicks}
+                  loanTerms={farm.loanTerms}
+                  onLoanTermsChange={farm.setLoanTerms}
+                  ai={token ? farm.ai : undefined}
+                  includeAiSummary={farm.includeAiSummary}
+                  onIncludeAiSummaryChange={farm.setIncludeAiSummary}
+                  onShare={() => void farm.share()}
+                  onOpenSaved={token ? () => farm.setSavedOpen(true) : undefined}
                 />
               )}
             </div>
@@ -613,15 +412,12 @@ const Index = ({ demo = false }: { demo?: boolean }) => {
       <WelcomeGuide open={guideOpen} onOpenChange={setGuideOpen} onStartRecommended={startRecommended} />
 
       <SavedSetupsDialog
-        open={isSavedDialogOpen}
-        onOpenChange={setIsSavedDialogOpen}
+        open={farm.savedOpen}
+        onOpenChange={farm.setSavedOpen}
         token={token}
-        currentConfig={config}
-        onLoad={(loaded) => {
-          setConfig(normalizeFarmConfig(loaded));
-          setRestoredConfigVersion((version) => version + 1);
-        }}
-        financeAssumptions={financeAssumptions}
+        currentConfig={farm.config}
+        onLoad={(loaded) => farm.replaceConfig(loaded)}
+        financeAssumptions={farm.assumptions}
       />
     </div>
   );

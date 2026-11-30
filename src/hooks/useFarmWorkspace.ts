@@ -1,0 +1,293 @@
+import { useState, useCallback, useEffect, useMemo, useRef, type Dispatch, type SetStateAction } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { DEFAULT_CONFIG, FarmConfig, CalculationResult, normalizeFarmConfig, clampDimension } from '@/types/farm';
+import { calculationKey, useFarmCalculations } from '@/hooks/useFarmCalculations';
+import { toast } from '@/components/ui/sonner';
+import { useAuth } from '@/context/AuthContext';
+import { useI18n } from '@/context/I18nContext';
+import { useAiAssistant, type AiAssistant } from '@/hooks/useAiAssistant';
+import { useIsMobile } from '@/hooks/use-mobile';
+import { SHARE_PARAM, buildShareUrl, decodeShareParam, loadDraft, saveDraft } from '@/lib/configPersistence';
+import { DEMO_FARM } from '@/lib/demoFarm';
+import { buildShareMessage, whatsappUrl } from '@/lib/shareText';
+import { takeEstimateHandoff } from '@/lib/estimateHandoff';
+import { defaultPoultryAssumptions, type PoultryAssumptions, type PoultryReturns } from '@/lib/poultryFinance';
+import { poultryLoanTerms, type LoanTerms } from '@/lib/loan';
+
+const EMPTY_CONFIG: FarmConfig = normalizeFarmConfig({
+  ...DEFAULT_CONFIG,
+  length: 0,
+  width: 0,
+  eavesHeight: 0,
+  ridgeHeight: 0,
+  state: '',
+  district: '',
+});
+
+/** Debounce before results refresh automatically after an edit. */
+const AUTO_CALCULATE_DELAY_MS = 600;
+
+export type InitialSource = 'shared' | 'estimate' | 'draft' | 'empty' | 'demo';
+
+function readInitialConfig(demo = false): { config: FarmConfig; source: InitialSource; overrides?: Record<string, number> } {
+  if (demo) return { config: DEMO_FARM, source: 'demo' };
+  const shared = decodeShareParam(new URLSearchParams(window.location.search).get(SHARE_PARAM));
+  if (shared) return { config: shared, source: 'shared' };
+  // "Save and refine" on the estimate: the same farm, with the prices the user set there.
+  const handoff = takeEstimateHandoff();
+  if (handoff) return { config: handoff.config, source: 'estimate', overrides: handoff.overrides };
+  const draft = loadDraft();
+  if (draft && JSON.stringify(draft) !== JSON.stringify(EMPTY_CONFIG)) return { config: draft, source: 'draft' };
+  return { config: EMPTY_CONFIG, source: 'empty' };
+}
+
+export interface FarmWorkspace {
+  initialSource: InitialSource;
+  config: FarmConfig;
+  patchConfig: (patch: Partial<FarmConfig>) => void;
+  /** Replace the whole farm (a loaded or recommended setup) and tell the form to re-read it. */
+  replaceConfig: (next: Partial<FarmConfig>) => void;
+  restoredConfigVersion: number;
+  modelConfig: FarmConfig;
+  isModelRenderable: boolean;
+  isVisualizerReady: boolean;
+  setIsConfigValid: (valid: boolean) => void;
+  missingItems: string[];
+  modelMissingItems: string[];
+  setupProgress: number;
+  setupTouched: Record<string, boolean>;
+  /** A state setter: the setup form updates it with a function as well as a value. */
+  setSetupTouched: Dispatch<SetStateAction<Record<string, boolean>>>;
+  assumptions: PoultryAssumptions;
+  setAssumptions: (next: PoultryAssumptions) => void;
+  loanTerms: LoanTerms;
+  setLoanTerms: (next: LoanTerms) => void;
+  sitingTicks: Record<string, boolean>;
+  setSitingTicks: (next: Record<string, boolean>) => void;
+  includeAiSummary: boolean;
+  setIncludeAiSummary: (next: boolean) => void;
+  activeResult: CalculationResult | null;
+  displayedResult: CalculationResult | null;
+  financials: PoultryReturns | null;
+  /** isLoading || isRefreshing */
+  busy: boolean;
+  calculationError: string | null;
+  retry: () => void;
+  ai: AiAssistant;
+  share: () => Promise<void>;
+  savedOpen: boolean;
+  setSavedOpen: (open: boolean) => void;
+}
+
+/**
+ * The farm being worked on: its setup, prices, loan, the server's calculation for them and the advisor.
+ * With `demo`, it opens the sample farm without sign-in ("Try demo"): changes work but are not kept,
+ * and the visitor's own saved draft is left alone.
+ */
+export function useFarmWorkspace({ demo = false }: { demo?: boolean } = {}): FarmWorkspace {
+  const { t, language } = useI18n();
+  const isMobile = useIsMobile();
+  const navigate = useNavigate();
+  const { token } = useAuth();
+
+  const [initial] = useState(() => readInitialConfig(demo));
+  const [config, setConfig] = useState<FarmConfig>(initial.config);
+  // Bumped whenever a complete setup arrives from outside the form.
+  const [restoredConfigVersion, setRestoredConfigVersion] = useState(initial.source === 'empty' ? 0 : 1);
+  // One switch for the AI summary in the report, shown on the summary step and in the export options.
+  const [includeAiSummary, setIncludeAiSummary] = useState(true);
+  const [loanTerms, setLoanTerms] = useState<LoanTerms>(() => poultryLoanTerms(initial.config.birdType));
+  // The setup form's filled-in fields live here so they survive leaving the Design step.
+  const [setupTouched, setSetupTouched] = useState<Record<string, boolean>>({});
+  const [isConfigValid, setIsConfigValid] = useState(true);
+  const [savedOpen, setSavedOpen] = useState(false);
+  // The siting rules the farmer has confirmed on the Site step; the report warns about the rest.
+  const [sitingTicks, setSitingTicks] = useState<Record<string, boolean>>({});
+  const [assumptions, setAssumptions] = useState<PoultryAssumptions>(() => ({
+    ...defaultPoultryAssumptions(initial.config.birdType, initial.config.farmingModel, initial.config.state),
+    ...(initial.overrides ?? {}),
+  }));
+
+  const { calculate, isLoading, result, error: calculationError, lastCalculatedKey } = useFarmCalculations();
+  // A result belongs to a setup and the assumptions it was worked out with: editing a price recalculates too.
+  const currentConfigKey = calculationKey(config, assumptions);
+  const hasFreshResult = lastCalculatedKey === currentConfigKey;
+  const activeResult = hasFreshResult ? result : null;
+  const activeCalculationError = hasFreshResult ? calculationError : null;
+
+  // Tell the user where the starting setup came from, then drop the share param
+  // so a refresh restores their own (possibly edited) draft instead.
+  useEffect(() => {
+    if (initial.source === 'shared') {
+      toast.success(t('app.sharedLoaded'));
+      navigate('/visualizer', { replace: true });
+    } else if (initial.source === 'estimate') {
+      toast.success(t('ws.fromEstimate'));
+    } else if (initial.source === 'draft') {
+      toast(t('app.draftRestored'));
+    }
+    // Runs once for the initial load only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (demo) return; // the demo never overwrites the visitor's own draft
+    const timer = window.setTimeout(() => saveDraft(config), 300);
+    return () => window.clearTimeout(timer);
+  }, [config, demo]);
+
+  // Each bird and farming model has its own production figures, prices and loan terms; the counted subsidy carries over.
+  const lastFamilyRef = useRef(`${config.birdType}|${config.farmingModel}`);
+  useEffect(() => {
+    const family = `${config.birdType}|${config.farmingModel}`;
+    if (lastFamilyRef.current === family) return;
+    const birdChanged = lastFamilyRef.current.split('|')[0] !== config.birdType;
+    lastFamilyRef.current = family;
+    setAssumptions((prev) => ({ ...defaultPoultryAssumptions(config.birdType, config.farmingModel, config.state), subsidyInr: prev.subsidyInr }));
+    if (birdChanged) setLoanTerms(poultryLoanTerms(config.birdType));
+  }, [config.birdType, config.farmingModel, config.state]);
+
+  // Another state has its own sale and egg price: follow it, unless the user had set their own.
+  const lastStateRef = useRef(config.state);
+  useEffect(() => {
+    if (lastStateRef.current === config.state) return;
+    const before = defaultPoultryAssumptions(config.birdType, config.farmingModel, lastStateRef.current) as unknown as Record<string, unknown>;
+    const after = defaultPoultryAssumptions(config.birdType, config.farmingModel, config.state) as unknown as Record<string, unknown>;
+    lastStateRef.current = config.state;
+    setAssumptions((prev) => {
+      const next = { ...prev } as unknown as Record<string, unknown>;
+      for (const field of ['saleInrPerKg', 'eggInr']) {
+        if (typeof before[field] === 'number' && next[field] === before[field]) next[field] = after[field];
+      }
+      return next as unknown as PoultryAssumptions;
+    });
+  }, [config.state, config.birdType, config.farmingModel]);
+
+  // The 3D scene's geometry scales with the dimensions, so never hand it values
+  // beyond the supported limits even while the user is mid-way through typing.
+  const modelConfig = useMemo<FarmConfig>(
+    () => ({
+      ...config,
+      length: clampDimension('length', config.length),
+      width: clampDimension('width', config.width),
+      eavesHeight: clampDimension('eavesHeight', config.eavesHeight),
+      ridgeHeight: clampDimension('ridgeHeight', config.ridgeHeight),
+    }),
+    [config]
+  );
+  const hasValidHeightRelation = config.ridgeHeight > config.eavesHeight;
+  const isModelRenderable = config.length > 0 && config.width > 0;
+  const isVisualizerReady =
+    config.length > 0 &&
+    config.width > 0 &&
+    config.eavesHeight > 0 &&
+    hasValidHeightRelation &&
+    config.state.trim() !== '' &&
+    config.district.trim() !== '' &&
+    isConfigValid;
+
+  const missingItems = [
+    config.length > 0 ? null : t('left.length'),
+    config.width > 0 ? null : t('left.width'),
+    config.eavesHeight > 0 ? null : t('left.eaves'),
+    hasValidHeightRelation ? null : t('left.ridge'),
+    config.state.trim() !== '' ? null : t('left.state'),
+    config.district.trim() !== '' ? null : t('left.district'),
+  ].filter(Boolean) as string[];
+  const modelMissingItems = [
+    config.length > 0 ? null : t('left.length'),
+    config.width > 0 ? null : t('left.width'),
+  ].filter(Boolean) as string[];
+
+  const setupProgress = Math.round(((6 - missingItems.length) / 6) * 100);
+  // While an automatic refresh is pending, keep showing the previous result
+  // (dimmed) instead of flashing empty states on every keystroke.
+  const isRefreshing = isVisualizerReady && !hasFreshResult;
+  const displayedResult = activeResult ?? (isRefreshing && !calculationError ? result : null);
+
+  const retry = useCallback(() => {
+    void calculate(config, assumptions);
+  }, [config, assumptions, calculate]);
+
+  // Keep insights in step with the configuration once it is complete and valid.
+  useEffect(() => {
+    if (!isVisualizerReady || hasFreshResult) return;
+    const timer = window.setTimeout(() => void calculate(config, assumptions), AUTO_CALCULATE_DELAY_MS);
+    return () => window.clearTimeout(timer);
+    // currentConfigKey captures every change of the setup and the assumptions.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentConfigKey, isVisualizerReady, hasFreshResult, calculate]);
+
+  const share = useCallback(async () => {
+    const url = buildShareUrl(config);
+    // The key figures travel with the link, so the message makes sense in a WhatsApp chat on its own.
+    const message = buildShareMessage({ t, config, result: activeResult, url });
+    const sendOnWhatsApp = { label: t('share.whatsapp'), onClick: () => window.open(whatsappUrl(message), '_blank', 'noopener') };
+    // On a phone, hand it to the phone's own share sheet (WhatsApp, SMS, email); elsewhere copy the link.
+    if (isMobile && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title: t('app.shareTitle'), text: message.slice(0, message.lastIndexOf(url)).trim(), url });
+        return;
+      } catch (error) {
+        if ((error as Error)?.name === 'AbortError') return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      toast.success(t('app.linkCopied'), { action: sendOnWhatsApp });
+    } catch {
+      toast.error(t('app.linkCopyFailed'), { description: url, action: sendOnWhatsApp });
+    }
+  }, [config, t, isMobile, activeResult]);
+
+  const patchConfig = useCallback(
+    (patch: Partial<FarmConfig>) => setConfig((prev) => normalizeFarmConfig({ ...prev, ...patch })),
+    []
+  );
+
+  const replaceConfig = useCallback((next: Partial<FarmConfig>) => {
+    setConfig(normalizeFarmConfig(next));
+    setRestoredConfigVersion((version) => version + 1);
+  }, []);
+
+  const ai = useAiAssistant({ token, config, assumptions, locale: language });
+
+  // Every figure comes from the server's calculation for this setup and these assumptions.
+  const financials = displayedResult?.returns ?? null;
+
+  return {
+    initialSource: initial.source,
+    config,
+    patchConfig,
+    replaceConfig,
+    restoredConfigVersion,
+    modelConfig,
+    isModelRenderable,
+    isVisualizerReady,
+    setIsConfigValid,
+    missingItems,
+    modelMissingItems,
+    setupProgress,
+    setupTouched,
+    setSetupTouched,
+    assumptions,
+    setAssumptions,
+    loanTerms,
+    setLoanTerms,
+    sitingTicks,
+    setSitingTicks,
+    includeAiSummary,
+    setIncludeAiSummary,
+    activeResult,
+    displayedResult,
+    financials,
+    busy: isLoading || isRefreshing,
+    // What the page showed: only an error that belongs to the current setup.
+    calculationError: activeCalculationError,
+    retry,
+    ai,
+    share,
+    savedOpen,
+    setSavedOpen,
+  };
+}
