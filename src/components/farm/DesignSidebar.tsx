@@ -225,7 +225,8 @@ export function DesignSidebar({
     onTabChange('size');
   };
 
-  const birds = flockSize({ ...config, housing: config.housingSystem }) ?? 0;
+  // One shed's birds times the number of sheds, so the figure matches the all-shed costs beside it.
+  const birds = (flockSize({ ...config, housing: config.housingSystem }) ?? 0) * config.shedCount;
 
   const saveCurrentSetup = () => {
     const item: RecentSetup = {
@@ -285,6 +286,7 @@ export function DesignSidebar({
           <Stat label={t('viewport.areaSqft')} value={`${formatNumber(Math.round(areaSqm * SQFT_PER_SQM))} ft²`} />
           <Stat label={t('design.birds')} value={formatNumber(birds)} />
         </div>
+        {config.shedCount > 1 && <p className="text-[12px] leading-snug text-muted-foreground">{t('ws.shedCountNote', { count: config.shedCount })}</p>}
         <div className="space-y-1.5">{(['length', 'width', 'eavesHeight', 'ridgeHeight'] as DimensionKey[]).map(sizeRow)}</div>
         <div className="space-y-1.5 rounded-lg border border-border p-2.5">
           <SizeRow
@@ -297,7 +299,7 @@ export function DesignSidebar({
             unit={t('design.birdsUnit')}
             onCommit={(wanted) => {
               // "I want 5,000 birds": keep the width and lengthen the shed to hold them.
-              const area = floorAreaFor({ birds: wanted, birdType: config.birdType, housing: config.housingSystem, stockingDensity: config.stockingDensity });
+              const area = floorAreaFor({ birds: wanted / config.shedCount, birdType: config.birdType, housing: config.housingSystem, stockingDensity: config.stockingDensity });
               if (area && config.width > 0) {
                 const length = Math.min(DIMENSION_LIMITS.length.max, Math.max(DIMENSION_LIMITS.length.min, Math.ceil((area / config.width) * 2) / 2));
                 apply({ length });

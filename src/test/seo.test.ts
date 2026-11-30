@@ -24,6 +24,15 @@ describe('per-page meta', () => {
   });
 });
 
+describe('farm section pages', () => {
+  it('use the farm title and stay out of search results', () => {
+    const section = pageMetaFor('/start/farm/water');
+    expect(section.title).toBe(pageMetaFor('/start/farm').title);
+    expect(section.index).toBe(false);
+    expect(section.canonical).toBe('https://kukkut.pages.dev/start/farm/water');
+  });
+});
+
 describe('files for search and AI answer engines', () => {
   it('robots.txt welcomes search and AI crawlers on public pages and points to the sitemap', () => {
     const robots = files['robots.txt'];

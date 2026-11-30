@@ -65,7 +65,7 @@ function PartBody({ part, config, onChange }: { part: EditablePart; config: Farm
   const rise = Math.max(config.ridgeHeight - config.eavesHeight, 0);
 
   if (part === 'size') {
-    const birds = flockSize({ ...config, housing: config.housingSystem }) ?? 0;
+    const birds = (flockSize({ ...config, housing: config.housingSystem }) ?? 0) * config.shedCount;
     return (
       <div className="space-y-2">
         <div className="grid grid-cols-2 gap-1.5">

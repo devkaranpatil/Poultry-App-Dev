@@ -10,7 +10,7 @@ import { PlanCards } from '@/components/start/result/PlanCards';
 import { CompareView, ExamplesView, NoPlanView } from '@/components/start/result/ResultViews';
 import { useAuth } from '@/context/AuthContext';
 import { useI18n } from '@/context/I18nContext';
-import { handOffToWorkspace, planToFarmConfig } from '@/lib/planConfig';
+import { handOffToWorkspace, planToFarmConfig, singlePlanOf } from '@/lib/planConfig';
 import { useStartPlan } from '@/lib/useStartPlan';
 
 /** "Your suggested farm" (spec section 5): the planner's answer to the setup questions. */
@@ -21,7 +21,8 @@ export default function StartResult() {
   const { isAuthenticated } = useAuth();
   const [authOpen, setAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'signup'>('signup');
-  const singlePlan = status.kind === 'done' && status.data.kind === 'plan' ? status.data.plan : null;
+  const single = status.kind === 'done' ? singlePlanOf(status.data) : null;
+  const singlePlan = single?.plan ?? null;
 
   const saveToAccount = () => {
     if (!singlePlan) return;
@@ -60,9 +61,8 @@ export default function StartResult() {
     );
   } else {
     const data = status.data;
-    if (data.kind === 'compare' && data.withLoan.kind === 'plan' && data.withLoan.plan.housingSystem === 'backyard') {
-      body = <PlanCards plan={data.withLoan.plan} goal={data.withLoan.goal} showGoal={gaveGoal} />;
-    } else if (data.kind === 'plan') body = <PlanCards plan={data.plan} goal={data.goal} showGoal={gaveGoal} />;
+    if (single) body = <PlanCards plan={single.plan} goal={single.goal} showGoal={gaveGoal} />;
+    else if (data.kind === 'plan') body = null;
     else if (data.kind === 'examples') body = <ExamplesView examples={data.examples} onPick={(birds) => update({ birds: String(birds), birdsFromExample: true })} />;
     else if (data.kind === 'compare') body = <CompareView withLoan={data.withLoan} withoutLoan={data.withoutLoan} onUse={(loan) => update({ loan })} />;
     else body = <NoPlanView limits={data.limits} onSmallest={(birds) => update({ birds: String(birds), budget: '', loan: null, birdsFromExample: true })} />;

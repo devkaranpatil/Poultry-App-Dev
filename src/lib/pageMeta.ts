@@ -73,7 +73,8 @@ const PRIVATE = { title: APP_NAME, description: HOME.description, index: false }
 
 export function pageMetaFor(pathname: string): PageMeta & { canonical: string } {
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
-  const meta = PAGES[path] ?? PRIVATE;
+  // A farm section page (/start/farm/water) shares the farm page's title and stays out of search results.
+  const meta = PAGES[path] ?? (path.startsWith('/start/farm/') ? PAGES['/start/farm'] : PRIVATE);
   return { ...meta, canonical: `${SITE}${path === '/' ? '/' : path}` };
 }
 

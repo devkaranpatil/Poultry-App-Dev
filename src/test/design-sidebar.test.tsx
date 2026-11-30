@@ -157,4 +157,16 @@ describe('DesignSidebar', () => {
     fireEvent.click(option('RCC pillars'));
     expect(tab('Frame').getAttribute('title')).toMatch(/Done/);
   });
+
+  it('counts the birds of every shed and says so when there is more than one', () => {
+    renderSidebar({ initial: { ...baseConfig, shedCount: 2 } });
+    expect(screen.getByRole('spinbutton', { name: 'Flock size' })).toHaveValue(2152);
+    expect(screen.getByText('Your farm has 2 sheds like this one; costs are for all of them.')).toBeInTheDocument();
+  });
+
+  it('shows no shed count note for one shed', () => {
+    renderSidebar({ initial: { ...baseConfig, shedCount: 1 } });
+    expect(screen.getByRole('spinbutton', { name: 'Flock size' })).toHaveValue(1076);
+    expect(screen.queryByText(/sheds like this one/)).toBeNull();
+  });
 });

@@ -106,3 +106,22 @@ describe('a farm section', () => {
     expect(card).not.toHaveTextContent('₹0');
   });
 });
+
+describe('singular wording for one shed and one hot month', () => {
+  it('says 1 shed and 1 hot month, not 1 sheds', async () => {
+    const one = farmSummary({ shedCount: 1 });
+    one.sections = one.sections.map((s) =>
+      s.id === 'sheds' ? { ...s, quantities: { ...s.quantities, shedCount: 1 } } : s.id === 'climate' ? { ...s, quantities: { ...s.quantities, hotMonths: ['APR'] } } : s
+    );
+    plan.mockResolvedValue({ kind: 'plan', plan: one, goal: { reached: true, limits: [] } });
+    renderSection('');
+    expect(await screen.findByRole('link', { name: /Sheds & land/ })).toHaveTextContent('1 shed, 912 m²');
+    expect(screen.getByRole('link', { name: /Climate/ })).toHaveTextContent('1 hot month');
+  });
+
+  it('says 1 shed in the short sentence', async () => {
+    plan.mockResolvedValue({ kind: 'plan', plan: farmSummary({ shedCount: 1 }), goal: { reached: true, limits: [] } });
+    renderSection('sheds');
+    expect(await screen.findByText(/1 shed of 60 m × 7\.6 m holds your 6,000 birds\./)).toBeInTheDocument();
+  });
+});

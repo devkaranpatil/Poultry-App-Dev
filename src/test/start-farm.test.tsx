@@ -72,6 +72,48 @@ describe('open my farm', () => {
     expect(await screen.findByRole('heading', { name: 'Example farms' })).toBeInTheDocument();
   });
 
+  it('shows the seven section cards for a backyard flock answered as a comparison', async () => {
+    const backyard = farmSummary({ housingSystem: 'backyard', shedCount: 1 });
+    plan.mockResolvedValue({
+      kind: 'compare',
+      withLoan: { kind: 'plan', plan: backyard, goal: { reached: true, limits: [] } },
+      withoutLoan: { kind: 'plan', plan: backyard, goal: { reached: true, limits: [] } },
+    });
+    renderAt('/start/farm');
+    expect(await screen.findByRole('heading', { name: 'Your farm' })).toBeInTheDocument();
+    expect(screen.getAllByRole('link').filter((a) => a.getAttribute('href')?.startsWith('/start/farm/'))).toHaveLength(7);
+  });
+
+  it('sends a comparison for a shed farm, and no plan, back to the result', async () => {
+    plan.mockResolvedValue({
+      kind: 'compare',
+      withLoan: { kind: 'plan', plan: farmSummary(), goal: { reached: true, limits: [] } },
+      withoutLoan: { kind: 'plan', plan: farmSummary(), goal: { reached: true, limits: [] } },
+    });
+    const first = renderAt('/start/farm');
+    expect(await screen.findByRole('heading', { name: 'With a loan or without' })).toBeInTheDocument();
+    first.unmount();
+
+    plan.mockResolvedValue({ kind: 'none', limits: [{ code: 'unsupported-setup' }] });
+    renderAt('/start/farm');
+    expect(await screen.findByRole('button', { name: 'Change my answers' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Your farm' })).toBeNull();
+  });
+
+  it('sends refused answers to the result, which says they need checking', async () => {
+    plan.mockRejectedValue(new calculationService.RequestError('Birds must be a number', 400));
+    renderAt('/start/farm');
+    expect(await screen.findByText('Some of your answers need checking.')).toBeInTheDocument();
+  });
+
+  it('offers Try again for another error and recovers on retry', async () => {
+    plan.mockRejectedValueOnce(new Error('network down'));
+    plan.mockResolvedValue({ kind: 'plan', plan: farmSummary(), goal: { reached: true, limits: [] } });
+    renderAt('/start/farm');
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('heading', { name: 'Your farm' })).toBeInTheDocument();
+  });
+
   it('offers to open the farm from the suggested farm', async () => {
     plan.mockResolvedValue({ kind: 'plan', plan: farmSummary(), goal: { reached: true, limits: [] } });
     renderAt('/start/result');

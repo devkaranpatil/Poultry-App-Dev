@@ -20,7 +20,7 @@ export function headline(section: PlanSection, t: T): string {
     case 'sheds': {
       const count = num(q.shedCount);
       const area = num(q.areaSqm);
-      return count !== null && area !== null ? t('farm.headline.sheds', { count: formatNumber(count), area: formatNumber(Math.round(area)) }) : t('farm.notSourced');
+      return count !== null && area !== null ? t(count === 1 ? 'farm.headline.shedsOne' : 'farm.headline.sheds', { count: formatNumber(count), area: formatNumber(Math.round(area)) }) : t('farm.notSourced');
     }
     case 'water': {
       const litres = num(q.litresPerDay);
@@ -40,7 +40,7 @@ export function headline(section: PlanSection, t: T): string {
     }
     case 'climate': {
       const months = Array.isArray(q.hotMonths) ? q.hotMonths : [];
-      return months.length > 0 ? t('farm.headline.climate', { count: months.length }) : t('farm.headline.climateNone');
+      return months.length > 0 ? t(months.length === 1 ? 'farm.headline.climateOne' : 'farm.headline.climate', { count: months.length }) : t('farm.headline.climateNone');
     }
     case 'money': {
       const profit = num(q.monthlyProfitInr);
@@ -68,7 +68,7 @@ export function shortSentence(section: PlanSection, plan: PlanSummary, t: T): st
   const q = section.quantities;
   switch (section.id) {
     case 'sheds':
-      return t('farm.short.sheds', { count: formatNumber(plan.shedCount), length: formatNumber(plan.shed.length), width: formatNumber(plan.shed.width), birds: formatNumber(plan.birds) });
+      return t(plan.shedCount === 1 ? 'farm.short.shedsOne' : 'farm.short.sheds', { count: formatNumber(plan.shedCount), length: formatNumber(plan.shed.length), width: formatNumber(plan.shed.width), birds: formatNumber(plan.birds) });
     case 'water': {
       const litres = num(q.litresPerDay);
       const hot = num(q.hotLitresPerDay);

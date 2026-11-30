@@ -12,7 +12,7 @@ import { SECTION_ORDER, headline, isSectionId, sectionTitleKey } from '@/compone
 import { AuthModal } from '@/components/auth/AuthModal';
 import { useAuth } from '@/context/AuthContext';
 import { useI18n } from '@/context/I18nContext';
-import { handOffToWorkspace, planToFarmConfig } from '@/lib/planConfig';
+import { handOffToWorkspace, planToFarmConfig, singlePlanOf } from '@/lib/planConfig';
 import { useStartPlan } from '@/lib/useStartPlan';
 import type { PlanSummary, SectionId } from '@/types/plan';
 
@@ -27,8 +27,10 @@ export default function StartFarm() {
   const [authMode, setAuthMode] = useState<'login' | 'signup'>('signup');
 
   if (!answers || !request) return <Navigate to="/start" replace />;
-  if (status.kind === 'done' && status.data.kind !== 'plan') return <Navigate to="/start/result" replace />;
-  if (status.kind === 'error' && status.invalid) return <Navigate to="/start" replace />;
+  const single = status.kind === 'done' ? singlePlanOf(status.data) : null;
+  if (status.kind === 'done' && !single) return <Navigate to="/start/result" replace />;
+  // Refused answers: the result page says so ("Some of your answers need checking") and offers to change them.
+  if (status.kind === 'error' && status.invalid) return <Navigate to="/start/result" replace />;
   if (section !== undefined && !isSectionId(section)) return <Navigate to="/start/farm" replace />;
 
   let body: ReactNode = null;
@@ -50,8 +52,8 @@ export default function StartFarm() {
         </Button>
       </div>
     );
-  } else if (status.data.kind === 'plan') {
-    const current = status.data.plan;
+  } else if (single) {
+    const current = single.plan;
     const customise = () => {
       handOffToWorkspace(planToFarmConfig(current.config));
       if (isAuthenticated) navigate('/visualizer');

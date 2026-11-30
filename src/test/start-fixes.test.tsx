@@ -58,6 +58,8 @@ describe('Plan 2 follow-ups', () => {
     renderAt('/start/result');
     expect(await screen.findByText(/backyard flock this small/)).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'With a loan or without' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Open my farm' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save to my account' })).toBeInTheDocument();
   });
 
   it('says in each comparison column whether the goal is met', async () => {
