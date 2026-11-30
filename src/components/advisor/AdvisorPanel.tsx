@@ -170,11 +170,7 @@ function DockedAdvisor({
       // Two frames: the panel is in the page at its closed position before it moves, so the slide runs.
       let second = 0;
       const first = window.requestAnimationFrame(() => {
-        second = window.requestAnimationFrame(() => {
-          setEntered(true);
-          // No question box while the advisor cannot answer yet: focus the panel, so Esc still closes it.
-          (inputRef.current ?? panelRef.current)?.focus();
-        });
+        second = window.requestAnimationFrame(() => setEntered(true));
       });
       wasOpen.current = true;
       return () => {
@@ -193,6 +189,12 @@ function DockedAdvisor({
     const timer = window.setTimeout(() => setRendered(false), DOCK_CLOSE_MS);
     return () => window.clearTimeout(timer);
   }, [open, inputRef, returnFocusTo]);
+
+  // Focus once the opened panel is actually in the page (not after a fixed number of frames, which a busy page can
+  // outrun). No question box while the advisor cannot answer yet: focus the panel, so Esc still closes it.
+  useEffect(() => {
+    if (open && entered) (inputRef.current ?? panelRef.current)?.focus();
+  }, [open, entered, inputRef]);
 
   // Esc with focus anywhere in the panel closes it. Listened for before other layers (menus, tooltips) can take it.
   // The panel also keeps Esc when the element holding focus inside it disappears (the question box goes away when
