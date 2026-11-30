@@ -47,6 +47,8 @@ export interface PlanSummary {
   monthlyProfitInr: number;
   paybackYears: number | null;
   breakEvenPrice: number | null;
+  birdsPerShed: number;
+  floorAreaSqm: number;
   batchesPerYear: number;
   consentRequired: boolean;
   housingSystem: string;

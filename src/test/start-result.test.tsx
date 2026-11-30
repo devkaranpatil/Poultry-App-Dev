@@ -21,6 +21,8 @@ function summary(overrides: Partial<PlanSummary> = {}): PlanSummary {
   return {
     birds: 1000,
     shedCount: 2,
+    birdsPerShed: 500,
+    floorAreaSqm: 456,
     shed: { length: 30, width: 7.6 },
     footprint: { lengthM: 40, widthM: 35.2, areaSqm: 1408 },
     land: null,
@@ -72,6 +74,8 @@ describe('suggested farm', () => {
     expect(await screen.findByText('30 m × 7.6 m')).toBeInTheDocument();
     expect(screen.getByTestId('result-sheds')).toHaveTextContent('2');
     expect(screen.getByTestId('result-birds')).toHaveTextContent('6.5');
+    expect(screen.getByTestId('result-birds')).toHaveTextContent('500');
+    expect(screen.getByTestId('result-sheds')).toHaveTextContent('456');
     expect(screen.getByText('Months hot enough to stress the birds: April, May.')).toBeInTheDocument();
     expect(screen.getByText(/long side running east to west/)).toBeInTheDocument();
     expect(screen.getByText('Profit after all running costs, not sales.')).toBeInTheDocument();

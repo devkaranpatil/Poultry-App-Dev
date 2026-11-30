@@ -66,6 +66,8 @@ function summarise(e, loan = "no") {
     birds: e.birds,
     shedCount: e.layout.shedCount,
     shed: { length: e.layout.length, width: e.layout.width },
+    birdsPerShed: e.layout.birdsPerShed,
+    floorAreaSqm: e.result.area,
     footprint: e.layout.footprint,
     land: e.layout.land,
     ownMoneyInr: ownMoney(e, loan),

@@ -3,7 +3,7 @@ import { useI18n } from '@/context/I18nContext';
 /** Sheds seen from above, side by side, to scale with each other (not with the page). At most 12 are drawn. */
 export function ShedSketch({ count, length, width }: { count: number; length: number; width: number }) {
   const { t } = useI18n();
-  const shown = Math.min(count, 12);
+  const shown = Math.max(1, Math.min(count, 12));
   const gap = width * 0.6;
   const totalWidth = shown * width + (shown - 1) * gap;
   const pad = Math.max(length, totalWidth) * 0.05;

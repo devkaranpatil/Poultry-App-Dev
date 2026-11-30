@@ -307,6 +307,12 @@ describe('plan summary facts for the result screen', () => {
     expect(planner.planFarm({ ...PUNE_PLAN, birdType: 'broiler', birds: 6000 }).plan.consentRequired).toBe(true);
   });
 
+  it('gives birds per shed and the floor area of all sheds', () => {
+    const { plan } = planner.planFarm({ ...PUNE_PLAN, birdType: 'broiler', birds: 6000 });
+    expect(plan.birdsPerShed * plan.shedCount).toBeGreaterThanOrEqual(plan.birds);
+    expect(Math.abs(plan.floorAreaSqm - plan.shedCount * plan.shed.length * plan.shed.width)).toBeLessThan(0.01);
+  });
+
   it('marks a small desi flock as backyard', () => {
     expect(planner.planFarm({ ...PUNE_PLAN, birdType: 'desi', birds: 200 }).plan.housingSystem).toBe('backyard');
   });

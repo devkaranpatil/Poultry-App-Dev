@@ -53,14 +53,14 @@ export function PlanCards({ plan, goal, showGoal }: { plan: PlanSummary; goal: {
         <dl className="space-y-2">
           <Row label={t('start.result.shedCount')}>{formatNumber(plan.shedCount)}</Row>
           <Row label={t('start.result.shedSize')}>{t('start.result.shedSizeValue', { length: formatNumber(plan.shed.length), width: formatNumber(plan.shed.width) })}</Row>
-          <Row label={t('start.result.floorArea')}>{t('start.result.sqm', { value: formatNumber(Math.round(plan.shedCount * plan.shed.length * plan.shed.width)) })}</Row>
+          <Row label={t('start.result.floorArea')}>{t('start.result.sqm', { value: formatNumber(Math.round(plan.floorAreaSqm)) })}</Row>
           <Row label={t('start.result.shedType')}>{t(optionKey('housing', plan.housingSystem))}</Row>
         </dl>
       </Card>
 
       <Card title={t('start.result.birds')} testId="result-birds">
         <dl className="space-y-2">
-          <Row label={t('start.result.birdsPerShed')}>{formatNumber(Math.floor(plan.birds / plan.shedCount))}</Row>
+          <Row label={t('start.result.birdsPerShed')}>{formatNumber(plan.birdsPerShed)}</Row>
           <Row label={t('start.result.birdsTotal')}>{formatNumber(plan.birds)}</Row>
           <Row label={t('start.result.batches')}>{formatNumber(plan.batchesPerYear)}</Row>
         </dl>
