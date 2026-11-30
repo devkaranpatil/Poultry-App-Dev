@@ -1356,6 +1356,7 @@ export const mr: Record<string, string> = {
   "farm.subtitle": "तुमच्या फार्मची प्रत्येक गरज, एकेक भाग करून.",
   "farm.finishFirst": "आधी तुमचा शेड पूर्ण करा: {items}.",
   "farm.openDesigner": "शेड डिझायनर उघडा",
+  "farm.designDone": "झाले, माझ्या फार्मवर परत",
   "farm.calcError": "तुमचा फार्म काढता आला नाही, पुन्हा प्रयत्न करा.",
   "farm.opening": "तुमचा फार्म उघडत आहे…",
   "farm.notFound": "हा फार्म सापडला नाही.",

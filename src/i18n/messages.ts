@@ -1365,6 +1365,7 @@ export const messages: Record<Locale, Record<string, string>> = {
     "farm.subtitle": "Everything your farm needs, one section at a time.",
     "farm.finishFirst": "Finish your shed first: {items}.",
     "farm.openDesigner": "Open the shed designer",
+    "farm.designDone": "Done, back to my farm",
     "farm.calcError": "Could not work out your farm, try again.",
     "farm.opening": "Opening your farm…",
     "farm.notFound": "This farm could not be found.",
