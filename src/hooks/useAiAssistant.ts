@@ -54,7 +54,7 @@ const isAbort = (err: unknown) => err instanceof DOMException && err.name === 'A
 
 export function useAiAssistant({ token, config, assumptions, locale, section }: UseAiAssistantInput) {
   // Everything the AI reads goes in the key, so changing the setup, the assumptions or the language marks a summary stale.
-  const configKey = JSON.stringify({ config, assumptions, locale, section });
+  const configKey = JSON.stringify({ config, assumptions, locale });
   const [status, setStatus] = useState<AiStatus | null>(null);
 
   const [advisor, setAdvisor] = useState<Keyed<AdvisorReport> | null>(null);
@@ -77,7 +77,8 @@ export function useAiAssistant({ token, config, assumptions, locale, section }: 
     };
   }, []);
 
-  const context = { config, assumptions, locale, section };
+  // The section only steers the chat; the whole-project summary never reads it.
+  const context = { config, assumptions, locale };
 
   const generateAdvisor = useCallback(async () => {
     if (!token) return;
@@ -94,7 +95,7 @@ export function useAiAssistant({ token, config, assumptions, locale, section }: 
     }
     // `context` is rebuilt from these on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token, configKey, assumptions, locale, section]);
+  }, [token, configKey, assumptions, locale]);
 
   const sendChat = useCallback(
     async (text: string) => {
@@ -115,7 +116,7 @@ export function useAiAssistant({ token, config, assumptions, locale, section }: 
         setMessages((prev) => [...prev.slice(0, -1), { role: 'assistant', content: reply, sources, unverified, scenario, ...meta }]);
 
       try {
-        await streamChat(token, context, history, updateReply, controller.signal, (found, unsupported, whatIf, details) => {
+        await streamChat(token, { ...context, section }, history, updateReply, controller.signal, (found, unsupported, whatIf, details) => {
           sources = found;
           unverified = unsupported;
           scenario = whatIf;
