@@ -1322,6 +1322,8 @@ export const messages: Record<Locale, Record<string, string>> = {
     "start.result.birdsPerShed": "Birds per shed",
     "start.result.birdsTotal": "Total birds",
     "start.result.batches": "Batches a year",
+    "start.result.flockCycle": "New flock every",
+    "start.result.flockCycleValue": "{months} months",
     "start.result.land": "Land",
     "start.result.landNeeded": "Land needed",
     "start.result.landAvailable": "Your land",

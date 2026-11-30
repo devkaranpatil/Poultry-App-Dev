@@ -16,11 +16,13 @@ export interface StartAnswers {
   landLength: string;
   landWidth: string;
   landSkipped: boolean;
+  /** The birds figure came from an example farm or the smallest farm, not from the farmer's own goal. */
+  birdsFromExample: boolean;
 }
 
 export const EMPTY_ANSWERS: StartAnswers = {
   goal: null, layerHousing: null, birds: '', budget: '', income: '', loan: null, state: '', district: '',
-  landUnit: 'acres', landAcres: '', landGuntha: '', landLength: '', landWidth: '', landSkipped: false,
+  landUnit: 'acres', landAcres: '', landGuntha: '', landLength: '', landWidth: '', landSkipped: false, birdsFromExample: false,
 };
 
 export const SQM_PER_ACRE = 4046.86;
@@ -184,6 +186,7 @@ export function loadStartAnswers(): StartAnswers | null {
       landLength: text(p.landLength),
       landWidth: text(p.landWidth),
       landSkipped: p.landSkipped === true,
+      birdsFromExample: p.birdsFromExample === true,
     };
   } catch {
     return null;

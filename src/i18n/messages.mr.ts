@@ -1297,6 +1297,8 @@ export const mr: Record<string, string> = {
   "start.result.birdsPerShed": "प्रत्येक शेडमधील पक्षी",
   "start.result.birdsTotal": "एकूण पक्षी",
   "start.result.batches": "वर्षातील बॅच",
+  "start.result.flockCycle": "नवीन कळप दर",
+  "start.result.flockCycleValue": "{months} महिन्यांनी",
   "start.result.land": "जमीन",
   "start.result.landNeeded": "लागणारी जमीन",
   "start.result.landAvailable": "तुमची जमीन",

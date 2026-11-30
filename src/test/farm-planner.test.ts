@@ -303,6 +303,24 @@ describe('plan summary facts for the result screen', () => {
     expect(r.plan.consentRequired).toBe(false);
   });
 
+  it('says whether the farm sells meat or eggs and how many months a flock lasts', () => {
+    const layers = planner.planFarm({ ...PUNE_PLAN, birdType: 'layer-floor', birds: 100 }).plan;
+    expect(layers.product).toBe('eggs');
+    expect(layers.cycleMonths).toBeGreaterThanOrEqual(12);
+    expect(layers.cycleMonths).toBeLessThanOrEqual(24);
+    const broilers = planner.planFarm({ ...PUNE_PLAN, birdType: 'broiler', birds: 1000 }).plan;
+    expect(broilers.product).toBe('meat');
+  });
+
+  it('a budget below the smallest farm is answered by the smallest farm when the budget is dropped', () => {
+    const none = planner.planFarm({ ...PUNE_PLAN, birdType: 'broiler', budgetInr: 10000, loan: 'no' });
+    expect(none.kind).toBe('none');
+    const limit = none.limits.find((l: { code: string }) => l.code === 'budget-below-minimum');
+    expect(limit).toBeDefined();
+    const smallest = planner.planFarm({ ...PUNE_PLAN, birdType: 'broiler', birds: limit.minimumBirds });
+    expect(smallest.kind).toBe('plan');
+  });
+
   it('needs pollution consent above 5,000 birds', () => {
     expect(planner.planFarm({ ...PUNE_PLAN, birdType: 'broiler', birds: 6000 }).plan.consentRequired).toBe(true);
   });

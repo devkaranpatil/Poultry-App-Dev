@@ -121,7 +121,7 @@ export function GoalsStep({ answers, onChange }: { answers: StartAnswers; onChan
     <div className="grid gap-6">
       <p className="text-[15px] text-muted-foreground">{t('start.goals.hint')}</p>
       <div className="grid gap-6 lg:grid-cols-3">
-        <AmountField id="start-birds" label={t('start.goals.birds')} value={answers.birds} chips={BIRD_CHIPS} chipLabel={formatNumber} error={errorText(errors.birds)} onChange={(birds) => onChange({ birds })} />
+        <AmountField id="start-birds" label={t('start.goals.birds')} value={answers.birds} chips={BIRD_CHIPS} chipLabel={formatNumber} error={errorText(errors.birds)} onChange={(birds) => onChange({ birds, birdsFromExample: false })} />
         <AmountField id="start-budget" label={t('start.goals.budget')} value={answers.budget} chips={BUDGET_CHIPS} chipLabel={moneyChip} error={errorText(errors.budget)} onChange={(budget) => onChange({ budget })} />
         <AmountField
           id="start-income"

@@ -47,7 +47,7 @@ export default function StartResult() {
     saveStartAnswers(next);
     setAnswers(next);
   };
-  const gaveGoal = Boolean(request.birds || request.budgetInr || request.incomeMonthlyInr);
+  const gaveGoal = Boolean((request.birds && !answers.birdsFromExample) || request.budgetInr || request.incomeMonthlyInr);
 
   let body: ReactNode;
   if (status.kind === 'loading') {
@@ -72,9 +72,9 @@ export default function StartResult() {
   } else {
     const data = status.data;
     if (data.kind === 'plan') body = <PlanCards plan={data.plan} goal={data.goal} showGoal={gaveGoal} />;
-    else if (data.kind === 'examples') body = <ExamplesView examples={data.examples} onPick={(birds) => update({ birds: String(birds) })} />;
+    else if (data.kind === 'examples') body = <ExamplesView examples={data.examples} onPick={(birds) => update({ birds: String(birds), birdsFromExample: true })} />;
     else if (data.kind === 'compare') body = <CompareView withLoan={data.withLoan} withoutLoan={data.withoutLoan} onUse={(loan) => update({ loan })} />;
-    else body = <NoPlanView limits={data.limits} onSmallest={(birds) => update({ birds: String(birds) })} />;
+    else body = <NoPlanView limits={data.limits} onSmallest={(birds) => update({ birds: String(birds), budget: '', loan: null, birdsFromExample: true })} />;
   }
 
   return (

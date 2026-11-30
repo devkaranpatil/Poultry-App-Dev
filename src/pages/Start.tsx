@@ -74,7 +74,7 @@ export default function Start() {
         variant="ghost"
         size="lg"
         onClick={() => {
-          const cleared: StartAnswers = { ...answers, birds: '', budget: '', income: '', loan: null };
+          const cleared: StartAnswers = { ...answers, birds: '', budget: '', income: '', loan: null, birdsFromExample: false };
           setAnswers(cleared);
           setTried(false);
           // Without money there is no loan screen, so the next screen is Place.

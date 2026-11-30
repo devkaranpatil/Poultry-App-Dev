@@ -62,7 +62,11 @@ export function PlanCards({ plan, goal, showGoal }: { plan: PlanSummary; goal: {
         <dl className="space-y-2">
           <Row label={t('start.result.birdsPerShed')}>{formatNumber(plan.birdsPerShed)}</Row>
           <Row label={t('start.result.birdsTotal')}>{formatNumber(plan.birds)}</Row>
-          <Row label={t('start.result.batches')}>{formatNumber(plan.batchesPerYear)}</Row>
+          {plan.product === 'eggs' && plan.cycleMonths !== null ? (
+            <Row label={t('start.result.flockCycle')}>{t('start.result.flockCycleValue', { months: formatNumber(plan.cycleMonths) })}</Row>
+          ) : (
+            <Row label={t('start.result.batches')}>{formatNumber(plan.batchesPerYear)}</Row>
+          )}
         </dl>
       </Card>
 

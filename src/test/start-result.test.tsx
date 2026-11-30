@@ -32,6 +32,8 @@ function summary(overrides: Partial<PlanSummary> = {}): PlanSummary {
     paybackYears: 4.2,
     breakEvenPrice: 98,
     batchesPerYear: 6.5,
+    product: 'meat',
+    cycleMonths: 2,
     consentRequired: false,
     housingSystem: 'open-sided',
     sections: [
@@ -129,6 +131,19 @@ describe('suggested farm', () => {
     fireEvent.click(picks[1]);
     await waitFor(() => expect(plan).toHaveBeenLastCalledWith(expect.objectContaining({ birds: 5000 }), expect.any(AbortSignal)));
     expect(loadStartAnswers()?.birds).toBe('5000');
+    expect(loadStartAnswers()?.birdsFromExample).toBe(true);
+    expect(await screen.findByTestId('result-birds')).toBeInTheDocument();
+    expect(screen.queryByText('Your goal')).toBeNull();
+    expect(screen.queryByText('This farm meets everything you asked for.')).toBeNull();
+  });
+
+  it('shows how often a laying flock is renewed instead of batches a year', async () => {
+    plan.mockResolvedValue({ kind: 'plan', plan: summary({ product: 'eggs', cycleMonths: 17, batchesPerYear: 0.7 }), goal: { reached: true, limits: [] } });
+    renderResult();
+    const birds = await screen.findByTestId('result-birds');
+    expect(birds).toHaveTextContent('New flock every');
+    expect(birds).toHaveTextContent('17 months');
+    expect(birds).not.toHaveTextContent('Batches a year');
   });
 
   it('shows with and without a loan side by side when the loan answer is "Not sure"', async () => {
@@ -153,7 +168,11 @@ describe('suggested farm', () => {
     expect(await screen.findByRole('heading', { name: 'We could not plan a farm from these answers' })).toBeInTheDocument();
     expect(screen.getByText(/The smallest farm \(20 birds\) needs about/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Show the smallest farm' }));
-    await waitFor(() => expect(plan).toHaveBeenLastCalledWith(expect.objectContaining({ birds: 20 }), expect.any(AbortSignal)));
+    await waitFor(() => expect(plan).toHaveBeenCalledTimes(2));
+    const second = plan.mock.calls[1][0];
+    expect(second.birds).toBe(20);
+    expect(second).not.toHaveProperty('budgetInr');
+    expect(second).not.toHaveProperty('loan');
   });
 
   it('names a short budget in the goal card', async () => {

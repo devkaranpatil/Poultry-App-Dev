@@ -116,9 +116,17 @@ describe('storage', () => {
     expect(loadStartAnswers()).toEqual({ ...base, birds: '500' });
   });
 
+  it('remembers that the birds came from an example farm', () => {
+    saveStartAnswers({ ...base, birds: '500', birdsFromExample: true });
+    expect(loadStartAnswers()?.birdsFromExample).toBe(true);
+    window.localStorage.setItem('farm.startAnswers.v1', JSON.stringify({ goal: 'meat', birdsFromExample: 'yes' }));
+    expect(loadStartAnswers()?.birdsFromExample).toBe(false);
+  });
+
   it('keeps the valid fields of an old or damaged save and blanks the rest', () => {
     window.localStorage.setItem('farm.startAnswers.v1', JSON.stringify({ goal: 'eggs', layerHousing: 'tent', birds: 42, state: 'Goa', loan: 'maybe' }));
     expect(loadStartAnswers()).toEqual({ ...EMPTY_ANSWERS, goal: 'eggs', state: 'Goa' });
+    expect(loadStartAnswers()?.birdsFromExample).toBe(false);
     window.localStorage.setItem('farm.startAnswers.v1', '{not json');
     expect(loadStartAnswers()).toBeNull();
   });

@@ -50,6 +50,8 @@ export interface PlanSummary {
   birdsPerShed: number;
   floorAreaSqm: number;
   batchesPerYear: number;
+  product: 'meat' | 'eggs';
+  cycleMonths: number | null;
   consentRequired: boolean;
   housingSystem: string;
   sections: PlanSection[];
