@@ -1445,4 +1445,5 @@ export const mr: Record<string, string> = {
   "farm.ask.money.1": "प्रकल्पाचा खर्च कसा कमी करू?",
   "farm.ask.money.2": "या फार्मसाठी बँक कर्ज मिळेल का?",
   "farm.ask.money.3": "फार्मचे पैसे कधी परत येतील?",
+  "farm.more": "या भागात आणखी",
 };
