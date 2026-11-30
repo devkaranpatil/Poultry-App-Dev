@@ -34,6 +34,7 @@ export const HISTORY_KEYS: Array<keyof FarmConfig> = [
   'cageTiers',
   'feedingSystem',
   'farmingModel',
+  'shedCount',
 ];
 
 const DIMENSION_KEYS = new Set<keyof FarmConfig>(['length', 'width', 'eavesHeight', 'ridgeHeight']);

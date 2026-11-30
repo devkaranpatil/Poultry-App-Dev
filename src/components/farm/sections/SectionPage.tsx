@@ -4,7 +4,8 @@ import { ArrowLeft, Box } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/context/I18nContext';
 import { formatINRCompact } from '@/lib/format';
-import type { PlanSummary, SectionId } from '@/types/plan';
+import type { FarmFacts } from '@/lib/planConfig';
+import type { SectionId } from '@/types/plan';
 import { costLines, sectionRows, sectionSources, sectionTips, sectionTitleKey, shortSentence } from './sectionContent';
 
 function Part({ id, title, children }: { id: string; title: string; children: ReactNode }) {
@@ -19,7 +20,7 @@ function Part({ id, title, children }: { id: string; title: string; children: Re
 }
 
 /** One section of the farm (spec section 6): in short, what you need, cost, how to do it, sources, ask AI. */
-export function SectionPage({ plan, sectionId, askSlot, onCustomise }: { plan: PlanSummary; sectionId: SectionId; askSlot?: ReactNode; onCustomise?: () => void }) {
+export function SectionPage({ plan, sectionId, basePath, askSlot, onCustomise, extra }: { plan: FarmFacts; sectionId: SectionId; basePath: string; askSlot?: ReactNode; onCustomise?: () => void; extra?: ReactNode }) {
   const { t } = useI18n();
   const section = plan.sections.find((s) => s.id === sectionId);
   if (!section) return null;
@@ -31,7 +32,7 @@ export function SectionPage({ plan, sectionId, askSlot, onCustomise }: { plan: P
 
   return (
     <article className="space-y-5">
-      <Link to="/start/farm" className="inline-flex min-h-11 items-center gap-1.5 text-[15px] font-semibold text-primary hover:underline">
+      <Link to={basePath} className="inline-flex min-h-11 items-center gap-1.5 text-[15px] font-semibold text-primary hover:underline">
         <ArrowLeft className="h-4 w-4" aria-hidden="true" />
         {t('farm.back')}
       </Link>
@@ -85,6 +86,8 @@ export function SectionPage({ plan, sectionId, askSlot, onCustomise }: { plan: P
           </ul>
         </Part>
       )}
+
+      {extra}
 
       {sources.length > 0 && (
         <details className="surface p-5">

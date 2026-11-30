@@ -6,6 +6,7 @@ const { success, failure } = require("../utils/response");
 const { firstIssue, poultryCalculateRequest, farmPlanRequest } = require("../validators/requestSchemas");
 const { runPoultryCalculation, normalizePoultryConfig } = require("../services/poultry/calculator");
 const { planFarm } = require("../services/poultry/planner");
+const { buildSections } = require("../services/poultry/sections");
 const { buildReference } = require("../services/referenceData");
 
 const router = express.Router();
@@ -29,6 +30,9 @@ router.post("/calculate", async (req, res) => {
     const calculation = runPoultryCalculation(input, assumptions, { bankFinanced });
     if (calculation.errors) return failure(res, "Validation failed", 400, { errors: calculation.errors }, req);
     const data = calculation.result;
+    // The farm's seven sections and its monthly result, so the section pages need no arithmetic of their own.
+    data.sections = buildSections(data, calculation.config);
+    data.monthlyProfitInr = Math.round(data.returns.annualProfit / 12);
     // Official context (the district's monthly climate). Never affects the figures above.
     data.reference = await buildReference(calculation.config);
     return success(res, { data }, 200, req);

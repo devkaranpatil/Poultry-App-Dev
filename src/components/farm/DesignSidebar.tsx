@@ -35,6 +35,7 @@ import { flockSize, floorAreaFor, sqftPerBird, SQFT_PER_SQM } from '@/lib/flock'
 import { useI18n } from '@/context/I18nContext';
 import { formatNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import poultryLimits from '../../../shared/poultry-limits.json';
 import { OptionGrid, ShedTabIcon, SizeRow, Stat, type ShedTab } from './ShedControls';
 import { OPTION_GROUP, PART_VALUES, isOptionLocked, type OptionPart } from '@/lib/sceneEdit';
 
@@ -305,6 +306,16 @@ export function DesignSidebar({
                 apply({ length });
               }
             }}
+          />
+          <SizeRow
+            id="shed-count"
+            label={t('start.result.shedCount')}
+            value={config.shedCount}
+            min={poultryLimits.shedCount.min}
+            max={poultryLimits.shedCount.max}
+            step={1}
+            unit=""
+            onCommit={(n) => apply({ shedCount: Math.min(poultryLimits.shedCount.max, Math.max(poultryLimits.shedCount.min, Math.round(n))) })}
           />
           <SizeRow
             id="density"

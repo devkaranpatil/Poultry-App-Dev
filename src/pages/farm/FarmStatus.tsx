@@ -1,0 +1,46 @@
+import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { RotateCcw } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
+import { SECTION_ORDER } from '@/components/farm/sections/sectionContent';
+import { useFarm } from '@/context/FarmWorkspaceContext';
+import { useI18n } from '@/context/I18nContext';
+import { calcToFacts, type FarmFacts } from '@/lib/planConfig';
+
+/** The gate in front of every farm page: unfinished shed → the designer; error → retry; loading → skeletons. */
+export function FarmStatus({ children }: { children: (facts: FarmFacts) => ReactNode }) {
+  const { t } = useI18n();
+  const farm = useFarm();
+  if (!farm.isVisualizerReady) {
+    return (
+      <div className="surface space-y-3 p-5">
+        <p>{t('farm.finishFirst', { items: farm.missingItems.join(', ') })}</p>
+        <Button asChild size="lg">
+          <Link to="/farm/design">{t('farm.openDesigner')}</Link>
+        </Button>
+      </div>
+    );
+  }
+  if (farm.calculationError) {
+    return (
+      <div role="alert" className="rounded-card border border-destructive/30 bg-destructive/[0.07] p-5">
+        <p className="font-semibold text-destructive">{t('farm.calcError')}</p>
+        <Button type="button" className="mt-3" onClick={farm.retry}>
+          <RotateCcw />
+          {t('start.result.retry')}
+        </Button>
+      </div>
+    );
+  }
+  if (!farm.displayedResult) {
+    return (
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-busy="true">
+        {SECTION_ORDER.map((id) => (
+          <Skeleton key={id} className="h-28 rounded-card" />
+        ))}
+      </div>
+    );
+  }
+  return <>{children(calcToFacts(farm.config, farm.displayedResult))}</>;
+}

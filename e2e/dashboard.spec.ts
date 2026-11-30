@@ -10,7 +10,8 @@ test.describe("dashboard", () => {
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Welcome back");
     await expect(page.getByTestId("dashboard-empty")).toBeVisible();
     await page.getByRole("button", { name: "New shed" }).first().click();
-    await expect(page).toHaveURL(/visualizer/);
+    await expect(page).toHaveURL(/\/farm\/design/);
+    await expect(page.getByRole("spinbutton", { name: "Number of sheds" })).toBeVisible();
     await expect(page.getByTestId("scene-canvas")).toHaveCount(0); // an empty setup has nothing to render yet
     expect(errors).toEqual([]);
   });
@@ -45,9 +46,9 @@ test.describe("dashboard", () => {
 
     // Opening a setup loads it into the designer.
     await card.getByRole("button", { name: "Open" }).click();
-    await expect(page).toHaveURL(/visualizer/);
+    await expect(page).toHaveURL(/\/farm$/);
+    await expect(page.getByRole("heading", { name: "Your farm" })).toBeVisible();
     await expect(page.locator("header").getByText("Pune, Maharashtra")).toBeVisible();
-    await expect(page.getByTestId("model-dimensions")).toContainText("14 × 7");
   });
 
   test("All projects in the designer's menu leads back, and the Design tab returns", async ({ page }) => {

@@ -1,5 +1,6 @@
 import { formatINRCompact, formatNumber } from '@/lib/format';
-import type { PlanSection, PlanSummary, SectionId } from '@/types/plan';
+import type { FarmFacts } from '@/lib/planConfig';
+import type { PlanSection, SectionId } from '@/types/plan';
 import norms from '../../../../shared/poultry-norms.json';
 import { BIOSECURITY_KEYS } from '@/lib/export/reportData';
 
@@ -64,7 +65,7 @@ const COST_KEYS: Record<string, string> = {
 const monthNames = (list: unknown, t: T) => (Array.isArray(list) ? list.map((m) => t(`month.${m}`)).join(', ') : '');
 const notSourced = (t: T) => t('farm.notSourced');
 
-export function shortSentence(section: PlanSection, plan: PlanSummary, t: T): string {
+export function shortSentence(section: PlanSection, plan: FarmFacts, t: T): string {
   const q = section.quantities;
   switch (section.id) {
     case 'sheds':
@@ -116,7 +117,7 @@ function feederText(f: unknown, t: T): string {
 }
 
 /** "What you need": label and value, every value from the planner or "Not yet sourced". */
-export function sectionRows(section: PlanSection, plan: PlanSummary, t: T): Array<{ label: string; value: string }> {
+export function sectionRows(section: PlanSection, plan: FarmFacts, t: T): Array<{ label: string; value: string }> {
   const q = section.quantities;
   const amount = (value: unknown, key: string) => {
     const n = num(value);
@@ -165,7 +166,7 @@ export function sectionRows(section: PlanSection, plan: PlanSummary, t: T): Arra
 }
 
 /** The cost lines of the given sections, worded with the existing cost labels. */
-export function costLines(sections: PlanSection[], t: T, plan: PlanSummary): Array<{ label: string; inr: number }> {
+export function costLines(sections: PlanSection[], t: T, plan: FarmFacts): Array<{ label: string; inr: number }> {
   return sections.flatMap((s) => s.costs.map((line) => ({ label: t(COST_KEYS[line.item] ?? line.item, { chicks: formatNumber(plan.birds) }), inr: line.inr })));
 }
 

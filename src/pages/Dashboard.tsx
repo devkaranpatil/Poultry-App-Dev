@@ -198,19 +198,17 @@ export default function Dashboard() {
   }, [items]);
 
   const openSetup = (item: SavedConfiguration) => {
-    saveDraft(normalizeFarmConfig(item.config as Partial<FarmConfig>));
-    toast(t('dashboard.opened', { name: item.name }));
-    navigate('/visualizer');
+    navigate(`/farm/open/${item.id}`);
   };
 
   const startNew = () => {
     clearDraft();
-    navigate('/visualizer');
+    navigate('/farm/design');
   };
 
   const startRecommended = () => {
     saveDraft(normalizeFarmConfig({ ...DEFAULT_CONFIG, state: '', district: '' }));
-    navigate('/visualizer');
+    navigate('/farm/design');
   };
 
   const firstName = (user?.name || '').split(' ')[0] || user?.email || '';

@@ -1,0 +1,135 @@
+import { act, renderHook, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { MemoryRouter, useLocation } from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { I18nProvider } from '@/context/I18nContext';
+import { AuthProvider } from '@/context/AuthContext';
+import { FarmWorkspaceProvider, useFarm } from '@/context/FarmWorkspaceContext';
+import { buildShareUrl, saveDraft } from '@/lib/configPersistence';
+import { toast } from '@/components/ui/sonner';
+import { saveEstimateHandoff } from '@/lib/estimateHandoff';
+import { DEFAULT_CONFIG, normalizeFarmConfig } from '@/types/farm';
+import * as calculationService from '@/services/calculation.service';
+import { sampleResult } from './helpers/poultryResult';
+
+vi.mock('@/components/ui/sonner', () => {
+  const toast = Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() });
+  return { toast };
+});
+vi.mock('@/lib/supabase', async () => (await import('./helpers/mockSupabase')).supabaseModule);
+vi.mock('@/services/calculation.service', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/services/calculation.service')>();
+  return { ...actual, calculateFarm: vi.fn() };
+});
+const calc = vi.mocked(calculationService.calculateFarm);
+
+const PUNE = normalizeFarmConfig({ ...DEFAULT_CONFIG, state: 'Maharashtra', district: 'Pune' });
+
+function routedWrapper(entry: string | { pathname: string; state?: unknown } = '/') {
+  return function Routed({ children }: { children: ReactNode }) {
+    return (
+      <MemoryRouter initialEntries={[entry]}>
+        <I18nProvider>
+          <AuthProvider>
+            <FarmWorkspaceProvider>{children}</FarmWorkspaceProvider>
+          </AuthProvider>
+        </I18nProvider>
+      </MemoryRouter>
+    );
+  };
+}
+
+function wrapper({ children }: { children: ReactNode }) {
+  return (
+    <MemoryRouter>
+      <I18nProvider>
+        <AuthProvider>
+          <FarmWorkspaceProvider>{children}</FarmWorkspaceProvider>
+        </AuthProvider>
+      </I18nProvider>
+    </MemoryRouter>
+  );
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  window.localStorage.clear();
+  window.localStorage.setItem('farm.locale', 'en');
+  calc.mockResolvedValue(sampleResult());
+});
+
+describe('farm workspace state', () => {
+  it('starts from the draft and calculates it once complete', async () => {
+    saveDraft(PUNE);
+    const { result } = renderHook(() => useFarm(), { wrapper });
+    expect(result.current.initialSource).toBe('draft');
+    expect(result.current.config.district).toBe('Pune');
+    await waitFor(() => expect(result.current.activeResult).not.toBeNull(), { timeout: 3000 });
+    expect(calc).toHaveBeenCalledTimes(1);
+  });
+
+  it('prefers a hand-off over the draft, with its prices', () => {
+    saveDraft(PUNE);
+    saveEstimateHandoff({ ...PUNE, district: 'Nashik', shedCount: 3 }, { feedInrPerKg: 41 });
+    const { result } = renderHook(() => useFarm(), { wrapper });
+    expect(result.current.initialSource).toBe('estimate');
+    expect(result.current.config).toMatchObject({ district: 'Nashik', shedCount: 3 });
+    expect(result.current.assumptions.feedInrPerKg).toBe(41);
+  });
+
+  it('lists what is missing for an empty farm and does not calculate', () => {
+    const { result } = renderHook(() => useFarm(), { wrapper });
+    expect(result.current.initialSource).toBe('empty');
+    expect(result.current.isVisualizerReady).toBe(false);
+    expect(result.current.missingItems.length).toBeGreaterThan(0);
+    expect(calc).not.toHaveBeenCalled();
+  });
+
+  it('patches the config and recalculates', async () => {
+    saveDraft(PUNE);
+    const { result } = renderHook(() => useFarm(), { wrapper });
+    await waitFor(() => expect(calc).toHaveBeenCalledTimes(1), { timeout: 3000 });
+    act(() => result.current.patchConfig({ shedCount: 2 }));
+    expect(result.current.config.shedCount).toBe(2);
+    await waitFor(() => expect(calc).toHaveBeenCalledTimes(2), { timeout: 3000 });
+  });
+
+  it('throws outside the provider', () => {
+    expect(() => renderHook(() => useFarm())).toThrow();
+  });
+
+  it('adds why a complete farm is not ready when a size is out of range', () => {
+    saveDraft(PUNE);
+    const { result } = renderHook(() => useFarm(), { wrapper });
+    expect(result.current.missingItems).toEqual([]);
+    act(() => result.current.setIsConfigValid(false));
+    expect(result.current.isVisualizerReady).toBe(false);
+    expect(result.current.missingItems).toContain('a size is outside the allowed range');
+  });
+
+  it('skips the draft-restored toast for a farm that was just opened', () => {
+    saveDraft(PUNE);
+    renderHook(() => useFarm(), { wrapper: routedWrapper({ pathname: '/farm', state: { opened: true } }) });
+    expect(vi.mocked(toast)).not.toHaveBeenCalled();
+  });
+
+  it('still tells the farmer a draft was restored otherwise', () => {
+    saveDraft(PUNE);
+    renderHook(() => useFarm(), { wrapper: routedWrapper('/farm') });
+    expect(vi.mocked(toast)).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a shared farm on /farm and clears the share param there', () => {
+    const shared = normalizeFarmConfig({ ...PUNE, district: 'Satara' });
+    const url = new URL(buildShareUrl(shared));
+    window.history.replaceState(null, '', `/farm${url.search}`);
+    const { result } = renderHook(() => ({ farm: useFarm(), location: useLocation() }), {
+      wrapper: routedWrapper(`/farm${url.search}`),
+    });
+    expect(result.current.farm.initialSource).toBe('shared');
+    expect(result.current.farm.config.district).toBe('Satara');
+    expect(result.current.location.pathname).toBe('/farm');
+    expect(result.current.location.search).toBe('');
+    window.history.replaceState(null, '', '/');
+  });
+});

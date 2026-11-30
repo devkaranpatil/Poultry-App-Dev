@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_CONFIG, type FarmConfig } from '@/types/farm';
 import {
   EMPTY_HISTORY,
+  HISTORY_KEYS,
   HISTORY_LIMIT,
   MERGE_WINDOW_MS,
   configMatches,
@@ -97,5 +98,11 @@ describe('undo and redo', () => {
   it('tells when a config already holds a patch', () => {
     expect(configMatches(base, { length: 14, width: 7 })).toBe(true);
     expect(configMatches(base, { length: 15 })).toBe(false);
+  });
+});
+
+describe('HISTORY_KEYS', () => {
+  it('includes the number of sheds', () => {
+    expect(HISTORY_KEYS).toContain('shedCount');
   });
 });

@@ -169,4 +169,16 @@ describe('DesignSidebar', () => {
     expect(screen.getByRole('spinbutton', { name: 'Flock size' })).toHaveValue(1076);
     expect(screen.queryByText(/sheds like this one/)).toBeNull();
   });
+
+  it('edits the number of sheds within 1 to 50', () => {
+    const onPatch = vi.fn();
+    renderSidebar({ initial: { ...baseConfig, shedCount: 1 }, onPatch });
+    const field = screen.getByLabelText('Number of sheds');
+    fireEvent.change(field, { target: { value: '3' } });
+    fireEvent.blur(field);
+    expect(onPatch).toHaveBeenLastCalledWith(expect.objectContaining({ shedCount: 3 }));
+    fireEvent.change(field, { target: { value: '80' } });
+    fireEvent.blur(field);
+    expect(onPatch).toHaveBeenLastCalledWith(expect.objectContaining({ shedCount: 50 }));
+  });
 });

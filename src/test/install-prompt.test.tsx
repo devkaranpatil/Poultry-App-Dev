@@ -129,6 +129,9 @@ describe('InstallAppPrompt', () => {
     ['the installed app', { standalone: true }, '/'],
     ['the 3D workspace', {}, '/visualizer'],
     ['the sign-in page', {}, '/login'],
+    ['the shed designer', {}, '/farm/design'],
+    ['a money screen', {}, '/farm/money/cost'],
+    ['the siting rules', {}, '/farm/sheds/site'],
   ])('stays hidden on %s', (_label, options, path) => {
     device(options);
     renderAt(path);

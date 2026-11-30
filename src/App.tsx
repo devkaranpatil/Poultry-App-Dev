@@ -18,6 +18,12 @@ const Estimate = lazy(() => import("./pages/Estimate"));
 const Start = lazy(() => import("./pages/Start"));
 const StartResult = lazy(() => import("./pages/StartResult"));
 const StartFarm = lazy(() => import("./pages/StartFarm"));
+const FarmLayout = lazy(() => import("./pages/farm/FarmLayout"));
+const FarmDesign = lazy(() => import("./pages/farm/FarmDesign"));
+const FarmHome = lazy(() => import("./pages/farm/FarmHome"));
+const FarmOpen = lazy(() => import("./pages/farm/FarmOpen"));
+const FarmSection = lazy(() => import("./pages/farm/FarmSection"));
+const FarmStep = lazy(() => import("./pages/farm/FarmStep"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 const LoginPage = lazy(() => import("./pages/auth/LoginPage"));
 const SignupPage = lazy(() => import("./pages/auth/SignupPage"));
@@ -133,6 +139,28 @@ const AppRoutes = () => {
             </RequireAuth>
           }
         />
+        <Route
+          path="/farm/open/:projectId"
+          element={
+            <RequireAuth>
+              <FarmOpen />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/farm"
+          element={
+            <RequireAuth>
+              <FarmLayout />
+            </RequireAuth>
+          }
+        >
+          <Route index element={<FarmHome />} />
+          <Route path="money/:step" element={<FarmStep />} />
+          <Route path="sheds/site" element={<FarmStep fixedStep="site" />} />
+          <Route path="design" element={<FarmDesign />} />
+          <Route path=":param" element={<FarmSection />} />
+        </Route>
         <Route
           path="/dashboard"
           element={
