@@ -58,7 +58,19 @@
       </ul>
     </noscript>
     <script type="module" src="/src/main.tsx"></script>
-    <!-- Cloudflare Web Analytics: visit counts without cookies or tracking of individuals (see the privacy page). -->
-    <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "d3e05acdfc694a8da3adda04d4393df0"}'></script>
+    <!-- Cloudflare Web Analytics: visit counts without cookies or tracking of individuals (see the privacy page).
+         Loaded only on real hosts: on localhost (development, the test runs) Cloudflare refuses the origin and the
+         browser logs CORS errors. -->
+    <script>
+      (function () {
+        var host = location.hostname;
+        if (host === 'localhost' || host === '127.0.0.1' || host === '[::1]') return;
+        var beacon = document.createElement('script');
+        beacon.defer = true;
+        beacon.src = 'https://static.cloudflareinsights.com/beacon.min.js';
+        beacon.setAttribute('data-cf-beacon', '{"token": "d3e05acdfc694a8da3adda04d4393df0"}');
+        document.body.appendChild(beacon);
+      })();
+    </script>
   </body>
 </html>
