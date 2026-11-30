@@ -195,16 +195,33 @@ function DockedAdvisor({
   }, [open, inputRef, returnFocusTo]);
 
   // Esc with focus anywhere in the panel closes it. Listened for before other layers (menus, tooltips) can take it.
+  // The panel also keeps Esc when the element holding focus inside it disappears (the question box goes away when
+  // the AI status says the advisor is not set up) and focus falls back to the page: focus has gone nowhere else.
+  const heldFocus = useRef(false);
   useEffect(() => {
-    if (!open) return;
+    // Reset only on close: the effect also re-runs when onClose changes identity while the panel stays open.
+    if (!open) {
+      heldFocus.current = false;
+      return;
+    }
+    const onFocusIn = (event: FocusEvent) => {
+      heldFocus.current = event.target instanceof Node && Boolean(panelRef.current?.contains(event.target));
+    };
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key !== 'Escape') return;
-      if (!(document.activeElement instanceof Node) || !panelRef.current?.contains(document.activeElement)) return;
+      const active = document.activeElement;
+      const inPanel = active instanceof Node && Boolean(panelRef.current?.contains(active));
+      const droppedFromPanel = (active === null || active === document.body) && heldFocus.current;
+      if (!inPanel && !droppedFromPanel) return;
       event.stopPropagation();
       onClose();
     };
+    document.addEventListener('focusin', onFocusIn);
     window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
+    return () => {
+      document.removeEventListener('focusin', onFocusIn);
+      window.removeEventListener('keydown', onKeyDown, true);
+    };
   }, [open, onClose]);
 
   return (
