@@ -41,6 +41,7 @@ const savedConfig = z
       birdType: shortText,
       stockingDensity: dimension.nullable(),
       cageTiers: z.number().int().min(2).max(4),
+      shedCount: z.number().int().min(1).max(50),
       feedingSystem: shortText,
       farmingModel: shortText,
       beneficiaryCategory: shortText,

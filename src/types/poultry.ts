@@ -33,6 +33,8 @@ export interface PoultryConfig {
   stockingDensity: number | null;
   /** Tiers of cages for layers in cages (shown in 3D; the cage cost is per bird). */
   cageTiers: 2 | 3 | 4;
+  /** Identical sheds side by side (the planner may suggest several); 1 when not set. */
+  shedCount: number;
   feedingSystem: FeedingSystem;
   farmingModel: FarmingModel;
   beneficiaryCategory: BeneficiaryCategory;
@@ -61,6 +63,7 @@ export const DEFAULT_POULTRY_CONFIG: PoultryConfig = {
   birdType: 'broiler',
   stockingDensity: null,
   cageTiers: 3,
+  shedCount: 1,
   feedingSystem: 'manual',
   farmingModel: 'independent',
   beneficiaryCategory: 'general',

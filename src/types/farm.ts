@@ -108,6 +108,13 @@ function pickString(value: unknown, fallback: string): string {
   return typeof value === 'string' ? value : fallback;
 }
 
+/** Whole sheds within the planner's limits (shared/poultry-limits.json); anything else is one shed. */
+function pickShedCount(value: unknown): number {
+  const n = Math.floor(Number(value));
+  if (!Number.isFinite(n) || n < poultryLimits.shedCount.min) return poultryLimits.shedCount.min;
+  return Math.min(poultryLimits.shedCount.max, n);
+}
+
 /**
  * Builds a complete setup from partial or untrusted input (saved setups, share links, localStorage), keeping only
  * known fields, replacing invalid values with defaults, and making the choices a bird or shed type forces.
@@ -131,6 +138,7 @@ export function normalizeFarmConfig(config?: Partial<FarmConfig> | null): FarmCo
     birdType: pickOption(BIRD_OPTIONS, input.birdType, d.birdType),
     stockingDensity: density !== null && Number.isFinite(density) && density > 0 ? density : null,
     cageTiers: tiers === 2 || tiers === 4 ? tiers : 3,
+    shedCount: pickShedCount(input.shedCount),
     feedingSystem: pickOption(FEEDING_OPTIONS, input.feedingSystem, d.feedingSystem),
     farmingModel: pickOption(FARMING_MODEL_OPTIONS, input.farmingModel, d.farmingModel),
     beneficiaryCategory: pickOption(CATEGORY_OPTIONS, input.beneficiaryCategory, d.beneficiaryCategory),

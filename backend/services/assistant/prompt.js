@@ -14,6 +14,7 @@ function buildProjectFacts(config, result) {
   return {
     location: { state: config.stateName, district: config.district || null },
     shed: {
+      shedCount: result.shedCount,
       lengthM: Number(config.length),
       widthM: Number(config.width),
       eavesHeightM: Number(config.eavesHeight),
