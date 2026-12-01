@@ -4,14 +4,14 @@ import { useAuth } from '@/context/AuthContext';
 import { useFarm, useFarmBase } from '@/context/FarmWorkspaceContext';
 import { isMoneySubstep, pathForStep } from '@/lib/farmPaths';
 
-/** A workspace step screen inside the farm: /farm/money/:step or /farm/sheds/site. Back and Next stay under /farm. */
-export default function FarmStep({ fixedStep }: { fixedStep?: ResultStepId }) {
+/** A money screen inside the farm: /farm/money/:step. Back and Next stay under the farm. */
+export default function FarmStep() {
   const navigate = useNavigate();
   const { step: param } = useParams();
   const { token } = useAuth();
   const farm = useFarm();
   const base = useFarmBase();
-  const step: ResultStepId | null = fixedStep ?? (isMoneySubstep(param) ? param : null);
+  const step: ResultStepId | null = isMoneySubstep(param) ? param : null;
   if (!step) return <Navigate to={`${base}/money`} replace />;
 
   return (

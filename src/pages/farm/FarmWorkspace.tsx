@@ -6,7 +6,7 @@ import { HeatStressCard, SitingChecklist } from '@/components/farm/ReferenceCard
 import { AskAiSection } from '@/components/farm/sections/AskAiSection';
 import { SectionPage } from '@/components/farm/sections/SectionPage';
 import { SectionRail } from '@/components/farm/sections/SectionRail';
-import { isSectionId, sectionTitleKey } from '@/components/farm/sections/sectionContent';
+import { isSectionId } from '@/components/farm/sections/sectionContent';
 import { isStepId } from '@/components/workspace/steps';
 import { Button } from '@/components/ui/button';
 import { useFarm, useFarmBase } from '@/context/FarmWorkspaceContext';
@@ -79,7 +79,6 @@ function FarmTab({ sectionId }: { sectionId: SectionId }) {
   );
 
   const facts = farm.isVisualizerReady && farm.displayedResult ? calcToFacts(farm.config, farm.displayedResult) : null;
-  const title = t(sectionTitleKey(sectionId));
 
   const controls = activeTab ? (
     <DesignSidebar
@@ -105,35 +104,29 @@ function FarmTab({ sectionId }: { sectionId: SectionId }) {
       <HeatStressCard heatStress={result.climate.heatStress} />
     ) : null;
 
-  const panel = farm.isVisualizerReady ? (
-    <FarmStatus
-      header={
-        <>
-          <h1 className="font-display text-2xl font-extrabold">{title}</h1>
-          {controls}
-        </>
-      }
-    >
-      {(f) => (
+  // One tree in every state (unfinished, loading, failed, ready), so the controls keep a number being typed when the figures arrive.
+  const panel = (
+    <FarmStatus>
+      {(f, fallback) => (
         <SectionPage
           plan={f}
           sectionId={sectionId}
           basePath={base}
           variant="panel"
+          lead={
+            farm.isVisualizerReady ? null : (
+              <p role="status" className="surface p-4">
+                {t('farm.finishFirst', { items: farm.missingItems.join(', ') })}
+              </p>
+            )
+          }
           controls={controls}
+          fallback={fallback}
           extra={extra}
-          askSlot={<AskAiSection plan={f} sectionId={sectionId} assumptions={farm.assumptions} />}
+          askSlot={f ? <AskAiSection plan={f} sectionId={sectionId} assumptions={farm.assumptions} /> : null}
         />
       )}
     </FarmStatus>
-  ) : (
-    <div className="space-y-4">
-      <h1 className="font-display text-2xl font-extrabold">{title}</h1>
-      <p role="status" className="surface p-4">
-        {t('farm.finishFirst', { items: farm.missingItems.join(', ') })}
-      </p>
-      {controls}
-    </div>
   );
 
   const model = (
@@ -172,7 +165,7 @@ function FarmTab({ sectionId }: { sectionId: SectionId }) {
         <div className="shrink-0 border-b border-border bg-card">
           <SectionRail facts={facts} base={base} active={sectionId} layout="chips" />
         </div>
-<div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto p-4">{panel}</div>
+        <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto p-4">{panel}</div>
       </div>
     );
   }
@@ -184,7 +177,7 @@ function FarmTab({ sectionId }: { sectionId: SectionId }) {
       <section className="relative min-w-0" aria-label={t('app.tab3d')}>
         {model}
       </section>
-<div className="custom-scrollbar min-h-0 overflow-y-auto border-l border-border p-4">{panel}</div>
+      <div className="custom-scrollbar min-h-0 overflow-y-auto border-l border-border p-4">{panel}</div>
     </div>
   );
 }

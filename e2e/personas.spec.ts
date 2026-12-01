@@ -54,6 +54,9 @@ async function setFlock(page: Page, birds: number) {
   const flock = page.getByRole("spinbutton", { name: "Flock size" });
   await flock.fill(String(birds));
   await flock.blur();
+  // The shed is lengthened to hold the flock, so it reads the typed size or a few birds more, never the old size.
+  await expect.poll(async () => Number(await flock.inputValue())).toBeGreaterThanOrEqual(birds);
+  expect(Number(await flock.inputValue())).toBeLessThan(birds * 1.05);
   await expect(page.getByTestId("calc-status")).toHaveText(/Up to date/);
 }
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Bird,
   Blinds,
@@ -219,13 +219,29 @@ export function SizeRow({
 }) {
   const [draft, setDraft] = useState(String(value));
   useEffect(() => setDraft(String(value)), [value]);
+  // A typed number not yet committed by blur or Enter; it is committed if the row goes away, so it is never lost.
+  const pending = useRef<string | null>(null);
 
   const commit = (raw: number) => {
+    pending.current = null;
     const snapped = Math.round(Math.min(max, Math.max(min, raw)) / step) * step;
     const clean = Number(snapped.toFixed(2));
     if (clean !== value) onCommit(clean);
     else setDraft(String(value));
   };
+
+  const latestCommit = useRef(commit);
+  useEffect(() => {
+    latestCommit.current = commit;
+  });
+  useEffect(
+    () => () => {
+      const raw = pending.current;
+      const next = Number(raw);
+      if (raw !== null && raw.trim() !== '' && Number.isFinite(next)) latestCommit.current(next);
+    },
+    []
+  );
 
   return (
     <div className="flex items-center justify-between gap-2">
@@ -245,8 +261,12 @@ export function SizeRow({
           min={min}
           max={max}
           step={step}
-          onChange={(event) => setDraft(event.target.value)}
+          onChange={(event) => {
+            pending.current = event.target.value;
+            setDraft(event.target.value);
+          }}
           onBlur={() => {
+            pending.current = null;
             const next = Number(draft);
             if (draft.trim() !== '' && Number.isFinite(next)) commit(next);
             else setDraft(String(value));

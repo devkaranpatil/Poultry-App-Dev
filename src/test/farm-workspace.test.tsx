@@ -120,6 +120,41 @@ describe('/farm', () => {
     expect(screen.getByTestId('properties-panel')).toBeInTheDocument();
   });
 
+  it('keeps a typed flock size and its input when the figures arrive before the input loses focus', async () => {
+    saveDraft(PUNE);
+    let finish!: (value: Awaited<ReturnType<typeof calc>>) => void;
+    calc.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    renderFarm('/farm/sheds');
+    const flock = await screen.findByRole('spinbutton', { name: 'Flock size' }, { timeout: 3000 });
+    expect(screen.queryByTestId('in-short')).toBeNull();
+    flock.focus();
+    fireEvent.change(flock, { target: { value: '5000' } });
+
+    await act(async () => finish({ ...sampleResult(), shedCount: 2, sections: farmSummary().sections, monthlyProfitInr: -12000 }));
+    await screen.findByRole('heading', { level: 2, name: 'In short' }, { timeout: 3000 });
+
+    const after = screen.getByRole('spinbutton', { name: 'Flock size' });
+    expect(after).toBe(flock);
+    expect(after).toHaveValue(5000);
+    expect(document.activeElement).toBe(flock);
+  });
+
+  it('keeps the controls mounted when an unfinished farm becomes ready', async () => {
+    // A ridge no higher than the eaves leaves the shed unfinished; raising it from the controls finishes it.
+    saveDraft({ ...PUNE, ridgeHeight: PUNE.eavesHeight });
+    renderFarm('/farm/sheds');
+    expect(await screen.findByText(/Finish your shed first/, {}, { timeout: 3000 })).toBeInTheDocument();
+    const panel = screen.getByTestId('properties-panel');
+    const ridge = document.getElementById('edit-size-ridgeHeight') as HTMLInputElement;
+    fireEvent.change(ridge, { target: { value: String(PUNE.eavesHeight + 1) } });
+    fireEvent.blur(ridge);
+
+    await screen.findByRole('heading', { level: 2, name: 'In short' }, { timeout: 3000 });
+    expect(screen.queryByText(/Finish your shed first/)).toBeNull();
+    expect(screen.getByTestId('properties-panel')).toBe(panel);
+    expect(document.getElementById('edit-size-ridgeHeight')).toBe(ridge);
+  });
+
   it('keeps the controls and offers Retry after a calculation error', async () => {
     saveDraft(PUNE);
     calc.mockRejectedValue(new Error('network'));
