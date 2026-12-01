@@ -16,6 +16,17 @@ describe('SizeRow', () => {
     expect(onCommit).toHaveBeenCalledExactlyOnceWith(42);
   });
 
+  it('drops a typed number when the value changes from outside (undo, restore) before the row goes away', () => {
+    const onCommit = vi.fn();
+    const props = { id: 'length', label: 'Length', min: 5, max: 120, step: 0.5, unit: 'm', onCommit };
+    const { rerender, unmount } = render(<SizeRow {...props} value={30} />);
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Length' }), { target: { value: '42' } });
+    rerender(<SizeRow {...props} value={36} />);
+    expect(screen.getByRole('spinbutton', { name: 'Length' })).toHaveValue(36);
+    unmount();
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+
   it('commits nothing more on unmount once the number was committed, unchanged or cleared', () => {
     const onCommit = vi.fn();
     const first = renderRow(onCommit);

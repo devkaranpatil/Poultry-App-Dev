@@ -218,9 +218,13 @@ export function SizeRow({
   onCommit: (value: number) => void;
 }) {
   const [draft, setDraft] = useState(String(value));
-  useEffect(() => setDraft(String(value)), [value]);
   // A typed number not yet committed by blur or Enter; it is committed if the row goes away, so it is never lost.
   const pending = useRef<string | null>(null);
+  useEffect(() => {
+    // A change from outside (undo, restore, another row) replaces whatever was typed, so drop it too.
+    pending.current = null;
+    setDraft(String(value));
+  }, [value]);
 
   const commit = (raw: number) => {
     pending.current = null;
