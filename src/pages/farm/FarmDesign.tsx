@@ -92,7 +92,7 @@ export default function FarmDesign() {
   );
 
   return (
-    <div className="-mx-4 -mb-24 -mt-6 h-[calc(100dvh-3.5rem)] sm:-mx-6 lg:-mt-10">
+    <div className="h-full">
       {isMobile ? (
         <div className="flex h-full flex-col">
           <div className="shrink-0 border-b border-border bg-card p-2">

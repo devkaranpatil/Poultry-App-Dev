@@ -54,15 +54,21 @@ describe('App routing', () => {
     expect(window.location.pathname).toBe('/login');
   });
 
-  it('opens the demo farm without sign-in and leaves the visitor’s own draft alone', async () => {
+  it('opens the demo farm on the farm pages without sign-in and leaves the visitor’s own draft alone', async () => {
     const ownDraft = JSON.stringify({ length: 30, width: 10, state: 'Kerala', district: 'Kollam' });
     window.localStorage.setItem('farm.draft.v2', ownDraft);
     renderAppAt('/demo');
     expect(await screen.findByText(/Demo farm near Nagpur/, {}, { timeout: 15_000 })).toBeInTheDocument();
     expect(window.location.pathname).toBe('/demo');
-    expect(screen.getByText('Nagpur, Maharashtra')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Nagpur, Maharashtra' })).toHaveAttribute('href', '/demo');
+    expect(await screen.findByRole('heading', { name: 'Your farm' })).toBeInTheDocument();
     await new Promise((resolve) => setTimeout(resolve, 400)); // past the 300 ms draft autosave
     expect(window.localStorage.getItem('farm.draft.v2')).toBe(ownDraft);
+  }, 20_000);
+
+  it('opens an old demo link on the screen it named', async () => {
+    renderAppAt('/demo?step=cost');
+    await waitFor(() => expect(window.location.pathname).toBe('/demo/money/cost'), { timeout: 15_000 });
   }, 20_000);
 
   it('lets signed-in users into the workspace', async () => {

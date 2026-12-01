@@ -15,7 +15,7 @@ export default function FarmStep({ fixedStep }: { fixedStep?: ResultStepId }) {
   if (!step) return <Navigate to={`${base}/money`} replace />;
 
   return (
-    <div className="-mx-4 -mb-24 -mt-6 h-[calc(100dvh-3.5rem)] sm:-mx-6 lg:-mt-10">
+    <div className="h-full">
       <StepViews
         step={step}
         onNavigate={(next) => navigate(pathForStep(next, base))}

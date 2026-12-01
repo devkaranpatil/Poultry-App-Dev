@@ -117,7 +117,7 @@ export default function Landing() {
                   </Button>
                 ) : (
                   <Button asChild size="lg" variant="outline">
-                    <Link to="/demo?step=cost">{t("landing.tryDemo")}</Link>
+                    <Link to="/demo/money/cost">{t("landing.tryDemo")}</Link>
                   </Button>
                 )}
               </div>

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '@/context/I18nContext';
@@ -113,5 +113,19 @@ describe('/farm', () => {
   it('sends an old ?step= address on the farm home to that screen', async () => {
     renderFarm('/demo?step=cost');
     expect(await screen.findByTestId('step-cost', {}, { timeout: 3000 })).toBeInTheDocument();
+  });
+  it('says in the header when the figures are up to date', async () => {
+    saveDraft(PUNE);
+    renderFarm('/farm');
+    await waitFor(() => expect(screen.getByTestId('calc-status')).toHaveTextContent('Up to date'), { timeout: 3000 });
+  });
+
+  it('lets the designer fill the screen and keeps the sections in a reading column', async () => {
+    saveDraft(PUNE);
+    const { unmount } = renderFarm('/farm/design');
+    expect(await screen.findByRole('main')).not.toHaveClass('max-w-5xl');
+    unmount();
+    renderFarm('/farm');
+    expect(await screen.findByRole('main')).toHaveClass('max-w-5xl');
   });
 });

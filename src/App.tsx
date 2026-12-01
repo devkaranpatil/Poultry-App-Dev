@@ -37,6 +37,17 @@ const CookiePolicyPage = lazy(() => import("./pages/legal/CookiePolicyPage"));
 const SupportPage = lazy(() => import("./pages/SupportPage"));
 const AdminPage = lazy(() => import("./pages/AdminPage"));
 
+// The farm's pages, shared by the farmer's own farm (/farm, signed in) and the sample farm (/demo, no account).
+const farmPages = (
+  <>
+    <Route index element={<FarmHome />} />
+    <Route path="money/:step" element={<FarmStep />} />
+    <Route path="sheds/site" element={<FarmStep fixedStep="site" />} />
+    <Route path="design" element={<FarmDesign />} />
+    <Route path=":param" element={<FarmSection />} />
+  </>
+);
+
 const queryClient = new QueryClient();
 
 const RequireAuth = ({ children }: { children: JSX.Element }) => {
@@ -129,8 +140,10 @@ const AppRoutes = () => {
         <Route path="/start/result" element={<StartResult />} />
         <Route path="/start/farm" element={<StartFarm />} />
         <Route path="/start/farm/:section" element={<StartFarm />} />
-        {/* "Try demo": the workspace with a sample farm, no sign-in, nothing saved. */}
-        <Route path="/demo" element={<Index demo />} />
+        {/* "Try demo": the sample farm on the farm pages, no sign-in, nothing saved. */}
+        <Route path="/demo" element={<FarmLayout demo />}>
+          {farmPages}
+        </Route>
         <Route
           path="/visualizer"
           element={
@@ -155,11 +168,7 @@ const AppRoutes = () => {
             </RequireAuth>
           }
         >
-          <Route index element={<FarmHome />} />
-          <Route path="money/:step" element={<FarmStep />} />
-          <Route path="sheds/site" element={<FarmStep fixedStep="site" />} />
-          <Route path="design" element={<FarmDesign />} />
-          <Route path=":param" element={<FarmSection />} />
+          {farmPages}
         </Route>
         <Route
           path="/dashboard"
