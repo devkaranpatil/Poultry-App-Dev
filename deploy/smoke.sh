@@ -33,7 +33,9 @@ check "CORS allows the frontend" \
   "access-control-allow-origin: $SITE_URL"
 
 check "frontend home" "$(fetch "$SITE_URL/")" '<div id="root">'
-check "frontend estimate route" "$(fetch -o /dev/null -w '%{http_code}' "$SITE_URL/estimate")" '^200$'
+check "frontend setup questions route" "$(fetch -o /dev/null -w '%{http_code}' "$SITE_URL/start")" '^200$'
+# The old estimate page moved to the setup questions (public/_redirects): a permanent redirect to /start.
+check "old estimate route redirects" "$(fetch -o /dev/null -w '%{http_code} %{redirect_url}' "$SITE_URL/estimate")" '^301 .*/start$'
 
 if [ -n "${SUPABASE_URL:-}" ] && [ -n "${SUPABASE_PUBLISHABLE_KEY:-}" ]; then
   check "sign-in service with Google" "$(fetch "$SUPABASE_URL/auth/v1/settings" -H "apikey: $SUPABASE_PUBLISHABLE_KEY")" '"google":true'
