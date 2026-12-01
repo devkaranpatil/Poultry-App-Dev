@@ -16,13 +16,11 @@ test("the farm screen: sections beside the 3D model, money tabs and Ask AI", asy
 
   await openSection(page, "Feed & calcium");
   await expect(page.getByTestId("scene-canvas")).toHaveAttribute("data-view", "focus-feeding");
-  // The section's own controls, below the model (the model has its own part sheet on a phone).
-  const panel = page.getByTestId("section-panel");
-  await expect(panel.getByTestId("part-editor")).toHaveAttribute("data-part", "feeding");
+  await expect(page.getByTestId("part-editor")).toHaveAttribute("data-part", "feeding");
   await noSideScroll(page);
 
   await openSection(page, "Sheds & land");
-  await panel.getByTestId("properties-panel").getByRole("button", { name: "Size", exact: true }).click();
+  await page.getByTestId("properties-panel").getByRole("button", { name: "Size", exact: true }).click();
   const length = page.getByRole("spinbutton", { name: "Length (m)" });
   await length.fill("28");
   await length.blur();

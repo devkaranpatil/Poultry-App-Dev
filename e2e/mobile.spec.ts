@@ -19,7 +19,7 @@ test("on a phone the designer shows the setup and 3D together, and the money scr
   await noSideScroll(page);
 
   await goToStep(page, "Design");
-  await expect(page.getByTestId("section-panel").getByTestId("properties-panel")).toBeVisible();
+  await expect(page.getByTestId("properties-panel")).toBeVisible();
   await noSideScroll(page);
   expect(errors).toEqual([]);
 });

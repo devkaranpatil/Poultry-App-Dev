@@ -69,6 +69,11 @@ interface MiddlePanelProps {
   onSelectedPartChange?: (part: EditablePart | null) => void;
   /** A camera view a farm section asks for (spec 4.2); applied whenever it changes. */
   view?: ViewName;
+  /**
+   * On a phone, the picked part's options in a slim sheet over the model. A page that shows the part's controls
+   * itself (the Farm tab's section panel) turns it off, so each control exists once.
+   */
+  partSheet?: boolean;
 }
 
 type QualityMode = 'auto' | RenderQuality;
@@ -106,6 +111,7 @@ export function MiddlePanel({
   selectedPart: controlledPart,
   onSelectedPartChange,
   view,
+  partSheet = true,
 }: MiddlePanelProps) {
   const { t } = useI18n();
   const { resolvedTheme } = useTheme();
@@ -184,6 +190,7 @@ export function MiddlePanel({
 
   const canEdit = isReady && Boolean(onConfigChange);
   const editing = canEdit && editMode && buildStage >= 2;
+  const showPartSheet = editing && isMobile && partSheet;
   const history = useEditHistory(config, onConfigChange, isReady);
 
   const requestCamera = useCallback((input: CameraRequestInput) => {
@@ -669,16 +676,16 @@ export function MiddlePanel({
             />
           </div>
 
-          {/* On a phone the part's options sit in a slim sheet under the model; on a larger screen they
-              live in the design sidebar beside it. */}
-          {editing && isMobile ? (
+          {/* On a phone the part's options sit in a slim sheet under the model, unless the page shows them
+              itself; on a larger screen they live in the design sidebar beside it. */}
+          {showPartSheet ? (
             <div className="absolute bottom-2 left-2 flex max-h-[46%] min-h-0 flex-col justify-end" style={{ right: 104 }}>
               <PropertiesPanel config={config} selected={selectedPart} onSelect={selectPart} onChange={onConfigChange!} compact open onOpenChange={() => undefined} />
             </div>
           ) : null}
 
           {/* Status bar: what is selected and what the pointer can do now. */}
-          {!isMobile || !editing ? (
+          {!showPartSheet ? (
             <div className="absolute bottom-3 left-3 flex max-w-[calc(100%-8rem)] items-center gap-2 sm:left-4">
               {editing && selectedPart ? (
                 <span

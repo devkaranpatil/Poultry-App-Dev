@@ -22,7 +22,7 @@ test.describe("layout", () => {
     await page.screenshot({ path: `${SHOTS}/design.png` });
 
     await openSection(page, "Sheds & land");
-    await page.getByTestId("section-panel").getByRole("button", { name: "Roof", exact: true }).click();
+    await page.getByRole("button", { name: "Roof", exact: true }).click();
     await page.waitForTimeout(400);
     await page.screenshot({ path: `${SHOTS}/design-editing.png` });
 
@@ -61,10 +61,11 @@ test.describe("layout", () => {
     await noHorizontalOverflow(page);
     await page.screenshot({ path: `${SHOTS}/mobile-design.png` });
 
-    // Tapping a part under the model opens its section below, with the part's own controls.
-    await page.getByTestId("parts-row").getByRole("button", { name: "Roof", exact: true }).click();
+    // Tapping a part on the model (here through the editor hook) opens its section below, the only editor on screen.
+    await page.evaluate(() => (window as unknown as { __farmEditor: { select: (part: string) => void } }).__farmEditor.select("roof"));
     await expect(page.getByRole("heading", { level: 1, name: "Sheds & land" })).toBeVisible();
-    await expect(page.getByTestId("section-panel").getByTestId("part-editor")).toHaveAttribute("data-part", "roof");
+    await expect(page.getByTestId("part-editor")).toHaveAttribute("data-part", "roof");
+    await expect(page.getByTestId("properties-panel")).toHaveCount(1);
     await noHorizontalOverflow(page);
     await page.screenshot({ path: `${SHOTS}/mobile-design-editing.png` });
 

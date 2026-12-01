@@ -132,6 +132,8 @@ export function useFarmWorkspace({ demo = false }: { demo?: boolean } = {}): Far
     if (initial.source === 'shared') {
       toast.success(t('app.sharedLoaded'));
       // Clear the share param on the page showing by then (any /farm page), after a child page's own move.
+      // The ordering is safe: child effects run before this one, so a child's mount-time navigate is already
+      // queued; React commits it before the timer fires, and the pathRef effect copies the new path on that commit.
       const timer = window.setTimeout(() => navigate({ pathname: pathRef.current }, { replace: true }), 0);
       return () => window.clearTimeout(timer);
     } else if (initial.source === 'estimate') {

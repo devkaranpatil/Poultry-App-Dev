@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { useEffect, type ReactNode } from 'react';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '@/context/I18nContext';
 import { AuthProvider } from '@/context/AuthContext';
 import { FarmWorkspaceProvider, useFarm } from '@/context/FarmWorkspaceContext';
@@ -56,6 +56,11 @@ beforeEach(() => {
   window.localStorage.clear();
   window.localStorage.setItem('farm.locale', 'en');
   calc.mockResolvedValue(sampleResult());
+});
+
+// A share test puts its link in the address; a failing assertion must not leave it there for the next test.
+afterEach(() => {
+  window.history.replaceState(null, '', '/');
 });
 
 describe('farm workspace state', () => {
@@ -138,7 +143,6 @@ describe('farm workspace state', () => {
     // The param is cleared on the next tick, after any move a child page makes first.
     await waitFor(() => expect(result.current.location.search).toBe(''));
     expect(result.current.location.pathname).toBe('/farm');
-    window.history.replaceState(null, '', '/');
   });
 
   it('lets a child page move on while the share link is being cleared', async () => {
@@ -168,7 +172,6 @@ describe('farm workspace state', () => {
     });
     await waitFor(() => expect(result.current.location.pathname).toBe('/farm/money/cost'));
     expect(result.current.farm.config.district).toBe('Pune');
-    window.history.replaceState(null, '', '/');
   });
 });
 
