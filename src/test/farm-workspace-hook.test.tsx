@@ -77,6 +77,13 @@ describe('farm workspace state', () => {
     expect(result.current.assumptions.feedInrPerKg).toBe(41);
   });
 
+  it('starts with no bank loan when the hand-off says the farmer chose none', () => {
+    saveEstimateHandoff(PUNE, {}, Date.now(), 0);
+    const { result } = renderHook(() => useFarm(), { wrapper });
+    expect(result.current.loanTerms.loanSharePct).toBe(0);
+    expect(result.current.loanTerms.interestPct).toBeGreaterThan(0);
+  });
+
   it('lists what is missing for an empty farm and does not calculate', () => {
     const { result } = renderHook(() => useFarm(), { wrapper });
     expect(result.current.initialSource).toBe('empty');

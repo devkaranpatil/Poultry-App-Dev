@@ -1,3 +1,4 @@
+import type { LoanAnswer } from '@/types/plan';
 import { saveEstimateHandoff } from '@/lib/estimateHandoff';
 import { toFarmPayload } from '@/services/calculation.service';
 import { normalizeFarmConfig, type CalculationResult, type FarmConfig } from '@/types/farm';
@@ -21,9 +22,14 @@ export function planToFarmConfig(planConfig: Record<string, unknown>): FarmConfi
   return normalizeFarmConfig({ ...(planConfig as Partial<FarmConfig>), state: state as string });
 }
 
-/** "Save to my account" and "Customise shed": the same hand-off as the estimate's "Save and refine". */
-export function handOffToWorkspace(config: FarmConfig): void {
-  saveEstimateHandoff(config, {});
+/**
+ * "Save to my account" and "Customise shed": the same hand-off as the estimate's "Save and refine". A farmer who said
+ * no to a loan, or a backyard flock (the planner never borrows for one), starts with no bank loan, so the farm shows
+ * the same own money as the suggested farm did; otherwise the usual loan terms apply.
+ */
+export function handOffToWorkspace(config: FarmConfig, loan: LoanAnswer | null): void {
+  const noLoan = loan === 'no' || config.housingSystem === 'backyard';
+  saveEstimateHandoff(config, {}, Date.now(), noLoan ? 0 : undefined);
 }
 
 /** What the section pages need to show a farm; a planner plan and a calculated workspace farm both provide it. */

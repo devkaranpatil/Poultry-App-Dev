@@ -56,7 +56,7 @@ export default function StartFarm() {
   } else if (single) {
     const current = single.plan;
     const customise = () => {
-      handOffToWorkspace(planToFarmConfig(current.config));
+      handOffToWorkspace(planToFarmConfig(current.config), answers?.loan ?? null);
       if (isAuthenticated) navigate('/farm');
       else setAuthOpen(true);
     };

@@ -29,13 +29,13 @@ const AUTO_CALCULATE_DELAY_MS = 600;
 
 export type InitialSource = 'shared' | 'estimate' | 'draft' | 'empty' | 'demo';
 
-function readInitialConfig(demo = false): { config: FarmConfig; source: InitialSource; overrides?: Record<string, number> } {
+function readInitialConfig(demo = false): { config: FarmConfig; source: InitialSource; overrides?: Record<string, number>; loanSharePct?: number } {
   if (demo) return { config: DEMO_FARM, source: 'demo' };
   const shared = decodeShareParam(new URLSearchParams(window.location.search).get(SHARE_PARAM));
   if (shared) return { config: shared, source: 'shared' };
   // "Save and refine" on the estimate: the same farm, with the prices the user set there.
   const handoff = takeEstimateHandoff();
-  if (handoff) return { config: handoff.config, source: 'estimate', overrides: handoff.overrides };
+  if (handoff) return { config: handoff.config, source: 'estimate', overrides: handoff.overrides, loanSharePct: handoff.loanSharePct };
   const draft = loadDraft();
   if (draft && JSON.stringify(draft) !== JSON.stringify(EMPTY_CONFIG)) return { config: draft, source: 'draft' };
   return { config: EMPTY_CONFIG, source: 'empty' };
@@ -97,7 +97,11 @@ export function useFarmWorkspace({ demo = false }: { demo?: boolean } = {}): Far
   const [restoredConfigVersion, setRestoredConfigVersion] = useState(initial.source === 'empty' ? 0 : 1);
   // One switch for the AI summary in the report, shown on the summary step and in the export options.
   const [includeAiSummary, setIncludeAiSummary] = useState(true);
-  const [loanTerms, setLoanTerms] = useState<LoanTerms>(() => poultryLoanTerms(initial.config.birdType));
+  const [loanTerms, setLoanTerms] = useState<LoanTerms>(() => {
+    const terms = poultryLoanTerms(initial.config.birdType);
+    // A farmer who chose no loan on the setup questions starts without one (the own money they were shown).
+    return initial.loanSharePct === undefined ? terms : { ...terms, loanSharePct: initial.loanSharePct };
+  });
   // The setup form's filled-in fields live here so they survive leaving the Design step.
   const [setupTouched, setSetupTouched] = useState<Record<string, boolean>>({});
   const [isConfigValid, setIsConfigValid] = useState(true);

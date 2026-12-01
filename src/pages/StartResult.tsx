@@ -26,7 +26,7 @@ export default function StartResult() {
 
   const saveToAccount = () => {
     if (!singlePlan) return;
-    handOffToWorkspace(planToFarmConfig(singlePlan.config));
+    handOffToWorkspace(planToFarmConfig(singlePlan.config), answers?.loan ?? null);
     if (isAuthenticated) navigate('/farm');
     else setAuthOpen(true);
   };
