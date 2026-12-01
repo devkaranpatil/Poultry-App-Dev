@@ -1,7 +1,7 @@
 name: Quality
 
 # Measures the live site (phase 5 of the launch plan):
-#   - Lighthouse, mobile, on the home page, the estimate and a state page: after every frontend deploy and weekly.
+#   - Lighthouse, mobile, on the home page, the setup questions (/start) and a state page: after every frontend deploy and weekly.
 #     Accessibility below 90 or SEO below 95 fails the job; performance below 90 is reported, not failed, because one
 #     run on a shared CI machine is noisy.
 #   - OWASP ZAP baseline (passive) scan of the API: weekly and by hand. Report only.
@@ -42,7 +42,7 @@ jobs:
       - name: Run Lighthouse
         run: |
           mkdir -p lighthouse
-          for page in "home|https://kukkut.pages.dev/" "estimate|https://kukkut.pages.dev/estimate" "state|https://kukkut.pages.dev/poultry-farm-cost/maharashtra/"; do
+          for page in "home|https://kukkut.pages.dev/" "start|https://kukkut.pages.dev/start" "state|https://kukkut.pages.dev/poultry-farm-cost/maharashtra/"; do
             name="${page%%|*}"; url="${page#*|}"
             npx --yes lighthouse@13.6.0 "$url" --quiet --chrome-flags="--headless=new --no-sandbox" \
               --only-categories=performance,accessibility,best-practices,seo \
@@ -55,7 +55,7 @@ jobs:
           const floors = { accessibility: 90, seo: 95 };
           let failed = false;
           const lines = ['| Page | Performance | Accessibility | Best practices | SEO | LCP | TBT |', '|---|---|---|---|---|---|---|'];
-          for (const name of ['home', 'estimate', 'state']) {
+          for (const name of ['home', 'start', 'state']) {
             const report = JSON.parse(fs.readFileSync(`lighthouse/${name}.report.json`, 'utf8'));
             const score = (id) => Math.round(report.categories[id].score * 100);
             for (const [id, floor] of Object.entries(floors)) {
