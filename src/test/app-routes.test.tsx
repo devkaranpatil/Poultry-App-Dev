@@ -37,8 +37,14 @@ function wrap(ui: React.ReactElement) {
 // The farm pages are lazy-loaded and large. Under a full parallel run their first import can take longer than a
 // test's wait, so whichever test touched them first used to fail now and then. Load them once, up front.
 beforeAll(async () => {
-  await import('@/pages/farm/FarmLayout');
-  await import('@/pages/farm/FarmDesign');
+  await Promise.all([
+    import('@/pages/farm/FarmLayout'),
+    import('@/pages/farm/FarmHome'),
+    import('@/pages/farm/FarmStep'),
+    import('@/pages/farm/FarmSection'),
+    import('@/pages/farm/FarmDesign'),
+    import('@/pages/auth/LoginPage'),
+  ]);
 }, 60_000);
 
 beforeEach(() => {
@@ -51,9 +57,9 @@ beforeEach(() => {
 describe('App routing', () => {
   it('sends signed-out visitors from an old workspace link to login', async () => {
     renderAppAt('/visualizer?step=cost');
-    expect(await screen.findByRole('button', { name: 'Sign in' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Sign in' }, { timeout: 15_000 })).toBeInTheDocument();
     expect(window.location.pathname).toBe('/login');
-  });
+  }, 20_000);
 
   it('opens the demo farm on the farm pages without sign-in and leaves the visitor’s own draft alone', async () => {
     const ownDraft = JSON.stringify({ length: 30, width: 10, state: 'Kerala', district: 'Kollam' });
