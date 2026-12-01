@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { saveDraft } from '@/lib/configPersistence';
+import { buildShareUrl, saveDraft } from '@/lib/configPersistence';
 import { legacyVisualizerTarget, pathForStep } from '@/lib/farmPaths';
 import { sampleResult } from './helpers/poultryResult';
 import { farmSummary } from './helpers/farmSummary';
@@ -108,5 +108,55 @@ describe('/farm', () => {
     renderFarm('/demo/water');
     const nav = await screen.findByRole('navigation', { name: 'Farm sections' }, { timeout: 3000 });
     for (const link of within(nav).getAllByRole('link')) expect(link.getAttribute('href')).toMatch(/^\/demo\//);
+  });
+
+  it('keeps the section title and controls while the figures load', async () => {
+    saveDraft(PUNE);
+    calc.mockReturnValue(new Promise(() => {}));
+    renderFarm('/farm/sheds');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sheds & land' }, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.getByTestId('properties-panel')).toBeInTheDocument();
+  });
+
+  it('keeps the controls and offers Retry after a calculation error', async () => {
+    saveDraft(PUNE);
+    calc.mockRejectedValue(new Error('network'));
+    renderFarm('/farm/sheds');
+    expect(await screen.findByRole('button', { name: 'Try again' }, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.getByTestId('properties-panel')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Sheds & land' })).toBeInTheDocument();
+  });
+
+  it('goes to the next money screen with Next', async () => {
+    saveDraft(PUNE);
+    renderFarm('/farm/money/cost');
+    fireEvent.click(await screen.findByRole('button', { name: /^Next:/ }, { timeout: 3000 }));
+    expect(await screen.findByTestId('step-earnings', {}, { timeout: 3000 })).toBeInTheDocument();
+  });
+
+  it('sends an unknown money screen to the Cost tab', async () => {
+    saveDraft(PUNE);
+    renderFarm('/farm/money/nonsense');
+    expect(await screen.findByTestId('step-cost', {}, { timeout: 3000 })).toBeInTheDocument();
+  });
+
+  it('sends an unknown section to the farm', async () => {
+    saveDraft(PUNE);
+    renderFarm('/farm/nonsense');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sheds & land' }, { timeout: 3000 })).toBeInTheDocument();
+  });
+
+  it('sends a demo visitor with a project id to the demo farm, not the farm-open page', async () => {
+    renderFarm('/demo/2f1c5f7e-8a7b-4c1d-9e2f-3a4b5c6d7e8f');
+    expect(await screen.findByRole('navigation', { name: 'Farm sections' }, { timeout: 3000 })).toBeInTheDocument();
+  });
+
+  it("keeps a share link's setup when an old designer address is redirected", async () => {
+    const search = new URL(buildShareUrl(PUNE, 'http://localhost')).search;
+    window.history.replaceState(null, '', '/farm/design' + search);
+    renderFarm('/farm/design' + search);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sheds & land' }, { timeout: 3000 })).toBeInTheDocument();
+    expect(await screen.findByText('Pune, Maharashtra')).toBeInTheDocument();
+    window.history.replaceState(null, '', '/');
   });
 });

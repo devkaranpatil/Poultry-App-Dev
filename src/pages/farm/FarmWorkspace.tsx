@@ -106,7 +106,14 @@ function FarmTab({ sectionId }: { sectionId: SectionId }) {
     ) : null;
 
   const panel = farm.isVisualizerReady ? (
-    <FarmStatus>
+    <FarmStatus
+      header={
+        <>
+          <h1 className="font-display text-2xl font-extrabold">{title}</h1>
+          {controls}
+        </>
+      }
+    >
       {(f) => (
         <SectionPage
           plan={f}
