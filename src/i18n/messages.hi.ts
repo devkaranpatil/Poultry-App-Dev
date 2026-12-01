@@ -1378,6 +1378,7 @@ export const hi: Record<string, string> = {
   "farm.sizeOutOfRange": "कोई माप तय सीमा से बाहर है",
   "farm.toDashboard": "मेरे फार्म पर वापस",
   "farm.back": "सभी हिस्से",
+  "farm.sectionsNav": "फ़ार्म के हिस्से",
   "farm.section.sheds": "शेड और ज़मीन",
   "farm.section.water": "पानी",
   "farm.section.feed": "दाना और कैल्शियम",

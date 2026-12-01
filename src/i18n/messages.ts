@@ -1373,6 +1373,7 @@ export const messages: Record<Locale, Record<string, string>> = {
     "farm.sizeOutOfRange": "a size is outside the allowed range",
     "farm.toDashboard": "Back to my farms",
     "farm.back": "All sections",
+    "farm.sectionsNav": "Farm sections",
     "farm.section.sheds": "Sheds & land",
     "farm.section.water": "Water",
     "farm.section.feed": "Feed & calcium",

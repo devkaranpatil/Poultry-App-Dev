@@ -20,8 +20,9 @@ function Part({ id, title, children }: { id: string; title: string; children: Re
 }
 
 /** One section of the farm (spec section 6): in short, what you need, cost, how to do it, sources, ask AI. */
-export function SectionPage({ plan, sectionId, basePath, askSlot, onCustomise, extra }: { plan: FarmFacts; sectionId: SectionId; basePath: string; askSlot?: ReactNode; onCustomise?: () => void; extra?: ReactNode }) {
+export function SectionPage({ plan, sectionId, basePath, askSlot, onCustomise, extra, variant = 'page', controls }: { plan: FarmFacts; sectionId: SectionId; basePath: string; askSlot?: ReactNode; onCustomise?: () => void; extra?: ReactNode; variant?: 'page' | 'panel'; controls?: ReactNode }) {
   const { t } = useI18n();
+  const panel = variant === 'panel';
   const section = plan.sections.find((s) => s.id === sectionId);
   if (!section) return null;
   const total = plan.sections.reduce((sum, s) => sum + s.totalInr, 0);
@@ -32,15 +33,19 @@ export function SectionPage({ plan, sectionId, basePath, askSlot, onCustomise, e
 
   return (
     <article className="space-y-5">
-      <Link to={basePath} className="inline-flex min-h-11 items-center gap-1.5 text-[15px] font-semibold text-primary hover:underline">
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-        {t('farm.back')}
-      </Link>
+      {!panel && (
+        <Link to={basePath} className="inline-flex min-h-11 items-center gap-1.5 text-[15px] font-semibold text-primary hover:underline">
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          {t('farm.back')}
+        </Link>
+      )}
       <h1 className="font-display text-2xl font-extrabold sm:text-3xl">{t(sectionTitleKey(sectionId))}</h1>
 
       <Part id="part-short" title={t('farm.part.short')}>
         <p>{shortSentence(section, plan, t)}</p>
       </Part>
+
+      {controls}
 
       <Part id="part-need" title={t('farm.part.need')}>
         <dl className="space-y-2">
@@ -51,7 +56,7 @@ export function SectionPage({ plan, sectionId, basePath, askSlot, onCustomise, e
             </div>
           ))}
         </dl>
-        {sectionId === 'sheds' && onCustomise && (
+        {sectionId === 'sheds' && onCustomise && !panel && (
           <Button type="button" variant="outline" className="mt-2" onClick={onCustomise}>
             <Box />
             {t('farm.customise')}
