@@ -10,7 +10,7 @@ It was migrated from that polyhouse planner in seven phases (`docs/migration`); 
 
 | Service | Where | Start | Notes |
 |---|---|---|---|
-| Frontend (React, Vite, Three.js) | http://localhost:8080 | `npm run dev` | designer, 3D shed, the seven steps, AI, saved setups, exports, en/hi/mr |
+| Frontend (React, Vite, Three.js) | http://localhost:8080 | `npm run dev` | designer, 3D shed, the farm's seven sections, AI, saved setups, exports, en/hi/mr |
 | Backend API (Express) | http://localhost:5000 | `cd backend && npm run dev` | the poultry calculation, schemes, risk, saved setups, AI routes, district climate |
 | AI assistant | inside the backend process | models: `cd backend && npm run models:download` | Qwen3-4B (chat), bge-m3 (search), bge-reranker-v2-m3; CPU only; about 3 GB RAM |
 | Database and login | Supabase (hosted, shared with the polyhouse app) | nothing to start | Postgres (profiles, saved setups with `config_type = 'poultry'`, district climate, poultry tables once migrated) and Supabase Auth (email and Google) |
@@ -98,17 +98,18 @@ The code fixes have unit tests; none is yet confirmed by the model (rerun only t
 - **2026-11-30:** Farmer-first Plan 2: `/start` asks the setup questions (bird, goals, loan when money is given, place, land) and `/start/result` shows the suggested farm from `POST /api/farm/plan`, with example farms, the loan comparison and plain reasons when no plan fits. Not yet linked from the landing page (linked from the landing page in Plan 3); 'Open my farm' and 'Save to my account' come with Plan 3. Hindi and Marathi awaiting native review. Shed orientation source (DAHD 2015): not yet verified.
 - **2026-11-30:** Farmer-first Plan 3: 'Open my farm' shows the farm as seven sections (Sheds & land, Water, Feed & calcium, Chickens & health, Manure & waste, Climate, Money) at `/start/farm`, each with what it needs, its cost share, sourced tips, sources and 'Ask AI about this' (signed in; the AI is told the section). 'Save to my account' hands the farm, with all its sheds, to the workspace. The landing page now starts at `/start`. Plan 2's parked fixes are done. Saved farms as sections and the step screens moving into Money and Sheds are Plan 4; the `/estimate` redirect, the PDF/Excel section breakdown and PRODUCT.md moved to Plan 5. Hindi and Marathi awaiting native review.
 - **2026-12-01:** Farmer-first Plan 4: a signed-in farmer's farm lives at `/farm` — the seven sections for their own farm, Money holding the Cost, Earnings, Loan & schemes, Risk, AI summary and Report screens, Sheds holding the siting rules and the 3D designer at `/farm/design` (now with the number of sheds). Saved farms open at `/farm/:id`; the dashboard starts new farms in the designer. The farm's state moved out of the workspace page into a shared provider. `/visualizer`, the step rail and `/estimate` still work; Plan 5 redirects them, migrates the e2e suite, adds the PDF/Excel section breakdown and updates PRODUCT.md.
+- **2026-12-01:** Farmer-first Plan 5: the farm is the only workspace. `/visualizer` redirects to the same screen under `/farm` (share links keep their setup) and `/estimate` to `/start`; share links now point at `/farm`. The demo runs on the farm pages at `/demo`. The farm header says when the figures are up to date. The PDF has a "Cost by farm section" table and the Excel workbook a "By section" sheet with live formulas checked against the Cost sheet; both add up to the project cost exactly. The step rail, welcome guide, docked advisor, money ask box and the estimate page are deleted; Ask AI lives on each section. The e2e suite walks the farm. PRODUCT.md describes the new journey. Plan 4 follow-ups are done: a change made just before leaving the farm is saved, section pages say when figures are updating, "own money" follows the loan terms (and starts with no loan when the farmer said no to one on `/start`), the farm header has 44 px targets, and the designer fills the screen on desktop. A shared farm now survives switching between the login and sign-up pages. Hindi and Marathi link wording awaiting native review.
 
 ## How it is verified
 
 | Check | Command | Last result (2026-12-01) |
 |---|---|---|
-| Unit and integration tests | `npm test` | 873 passed in 94 files |
-| Coverage floors | `npm run test:coverage` | statements 70.6%, branches 65.1%, functions 68.4%, lines 72.1% (floors 70/60/65/70); last measured 2026-10-20, not rerun on 2026-12-01 |
-| Lint and types | `npm run lint`, `npm run typecheck` | no errors, no warnings (2026-12-01) |
-| Production build | `npm run build` | passes on 2026-12-01 (built in 3.0 s; chunk-size warning only) |
-| Browser tests | `npm run test:e2e` | 2026-12-01: one full run, 57 passed, 2 skipped (the phone-only layout test is skipped on desktop, the other on mobile); includes `e2e/farm-mobile.spec.ts`, `e2e/start-mobile.spec.ts` and `e2e/farm-workspace-mobile.spec.ts` |
-| 3D sweep | `CI=true npm run test:e2e:scene` | not rerun on 2026-12-01; last measured 2026-11-30: 9 passed in 11.4 min on a laptop CPU: every bird, shed type and roof, frame and roof sheet, side walls and entry, feeding system, the controls, tunnel fans, quality levels and the accessible description |
+| Unit and integration tests | `npm test` | 896 passed in 93 files (2026-12-01, after Plan 5) |
+| Coverage floors | `npm run test:coverage` | 2026-12-01: 896 tests pass; statements 75.3%, branches 70.5%, functions 73.5%, lines 76.8% (floors 70/60/65/70) |
+| Lint and types | `npm run lint`, `npm run typecheck` | no errors, no warnings (2026-12-01, after Plan 5) |
+| Production build | `npm run build` | passes on 2026-12-01 after Plan 5; static state pages link `/start` and `/demo/money/cost`, sitemap lists `/start` |
+| Browser tests | `npm run test:e2e` | 2026-12-01 after Plan 5: full run 55 passed, 2 skipped (the phone-only layout test is skipped on desktop, the other on mobile); after the review fixes, auth, start, farm, workspace and redirect specs 24 passed |
+| 3D sweep | `CI=true npm run test:e2e:scene` | 2026-12-01 after Plan 5: 9 passed in 5.1 min (scene specs now open `/farm/design?setup=`) |
 | Calculation audit | `node backend/scripts/auditCalculations.js` | not rerun on 2026-12-01; the six NABARD 2023-24 units reproduced within 1.3% on 2026-11-30 (see `docs/backend-architecture.md`) |
 | Assistant evaluation | `cd backend && npm run eval:assistant` | not rerun; 78 of 85 on Qwen3-4B on a GPU (2026-11-02), up from 65 before the fixes of 2026-10-23 |
 
