@@ -24,7 +24,7 @@ const NotFound = () => {
             <Link to="/">{t("notFound.return")}</Link>
           </Button>
           <Button asChild size="lg" variant="outline">
-            <Link to="/estimate">
+            <Link to="/start">
               {t("landing.tryEstimate")}
               <ArrowRight />
             </Link>

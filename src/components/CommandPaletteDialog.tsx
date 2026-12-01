@@ -32,7 +32,7 @@ export default function CommandPaletteDialog({ open, setOpen }: { open: boolean;
 
   const pages: Entry[] = [
     { id: "home", label: t("palette.home"), icon: <Home />, run: go("/") },
-    { id: "visualizer", label: t("palette.visualizer"), icon: <LayoutDashboard />, run: go("/visualizer") },
+    { id: "visualizer", label: t("palette.visualizer"), icon: <LayoutDashboard />, run: go("/farm") },
     ...(isAuthenticated ? [{ id: "account", label: t("palette.account"), icon: <UserCircle />, run: go("/account") }] : []),
     { id: "support", label: t("palette.support"), icon: <LifeBuoy />, run: go("/support") },
     { id: "privacy", label: t("palette.privacy"), icon: <ShieldCheck />, run: go("/privacy") },

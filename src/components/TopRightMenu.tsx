@@ -127,7 +127,7 @@ export function TopRightMenu() {
               </Link>
             </DropdownMenuItem>
             <DropdownMenuItem asChild>
-              <Link to="/visualizer">
+              <Link to="/farm">
                 <Box className="mr-2 h-4 w-4" />
                 {t("menu.visualizer")}
               </Link>

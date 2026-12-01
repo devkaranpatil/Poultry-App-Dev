@@ -230,7 +230,7 @@ export default function Dashboard() {
               {t('nav.dashboard')}
             </span>
             <Link
-              to="/visualizer"
+              to="/farm/design"
               className="inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
             >
               <Box className="h-4 w-4" />
@@ -266,7 +266,7 @@ export default function Dashboard() {
               </p>
             </div>
             <Button asChild variant="default">
-              <Link to="/visualizer">{t('dashboard.openDesigner')}</Link>
+              <Link to="/farm/design">{t('dashboard.openDesigner')}</Link>
             </Button>
           </Card>
         ) : (
@@ -334,7 +334,7 @@ export default function Dashboard() {
                   {t('dashboard.newDesign')}
                 </Button>
                 <Button asChild variant="outline">
-                  <Link to="/estimate">{t('landing.tryEstimate')}</Link>
+                  <Link to="/start">{t('landing.tryEstimate')}</Link>
                 </Button>
               </div>
             </Card>

@@ -27,7 +27,7 @@ export default function StartResult() {
   const saveToAccount = () => {
     if (!singlePlan) return;
     handOffToWorkspace(planToFarmConfig(singlePlan.config));
-    if (isAuthenticated) navigate('/visualizer');
+    if (isAuthenticated) navigate('/farm');
     else setAuthOpen(true);
   };
 
@@ -94,7 +94,7 @@ export default function StartResult() {
             {t('start.result.change')}
           </Button>
         </div>
-        <AuthModal open={authOpen} mode={authMode} onOpenChange={setAuthOpen} onModeChange={setAuthMode} redirectTo="/visualizer" />
+        <AuthModal open={authOpen} mode={authMode} onOpenChange={setAuthOpen} onModeChange={setAuthMode} redirectTo="/farm" />
       </main>
       <SiteFooter />
     </div>

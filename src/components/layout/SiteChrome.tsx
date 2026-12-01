@@ -27,7 +27,7 @@ export function SiteHeader({
 
   const primaryAction = isAuthenticated ? (
     <Button asChild size="sm">
-      <Link to="/visualizer">
+      <Link to="/farm">
         {t('home.openWorkspace')}
         <ArrowRight className="ml-1.5 h-4 w-4" />
       </Link>
@@ -120,7 +120,7 @@ export function SiteFooter() {
           <p className="max-w-sm text-[15px] leading-relaxed text-muted-foreground">{t('site.tagline')}</p>
         </div>
         <nav aria-label={t('site.footerNav')} className="flex flex-wrap gap-x-6 gap-y-2 text-[15px] text-muted-foreground md:justify-end">
-          <Link to="/estimate" className="hover:text-foreground">
+          <Link to="/start" className="hover:text-foreground">
             {t('landing.tryEstimate')}
           </Link>
           {/* Static pages built by scripts/statePages.mjs, outside the app: a full page load, not a router link. */}

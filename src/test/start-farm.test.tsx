@@ -30,7 +30,7 @@ function renderAt(path: string) {
             <Route path="/start/result" element={<StartResult />} />
             <Route path="/start/farm" element={<StartFarm />} />
             <Route path="/start/farm/:section" element={<StartFarm />} />
-            <Route path="/visualizer" element={<p>workspace</p>} />
+            <Route path="/farm" element={<p>workspace</p>} />
           </Routes>
         </AuthProvider>
       </I18nProvider>

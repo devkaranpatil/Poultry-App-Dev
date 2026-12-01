@@ -6,7 +6,7 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 /**
- * Returns `path` only if it is a same-origin app path ("/visualizer?x=1"),
+ * Returns `path` only if it is a same-origin app path ("/farm?x=1"),
  * otherwise `fallback`. Rejects protocol-relative ("//evil") and backslash
  * ("/\\evil") forms that browsers resolve to another origin.
  */

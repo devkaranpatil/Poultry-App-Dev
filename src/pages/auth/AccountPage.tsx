@@ -119,7 +119,7 @@ export default function AccountPage() {
                   </div>
                 </div>
                 <Button variant="secondary" asChild className="rounded-full">
-                  <Link to="/visualizer">{t("auth.backVisualizer")}</Link>
+                  <Link to="/farm">{t("auth.backVisualizer")}</Link>
                 </Button>
               </div>
             </div>

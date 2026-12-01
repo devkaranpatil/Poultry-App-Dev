@@ -34,10 +34,11 @@ function wrap(ui: React.ReactElement) {
   );
 }
 
-// The workspace page is lazy-loaded and large. Under a full parallel run its first import can take longer than a
-// test's wait, so whichever test touched it first used to fail now and then. Load it once, up front.
+// The farm pages are lazy-loaded and large. Under a full parallel run their first import can take longer than a
+// test's wait, so whichever test touched them first used to fail now and then. Load them once, up front.
 beforeAll(async () => {
-  await import('@/pages/Index');
+  await import('@/pages/farm/FarmLayout');
+  await import('@/pages/farm/FarmDesign');
 }, 60_000);
 
 beforeEach(() => {
@@ -48,8 +49,8 @@ beforeEach(() => {
 });
 
 describe('App routing', () => {
-  it('sends signed-out visitors from the workspace to login', async () => {
-    renderAppAt('/visualizer');
+  it('sends signed-out visitors from an old workspace link to login', async () => {
+    renderAppAt('/visualizer?step=cost');
     expect(await screen.findByRole('button', { name: 'Sign in' })).toBeInTheDocument();
     expect(window.location.pathname).toBe('/login');
   });
@@ -71,12 +72,17 @@ describe('App routing', () => {
     await waitFor(() => expect(window.location.pathname).toBe('/demo/money/cost'), { timeout: 15_000 });
   }, 20_000);
 
-  it('lets signed-in users into the workspace', async () => {
+  it('opens an old workspace link on the same screen of the farm for a signed-in farmer', async () => {
     authMock.setSession(makeSession());
-    renderAppAt('/visualizer');
-    // The workspace route is loaded lazily; in a full coverage run its first import can take several seconds.
-    expect(await screen.findByText("Project setup", {}, { timeout: 15_000 })).toBeInTheDocument();
+    renderAppAt('/visualizer?step=design');
+    await waitFor(() => expect(window.location.pathname).toBe('/farm/design'), { timeout: 15_000 });
+    expect(await screen.findByText('Project setup', {}, { timeout: 15_000 })).toBeInTheDocument();
   }, 20_000);
+
+  it('sends the old estimate page to the setup questions', async () => {
+    renderAppAt('/estimate');
+    await waitFor(() => expect(window.location.pathname).toBe('/start'));
+  });
 
   it('keeps signed-in users away from the login page', async () => {
     authMock.setSession(makeSession());

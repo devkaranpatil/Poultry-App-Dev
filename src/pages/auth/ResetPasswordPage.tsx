@@ -87,7 +87,7 @@ export default function ResetPasswordPage() {
         {message ? (
           <p role="status" className="text-sm text-success">
             {message}{" "}
-            <Link to="/visualizer" className="underline">
+            <Link to="/farm" className="underline">
               {t("auth.backVisualizer")}
             </Link>
           </p>

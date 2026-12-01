@@ -240,7 +240,7 @@ export function AdvisorChat({ ai, ready, suggestions, draft, onDraftChange, inpu
           </span>
           <p className="mt-3 text-sm text-muted-foreground">{t('ai.needLogin')}</p>
           <Button asChild size="sm" className="mt-4">
-            <Link to="/login" state={{ from: '/visualizer' }}>
+            <Link to="/login" state={{ from: '/farm' }}>
               {t('summary.signIn')}
             </Link>
           </Button>

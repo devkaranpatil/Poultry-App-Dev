@@ -121,7 +121,7 @@ export function useFarmWorkspace({ demo = false }: { demo?: boolean } = {}): Far
   useEffect(() => {
     if (initial.source === 'shared') {
       toast.success(t('app.sharedLoaded'));
-      // Clear the share param on the page it arrived at (/farm keeps the farm; /visualizer stays /visualizer).
+      // Clear the share param on the page it arrived at (any /farm page).
       navigate({ pathname: location.pathname }, { replace: true });
     } else if (initial.source === 'estimate') {
       toast.success(t('ws.fromEstimate'));
