@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { SESSION_KEY, configureSetup, goToStep, logIn, openAdvisor, openResults, signUp, trackPageErrors } from "./helpers";
+import { SESSION_KEY, configureSetup, goToPath, goToStep, logIn, openResults, signUp, trackPageErrors } from "./helpers";
 
 test.describe("workspace", () => {
   test("configure a poultry shed and get its figures", async ({ page }) => {
@@ -9,7 +9,7 @@ test.describe("workspace", () => {
 
     // Header reflects the project; the journey says the figures are current (the figures are on the money steps).
     await expect(page.getByText("Pune, Maharashtra")).toBeVisible();
-    await expect(page.getByTestId("journey-rail").getByText("Up to date")).toBeVisible();
+    await expect(page.getByTestId("calc-status")).toHaveText(/Up to date/);
 
     // The 3D viewer renders a WebGL canvas.
     await expect(page.locator("canvas").first()).toBeVisible();
@@ -48,33 +48,11 @@ test.describe("workspace", () => {
     await siting.getByRole("checkbox").first().click();
     await expect(siting.getByText(/item\(s\) not confirmed yet|All confirmed/)).toBeVisible();
 
-    // The advisor opens from "More options", docked beside the step, and explains it needs the model (the e2e
-    // backend runs without one). Escape closes it and focus goes back to the menu.
-    await expect(page.getByTestId("advisor-launcher")).toHaveCount(0);
-    const chat = await openAdvisor(page);
-    await expect(chat.getByText("AI advisor isn't set up yet")).toBeVisible();
-    await expect(page.getByTestId("step-site")).toBeVisible();
-    await chat.getByRole("button", { name: "Close advisor" }).focus();
-    await page.keyboard.press("Escape");
-    await expect(chat).toBeHidden();
-    await expect(page.getByTestId("workspace-menu")).toBeFocused();
-
-    // Designing the shed needs no advisor: it is not in the menu on the Design step.
-    await goToStep(page, "Design");
-    await page.getByTestId("workspace-menu").click();
-    await expect(page.getByRole("menuitem", { name: /How it works/ })).toBeVisible();
-    await expect(page.getByTestId("ask-advisor")).toHaveCount(0);
-    await page.keyboard.press("Escape");
-    await expect(page.getByTestId("money-ask")).toHaveCount(0);
-
-    // The money steps carry a small ask box in the corner; a question typed there opens the advisor.
-    await goToStep(page, "Cost");
-    const askBox = page.getByTestId("money-ask");
-    await expect(askBox).toBeVisible();
-    await askBox.getByRole("textbox").fill("Why does it not pay back?");
-    await askBox.getByRole("button", { name: "Send" }).click();
-    await expect(page.getByTestId("advisor-panel")).toBeVisible();
-    await expect(askBox).toBeHidden();
+    // Questions go to the AI from the section they are about; the e2e backend has no model, so it says so.
+    await goToPath(page, "/farm/money");
+    await expect(page.getByRole("heading", { level: 1, name: "Money" })).toBeVisible();
+    await page.getByRole("button", { name: "Ask AI about this" }).click();
+    await expect(page.getByText("AI advisor isn't set up yet")).toBeVisible();
 
     expect(errors).toEqual([]);
   });
@@ -106,7 +84,7 @@ test.describe("workspace", () => {
     await configureSetup(page, "Kerala", "Ernakulam");
     await page.reload();
     await expect(page.getByText("Ernakulam, Kerala")).toBeVisible();
-    await expect(page.getByText("Up to date")).toBeVisible();
+    await expect(page.getByTestId("calc-status")).toHaveText(/Up to date/);
     await expect(page.getByText("4 of 4 done")).toBeVisible();
   });
 
@@ -126,7 +104,7 @@ test.describe("workspace", () => {
     const length = page.getByRole("spinbutton", { name: "Length (m)" });
     await length.fill("28");
     await length.blur();
-    await expect(page.getByText("Up to date")).toBeVisible();
+    await expect(page.getByTestId("calc-status")).toHaveText(/Up to date/);
     await page.getByRole("button", { name: "Saved setups" }).click();
     await name.fill("Pune 28x7");
     await page.getByRole("button", { name: "Save to my account" }).click();
@@ -146,7 +124,7 @@ test.describe("workspace", () => {
     await configureSetup(page, "Punjab", "Ludhiana");
     await page.getByRole("button", { name: "Share" }).click();
     const link = await page.evaluate(() => navigator.clipboard.readText());
-    expect(link).toMatch(/\/visualizer\?setup=/);
+    expect(link).toMatch(/\/farm\?setup=/);
 
     // A second, signed-out visitor follows the link and logs in.
     const other = await browser.newContext();
@@ -159,6 +137,7 @@ test.describe("workspace", () => {
     await visitor.goto(link);
     await expect(visitor).toHaveURL(/\/login/);
     await logIn(visitor, email);
+    await expect(visitor).toHaveURL(/\/farm(\?|$)/);
     await expect(visitor.getByText("Ludhiana, Punjab")).toBeVisible();
     await other.close();
   });
