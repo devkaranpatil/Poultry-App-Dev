@@ -6,6 +6,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { SECTION_ORDER } from '@/components/farm/sections/sectionContent';
 import { useFarm } from '@/context/FarmWorkspaceContext';
 import { useI18n } from '@/context/I18nContext';
+import { computeLoanPlan } from '@/lib/loan';
 import { calcToFacts, type FarmFacts } from '@/lib/planConfig';
 
 /** The gate in front of every farm page: unfinished shed → the designer; error → retry; loading → skeletons. */
@@ -42,5 +43,17 @@ export function FarmStatus({ children }: { children: (facts: FarmFacts) => React
       </div>
     );
   }
-  return <>{children(calcToFacts(farm.config, farm.displayedResult))}</>;
+  // What the farmer puts in after the loan, with the terms on the Loan screen: the same figure that screen shows.
+  const financials = farm.financials;
+  const ownMoney = financials ? computeLoanPlan(financials.capitalCost, financials.subsidyAmount, financials, farm.loanTerms).margin : undefined;
+  return (
+    <>
+      {farm.busy ? (
+        <p role="status" className="mb-3 text-sm text-muted-foreground">
+          {t('app.statusUpdating')}
+        </p>
+      ) : null}
+      {children(calcToFacts(farm.config, farm.displayedResult, ownMoney))}
+    </>
+  );
 }

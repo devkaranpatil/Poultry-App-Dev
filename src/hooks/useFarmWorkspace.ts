@@ -133,11 +133,23 @@ export function useFarmWorkspace({ demo = false }: { demo?: boolean } = {}): Far
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // The draft is written 300 ms after the last change; a change still waiting when the farm closes is written then.
+  const pendingDraft = useRef<FarmConfig | null>(null);
   useEffect(() => {
     if (demo) return; // the demo never overwrites the visitor's own draft
-    const timer = window.setTimeout(() => saveDraft(config), 300);
+    pendingDraft.current = config;
+    const timer = window.setTimeout(() => {
+      saveDraft(config);
+      pendingDraft.current = null;
+    }, 300);
     return () => window.clearTimeout(timer);
   }, [config, demo]);
+  useEffect(
+    () => () => {
+      if (pendingDraft.current) saveDraft(pendingDraft.current);
+    },
+    []
+  );
 
   // Each bird and farming model has its own production figures, prices and loan terms; the counted subsidy carries over.
   const lastFamilyRef = useRef(`${config.birdType}|${config.farmingModel}`);

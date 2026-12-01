@@ -25,3 +25,13 @@ describe('a workspace farm as section facts', () => {
     expect(facts.config).toMatchObject({ birdType: config.birdType, stateName: 'Maharashtra', district: 'Pune', shedCount: 2 });
   });
 });
+
+describe('own money in the section facts', () => {
+  it('uses the own money it is given, and the financed cost otherwise', () => {
+    const config = normalizeFarmConfig({ ...DEFAULT_CONFIG, state: 'Maharashtra', district: 'Pune' });
+    const calc = runPoultryCalculation({ ...config, stateName: config.state });
+    const result = { ...calc.result, sections: buildSections(calc.result, calc.config), monthlyProfitInr: 0 };
+    expect(calcToFacts(config, result).ownMoneyInr).toBe(result.financedCost);
+    expect(calcToFacts(config, result, 123_000).ownMoneyInr).toBe(123_000);
+  });
+});
