@@ -4,6 +4,7 @@ import { vi } from 'vitest';
 import { I18nProvider } from '@/context/I18nContext';
 import { AuthProvider } from '@/context/AuthContext';
 import FarmLayout from '@/pages/farm/FarmLayout';
+import FarmAsk from '@/pages/farm/FarmAsk';
 import FarmStep from '@/pages/farm/FarmStep';
 import FarmWorkspace, { ShedsRedirect } from '@/pages/farm/FarmWorkspace';
 import { DEFAULT_CONFIG, normalizeFarmConfig } from '@/types/farm';
@@ -33,6 +34,7 @@ vi.mock('@/components/farm/MiddlePanel', () => ({
 export const farmPages = (
   <>
     <Route index element={<FarmWorkspace />} />
+    <Route path="ask" element={<FarmAsk />} />
     <Route path="design" element={<ShedsRedirect />} />
     <Route path="sheds/site" element={<ShedsRedirect />} />
     <Route path="money/:step" element={<FarmStep />} />

@@ -21,6 +21,7 @@ const FarmLayout = lazy(() => import("./pages/farm/FarmLayout"));
 const FarmWorkspace = lazy(() => import("./pages/farm/FarmWorkspace"));
 const ShedsRedirect = lazy(() => import("./pages/farm/FarmWorkspace").then((m) => ({ default: m.ShedsRedirect })));
 const FarmOpen = lazy(() => import("./pages/farm/FarmOpen"));
+const FarmAsk = lazy(() => import("./pages/farm/FarmAsk"));
 const FarmStep = lazy(() => import("./pages/farm/FarmStep"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 const LoginPage = lazy(() => import("./pages/auth/LoginPage"));
@@ -45,6 +46,7 @@ const LegacyVisualizer = () => {
 const farmPages = (
   <>
     <Route index element={<FarmWorkspace />} />
+    <Route path="ask" element={<FarmAsk />} />
     <Route path="design" element={<ShedsRedirect />} />
     <Route path="sheds/site" element={<ShedsRedirect />} />
     <Route path="money/:step" element={<FarmStep />} />

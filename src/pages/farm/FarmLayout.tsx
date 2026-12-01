@@ -3,6 +3,7 @@ import { FolderOpen, Share2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Logo } from '@/components/brand/Logo';
 import { TopRightMenu } from '@/components/TopRightMenu';
+import { FarmTabBar } from '@/pages/farm/FarmTabBar';
 import { SavedSetupsDialog } from '@/components/farm/SavedSetupsDialog';
 import { FarmWorkspaceProvider, useFarm, useFarmBase } from '@/context/FarmWorkspaceContext';
 import { useAuth } from '@/context/AuthContext';
@@ -24,8 +25,8 @@ function FarmChrome({ demo }: { demo: boolean }) {
   const farm = useFarm();
   const base = useFarmBase();
   const { pathname } = useLocation();
-  // The designer and the step screens fill the screen at every width; the sections read as a page.
-  const fullScreen = pathname === `${base}/design` || pathname === `${base}/sheds/site` || pathname.startsWith(`${base}/money/`);
+  // Every farm page fills the screen at every width, except Ask AI, which reads as a page.
+  const fullScreen = pathname !== `${base}/ask`;
   return (
     <div className={cn('bg-background text-foreground', fullScreen ? 'flex h-dvh flex-col' : 'min-h-screen')}>
       <header className={cn('z-30 border-b border-border bg-card', fullScreen ? 'shrink-0' : 'sticky top-0')}>
@@ -56,6 +57,7 @@ function FarmChrome({ demo }: { demo: boolean }) {
             <TopRightMenu />
           </div>
         </div>
+        <FarmTabBar />
         {demo ? (
           <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-t border-border bg-accent/60 px-3 py-2 text-center text-[13px] text-accent-foreground">
             <span>{t('demo.banner')}</span>

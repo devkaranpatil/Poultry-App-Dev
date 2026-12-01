@@ -260,3 +260,8 @@ export function computeLoanPlan(
     avgDscr: covered.length ? round2(covered.reduce((sum, value) => sum + value, 0) / covered.length) : null,
   };
 }
+
+/** What the farmer puts in after the bank loan: the Loan screen's margin, for the tab bar and the sections. */
+export function ownMoneyAfterLoan(financials: Parameters<typeof computeLoanPlan>[2] & { capitalCost: number; subsidyAmount: number }, terms: LoanTerms): number {
+  return computeLoanPlan(financials.capitalCost, financials.subsidyAmount, financials, terms).margin;
+}
