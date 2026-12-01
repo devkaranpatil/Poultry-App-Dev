@@ -143,12 +143,36 @@ describe('Excel report', { timeout: 30_000 }, () => {
       'Summary',
       'Shed',
       'Cost',
+      'By section',
       'Production & returns',
       'Bank loan',
       'Schemes & compliance',
       'Climate',
       'AI summary',
     ]);
+  });
+
+  it.each([
+    ['an independent broiler farm', config, result],
+    ['a contract broiler farm', contractConfig, contractResult],
+    ['a cage layer farm', layerConfig, layerResult],
+  ])('splits the project cost by section with live formulas that match the Cost sheet, for %s', async (_label, setup, calculation) => {
+    const data = buildReportData({ config: setup, result: calculation });
+    const workbook = await buildExcelWorkbook(data);
+    const sheet = workbook.getWorksheet('By section')!;
+    const { value } = evaluator(workbook);
+    const rowOf = (label: string) => {
+      let found = 0;
+      sheet.eachRow((row, n) => {
+        if (row.getCell(1).value === label) found = n;
+      });
+      return found;
+    };
+    const totalRow = rowOf('Project cost (capital + first batch)');
+    expect(totalRow).toBeGreaterThan(0);
+    expect(Number(value('By section', `B${totalRow}`))).toBe(calculation.cost.projectCost);
+    expect(value('By section', `B${rowOf('Matches the Cost sheet')}`)).toBe('Yes');
+    for (const section of data.sectionItems) expect(Number(value('By section', `B${rowOf(section.title)}`))).toBe(section.total);
   });
 
   it.each([

@@ -65,6 +65,7 @@ export async function buildExcelWorkbook(data: ReportData): Promise<Workbook> {
   const summary = workbook.addWorksheet('Summary', { properties: { tabColor: { argb: BRAND } } });
   const shedSheet = workbook.addWorksheet('Shed');
   const costSheet = workbook.addWorksheet('Cost');
+  const sectionSheet = workbook.addWorksheet('By section');
   const returns = workbook.addWorksheet('Production & returns');
   const loanSheet = workbook.addWorksheet('Bank loan');
   const compliance = workbook.addWorksheet('Schemes & compliance');
@@ -124,6 +125,49 @@ export async function buildExcelWorkbook(data: ReportData): Promise<Workbook> {
       (n.otherState ? `. No units for this state yet; ${n.state}'s are used.` : '');
     costSheet.getCell(`A${projectRow + 3}`).font = { italic: true, color: { argb: MUTED } };
   }
+  /* ------------------------------ By section ------------------------------ */
+  // The project cost split the way the app's farm sections show it. Each section sums its lines; the total sums the
+  // sections and is checked against the Cost sheet, so a change on either sheet that breaks the match shows "No".
+  sheetTitle(sectionSheet, 'Cost by farm section', 'The same project cost as the Cost sheet, split by the sections of the farm.');
+  sectionSheet.columns = [{ width: 44 }, { width: 18 }];
+  sectionSheet.getRow(4).values = ['Section and item', 'Amount'];
+  styleHeaderRow(sectionSheet, 4);
+  let sectionRowNo = 5;
+  const sectionHeaderRows: number[] = [];
+  for (const section of data.sectionItems) {
+    const headerRow = sectionRowNo;
+    const firstLine = headerRow + 1;
+    const lastLine = headerRow + section.lines.length;
+    sectionSheet.getCell(`A${headerRow}`).value = section.title;
+    sectionSheet.getCell(`B${headerRow}`).value = { formula: `SUM(B${firstLine}:B${lastLine})`, result: section.total };
+    sectionSheet.getCell(`B${headerRow}`).numFmt = INR_FORMAT;
+    sectionSheet.getRow(headerRow).font = { bold: true };
+    section.lines.forEach((line, i) => {
+      sectionSheet.getCell(`A${firstLine + i}`).value = `    ${line.label}`;
+      sectionSheet.getCell(`B${firstLine + i}`).value = line.amount;
+      sectionSheet.getCell(`B${firstLine + i}`).numFmt = INR_FORMAT;
+    });
+    sectionHeaderRows.push(headerRow);
+    sectionRowNo = lastLine + 1;
+  }
+  const sectionTotalRow = sectionRowNo;
+  sectionSheet.getCell(`A${sectionTotalRow}`).value = 'Project cost (capital + first batch)';
+  sectionSheet.getCell(`B${sectionTotalRow}`).value = {
+    formula: sectionHeaderRows.length > 0 ? sectionHeaderRows.map((r) => `B${r}`).join('+') : '0',
+    result: data.sectionTotal,
+  };
+  sectionSheet.getCell(`B${sectionTotalRow}`).numFmt = INR_FORMAT;
+  sectionSheet.getRow(sectionTotalRow).font = { bold: true };
+  sectionSheet.getRow(sectionTotalRow).eachCell((cell) => {
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: BRAND_SOFT } };
+  });
+  sectionSheet.getCell(`A${sectionTotalRow + 1}`).value = 'Matches the Cost sheet';
+  sectionSheet.getCell(`B${sectionTotalRow + 1}`).value = {
+    formula: `IF(B${sectionTotalRow}=Cost!B${projectRow},"Yes","No")`,
+    result: data.sectionTotal === result.cost.projectCost ? 'Yes' : 'No',
+  };
+  sectionSheet.getCell(`A${sectionTotalRow + 1}`).font = { italic: true, color: { argb: MUTED } };
+
   const financedRef = `Cost!$B$${contract ? capitalRow : projectRow}`;
 
   /* -------------------------- Production & returns -------------------------- */
