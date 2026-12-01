@@ -32,6 +32,7 @@
     "node": ">=18"
   },
   "overrides": {
-    "simple-git": "4.0.2"
+    "simple-git": "4.0.2",
+    "tar": "7.5.21"
   }
 }
