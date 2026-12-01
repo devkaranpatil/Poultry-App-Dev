@@ -6,10 +6,9 @@ export type MoneySubstep = (typeof MONEY_SUBSTEPS)[number];
 
 export const isMoneySubstep = (value: string | undefined): value is MoneySubstep => MONEY_SUBSTEPS.includes(value as MoneySubstep);
 
-/** Where each workspace step lives inside the farm: the shed and its site under Sheds, the money steps under Money. */
+/** Where each workspace step lives inside the farm: the shed and its site rules in Sheds & land, the money steps under Money. */
 export function pathForStep(step: StepId, base: FarmBase = '/farm'): string {
-  if (step === 'design') return `${base}/design`;
-  if (step === 'site') return `${base}/sheds/site`;
+  if (step === 'design' || step === 'site') return `${base}/sheds`;
   return `${base}/money/${step}`;
 }
 

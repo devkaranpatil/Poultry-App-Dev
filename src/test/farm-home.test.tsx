@@ -81,21 +81,21 @@ describe('/farm', () => {
   });
 
   it('maps every step to its /farm path', () => {
-    expect(pathForStep('design')).toBe('/farm/design');
-    expect(pathForStep('site')).toBe('/farm/sheds/site');
+    expect(pathForStep('design')).toBe('/farm/sheds');
+    expect(pathForStep('site')).toBe('/farm/sheds');
     expect(pathForStep('cost')).toBe('/farm/money/cost');
     expect(pathForStep('report')).toBe('/farm/money/report');
   });
   it('maps every step under the demo base too', () => {
     expect(pathForStep('cost', '/demo')).toBe('/demo/money/cost');
-    expect(pathForStep('site', '/demo')).toBe('/demo/sheds/site');
-    expect(pathForStep('design', '/demo')).toBe('/demo/design');
+    expect(pathForStep('site', '/demo')).toBe('/demo/sheds');
+    expect(pathForStep('design', '/demo')).toBe('/demo/sheds');
   });
 
   it('sends an old /visualizer address to the same place on /farm, keeping a share link', () => {
     expect(legacyVisualizerTarget('')).toBe('/farm');
     expect(legacyVisualizerTarget('?step=cost')).toBe('/farm/money/cost');
-    expect(legacyVisualizerTarget('?step=design&setup=abc')).toBe('/farm/design?setup=abc');
+    expect(legacyVisualizerTarget('?step=design&setup=abc')).toBe('/farm/sheds?setup=abc');
     expect(legacyVisualizerTarget('?setup=abc')).toBe('/farm?setup=abc');
     expect(legacyVisualizerTarget('?step=nonsense&setup=abc')).toBe('/farm?setup=abc');
   });
