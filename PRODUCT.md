@@ -16,7 +16,7 @@ web
 
 The first promise: "Estimate whether a poultry farm project in your district can work, and see what drives the result." Every feature is judged against that sentence.
 
-A farmer answers a few plain questions at `/start` (what to raise; birds, money or income wanted; place; land) and gets a suggested farm, with its number of sheds, without an account. "Save to my account" carries that farm to `/farm`, where it lives as seven sections: **Sheds & land, Water, Feed & calcium, Chickens & health, Manure & waste, Climate, Money**. Each section says what the farm needs, what that part costs and how to do it, with sources and "Ask AI about this". Money holds the Cost, Earnings, Loan & schemes, Risk, AI summary and Report screens; Sheds holds the siting rules and the 3D designer. The demo at `/demo` is the same pages with a sample farm.
+A farmer answers a few plain questions at `/start` (what to raise; birds, money or income wanted; place; land) and gets a suggested farm, with its number of sheds, without an account. "Save to my account" carries that farm to `/farm`, where it lives as seven sections: **Sheds & land, Water, Feed & calcium, Chickens & health, Manure & waste, Climate, Money**. Each section says what the farm needs, what that part costs and how to do it, with sources and "Ask AI about this". The farm is one screen: the sections on the left, the 3D model in the middle and the open section's controls and details on the right (stacked on a phone), with a tab bar on top for Cost, Earnings, Loan & schemes, Risk, Ask AI and Report. The demo at `/demo` is the same pages with a sample farm.
 
 Success means growers, consultants and lenders trust the estimate enough to use it in a real decision. This has not been validated yet (see Evidence on Hand).
 
@@ -34,7 +34,7 @@ Success means growers, consultants and lenders trust the estimate enough to use 
 ## Capabilities and Constraints
 
 - **Setup questions** (`/start`, no account): one question a screen; birds, money (with a loan question), income wanted and land, in any combination, worked out by the same calculator. `/estimate` redirects here.
-- **Design** a shed in 3D (Three.js): size, shed type (open-sided, environment-controlled, backyard), roof, frame, sheets, walls and curtains, entry, birds, feeding. The flock size follows from floor area and stocking density.
+- **Design** the farm in 3D on the Farm tab, a section at a time: size, shed type (open-sided, environment-controlled, backyard), roof, frame, sheets, walls and curtains, entry, birds, feeding. The flock size follows from floor area and stocking density.
 - **Cost** from NABARD unit costs plus first-batch working capital. **Earnings**: batches, feed, profit, payback, break-even price, independent or on contract.
 - **Schemes and loan**: NLM-EDP, AHIDF and state schemes, each checked with a reason. When none applies, the screen says so plainly. The bank loan covers up to 90%.
 - **Site and rules**: CPCB consent and siting distances above 5,000 birds, plus the district's heat-stress months.
