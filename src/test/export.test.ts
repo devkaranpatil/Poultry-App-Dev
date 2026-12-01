@@ -107,12 +107,20 @@ describe('PDF report', { timeout: 30_000 }, () => {
     const doc = await buildPdfReport(buildReportData({ ...baseInput, advisor }));
     const raw = doc.output();
     expect(doc.getNumberOfPages()).toBeGreaterThanOrEqual(4);
-    const order = ['PART 1 - TECHNICAL', 'The shed', 'Production', 'Site climate', 'PART 2 - FINANCIAL', 'Capital cost', 'Government schemes', 'Assumptions', 'Returns', 'Bank loan and repayment', 'PART 3 - MANAGERIAL', 'Biosecurity', 'Siting and registration', 'AI summary'];
+    const order = ['PART 1 - TECHNICAL', 'The shed', 'Production', 'Site climate', 'PART 2 - FINANCIAL', 'Capital cost', 'Cost by farm section', 'Government schemes', 'Assumptions', 'Returns', 'Bank loan and repayment', 'PART 3 - MANAGERIAL', 'Biosecurity', 'Siting and registration', 'AI summary'];
     const positions = order.map((heading) => raw.indexOf(heading));
     expect(positions.every((position) => position >= 0)).toBe(true);
     expect([...positions].sort((a, b) => a - b)).toEqual(positions);
     expect(raw).toContain('CONFIRMED');
     expect(raw).toContain('Rs 20k');
+  });
+
+  it('lists each farm section with its lines and ends on the project cost', async () => {
+    const data = buildReportData(baseInput);
+    const raw = (await buildPdfReport(data)).output();
+    for (const section of data.sectionItems) expect(raw).toContain(section.title);
+    expect(raw).toContain('Section and item');
+    expect(raw).toContain('Electrical work');
   });
 
   it('leaves the AI summary out entirely when it is not chosen', async () => {

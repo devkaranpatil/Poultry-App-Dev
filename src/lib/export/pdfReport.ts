@@ -336,6 +336,30 @@ export async function buildPdfReport(data: ReportData): Promise<JsPdf> {
     );
   }
 
+  if (data.sectionItems.length > 0) {
+    sectionHeading('Cost by farm section', 'The same project cost, split the way the app shows the farm. Sections add up to the project cost exactly.');
+    const sectionRows: string[][] = [];
+    const sectionRowIndexes: number[] = [];
+    for (const section of data.sectionItems) {
+      sectionRowIndexes.push(sectionRows.length);
+      sectionRows.push([pdfText(section.title), money(section.total), `${(section.share * 100).toFixed(1)}%`]);
+      for (const line of section.lines) sectionRows.push([pdfText(`    ${line.label}`), money(line.amount), '']);
+    }
+    autoTable(doc, {
+      ...tableStyles,
+      startY: y,
+      head: [['Section and item', 'Amount', 'Share']],
+      body: sectionRows,
+      foot: [['Project cost (capital + first batch)', money(data.sectionTotal), '100%']],
+      footStyles: { fillColor: BRAND_SOFT, textColor: INK, fontStyle: 'bold' },
+      columnStyles: { 1: { halign: 'right' }, 2: { halign: 'right' } },
+      didParseCell: (hook) => {
+        if (hook.section === 'body' && sectionRowIndexes.includes(hook.row.index)) hook.cell.styles.fontStyle = 'bold';
+      },
+    });
+    y = lastTableY();
+  }
+
   sectionHeading('Government schemes', 'Every scheme checked, with its verdict. "Check" depends on facts the planner does not know or on unverified rules.');
   autoTable(doc, {
     ...tableStyles,
