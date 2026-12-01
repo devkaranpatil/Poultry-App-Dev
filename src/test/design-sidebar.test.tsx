@@ -1,23 +1,26 @@
-import { useState } from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { useState, type ComponentProps } from 'react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { DesignSidebar, type DesignTab } from '@/components/farm/DesignSidebar';
-import { I18nProvider } from '@/context/I18nContext';
+import { I18nProvider, translate } from '@/context/I18nContext';
 import { DEFAULT_CONFIG, normalizeFarmConfig, type FarmConfig, type SetupSectionProgress } from '@/types/farm';
+
+const PARTS_LABEL = translate('en', 'edit.partsLabel');
 
 /** A 20 m by 5 m open broiler shed in Nagpur: 1,076 birds. */
 const baseConfig: FarmConfig = { ...DEFAULT_CONFIG, length: 20, width: 5, state: 'Maharashtra', district: 'Nagpur' };
 
 /** The sidebar with the state the page would hold; changes go through normalizeFarmConfig, as on the page. */
 function Harness({
-  initial,
+  initial = baseConfig,
   initialTab = 'size',
   restoredConfigVersion = 0,
   onProgress,
   onValid,
   onPatch,
-}: {
-  initial: FarmConfig;
+  ...overrides
+}: Partial<ComponentProps<typeof DesignSidebar>> & {
+  initial?: FarmConfig;
   initialTab?: DesignTab;
   restoredConfigVersion?: number;
   onProgress?: (progress: SetupSectionProgress) => void;
@@ -41,6 +44,7 @@ function Harness({
       onTouchedChange={setTouched}
       tab={tab}
       onTabChange={setTab}
+      {...overrides}
     />
   );
 }
@@ -180,5 +184,29 @@ describe('DesignSidebar', () => {
     fireEvent.change(field, { target: { value: '80' } });
     fireEvent.blur(field);
     expect(onPatch).toHaveBeenLastCalledWith(expect.objectContaining({ shedCount: 50 }));
+  });
+
+  it("shows only a section's tabs, and no tab row for a one-tab section", () => {
+    renderSidebar({ tabs: ['size', 'roof'], tab: 'size' });
+    const nav = screen.getByRole('navigation', { name: PARTS_LABEL });
+    expect(within(nav).getAllByRole('button').map((b) => b.textContent)).toEqual(['Size', 'Roof']);
+    cleanup();
+    renderSidebar({ tabs: ['birds'], tab: 'birds' });
+    expect(screen.queryByRole('navigation', { name: PARTS_LABEL })).toBeNull();
+    expect(screen.getByTestId('part-editor')).toHaveAttribute('data-part', 'birds');
+  });
+
+  it('hides the setup tools when asked, and flows in its panel when embedded', () => {
+    renderSidebar({ tabs: ['feeding'], tab: 'feeding', showSetupTools: false, embedded: true });
+    expect(screen.queryByRole('button', { name: /Use recommended/i })).toBeNull();
+    expect(screen.getByTestId('properties-panel')).not.toHaveClass('h-full');
+    expect(screen.getByTestId('part-editor')).not.toHaveClass('overflow-y-auto');
+  });
+
+  it('still asks for the Location tab after "Use recommended" when it shows only the shed tabs', () => {
+    const onTabChange = vi.fn();
+    renderSidebar({ tabs: ['size', 'housing', 'roof', 'frame', 'roofSheet', 'sideWalls', 'entry'], tab: 'size', onTabChange });
+    fireEvent.click(screen.getByRole('button', { name: /Use recommended/i }));
+    expect(onTabChange).toHaveBeenLastCalledWith('location');
   });
 });

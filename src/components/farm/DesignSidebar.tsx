@@ -115,6 +115,12 @@ interface DesignSidebarProps {
   onTabChange: (tab: DesignTab) => void;
   /** Shown at the foot, for example the way on once the design is complete. */
   footer?: ReactNode;
+  /** The tabs to show (a farm section's controls); all of them when omitted. With one tab there is no tab row. */
+  tabs?: DesignTab[];
+  /** Flow inside a scrolling panel: no full height, no inner scroll. */
+  embedded?: boolean;
+  /** The header with progress, "Use recommended", "Blank" and recent setups. Shown unless false. */
+  showSetupTools?: boolean;
 }
 
 /**
@@ -133,6 +139,9 @@ export function DesignSidebar({
   tab,
   onTabChange,
   footer,
+  tabs = DESIGN_TABS,
+  embedded = false,
+  showSetupTools = true,
 }: DesignSidebarProps) {
   const { t } = useI18n();
   const [recentSetups, setRecentSetups] = useState<RecentSetup[]>(readRecentSetups);
@@ -455,94 +464,102 @@ export function DesignSidebar({
   }
 
   return (
-    <aside className="flex h-full min-h-0 flex-col bg-card text-sm" aria-label={t('viewport.properties')} data-testid="properties-panel">
-      <header className="space-y-3 border-b border-border px-4 pb-3 pt-4">
-        <div className="flex items-center gap-2">
-          <h2 className="min-w-0 flex-1 truncate font-display text-base font-semibold text-foreground">{t('setup.title')}</h2>
-          <span className="rounded-full bg-muted px-2 py-0.5 text-[12px] font-medium tabular-nums text-muted-foreground" data-testid="setup-progress">
-            {t('setup.stepsDone', { done: completed, total: SECTIONS.length })}
-          </span>
-          <Button
-            type="button"
-            size="icon"
-            variant="ghost"
-            onClick={saveCurrentSetup}
-            className="h-7 w-7 shrink-0 text-muted-foreground"
-            aria-label={t('setup.keepRecent')}
-            title={t('setup.keepRecent')}
-          >
-            <Bookmark className="h-3.5 w-3.5" />
-          </Button>
-        </div>
-        <div className="h-1 overflow-hidden rounded-full bg-muted">
-          <div className="h-full rounded-full bg-primary transition-[width] duration-500" style={{ width: `${(completed / SECTIONS.length) * 100}%` }} />
-        </div>
-        <div className="flex gap-2">
-          <Button type="button" size="sm" onClick={applyRecommended} className="h-8 flex-1">
-            <Wand2 className="mr-1.5 h-3.5 w-3.5" />
-            {t('setup.recommended')}
-          </Button>
-          <Button type="button" size="sm" variant="outline" onClick={clearAll} className="h-8">
-            {t('setup.blank')}
-          </Button>
-        </div>
-        {recentSetups.length > 0 ? (
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[12px] font-medium text-muted-foreground">{t('left.recent')}:</span>
-            {recentSetups.map((item) => (
-              <span key={item.id} className="group inline-flex max-w-full items-center rounded-full border border-border text-[12px]">
-                <button type="button" onClick={() => loadRecentSetup(item)} className="truncate rounded-l-full py-0.5 pl-2 pr-1 text-foreground hover:bg-muted">
-                  {item.label}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setRecentSetups((previous) => previous.filter((setup) => setup.id !== item.id))}
-                  className="rounded-r-full py-0.5 pl-0.5 pr-1.5 text-muted-foreground hover:text-destructive"
-                  aria-label={`${t('common.remove')} ${item.label}`}
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              </span>
-            ))}
-          </div>
-        ) : null}
-      </header>
-
-      <nav aria-label={t('edit.partsLabel')} className="grid grid-cols-5 gap-1 border-b border-border p-2">
-        {DESIGN_TABS.map((item) => {
-          const active = tab === item;
-          const done = tabDone(item);
-          return (
-            <button
-              key={item}
+    <aside className={cn('flex flex-col bg-card text-sm', embedded ? '' : 'h-full min-h-0')} aria-label={t('viewport.properties')} data-testid="properties-panel">
+      {showSetupTools ? (
+        <header className="space-y-3 border-b border-border px-4 pb-3 pt-4">
+          <div className="flex items-center gap-2">
+            <h2 className="min-w-0 flex-1 truncate font-display text-base font-semibold text-foreground">{t('setup.title')}</h2>
+            <span className="rounded-full bg-muted px-2 py-0.5 text-[12px] font-medium tabular-nums text-muted-foreground" data-testid="setup-progress">
+              {t('setup.stepsDone', { done: completed, total: SECTIONS.length })}
+            </span>
+            <Button
               type="button"
-              aria-pressed={active}
-              onClick={() => onTabChange(item)}
-              title={done ? `${tabLabel(item)} · ${t('setup.done')}` : tabLabel(item)}
-              className={cn(
-                'relative flex min-w-0 flex-col items-center gap-1 rounded-lg px-0.5 pb-1.5 pt-2 text-[12px] leading-tight transition-colors duration-150',
-                active ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-              )}
+              size="icon"
+              variant="ghost"
+              onClick={saveCurrentSetup}
+              className="h-7 w-7 shrink-0 text-muted-foreground"
+              aria-label={t('setup.keepRecent')}
+              title={t('setup.keepRecent')}
             >
-              {item === 'location' ? <MapPin className="h-4 w-4 shrink-0" /> : <ShedTabIcon tab={item} className="h-4 w-4 shrink-0" />}
-              <span className="line-clamp-2 max-w-full break-words text-center">{tabLabel(item)}</span>
-              {done ? (
-                <span
-                  className={cn(
-                    'absolute right-1 top-1 flex h-3 w-3 items-center justify-center rounded-full',
-                    active ? 'bg-primary-foreground text-primary' : 'bg-primary text-primary-foreground'
-                  )}
-                  aria-hidden
-                >
-                  <Check className="h-2 w-2" strokeWidth={4} />
+              <Bookmark className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+          <div className="h-1 overflow-hidden rounded-full bg-muted">
+            <div className="h-full rounded-full bg-primary transition-[width] duration-500" style={{ width: `${(completed / SECTIONS.length) * 100}%` }} />
+          </div>
+          <div className="flex gap-2">
+            <Button type="button" size="sm" onClick={applyRecommended} className="h-8 flex-1">
+              <Wand2 className="mr-1.5 h-3.5 w-3.5" />
+              {t('setup.recommended')}
+            </Button>
+            <Button type="button" size="sm" variant="outline" onClick={clearAll} className="h-8">
+              {t('setup.blank')}
+            </Button>
+          </div>
+          {recentSetups.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[12px] font-medium text-muted-foreground">{t('left.recent')}:</span>
+              {recentSetups.map((item) => (
+                <span key={item.id} className="group inline-flex max-w-full items-center rounded-full border border-border text-[12px]">
+                  <button type="button" onClick={() => loadRecentSetup(item)} className="truncate rounded-l-full py-0.5 pl-2 pr-1 text-foreground hover:bg-muted">
+                    {item.label}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRecentSetups((previous) => previous.filter((setup) => setup.id !== item.id))}
+                    className="rounded-r-full py-0.5 pl-0.5 pr-1.5 text-muted-foreground hover:text-destructive"
+                    aria-label={`${t('common.remove')} ${item.label}`}
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
                 </span>
-              ) : null}
-            </button>
-          );
-        })}
-      </nav>
+              ))}
+            </div>
+          ) : null}
+        </header>
+      ) : null}
 
-      <section key={tab} className="custom-scrollbar min-h-0 flex-1 overflow-y-auto px-4 py-4 animate-in fade-in-0 duration-150" data-testid="part-editor" data-part={tab}>
+      {tabs.length > 1 ? (
+        <nav
+          aria-label={t('edit.partsLabel')}
+          className="grid gap-1 border-b border-border p-2"
+          style={{ gridTemplateColumns: `repeat(${Math.min(tabs.length, 5)}, minmax(0, 1fr))` }}
+        >
+          {tabs.map((item) => {
+            const active = tab === item;
+            const done = tabDone(item);
+            return (
+              <button
+                key={item}
+                type="button"
+                aria-pressed={active}
+                onClick={() => onTabChange(item)}
+                title={done ? `${tabLabel(item)} · ${t('setup.done')}` : tabLabel(item)}
+                className={cn(
+                  'relative flex min-w-0 flex-col items-center gap-1 rounded-lg px-0.5 pb-1.5 pt-2 text-[12px] leading-tight transition-colors duration-150',
+                  active ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                )}
+              >
+                {item === 'location' ? <MapPin className="h-4 w-4 shrink-0" /> : <ShedTabIcon tab={item} className="h-4 w-4 shrink-0" />}
+                <span className="line-clamp-2 max-w-full break-words text-center">{tabLabel(item)}</span>
+                {done ? (
+                  <span
+                    className={cn(
+                      'absolute right-1 top-1 flex h-3 w-3 items-center justify-center rounded-full',
+                      active ? 'bg-primary-foreground text-primary' : 'bg-primary text-primary-foreground'
+                    )}
+                    aria-hidden
+                  >
+                    <Check className="h-2 w-2" strokeWidth={4} />
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
+        </nav>
+      ) : null}
+
+      <section key={tab} className={cn(embedded ? 'px-4 py-4' : 'custom-scrollbar min-h-0 flex-1 overflow-y-auto px-4 py-4', 'animate-in fade-in-0 duration-150')} data-testid="part-editor" data-part={tab}>
         <h3 className="text-sm font-semibold text-foreground">{tabLabel(tab)}</h3>
         <p className="mb-3 mt-0.5 text-xs leading-relaxed text-muted-foreground">{t(`design.help.${tab}`)}</p>
         {body}
