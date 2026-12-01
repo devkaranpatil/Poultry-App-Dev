@@ -18,10 +18,9 @@ const Start = lazy(() => import("./pages/Start"));
 const StartResult = lazy(() => import("./pages/StartResult"));
 const StartFarm = lazy(() => import("./pages/StartFarm"));
 const FarmLayout = lazy(() => import("./pages/farm/FarmLayout"));
-const FarmDesign = lazy(() => import("./pages/farm/FarmDesign"));
-const FarmHome = lazy(() => import("./pages/farm/FarmHome"));
+const FarmWorkspace = lazy(() => import("./pages/farm/FarmWorkspace"));
+const ShedsRedirect = lazy(() => import("./pages/farm/FarmWorkspace").then((m) => ({ default: m.ShedsRedirect })));
 const FarmOpen = lazy(() => import("./pages/farm/FarmOpen"));
-const FarmSection = lazy(() => import("./pages/farm/FarmSection"));
 const FarmStep = lazy(() => import("./pages/farm/FarmStep"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 const LoginPage = lazy(() => import("./pages/auth/LoginPage"));
@@ -45,11 +44,11 @@ const LegacyVisualizer = () => {
 // The farm's pages, shared by the farmer's own farm (/farm, signed in) and the sample farm (/demo, no account).
 const farmPages = (
   <>
-    <Route index element={<FarmHome />} />
+    <Route index element={<FarmWorkspace />} />
+    <Route path="design" element={<ShedsRedirect />} />
+    <Route path="sheds/site" element={<ShedsRedirect />} />
     <Route path="money/:step" element={<FarmStep />} />
-    <Route path="sheds/site" element={<FarmStep fixedStep="site" />} />
-    <Route path="design" element={<FarmDesign />} />
-    <Route path=":param" element={<FarmSection />} />
+    <Route path=":param" element={<FarmWorkspace />} />
   </>
 );
 

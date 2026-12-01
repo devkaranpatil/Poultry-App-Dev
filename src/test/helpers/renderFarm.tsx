@@ -1,0 +1,62 @@
+import { render } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { vi } from 'vitest';
+import { I18nProvider } from '@/context/I18nContext';
+import { AuthProvider } from '@/context/AuthContext';
+import FarmLayout from '@/pages/farm/FarmLayout';
+import FarmStep from '@/pages/farm/FarmStep';
+import FarmWorkspace, { ShedsRedirect } from '@/pages/farm/FarmWorkspace';
+import { DEFAULT_CONFIG, normalizeFarmConfig } from '@/types/farm';
+import * as calculationService from '@/services/calculation.service';
+
+vi.mock('@/lib/supabase', async () => (await import('./mockSupabase')).supabaseModule);
+vi.mock('@/services/calculation.service', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/services/calculation.service')>();
+  return { ...actual, calculateFarm: vi.fn() };
+});
+
+export const calc = vi.mocked(calculationService.calculateFarm);
+
+export const PUNE = normalizeFarmConfig({ ...DEFAULT_CONFIG, state: 'Maharashtra', district: 'Pune' });
+
+/** What the 3D model was last given: the camera view, and the callback a click on a part calls. */
+const hoistedMiddle = vi.hoisted(() => ({ view: undefined as string | undefined, select: null as null | ((part: string | null) => void) }));
+export const middle = hoistedMiddle;
+vi.mock('@/components/farm/MiddlePanel', () => ({
+  MiddlePanel: (props: { view?: string; onSelectedPartChange?: (part: string | null) => void }) => {
+    hoistedMiddle.view = props.view;
+    hoistedMiddle.select = props.onSelectedPartChange ?? null;
+    return <div data-testid="viewer" />;
+  },
+}));
+
+export const farmPages = (
+  <>
+    <Route index element={<FarmWorkspace />} />
+    <Route path="design" element={<ShedsRedirect />} />
+    <Route path="sheds/site" element={<ShedsRedirect />} />
+    <Route path="money/:step" element={<FarmStep />} />
+    <Route path=":param" element={<FarmWorkspace />} />
+  </>
+);
+
+/** The farm's route tree as App.tsx has it, under /farm (signed in) and /demo (the sample farm). */
+export function renderFarm(path = '/farm') {
+  window.localStorage.setItem('farm.locale', 'en');
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <I18nProvider>
+        <AuthProvider>
+          <Routes>
+            <Route path="/farm" element={<FarmLayout />}>
+              {farmPages}
+            </Route>
+            <Route path="/demo" element={<FarmLayout demo />}>
+              {farmPages}
+            </Route>
+          </Routes>
+        </AuthProvider>
+      </I18nProvider>
+    </MemoryRouter>
+  );
+}

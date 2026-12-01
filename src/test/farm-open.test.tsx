@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '@/context/I18nContext';
 import { AuthProvider } from '@/context/AuthContext';
 import FarmOpen from '@/pages/farm/FarmOpen';
-import FarmSection from '@/pages/farm/FarmSection';
+import FarmWorkspace from '@/pages/farm/FarmWorkspace';
 import { loadDraft, saveDraft } from '@/lib/configPersistence';
 import { DEFAULT_CONFIG, normalizeFarmConfig } from '@/types/farm';
 import * as configurationService from '@/services/configuration.service';
@@ -31,7 +31,7 @@ function renderAt(path: string) {
           <Routes>
             <Route path="/farm/open/:projectId" element={<FarmOpen />} />
             <Route path="/farm" element={<p>farm home</p>} />
-            <Route path="/farm/:param" element={<FarmSection />} />
+            <Route path="/farm/:param" element={<FarmWorkspace />} />
             <Route path="/dashboard" element={<p>dashboard</p>} />
           </Routes>
         </AuthProvider>

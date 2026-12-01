@@ -19,7 +19,7 @@ export function FarmStatus({ children }: { children: (facts: FarmFacts) => React
       <div className="surface space-y-3 p-5">
         <p>{t('farm.finishFirst', { items: farm.missingItems.join(', ') })}</p>
         <Button asChild size="lg">
-          <Link to={`${base}/design`}>{t('farm.openDesigner')}</Link>
+          <Link to={`${base}/sheds`}>{t('farm.openDesigner')}</Link>
         </Button>
       </div>
     );

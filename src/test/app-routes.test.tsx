@@ -39,10 +39,8 @@ function wrap(ui: React.ReactElement) {
 beforeAll(async () => {
   await Promise.all([
     import('@/pages/farm/FarmLayout'),
-    import('@/pages/farm/FarmHome'),
+    import('@/pages/farm/FarmWorkspace'),
     import('@/pages/farm/FarmStep'),
-    import('@/pages/farm/FarmSection'),
-    import('@/pages/farm/FarmDesign'),
     import('@/pages/auth/LoginPage'),
   ]);
 }, 60_000);
@@ -68,7 +66,7 @@ describe('App routing', () => {
     expect(await screen.findByText(/Demo farm near Nagpur/, {}, { timeout: 15_000 })).toBeInTheDocument();
     expect(window.location.pathname).toBe('/demo');
     expect(screen.getByRole('link', { name: 'Nagpur, Maharashtra' })).toHaveAttribute('href', '/demo');
-    expect(await screen.findByRole('heading', { name: 'Your farm' })).toBeInTheDocument();
+    expect(await screen.findByRole('navigation', { name: 'Farm sections' }, { timeout: 15_000 })).toBeInTheDocument();
     await new Promise((resolve) => setTimeout(resolve, 400)); // past the 300 ms draft autosave
     expect(window.localStorage.getItem('farm.draft.v2')).toBe(ownDraft);
   }, 20_000);
@@ -81,7 +79,7 @@ describe('App routing', () => {
   it('opens an old workspace link on the same screen of the farm for a signed-in farmer', async () => {
     authMock.setSession(makeSession());
     renderAppAt('/visualizer?step=design');
-    await waitFor(() => expect(window.location.pathname).toBe('/farm/design'), { timeout: 15_000 });
+    await waitFor(() => expect(window.location.pathname).toBe('/farm/sheds'), { timeout: 15_000 });
     expect(await screen.findByText('Project setup', {}, { timeout: 15_000 })).toBeInTheDocument();
   }, 20_000);
 
