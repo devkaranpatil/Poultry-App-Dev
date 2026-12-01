@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { configureSetup, goToStep, openAdvisor, openSavedSetups, signUp, trackPageErrors } from "./helpers";
+import { configureSetup, goToPath, goToStep, openSavedSetups, signUp, trackPageErrors } from "./helpers";
 
 const SHOTS = "test-results/layout";
 
@@ -31,12 +31,11 @@ test.describe("layout", () => {
       await page.screenshot({ path: `${SHOTS}/step-${step.replace(/\W+/g, "-").toLowerCase()}.png` });
     }
 
-    // The advisor opens from "More options": docked beside the step on a laptop, a page of its own on a phone.
-    const advisor = await openAdvisor(page);
+    // Asking the AI lives on each section; it opens in the page, not over it.
+    await goToPath(page, "/farm/money");
+    await page.getByRole("button", { name: "Ask AI about this" }).click();
     await noHorizontalOverflow(page);
-    await page.screenshot({ path: `${SHOTS}/advisor.png` });
-    await page.keyboard.press("Escape");
-    await expect(advisor).toBeHidden();
+    await page.screenshot({ path: `${SHOTS}/ask-ai.png` });
 
     await goToStep(page, "Design");
     await openSavedSetups(page);

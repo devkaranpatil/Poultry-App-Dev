@@ -16,21 +16,15 @@ export function trackPageErrors(page: Page) {
   return errors;
 }
 
-export const GUIDE_SEEN_KEY = "farm.guideSeen";
-
-/**
- * Creates an account and opens the designer. Most tests skip the first-visit guide; the persona tests keep it to
- * check what a newcomer sees.
- */
-export async function signUp(page: Page, email = uniqueEmail(), { showGuide = false }: { showGuide?: boolean } = {}) {
+/** Creates an account and opens the shed designer of the new farm. */
+export async function signUp(page: Page, email = uniqueEmail()) {
   await page.goto("/signup");
   await page.getByLabel("Name").fill("E2E Grower");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/dashboard/);
-  if (!showGuide) await page.evaluate((key) => window.localStorage.setItem(key, "1"), GUIDE_SEEN_KEY);
-  await page.goto("/visualizer");
+  await page.goto("/farm/design");
   return email;
 }
 
@@ -41,42 +35,47 @@ export async function logIn(page: Page, email: string, password = PASSWORD) {
   await page.getByRole("button", { name: "Sign in" }).click();
 }
 
-/** A step of the journey, in the rail on a laptop or the step sheet on a phone, in any language. */
-export function stepButton(page: Page, name: string) {
-  return page.getByRole("button", { name, exact: true }).and(page.locator("[data-step]"));
-}
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 
 /**
- * Opens one step of the planning journey: from the rail on a laptop, or on a phone from the sheet that the
- * "All steps" bar opens. The step's page names itself in the main landmark.
+ * Moves to an app address the way a link does, without loading the page again, so what the farmer typed and has not
+ * saved (prices, loan terms, ticked rules) stays, as it does when they tap through the farm.
  */
+export async function goToPath(page: Page, path: string) {
+  await page.evaluate((to) => {
+    window.history.pushState({}, "", to);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  }, path);
+  await expect(page).toHaveURL(new RegExp(`${escapeRegExp(path)}$`));
+}
+
+/** Where each screen of the old step bar lives in the farm. */
+export const STEP_PATHS: Record<string, string> = {
+  Design: "/farm/design",
+  "Site & rules": "/farm/sheds/site",
+  Cost: "/farm/money/cost",
+  Earnings: "/farm/money/earnings",
+  Loan: "/farm/money/loan",
+  Risk: "/farm/money/risk",
+  "AI summary": "/farm/money/summary",
+  Report: "/farm/money/report",
+};
+
+/** Opens a screen of the farm by its English name and waits until it is showing. */
 export async function goToStep(page: Page, name: string) {
-  const switcher = page.getByTestId("journey-switcher");
-  if (await switcher.isVisible()) await switcher.click();
-  await stepButton(page, name).click();
-  await expect(page.locator("main#workspace-main")).toHaveAttribute("aria-label", name);
+  const path = STEP_PATHS[name];
+  if (!path) throw new Error(`No farm path for the step "${name}"`);
+  await goToPath(page, path);
+  if (name === "Design") await expect(page.getByRole("radiogroup").or(page.getByTestId("properties-panel")).first()).toBeVisible();
+  else await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
 }
 
-/** Opens the advisor from the "More options" menu; it is not offered on the Design step. */
-export async function openAdvisor(page: Page) {
-  await page.getByTestId("workspace-menu").click();
-  await page.getByTestId("ask-advisor").click();
-  const panel = page.getByTestId("advisor-panel");
-  await expect(panel).toBeVisible();
-  return panel;
-}
-
-/** Opens Saved setups: a header button on larger screens, in the "More options" menu on a phone. */
+/** Opens Saved setups from the farm header. */
 export async function openSavedSetups(page: Page) {
-  const button = page.getByRole("button", { name: "Saved setups" });
-  if (await button.isVisible()) await button.click();
-  else {
-    await page.getByTestId("workspace-menu").click();
-    await page.getByRole("menuitem", { name: "Saved setups" }).click();
-  }
+  await page.getByRole("button", { name: "Saved setups" }).click();
 }
 
-/** Opens the Cost step, the first page of figures. */
+/** Opens the Cost screen, the first page of figures. */
 export async function openResults(page: Page) {
   await goToStep(page, "Cost");
 }
@@ -93,6 +92,6 @@ export async function configureSetup(
   await page.getByRole("option", { name: state, exact: true }).click();
   await page.getByRole("combobox", { name: "District" }).click();
   await page.getByRole("option", { name: district, exact: true }).click();
-  // Results recalculate automatically once the setup is complete; the status beside the step bar says so.
-  if (waitForResults) await expect(page.getByText("Up to date")).toBeVisible();
+  // Results recalculate automatically once the setup is complete; the farm header says so.
+  if (waitForResults) await expect(page.getByTestId("calc-status")).toHaveText(/Up to date/);
 }

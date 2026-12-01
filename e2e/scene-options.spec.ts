@@ -48,7 +48,7 @@ interface SceneInfo {
 
 function shareUrl(overrides: Partial<Setup>) {
   const payload = Buffer.from(JSON.stringify({ ...BASE, ...overrides })).toString("base64url");
-  return `/visualizer?setup=${payload}`;
+  return `/farm/design?setup=${payload}`;
 }
 
 /** Console errors that matter: shader compile failures, WebGL errors, and uncaught exceptions. */
