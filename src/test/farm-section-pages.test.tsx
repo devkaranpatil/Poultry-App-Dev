@@ -75,7 +75,7 @@ describe('/farm sections and sub-pages', () => {
     renderAt('/farm/money/cost');
     expect(await screen.findByTestId('step-cost', {}, { timeout: 3000 })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Next/ }));
-    expect(await screen.findByTestId('step-earnings')).toBeInTheDocument();
+    expect(await screen.findByTestId('step-earnings', {}, { timeout: 3000 })).toBeInTheDocument();
   });
 
   it('sends an unknown money screen to Money, and an unknown section to the farm home', async () => {

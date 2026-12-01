@@ -1,11 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
-import { goToStep, openAdvisor, signUp, trackPageErrors } from "./helpers";
+import { goToPath, goToStep, signUp, trackPageErrors } from "./helpers";
 
 /**
  * Journeys for the people the planner is for (docs/migration/implementation-plan.md, Phase 7): a first-time broiler
  * farmer on contract, a layer entrepreneur with cages, and a rural parent farm that may qualify for NLM. Each one uses
- * only what is on the screen: the guide, the sidebar, the step bar, the Next buttons, the "?" explanations and the
- * advisor.
+ * only what is on the screen: the designer, the farm's sections, the Next buttons, the "?" explanations and Ask AI.
  */
 
 const ANSWER = "Show the bank your project report, the land papers and the integrator agreement [1].";
@@ -55,30 +54,25 @@ async function setFlock(page: Page, birds: number) {
   const flock = page.getByRole("spinbutton", { name: "Flock size" });
   await flock.fill(String(birds));
   await flock.blur();
-  await expect(page.getByText("Up to date")).toBeVisible();
+  await expect(page.getByTestId("calc-status")).toHaveText(/Up to date/);
 }
 
 test.describe("personas", () => {
-  test("a first-time broiler farmer with 5,000 birds on contract goes from the guide to a report and a question", async ({ page }) => {
+  test("a first-time broiler farmer with 5,000 birds on contract goes from the designer to a report and a question", async ({ page }) => {
     test.setTimeout(180_000);
     const errors = trackPageErrors(page);
     await stubAdvisor(page);
-    await signUp(page, undefined, { showGuide: true });
-
-    // The first visit explains the app and offers the easy start.
-    const guide = page.getByTestId("welcome-guide");
-    await expect(guide).toContainText("Plan a poultry farm, step by step");
-    await guide.getByRole("button", { name: "Start with a recommended shed" }).click();
-    await expect(guide).toBeHidden();
+    await signUp(page);
+    await page.getByRole("button", { name: /Use recommended/i }).click();
 
     // Only the location is left; then the farm model and the flock size.
     await chooseLocation(page);
     await sidebarTab(page, "Birds");
     await pick(page, "Contract");
     await setFlock(page, 5000);
-    const done = page.getByTestId("design-complete");
-    await expect(done).toContainText("Your design is complete");
-    await done.getByRole("button", { name: "Next: Site & rules" }).click();
+    await page.getByRole("link", { name: "Done, back to my farm" }).click();
+    await page.getByRole("link", { name: /Sheds & land/ }).click();
+    await page.getByRole("region", { name: "More for this section" }).getByRole("link", { name: "Site & rules" }).click();
 
     // Every step answers its question in a plain sentence first, and Next leads on.
     const journey: Array<[string, string, RegExp]> = [
@@ -121,12 +115,13 @@ test.describe("personas", () => {
     const [pdf] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download PDF" }).click()]);
     expect(pdf.suggestedFilename()).toMatch(/^farm-pune-.*\.pdf$/);
 
-    // The advisor opens from "More options" and shows where its answer came from.
-    const chat = await openAdvisor(page);
-    await chat.getByRole("button", { name: "What should I tell the bank about this project?" }).click();
-    await expect(chat.getByText(ANSWER)).toBeVisible();
-    await chat.getByText("Sources (1)").click();
-    await expect(chat.getByRole("link", { name: "NABARD unit costs 2023-24" })).toHaveAttribute("href", /nabard\.org/);
+    // The question goes to the AI from the Money section and shows where its answer came from.
+    await goToPath(page, "/farm/money");
+    await page.getByRole("button", { name: "Ask AI about this" }).click();
+    await page.getByRole("button", { name: "Can I get a bank loan for this farm?" }).click();
+    await expect(page.getByText(ANSWER)).toBeVisible();
+    await page.getByText("Sources (1)").click();
+    await expect(page.getByRole("link", { name: "NABARD unit costs 2023-24" })).toHaveAttribute("href", /nabard\.org/);
     expect(errors).toEqual([]);
   });
 
@@ -172,7 +167,7 @@ test.describe("personas", () => {
     // The same plan in Hindi.
     await page.evaluate(() => window.localStorage.setItem("farm.locale", "hi"));
     await page.reload();
-    await goToStep(page, "लागत");
+    await goToPath(page, "/farm/money/cost");
     await expect(page.getByRole("heading", { level: 1, name: "लागत" })).toBeVisible();
     await expect(page.getByTestId("in-short")).toContainText("पक्षियों का शेड");
     expect(errors).toEqual([]);
@@ -184,8 +179,8 @@ test.describe("personas", () => {
     await signUp(page);
 
     // Jumping ahead too early says what is missing instead of showing empty numbers.
-    await goToStep(page, "Cost");
-    await expect(page.locator("main#workspace-main").getByText("Finish the design first")).toBeVisible();
+    await goToPath(page, "/farm/money/cost");
+    await expect(page.getByText("Finish the design first")).toBeVisible();
     await page.getByRole("button", { name: "Go to Design" }).click();
 
     await page.getByRole("button", { name: /Use recommended/i }).click();

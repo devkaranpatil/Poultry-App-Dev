@@ -69,7 +69,7 @@ export default function LoginPage() {
           <Link to="/forgot-password" className="text-primary hover:underline">
             {t("auth.forgot")}
           </Link>
-          <Link to="/signup" className="text-primary hover:underline">
+          <Link to="/signup" state={location.state} className="text-primary hover:underline">
             {t("auth.createAccount")}
           </Link>
         </div>

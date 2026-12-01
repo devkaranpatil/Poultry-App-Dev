@@ -20,12 +20,6 @@ const HOME: PageMeta = {
 
 const PAGES: Record<string, PageMeta> = {
   '/': HOME,
-  '/estimate': {
-    title: `Free poultry farm cost estimate | ${APP_NAME}`,
-    description:
-      'Estimate the cost, flock size and yearly profit of a broiler or layer shed in India in a minute, from NABARD 2023-24 unit costs. Free, no sign-up.',
-    index: true,
-  },
   '/start': {
     title: `Plan your poultry farm | ${APP_NAME}`,
     description: 'Answer a few short questions and see the poultry farm that fits your birds, money, income goal and land. Free, no sign-up.',

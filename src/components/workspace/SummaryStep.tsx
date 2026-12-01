@@ -47,7 +47,7 @@ export function SummaryStep({ step, onNavigate, ai, includeAiSummary, onIncludeA
           <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">{t('summary.signInDesc')}</p>
           <div className="mt-4 flex flex-wrap justify-center gap-2">
             <Button asChild>
-              <Link to="/login" state={{ from: '/visualizer' }}>
+              <Link to="/login" state={{ from: '/farm/money/summary' }}>
                 {t('summary.signIn')}
               </Link>
             </Button>

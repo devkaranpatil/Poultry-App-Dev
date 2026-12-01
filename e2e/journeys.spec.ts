@@ -20,7 +20,7 @@ for (const [label, size] of [
       const errors = trackPageErrors(page);
       await page.goto("/");
       await page.getByRole("link", { name: "Try the demo farm" }).first().click();
-      await expect(page).toHaveURL(/\/demo/);
+      await expect(page).toHaveURL(/\/demo\/money\/cost/);
       await expect(page.getByText(/Demo farm near Nagpur/)).toBeVisible({ timeout: 30_000 });
       await expect(page.getByText("Nagpur, Maharashtra").first()).toBeVisible();
       // The demo never writes the visitor's own draft.

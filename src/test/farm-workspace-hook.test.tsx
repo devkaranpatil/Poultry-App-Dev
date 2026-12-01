@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '@/context/I18nContext';
 import { AuthProvider } from '@/context/AuthContext';
 import { FarmWorkspaceProvider, useFarm } from '@/context/FarmWorkspaceContext';
-import { buildShareUrl, saveDraft } from '@/lib/configPersistence';
+import { buildShareUrl, loadDraft, saveDraft } from '@/lib/configPersistence';
 import { toast } from '@/components/ui/sonner';
 import { saveEstimateHandoff } from '@/lib/estimateHandoff';
 import { DEFAULT_CONFIG, normalizeFarmConfig } from '@/types/farm';
@@ -77,6 +77,13 @@ describe('farm workspace state', () => {
     expect(result.current.assumptions.feedInrPerKg).toBe(41);
   });
 
+  it('starts with no bank loan when the hand-off says the farmer chose none', () => {
+    saveEstimateHandoff(PUNE, {}, Date.now(), 0);
+    const { result } = renderHook(() => useFarm(), { wrapper });
+    expect(result.current.loanTerms.loanSharePct).toBe(0);
+    expect(result.current.loanTerms.interestPct).toBeGreaterThan(0);
+  });
+
   it('lists what is missing for an empty farm and does not calculate', () => {
     const { result } = renderHook(() => useFarm(), { wrapper });
     expect(result.current.initialSource).toBe('empty');
@@ -131,5 +138,34 @@ describe('farm workspace state', () => {
     expect(result.current.location.pathname).toBe('/farm');
     expect(result.current.location.search).toBe('');
     window.history.replaceState(null, '', '/');
+  });
+});
+
+describe('saving the draft when the farm closes', () => {
+  it('saves a change made just before leaving the farm', () => {
+    saveDraft(PUNE);
+    const { result, unmount } = renderHook(() => useFarm(), { wrapper });
+    act(() => result.current.patchConfig({ length: 33 }));
+    unmount(); // inside the 300 ms autosave window
+    expect(loadDraft()?.length).toBe(33);
+  });
+
+  it('never writes the visitor’s draft from the demo, even on leaving', () => {
+    saveDraft({ ...PUNE, length: 21 });
+    function demoWrapper({ children }: { children: ReactNode }) {
+      return (
+        <MemoryRouter>
+          <I18nProvider>
+            <AuthProvider>
+              <FarmWorkspaceProvider demo>{children}</FarmWorkspaceProvider>
+            </AuthProvider>
+          </I18nProvider>
+        </MemoryRouter>
+      );
+    }
+    const { result, unmount } = renderHook(() => useFarm(), { wrapper: demoWrapper });
+    act(() => result.current.patchConfig({ length: 33 }));
+    unmount();
+    expect(loadDraft()?.length).toBe(21);
   });
 });

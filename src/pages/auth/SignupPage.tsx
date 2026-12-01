@@ -91,7 +91,7 @@ export default function SignupPage() {
 
         <p className="text-sm text-muted-foreground">
           {t("auth.already")}{" "}
-          <Link to="/login" className="text-primary hover:underline">
+          <Link to="/login" state={location.state} className="text-primary hover:underline">
             {t("auth.login")}
           </Link>
         </p>

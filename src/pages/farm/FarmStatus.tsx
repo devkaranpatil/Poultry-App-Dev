@@ -4,20 +4,22 @@ import { RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { SECTION_ORDER } from '@/components/farm/sections/sectionContent';
-import { useFarm } from '@/context/FarmWorkspaceContext';
+import { useFarm, useFarmBase } from '@/context/FarmWorkspaceContext';
 import { useI18n } from '@/context/I18nContext';
+import { computeLoanPlan } from '@/lib/loan';
 import { calcToFacts, type FarmFacts } from '@/lib/planConfig';
 
 /** The gate in front of every farm page: unfinished shed → the designer; error → retry; loading → skeletons. */
 export function FarmStatus({ children }: { children: (facts: FarmFacts) => ReactNode }) {
   const { t } = useI18n();
   const farm = useFarm();
+  const base = useFarmBase();
   if (!farm.isVisualizerReady) {
     return (
       <div className="surface space-y-3 p-5">
         <p>{t('farm.finishFirst', { items: farm.missingItems.join(', ') })}</p>
         <Button asChild size="lg">
-          <Link to="/farm/design">{t('farm.openDesigner')}</Link>
+          <Link to={`${base}/design`}>{t('farm.openDesigner')}</Link>
         </Button>
       </div>
     );
@@ -42,5 +44,17 @@ export function FarmStatus({ children }: { children: (facts: FarmFacts) => React
       </div>
     );
   }
-  return <>{children(calcToFacts(farm.config, farm.displayedResult))}</>;
+  // What the farmer puts in after the loan, with the terms on the Loan screen: the same figure that screen shows.
+  const financials = farm.financials;
+  const ownMoney = financials ? computeLoanPlan(financials.capitalCost, financials.subsidyAmount, financials, farm.loanTerms).margin : undefined;
+  return (
+    <>
+      {farm.busy ? (
+        <p role="status" className="mb-3 text-sm text-muted-foreground">
+          {t('app.statusUpdating')}
+        </p>
+      ) : null}
+      {children(calcToFacts(farm.config, farm.displayedResult, ownMoney))}
+    </>
+  );
 }

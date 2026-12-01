@@ -6,8 +6,7 @@ import { I18nProvider } from '@/context/I18nContext';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import LoginPage from '@/pages/auth/LoginPage';
 import Landing from '@/pages/Landing';
-import Index from '@/pages/Index';
-import { saveDraft } from '@/lib/configPersistence';
+import { buildShareUrl, saveDraft } from '@/lib/configPersistence';
 import { authMock, makeSession, supabaseModule } from './helpers/mockSupabase';
 import * as calculationService from '@/services/calculation.service';
 
@@ -125,11 +124,11 @@ describe('Landing', () => {
       expect(document.getElementById(id)).not.toBeNull();
     }
     // The main call to action needs no account.
-    // The hero and closing buttons go to the setup questions; the example card and footer links stay on /estimate until Plan 4's redirect.
+    // Every "Try a free estimate" link goes to the setup questions.
     const hrefs = screen.getAllByRole('link', { name: /Try a free estimate/ }).map((link) => link.getAttribute('href'));
     expect(hrefs[0]).toBe('/start');
     expect(hrefs.filter((href) => href === '/start').length).toBeGreaterThanOrEqual(2);
-    for (const href of hrefs) expect(['/start', '/estimate']).toContain(href);
+    for (const href of hrefs) expect(href).toBe('/start');
     fireEvent.click(screen.getAllByRole('button', { name: /Sign up/i })[0]);
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });
@@ -152,33 +151,10 @@ describe('Landing', () => {
   });
 });
 
-describe('Workspace (Index)', () => {
-  // The real calculation for a Nagpur broiler shed, as the server would send it.
-  const result = sampleResult();
 
-  it('restores the saved draft and calculates it automatically', async () => {
-    authMock.setSession(makeSession());
-    calc.calculateFarm.mockResolvedValue(result);
-    saveDraft(SAMPLE_CONFIG);
-
-    wrap(<Index />, '/visualizer');
-
-    expect(await screen.findByText('Nagpur, Maharashtra')).toBeInTheDocument();
-    await waitFor(() => expect(calc.calculateFarm).toHaveBeenCalledTimes(1), { timeout: 3000 });
-    expect(calc.calculateFarm.mock.calls[0][0]).toMatchObject({ state: 'Maharashtra', district: 'Nagpur' });
-    // The status says the figures are current; the figures themselves are on the money steps.
-    expect(await screen.findByText('Up to date')).toBeInTheDocument();
-  });
-
-  it('copies a share link for the current setup', async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.assign(navigator, { clipboard: { writeText } });
-    saveDraft(SAMPLE_CONFIG);
-    calc.calculateFarm.mockResolvedValue(result);
-
-    wrap(<Index />, '/visualizer');
-    fireEvent.click(await screen.findByRole('button', { name: 'Share' }));
-    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
-    expect(writeText.mock.calls[0][0]).toMatch(/\/visualizer\?setup=[A-Za-z0-9_-]+$/);
+describe('share links', () => {
+  it('builds share links to the farm', () => {
+    const url = buildShareUrl(SAMPLE_CONFIG, 'https://kukkut.pages.dev');
+    expect(url).toMatch(/^https:\/\/kukkut\.pages\.dev\/farm\?setup=[A-Za-z0-9_-]+$/);
   });
 });

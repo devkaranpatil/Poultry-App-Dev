@@ -113,11 +113,11 @@ export default function Landing() {
                 {startAction}
                 {isAuthenticated ? (
                   <Button asChild size="lg" variant="outline">
-                    <Link to="/visualizer">{t("home.openWorkspace")}</Link>
+                    <Link to="/farm">{t("home.openWorkspace")}</Link>
                   </Button>
                 ) : (
                   <Button asChild size="lg" variant="outline">
-                    <Link to="/demo?step=cost">{t("landing.tryDemo")}</Link>
+                    <Link to="/demo/money/cost">{t("landing.tryDemo")}</Link>
                   </Button>
                 )}
               </div>

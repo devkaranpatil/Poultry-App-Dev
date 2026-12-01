@@ -127,7 +127,7 @@ describe('InstallAppPrompt', () => {
   it.each([
     ['a desktop', { coarse: false, width: 1440 }, '/'],
     ['the installed app', { standalone: true }, '/'],
-    ['the 3D workspace', {}, '/visualizer'],
+    ['the demo designer', {}, '/demo/design'],
     ['the sign-in page', {}, '/login'],
     ['the shed designer', {}, '/farm/design'],
     ['a money screen', {}, '/farm/money/cost'],

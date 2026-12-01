@@ -8,11 +8,11 @@ const files = buildStatePages() as Record<string, string>;
 
 describe('per-page meta', () => {
   it('gives each public page its own title, description and canonical link', () => {
-    applyPageMeta('/estimate/');
-    expect(document.title).toBe('Free poultry farm cost estimate | Kukkut');
-    expect(document.head.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe('https://kukkut.pages.dev/estimate');
+    applyPageMeta('/start/');
+    expect(document.title).toBe('Plan your poultry farm | Kukkut');
+    expect(document.head.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe('https://kukkut.pages.dev/start');
     expect(document.head.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('index, follow');
-    expect(document.head.querySelector('meta[property="og:url"]')?.getAttribute('content')).toBe('https://kukkut.pages.dev/estimate');
+    expect(document.head.querySelector('meta[property="og:url"]')?.getAttribute('content')).toBe('https://kukkut.pages.dev/start');
   });
 
   it('keeps signed-in pages and unknown paths out of search results', () => {

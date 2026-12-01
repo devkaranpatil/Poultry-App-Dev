@@ -51,13 +51,13 @@ test.describe("dashboard", () => {
     await expect(page.locator("header").getByText("Pune, Maharashtra")).toBeVisible();
   });
 
-  test("All projects in the designer's menu leads back, and the Design tab returns", async ({ page }) => {
+  test("the dashboard's Design link opens the designer, and the menu leads back", async ({ page }) => {
     await signUp(page);
     await configureSetup(page);
-    await page.getByTestId("workspace-menu").click();
-    await page.getByRole("menuitem", { name: "All projects" }).click();
+    await page.getByRole("button", { name: /Settings|E2E Grower|EG/ }).first().click();
+    await page.getByRole("menuitem", { name: "Dashboard" }).click();
     await expect(page).toHaveURL(/dashboard/);
     await page.getByRole("link", { name: "Design" }).first().click();
-    await expect(page).toHaveURL(/visualizer/);
+    await expect(page).toHaveURL(/\/farm\/design/);
   });
 });

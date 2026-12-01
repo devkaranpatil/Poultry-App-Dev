@@ -34,10 +34,17 @@ function wrap(ui: React.ReactElement) {
   );
 }
 
-// The workspace page is lazy-loaded and large. Under a full parallel run its first import can take longer than a
-// test's wait, so whichever test touched it first used to fail now and then. Load it once, up front.
+// The farm pages are lazy-loaded and large. Under a full parallel run their first import can take longer than a
+// test's wait, so whichever test touched them first used to fail now and then. Load them once, up front.
 beforeAll(async () => {
-  await import('@/pages/Index');
+  await Promise.all([
+    import('@/pages/farm/FarmLayout'),
+    import('@/pages/farm/FarmHome'),
+    import('@/pages/farm/FarmStep'),
+    import('@/pages/farm/FarmSection'),
+    import('@/pages/farm/FarmDesign'),
+    import('@/pages/auth/LoginPage'),
+  ]);
 }, 60_000);
 
 beforeEach(() => {
@@ -48,29 +55,40 @@ beforeEach(() => {
 });
 
 describe('App routing', () => {
-  it('sends signed-out visitors from the workspace to login', async () => {
-    renderAppAt('/visualizer');
-    expect(await screen.findByRole('button', { name: 'Sign in' })).toBeInTheDocument();
+  it('sends signed-out visitors from an old workspace link to login', async () => {
+    renderAppAt('/visualizer?step=cost');
+    expect(await screen.findByRole('button', { name: 'Sign in' }, { timeout: 15_000 })).toBeInTheDocument();
     expect(window.location.pathname).toBe('/login');
-  });
+  }, 20_000);
 
-  it('opens the demo farm without sign-in and leaves the visitor’s own draft alone', async () => {
+  it('opens the demo farm on the farm pages without sign-in and leaves the visitor’s own draft alone', async () => {
     const ownDraft = JSON.stringify({ length: 30, width: 10, state: 'Kerala', district: 'Kollam' });
     window.localStorage.setItem('farm.draft.v2', ownDraft);
     renderAppAt('/demo');
     expect(await screen.findByText(/Demo farm near Nagpur/, {}, { timeout: 15_000 })).toBeInTheDocument();
     expect(window.location.pathname).toBe('/demo');
-    expect(screen.getByText('Nagpur, Maharashtra')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Nagpur, Maharashtra' })).toHaveAttribute('href', '/demo');
+    expect(await screen.findByRole('heading', { name: 'Your farm' })).toBeInTheDocument();
     await new Promise((resolve) => setTimeout(resolve, 400)); // past the 300 ms draft autosave
     expect(window.localStorage.getItem('farm.draft.v2')).toBe(ownDraft);
   }, 20_000);
 
-  it('lets signed-in users into the workspace', async () => {
-    authMock.setSession(makeSession());
-    renderAppAt('/visualizer');
-    // The workspace route is loaded lazily; in a full coverage run its first import can take several seconds.
-    expect(await screen.findByText("Project setup", {}, { timeout: 15_000 })).toBeInTheDocument();
+  it('opens an old demo link on the screen it named', async () => {
+    renderAppAt('/demo?step=cost');
+    await waitFor(() => expect(window.location.pathname).toBe('/demo/money/cost'), { timeout: 15_000 });
   }, 20_000);
+
+  it('opens an old workspace link on the same screen of the farm for a signed-in farmer', async () => {
+    authMock.setSession(makeSession());
+    renderAppAt('/visualizer?step=design');
+    await waitFor(() => expect(window.location.pathname).toBe('/farm/design'), { timeout: 15_000 });
+    expect(await screen.findByText('Project setup', {}, { timeout: 15_000 })).toBeInTheDocument();
+  }, 20_000);
+
+  it('sends the old estimate page to the setup questions', async () => {
+    renderAppAt('/estimate');
+    await waitFor(() => expect(window.location.pathname).toBe('/start'));
+  });
 
   it('keeps signed-in users away from the login page', async () => {
     authMock.setSession(makeSession());

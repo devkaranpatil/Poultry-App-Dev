@@ -78,7 +78,7 @@ export function ExampleEstimate({ className }: { className?: string }) {
         <p className="mt-2 text-[13px] text-muted-foreground">{t("landing.exampleUnavailable")}</p>
       )}
 
-      <Link to="/estimate" className="group mt-3 inline-flex items-center gap-1 text-[13px] font-semibold text-primary hover:underline">
+      <Link to="/start" className="group mt-3 inline-flex items-center gap-1 text-[13px] font-semibold text-primary hover:underline">
         {t("landing.exampleTry").replace(/\s*→$/, "")}
         <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
       </Link>

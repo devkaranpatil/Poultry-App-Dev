@@ -4,7 +4,7 @@ import { Box, SlidersHorizontal } from 'lucide-react';
 import { DesignSidebar, type DesignTab } from '@/components/farm/DesignSidebar';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { useFarm } from '@/context/FarmWorkspaceContext';
+import { useFarm, useFarmBase } from '@/context/FarmWorkspaceContext';
 import { useI18n } from '@/context/I18nContext';
 import { useIsMobile } from '@/hooks/use-mobile';
 import type { EditablePart } from '@/lib/sceneEdit';
@@ -19,6 +19,7 @@ const MiddlePanel = lazy(async () => {
 export default function FarmDesign() {
   const { t } = useI18n();
   const farm = useFarm();
+  const base = useFarmBase();
   const isMobile = useIsMobile();
   // The part selected on the model and the sidebar tab follow each other, as in Blender.
   const [selectedPart, setSelectedPart] = useState<EditablePart | null>(null);
@@ -70,7 +71,7 @@ export default function FarmDesign() {
 
   const doneLink = farm.isVisualizerReady ? (
     <div className="p-3">
-      <Link to="/farm" className={cn(buttonVariants({ size: 'lg' }), 'w-full')}>
+      <Link to={base} className={cn(buttonVariants({ size: 'lg' }), 'w-full')}>
         {t('farm.designDone')}
       </Link>
     </div>
@@ -91,7 +92,7 @@ export default function FarmDesign() {
   );
 
   return (
-    <div className="-mx-4 -mb-24 -mt-6 h-[calc(100dvh-3.5rem)] sm:-mx-6 lg:-mt-10">
+    <div className="h-full">
       {isMobile ? (
         <div className="flex h-full flex-col">
           <div className="shrink-0 border-b border-border bg-card p-2">

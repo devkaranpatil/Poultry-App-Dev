@@ -2,8 +2,10 @@ import { translate } from '@/context/I18nContext';
 import { computeLoanPlan, poultryLoanTerms, type LoanPlan, type LoanTerms } from '@/lib/loan';
 import type { PoultryAssumptions, PoultryReturns } from '@/lib/poultryFinance';
 import { assumptionSource } from '@/lib/poultrySources';
+import { sectionCostLabel } from '@/lib/sectionCosts';
 import type { AdvisorReport } from '@/services/ai.service';
 import { optionKey, type CalculationResult, type FarmConfig } from '@/types/farm';
+import type { SectionId } from '@/types/plan';
 
 /** The PDF and Excel exports are English (jsPDF cannot shape Devanagari); the printable report passes its own language. */
 const en = (key: string, vars?: Record<string, string | number>) => translate('en', key, vars);
@@ -27,6 +29,15 @@ export interface ReportSitingRow {
   source: string;
 }
 
+export interface ReportSectionItem {
+  id: SectionId;
+  title: string;
+  total: number;
+  /** This section's part of the project cost, 0–1. */
+  share: number;
+  lines: Array<{ label: string; amount: number }>;
+}
+
 export interface ReportData {
   generatedAt: Date;
   title: string;
@@ -41,6 +52,10 @@ export interface ReportData {
   loan: LoanPlan;
   costItems: Array<{ label: string; amount: number; share: number }>;
   workingItems: Array<{ label: string; amount: number }>;
+  /** The project cost split as the farm's sections show it; sections with nothing to pay for are left out. */
+  sectionItems: ReportSectionItem[];
+  /** The sum of `sectionItems`: always the project cost. */
+  sectionTotal: number;
   assumptionRows: ReportAssumptionRow[];
   siting: ReportSitingRow[];
   biosecurity: string[];
@@ -90,6 +105,15 @@ export function buildReportData(input: BuildReportInput): ReportData {
   const fields = financials.product === 'eggs' ? LAYER_FIELDS : config.farmingModel === 'contract' ? CONTRACT_FIELDS : MEAT_FIELDS;
   const values = assumptions as unknown as Record<string, number>;
   const ticks = input.sitingTicks ?? {};
+  const chickCount = wc.chicks.toLocaleString('en-IN');
+  const projectCost = cost.projectCost || 1;
+  const sectionItems: ReportSectionItem[] = (result.sections ?? [])
+    .map((section) => {
+      const lines = section.costs.filter((line) => line.inr !== 0).map((line) => ({ label: sectionCostLabel(line.item, tr, chickCount), amount: line.inr }));
+      const total = lines.reduce((sum, line) => sum + line.amount, 0);
+      return { id: section.id, title: tr(`farm.section.${section.id}`), total, share: total / projectCost, lines };
+    })
+    .filter((section) => section.lines.length > 0);
 
   return {
     generatedAt: input.generatedAt ?? new Date(),
@@ -120,6 +144,8 @@ export function buildReportData(input: BuildReportInput): ReportData {
       { label: tr('cost.vaccines'), amount: wc.vaccineCost },
       { label: tr('cost.labour'), amount: wc.labourCost },
     ].filter((item) => item.amount > 0),
+    sectionItems,
+    sectionTotal: sectionItems.reduce((sum, section) => sum + section.total, 0),
     assumptionRows: fields.map((field) => {
       const source = assumptionSource(config.birdType, config.farmingModel, field, config.state);
       return { field, label: tr(`assumption.${field}`), value: values[field], source: source?.document ?? null, verified: source?.verified ?? false };

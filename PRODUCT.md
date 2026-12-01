@@ -16,7 +16,7 @@ web
 
 The first promise: "Estimate whether a poultry farm project in your district can work, and see what drives the result." Every feature is judged against that sentence.
 
-The journey goes from estimate to refinement. A free estimate needs no account: state, district, bird type and shed size give a base, downside and upside case. "Save and refine" carries that estimate into the workspace as the same project, so nothing has to be typed again. The workspace is a guided seven-step journey, **Design → Site & rules → Cost → Earnings → Loan → Risk → Report**, ending in a bank-ready report.
+A farmer answers a few plain questions at `/start` (what to raise; birds, money or income wanted; place; land) and gets a suggested farm, with its number of sheds, without an account. "Save to my account" carries that farm to `/farm`, where it lives as seven sections: **Sheds & land, Water, Feed & calcium, Chickens & health, Manure & waste, Climate, Money**. Each section says what the farm needs, what that part costs and how to do it, with sources and "Ask AI about this". Money holds the Cost, Earnings, Loan & schemes, Risk, AI summary and Report screens; Sheds holds the siting rules and the 3D designer. The demo at `/demo` is the same pages with a sample farm.
 
 Success means growers, consultants and lenders trust the estimate enough to use it in a real decision. This has not been validated yet (see Evidence on Hand).
 
@@ -33,15 +33,15 @@ Success means growers, consultants and lenders trust the estimate enough to use 
 
 ## Capabilities and Constraints
 
-- **Estimate** (`/estimate`, no account): three cases, plus editable sale, feed, chick and mortality figures, each with its source.
+- **Setup questions** (`/start`, no account): one question a screen; birds, money (with a loan question), income wanted and land, in any combination, worked out by the same calculator. `/estimate` redirects here.
 - **Design** a shed in 3D (Three.js): size, shed type (open-sided, environment-controlled, backyard), roof, frame, sheets, walls and curtains, entry, birds, feeding. The flock size follows from floor area and stocking density.
 - **Cost** from NABARD unit costs plus first-batch working capital. **Earnings**: batches, feed, profit, payback, break-even price, independent or on contract.
 - **Schemes and loan**: NLM-EDP, AHIDF and state schemes, each checked with a reason. When none applies, the screen says so plainly. The bank loan covers up to 90%.
 - **Site and rules**: CPCB consent and siting distances above 5,000 birds, plus the district's heat-stress months.
 - **Risk**: Monte Carlo over mortality, FCR, prices, build cost and outbreaks.
 - **AI assistant**: runs on local open-source models on the project's own server (CPU answers take about 40-90 s), with sources cited.
-- **Save, compare, share, export** (PDF and Excel). **Languages**: English, Hindi, Marathi. PDF reports are English only.
-- Each step answers one question, opens with an "In short" sentence built from the user's figures, puts hard words behind a "?" and keeps tables and sources under "Show details".
+- **Save, compare, share, export** (PDF and Excel, each with the cost by farm section, which adds up to the project cost exactly). **Languages**: English, Hindi, Marathi. PDF reports are English only.
+- Each section and money screen answers one question, opens with an "In short" sentence built from the user's figures, puts hard words behind a "?" and keeps tables and sources under "Show details".
 - Stack: React + Vite + TypeScript frontend, Express backend, Supabase Postgres and Auth. The UI redesign does not change the backend or its API.
 - Known limits users must be told: scheme coverage is 11 states; the Bihar, Odisha, Uttarakhand and UP scheme texts are OCR of scans; several rates are unverified (environment-controlled shed, semi-automatic and automatic equipment, automatic curtains, non-GI sheets, footbath and anteroom, egg and broiler sale prices); heat stress uses monthly means.
 
@@ -53,7 +53,7 @@ Success means growers, consultants and lenders trust the estimate enough to use 
 
 ## Evidence on Hand
 
-- Real calculator output: the landing example and `/estimate` call the same `/api/farm/calculate`. At today's default prices the default 14 x 7 m Maharashtra shed **loses money** (break-even about Rs 111.5/kg against a Rs 95 farm-gate price, 2026-11-04). This must stay visible.
+- Real calculator output: the landing example, `/start` and the farm call the same calculator (`/api/farm/calculate`, `/api/farm/plan`). At today's default prices the default 14 x 7 m Maharashtra shed **loses money** (break-even about Rs 111.5/kg against a Rs 95 farm-gate price, 2026-11-04). This must stay visible.
 - Official sources: `datasets/knowledge/manifest.json` (about 34 documents), `shared/poultry-norms.json` (every figure with its source and `verified` flag).
 - Assistant evaluation: 78 of 85 (`docs/remaining/01`).
 - **Absent, and not to be fabricated**: testimonials, named customers or farms, lender endorsements, user counts, validation results (not started), an independent poultry-expert review (brief written, no reviewer yet), dated price quotes, and a native-speaker review of the Hindi and Marathi wording.
@@ -63,7 +63,7 @@ Success means growers, consultants and lenders trust the estimate enough to use 
 1. **Truth over persuasion.** Show a loss as a loss, mark unverified figures, and never tune defaults to look better.
 2. **Every number has a source.** A figure the user can't trace to an official document or their own input doesn't ship.
 3. **One question per screen, in plain words.** A first-time farmer on a phone must be able to follow each step. Depth sits behind "Show details", not up front.
-4. **Estimate first, refine later.** Value comes before an account, and nothing the user typed is lost when they continue.
+4. **Answer first, refine later.** A suggested farm comes before an account, and nothing the user answered is lost when they save it.
 5. **The report must survive a bank officer's reading.** Figures, order and sources hold up on a desk-side review, not only on a phone.
 
 ## Accessibility & Inclusion

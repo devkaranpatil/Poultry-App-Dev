@@ -147,7 +147,7 @@ function page({ title, description, canonical, body, jsonLd }) {
 <style>${STYLE}</style>
 </head>
 <body>
-<header><a class="brand" href="/">${LOGO}Kukkut</a><a href="/estimate">Free estimate</a></header>
+<header><a class="brand" href="/">${LOGO}Kukkut</a><a href="/start">Free estimate</a></header>
 <main>${body}</main>
 <footer>Kukkut is a free planning tool. Figures here are copied from the cited official documents; your own costs will differ. Not financial advice: check current rates and scheme rules with your bank and the state animal husbandry department. <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/cookies">Cookies</a></footer>
 <script>(function(){var h=location.hostname;if(h==='localhost'||h==='127.0.0.1'||h==='[::1]')return;var s=document.createElement('script');s.defer=true;s.src='https://static.cloudflareinsights.com/beacon.min.js';s.setAttribute('data-cf-beacon','{"token": "d3e05acdfc694a8da3adda04d4393df0"}');document.body.appendChild(s);})();</script>
@@ -204,7 +204,7 @@ export function renderStatePage(state, data) {
 <h1>Poultry farm cost in ${esc(state)}</h1>
 <p class="lead">What NABARD's ${esc(state)} regional office allows for a poultry unit when banks finance it, the schemes that can pay part of the cost, and the local climate. Then plan your own shed, with your own prices, in a few minutes.</p>
 <div class="facts">${facts}</div>
-<div class="cta"><a class="btn primary" href="/estimate">Plan your own farm, free</a><a class="btn ghost" href="/demo?step=cost">See a worked example</a></div>
+<div class="cta"><a class="btn primary" href="/start">Plan your own farm, free</a><a class="btn ghost" href="/demo/money/cost">See a worked example</a></div>
 <h2>NABARD unit costs for ${esc(state)}</h2>
 <p class="note">The unit cost is what a bank accepts as the project cost for a loan: shed, equipment and the first batch. Each row is copied from the NABARD document linked beside it.</p>
 ${table}
@@ -214,7 +214,7 @@ ${schemeList}
 ${climateText}
 <h2>Plan a farm in ${esc(state)}</h2>
 <p>Kukkut works out the shed size for your flock, the cost against these NABARD norms, the subsidy you qualify for, returns, the bank loan and repayment, and a report you can take to the bank, in English, Hindi or Marathi.</p>
-<div class="cta"><a class="btn primary" href="/estimate">Start a free estimate</a></div>`;
+<div class="cta"><a class="btn primary" href="/start">Start a free estimate</a></div>`;
 
   const minPerBird = perBird.length ? rupees(Math.min(...perBird)) : null;
   const description = `NABARD unit costs for poultry farms in ${state} (${years.join(', ')}): ${rows.length} models${minPerBird ? ` from ${minPerBird} a bird` : ''}, the subsidy schemes that apply${climate ? `, and ${state}'s climate` : ''}. Plan your own farm free.`;
@@ -242,7 +242,7 @@ function renderIndex(data) {
 <h1>Poultry farm cost by state</h1>
 <p class="lead">NABARD unit costs, subsidy schemes and climate for ${data.states.length} states, each figure with its source. Pick your state.</p>
 <ul class="states">${data.states.map((state) => `<li><a href="/poultry-farm-cost/${slugify(state)}/">${esc(state)}</a></li>`).join('')}</ul>
-<div class="cta"><a class="btn primary" href="/estimate">Plan your own farm, free</a></div>`;
+<div class="cta"><a class="btn primary" href="/start">Plan your own farm, free</a></div>`;
   const jsonLd = { '@context': 'https://schema.org', '@type': 'CollectionPage', name: 'Poultry farm cost by state', url: canonical };
   return page({
     title: 'Poultry farm cost by state in India: NABARD unit costs | Kukkut',
@@ -278,7 +278,7 @@ Every figure in Kukkut carries its official source, unverified prices are marked
 
 ## Use it
 
-- [Free estimate](${SITE}/estimate): cost, flock and profit of a shed in a minute, no sign-up
+- [Plan your farm](${SITE}/start): answer a few questions and see the farm that fits, no sign-up
 - [Demo farm](${SITE}/demo): a finished broiler farm near Nagpur, open without signing up
 - [Home](${SITE}/): what Kukkut does, for farmers, contract growers, consultants and bank officers
 
@@ -314,7 +314,7 @@ ${states.join('\n')}
 export function buildStatePages(data = loadStateData()) {
   const files = { 'poultry-farm-cost/index.html': renderIndex(data) };
   for (const state of data.states) files[`poultry-farm-cost/${slugify(state)}/index.html`] = renderStatePage(state, data);
-  const urls = ['/', '/estimate', '/demo', '/poultry-farm-cost/', ...data.states.map((s) => `/poultry-farm-cost/${slugify(s)}/`), '/privacy', '/terms', '/cookies', '/support'];
+  const urls = ['/', '/start', '/demo', '/poultry-farm-cost/', ...data.states.map((s) => `/poultry-farm-cost/${slugify(s)}/`), '/privacy', '/terms', '/cookies', '/support'];
   const lastmod = new Date().toISOString().slice(0, 10);
   files['sitemap.xml'] = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">

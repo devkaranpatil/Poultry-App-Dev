@@ -4,7 +4,7 @@ import { buildShareMessage, whatsappUrl } from '@/lib/shareText';
 import { SAMPLE_CONFIG, sampleResult } from './helpers/poultryResult';
 
 const t = (key: string, vars?: Record<string, string | number>) => translate('en', key, vars);
-const url = 'https://kukkut.pages.dev/visualizer?setup=abc';
+const url = 'https://kukkut.pages.dev/farm?setup=abc';
 
 describe('share message', () => {
   it('names the place and gives the key figures, then the link', () => {

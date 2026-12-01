@@ -8,13 +8,12 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { RouteNavigationManager } from "@/components/RouteNavigationManager";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { safeRedirectPath } from "@/lib/utils";
+import { legacyVisualizerTarget } from "@/lib/farmPaths";
 import { CommandPalette } from "@/components/CommandPalette";
 import { InstallAppPrompt } from "@/components/InstallAppPrompt";
 
-const Index = lazy(() => import("./pages/Index"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Landing = lazy(() => import("./pages/Landing"));
-const Estimate = lazy(() => import("./pages/Estimate"));
 const Start = lazy(() => import("./pages/Start"));
 const StartResult = lazy(() => import("./pages/StartResult"));
 const StartFarm = lazy(() => import("./pages/StartFarm"));
@@ -36,6 +35,23 @@ const TermsOfServicePage = lazy(() => import("./pages/legal/TermsOfServicePage")
 const CookiePolicyPage = lazy(() => import("./pages/legal/CookiePolicyPage"));
 const SupportPage = lazy(() => import("./pages/SupportPage"));
 const AdminPage = lazy(() => import("./pages/AdminPage"));
+
+/** The old workspace's address: the same screen of the farm, keeping a share link's setup. */
+const LegacyVisualizer = () => {
+  const { search } = useLocation();
+  return <Navigate to={legacyVisualizerTarget(search)} replace />;
+};
+
+// The farm's pages, shared by the farmer's own farm (/farm, signed in) and the sample farm (/demo, no account).
+const farmPages = (
+  <>
+    <Route index element={<FarmHome />} />
+    <Route path="money/:step" element={<FarmStep />} />
+    <Route path="sheds/site" element={<FarmStep fixedStep="site" />} />
+    <Route path="design" element={<FarmDesign />} />
+    <Route path=":param" element={<FarmSection />} />
+  </>
+);
 
 const queryClient = new QueryClient();
 
@@ -124,21 +140,16 @@ const AppRoutes = () => {
     >
       <Routes>
         <Route path="/" element={<Landing />} />
-        <Route path="/estimate" element={<Estimate />} />
+        <Route path="/estimate" element={<Navigate to="/start" replace />} />
         <Route path="/start" element={<Start />} />
         <Route path="/start/result" element={<StartResult />} />
         <Route path="/start/farm" element={<StartFarm />} />
         <Route path="/start/farm/:section" element={<StartFarm />} />
-        {/* "Try demo": the workspace with a sample farm, no sign-in, nothing saved. */}
-        <Route path="/demo" element={<Index demo />} />
-        <Route
-          path="/visualizer"
-          element={
-            <RequireAuth>
-              <Index />
-            </RequireAuth>
-          }
-        />
+        {/* "Try demo": the sample farm on the farm pages, no sign-in, nothing saved. */}
+        <Route path="/demo" element={<FarmLayout demo />}>
+          {farmPages}
+        </Route>
+        <Route path="/visualizer" element={<LegacyVisualizer />} />
         <Route
           path="/farm/open/:projectId"
           element={
@@ -155,11 +166,7 @@ const AppRoutes = () => {
             </RequireAuth>
           }
         >
-          <Route index element={<FarmHome />} />
-          <Route path="money/:step" element={<FarmStep />} />
-          <Route path="sheds/site" element={<FarmStep fixedStep="site" />} />
-          <Route path="design" element={<FarmDesign />} />
-          <Route path=":param" element={<FarmSection />} />
+          {farmPages}
         </Route>
         <Route
           path="/dashboard"

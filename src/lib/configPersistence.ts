@@ -38,7 +38,7 @@ export function decodeShareParam(value: string | null): FarmConfig | null {
 }
 
 export function buildShareUrl(config: FarmConfig, origin = window.location.origin): string {
-  const url = new URL('/visualizer', origin);
+  const url = new URL('/farm', origin);
   url.searchParams.set(SHARE_PARAM, encodeShareParam(config));
   return url.toString();
 }

@@ -56,8 +56,8 @@ export default function StartFarm() {
   } else if (single) {
     const current = single.plan;
     const customise = () => {
-      handOffToWorkspace(planToFarmConfig(current.config));
-      if (isAuthenticated) navigate('/visualizer');
+      handOffToWorkspace(planToFarmConfig(current.config), answers?.loan ?? null);
+      if (isAuthenticated) navigate('/farm');
       else setAuthOpen(true);
     };
     body = section === undefined ? <SectionHome facts={current} basePath="/start/farm" /> : <SectionPage plan={current} basePath="/start/farm" sectionId={section as SectionId} onCustomise={customise} askSlot={<AskAiSection plan={current} sectionId={section as SectionId} />} />;
@@ -69,7 +69,7 @@ export default function StartFarm() {
       <main className="mx-auto max-w-5xl px-4 pb-24 pt-8 sm:px-6 lg:pt-14">
         {section === undefined && <PageHeader title={t('farm.title')} description={t('farm.subtitle')} />}
         <div className="mt-8">{body}</div>
-        <AuthModal open={authOpen} mode={authMode} onOpenChange={setAuthOpen} onModeChange={setAuthMode} redirectTo="/visualizer" />
+        <AuthModal open={authOpen} mode={authMode} onOpenChange={setAuthOpen} onModeChange={setAuthMode} redirectTo="/farm" />
       </main>
       <SiteFooter />
     </div>

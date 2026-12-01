@@ -1,9 +1,11 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '@/context/I18nContext';
 import { AuthProvider } from '@/context/AuthContext';
 import ForgotPasswordPage from '@/pages/auth/ForgotPasswordPage';
+import LoginPage from '@/pages/auth/LoginPage';
+import SignupPage from '@/pages/auth/SignupPage';
 import GoogleCallbackPage from '@/pages/auth/GoogleCallbackPage';
 import ResetPasswordPage from '@/pages/auth/ResetPasswordPage';
 import {
@@ -154,5 +156,42 @@ describe('GoogleCallbackPage', () => {
   it('fails clearly when no session arrives', async () => {
     renderAt('/oauth/google/callback', <GoogleCallbackPage />);
     expect(await screen.findByRole('alert')).toBeInTheDocument();
+  });
+});
+
+describe('switching between sign-in and sign-up keeps where the visitor was going', () => {
+  function Target() {
+    const location = useLocation();
+    return <p data-testid="from">{(location.state as { from?: string } | null)?.from ?? 'none'}</p>;
+  }
+
+  function renderAt(path: '/login' | '/signup') {
+    window.localStorage.setItem('farm.locale', 'en');
+    render(
+      <MemoryRouter initialEntries={[{ pathname: path, state: { from: '/farm?setup=abc' } }]}>
+        <I18nProvider>
+          <AuthProvider>
+            <Routes>
+              <Route path="/login" element={<><LoginPage /><Target /></>} />
+              <Route path="/signup" element={<><SignupPage /><Target /></>} />
+            </Routes>
+          </AuthProvider>
+        </I18nProvider>
+      </MemoryRouter>
+    );
+  }
+
+  it('carries a shared farm from the login page to sign-up', async () => {
+    renderAt('/login');
+    fireEvent.click(await screen.findByRole('link', { name: 'Create account' }));
+    await screen.findByRole('button', { name: 'Create account' });
+    expect(screen.getByTestId('from')).toHaveTextContent('/farm?setup=abc');
+  });
+
+  it('carries it back from sign-up to the login page', async () => {
+    renderAt('/signup');
+    fireEvent.click(await screen.findByRole('link', { name: 'Login' }));
+    await screen.findByRole('button', { name: 'Sign in' });
+    expect(screen.getByTestId('from')).toHaveTextContent('/farm?setup=abc');
   });
 });
