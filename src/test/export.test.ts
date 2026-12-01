@@ -1,6 +1,7 @@
 /** @vitest-environment node */
 import { describe, expect, it } from 'vitest';
 import type { Workbook } from 'exceljs';
+import { translate } from '@/context/I18nContext';
 import { buildReportData, reportFileName } from '@/lib/export/reportData';
 import { buildPdfReport, toPdfText } from '@/lib/export/pdfReport';
 import { buildExcelWorkbook } from '@/lib/export/excelReport';
@@ -193,5 +194,41 @@ describe('Excel report', { timeout: 30_000 }, () => {
     await reloaded.xlsx.load(buffer);
     expect(reloaded.getWorksheet('Summary')!.getCell('A5').value).toBe('Birds');
     expect(reloaded.getWorksheet('AI summary')).toBeUndefined();
+  });
+});
+
+const ELECTRICAL = translate('en', 'cost.electrical');
+
+describe('section breakdown', () => {
+  it.each([
+    ['an independent broiler farm', config, result],
+    ['a contract broiler farm', contractConfig, contractResult],
+    ['a cage layer farm', layerConfig, layerResult],
+  ])('splits the project cost into sections that add up to it exactly, for %s', (_label, setup, calculation) => {
+    const data = buildReportData({ config: setup, result: calculation });
+    expect(data.sectionTotal).toBe(calculation.cost.projectCost);
+    expect(data.sectionItems.reduce((sum, s) => sum + s.total, 0)).toBe(calculation.cost.projectCost);
+    for (const section of data.sectionItems) {
+      expect(section.lines.reduce((sum, line) => sum + line.amount, 0)).toBe(section.total);
+      expect(section.lines.every((line) => line.amount !== 0)).toBe(true);
+    }
+    expect(data.sectionItems.reduce((sum, s) => sum + s.share, 0)).toBeCloseTo(1);
+  });
+
+  it('uses the section names and the cost wording of the screens, in English', () => {
+    const data = buildReportData(baseInput);
+    // This small Nagpur shed has no water-supply or fencing cost, so Water drops out; the order is the screens'.
+    expect(data.sectionItems.map((s) => s.id)).toEqual(['sheds', 'feed', 'chickens', 'climate']);
+    expect(data.sectionItems.find((s) => s.id === 'sheds')!.title).toBe('Sheds & land');
+    expect(data.sectionItems.find((s) => s.id === 'climate')!.lines).toEqual([{ label: ELECTRICAL, amount: result.cost.electricalCost }]);
+    const chicks = data.sectionItems.find((s) => s.id === 'chickens')!.lines[0].label;
+    expect(chicks).toBe(`Chicks (${result.cost.workingCapital.chicks.toLocaleString('en-IN')})`);
+  });
+
+  it('leaves out a section with nothing to pay for', () => {
+    const data = buildReportData(baseInput);
+    expect(data.sectionItems.find((s) => s.id === 'manure')).toBeUndefined();
+    const contract = buildReportData({ config: contractConfig, result: contractResult });
+    expect(contract.sectionItems.every((s) => s.lines.length > 0)).toBe(true);
   });
 });

@@ -3,6 +3,7 @@ import type { FarmFacts } from '@/lib/planConfig';
 import type { PlanSection, SectionId } from '@/types/plan';
 import norms from '../../../../shared/poultry-norms.json';
 import { BIOSECURITY_KEYS } from '@/lib/export/reportData';
+import { sectionCostLabel } from '@/lib/sectionCosts';
 
 export type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -54,13 +55,6 @@ export function headline(section: PlanSection, t: T): string {
 type Source = { document: string; url: string | null; verified: boolean };
 const SOURCES = (norms as unknown as { sources: Record<string, Source> }).sources;
 const CARE = (norms as unknown as { care: Record<string, Record<string, { source?: string }>> }).care;
-
-// Cost line items (backend/services/poultry/sections.js) → the existing cost wording.
-const COST_KEYS: Record<string, string> = {
-  civil: 'cost.civil', roofSheet: 'cost.roofSheet', sideWalls: 'cost.sideWalls', entry: 'cost.entry', equipment: 'cost.equipment',
-  fencing: 'cost.fencing', waterSupply: 'cost.water', feedStore: 'cost.feedStore', feedFirstBatch: 'cost.feed', chicks: 'cost.chicks',
-  vaccines: 'cost.vaccines', insurance: 'cost.insurance', electrical: 'cost.electrical', labourFirstBatch: 'cost.labour',
-};
 
 const monthNames = (list: unknown, t: T) => (Array.isArray(list) ? list.map((m) => t(`month.${m}`)).join(', ') : '');
 const notSourced = (t: T) => t('farm.notSourced');
@@ -167,7 +161,7 @@ export function sectionRows(section: PlanSection, plan: FarmFacts, t: T): Array<
 
 /** The cost lines of the given sections, worded with the existing cost labels. */
 export function costLines(sections: PlanSection[], t: T, plan: FarmFacts): Array<{ label: string; inr: number }> {
-  return sections.flatMap((s) => s.costs.map((line) => ({ label: t(COST_KEYS[line.item] ?? line.item, { chicks: formatNumber(plan.birds) }), inr: line.inr })));
+  return sections.flatMap((s) => s.costs.map((line) => ({ label: sectionCostLabel(line.item, t, formatNumber(plan.birds)), inr: line.inr })));
 }
 
 /** Sourced tips only: the biosecurity measures, and the orientation advice with its state-average note. */
