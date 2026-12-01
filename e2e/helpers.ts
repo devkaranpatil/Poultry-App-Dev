@@ -16,7 +16,7 @@ export function trackPageErrors(page: Page) {
   return errors;
 }
 
-/** Creates an account and opens the shed designer of the new farm. */
+/** Creates an account and opens Sheds & land, the shed designer of the new farm. */
 export async function signUp(page: Page, email = uniqueEmail()) {
   await page.goto("/signup");
   await page.getByLabel("Name").fill("E2E Grower");
@@ -24,7 +24,7 @@ export async function signUp(page: Page, email = uniqueEmail()) {
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/dashboard/);
-  await page.goto("/farm/design");
+  await page.goto("/farm/sheds");
   return email;
 }
 
@@ -51,8 +51,8 @@ export async function goToPath(page: Page, path: string) {
 
 /** Where each screen of the old step bar lives in the farm. */
 export const STEP_PATHS: Record<string, string> = {
-  Design: "/farm/design",
-  "Site & rules": "/farm/sheds/site",
+  Design: "/farm/sheds",
+  "Site & rules": "/farm/sheds",
   Cost: "/farm/money/cost",
   Earnings: "/farm/money/earnings",
   Loan: "/farm/money/loan",
@@ -66,8 +66,15 @@ export async function goToStep(page: Page, name: string) {
   const path = STEP_PATHS[name];
   if (!path) throw new Error(`No farm path for the step "${name}"`);
   await goToPath(page, path);
-  if (name === "Design") await expect(page.getByRole("radiogroup").or(page.getByTestId("properties-panel")).first()).toBeVisible();
+  if (name === "Design") await expect(page.getByTestId("properties-panel")).toBeVisible();
+  else if (name === "Site & rules") await expect(page.getByTestId("siting-checklist")).toBeVisible();
   else await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+}
+
+/** Opens a section of the Farm tab from its list (laptop) or chips (phone). */
+export async function openSection(page: Page, name: string) {
+  await page.getByRole("navigation", { name: "Farm sections" }).getByRole("link", { name: new RegExp(`^${escapeRegExp(name)}`) }).click();
+  if (name !== "Money") await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
 }
 
 /** Opens Saved setups from the farm header. */

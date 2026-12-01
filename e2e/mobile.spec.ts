@@ -1,18 +1,17 @@
 import { expect, test, type Page } from "@playwright/test";
-import { configureSetup, goToStep, signUp, trackPageErrors } from "./helpers";
+import { configureSetup, goToStep, openSection, signUp, trackPageErrors } from "./helpers";
 
 async function noSideScroll(page: Page) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 }
 
-test("on a phone the designer switches between setup and 3D, and the money screens have their figures", async ({ page }) => {
+test("on a phone the designer shows the setup and 3D together, and the money screens have their figures", async ({ page }) => {
   const errors = trackPageErrors(page);
   await signUp(page);
   await configureSetup(page, "Maharashtra", "Pune", { waitForResults: false });
 
-  // The designer holds both the form and the model; a toggle switches between them.
-  await page.getByRole("radio", { name: "3D view" }).click();
+  // The farm screen stacks the 3D model above the section's controls.
   await expect(page.locator("canvas").first()).toBeVisible();
 
   await goToStep(page, "Cost");
@@ -20,8 +19,7 @@ test("on a phone the designer switches between setup and 3D, and the money scree
   await noSideScroll(page);
 
   await goToStep(page, "Design");
-  await page.getByRole("radio", { name: "Setup" }).click();
-  await expect(page.getByText("Project setup")).toBeVisible();
+  await expect(page.getByTestId("section-panel").getByTestId("properties-panel")).toBeVisible();
   await noSideScroll(page);
   expect(errors).toEqual([]);
 });
@@ -36,14 +34,13 @@ test("a newcomer on a phone taps from the farm to the site rules and on through 
   await page.getByRole("combobox", { name: "District" }).click();
   await page.getByRole("option", { name: "Pune", exact: true }).click();
 
-  await page.getByRole("link", { name: "Done, back to my farm" }).click();
-  await expect(page.getByRole("heading", { name: "Your farm" })).toBeVisible();
-  await page.getByRole("link", { name: /Sheds & land/ }).click();
-  await page.getByRole("region", { name: "More for this section" }).getByRole("link", { name: "Site & rules" }).click();
-  await expect(page).toHaveURL(/\/farm\/sheds\/site$/);
+  // Choosing the district left the farmer in Climate; the siting rules are in Sheds & land.
+  await openSection(page, "Sheds & land");
+  await expect(page.getByTestId("siting-checklist")).toBeVisible();
+  await openSection(page, "Money");
+  await expect(page).toHaveURL(/\/farm\/money\/cost$/);
 
   for (const [next, path] of [
-    ["Cost", /\/farm\/money\/cost$/],
     ["Earnings", /\/farm\/money\/earnings$/],
     ["Loan", /\/farm\/money\/loan$/],
   ] as const) {

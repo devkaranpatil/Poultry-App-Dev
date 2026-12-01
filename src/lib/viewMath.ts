@@ -284,6 +284,23 @@ function overview({ length, width, ridgeHeight, housingSystem }: HouseShape): Vi
   };
 }
 
+/** The view width the overview is framed for; a narrower one (the Farm tab's middle column, a phone) needs to stand back. */
+export const OVERVIEW_ASPECT = 1.45;
+
+/**
+ * Moves an overview back along its line of sight when the 3D view is narrower than {@link OVERVIEW_ASPECT}, so the whole
+ * shed and the grips at its ends stay on screen. The view keeps its angle and target.
+ */
+export function fitOverviewToAspect(view: View, aspect: number, maxDistance = Infinity): View {
+  if (!(aspect > 0) || aspect >= OVERVIEW_ASPECT) return view;
+  const offset = view.position.map((value, i) => value - view.target[i]) as Vec3;
+  const distance = Math.hypot(...offset);
+  if (distance === 0) return view;
+  const wanted = Math.min(distance * Math.min(OVERVIEW_ASPECT / aspect, 2), Math.max(distance, maxDistance));
+  const scale = wanted / distance;
+  return { position: offset.map((value, i) => view.target[i] + value * scale) as Vec3, target: view.target };
+}
+
 /**
  * Where the camera goes for each named view. Coordinates follow the scene: x across the width, z
  * along the length with the entry end wall at +z, y up, the shed centred on the origin. The focus

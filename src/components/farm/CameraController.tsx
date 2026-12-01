@@ -7,6 +7,7 @@ import type { EditablePart } from '@/lib/sceneEdit';
 import {
   axisView,
   easeInOutCubic,
+  fitOverviewToAspect,
   frameView,
   houseBox,
   interpolateView,
@@ -62,6 +63,16 @@ export function CameraController({ config, orbitControlsRef, request, reducedMot
   const handledRef = useRef<number | null>(null);
   const transitionRef = useRef<{ from: View; to: View; elapsed: number; duration: number } | null>(null);
 
+  // The overview stands back in a narrow 3D view, so the whole shed and the grips at its ends are on screen.
+  const viewFor = useCallback(
+    (preset: CameraPreset): View => {
+      const view = presetView(preset, configRef.current);
+      if (preset !== 'auto' && preset !== 'overview') return view;
+      return fitOverviewToAspect(view, size.width / Math.max(size.height, 1), limits.maxDistance);
+    },
+    [size, limits]
+  );
+
   const currentView = useCallback((): View => {
     const target = orbitControlsRef.current?.target ?? new THREE.Vector3();
     return { position: toVec(camera.position), target: toVec(target) };
@@ -100,7 +111,7 @@ export function CameraController({ config, orbitControlsRef, request, reducedMot
   useFrame(() => {
     if (initializedRef.current || !orbitControlsRef.current) return;
     initializedRef.current = true;
-    apply(presetView('auto', configRef.current));
+    apply(viewFor('auto'));
   });
 
   // The user taking hold of the view stops a move in progress, so the camera never fights them.
@@ -122,7 +133,7 @@ export function CameraController({ config, orbitControlsRef, request, reducedMot
     let next: View;
     switch (request.kind) {
       case 'preset':
-        next = presetView(request.preset, latest);
+        next = viewFor(request.preset);
         break;
       case 'frame': {
         const box = partBounds(scene, request.part ?? 'size', latest);
@@ -145,7 +156,7 @@ export function CameraController({ config, orbitControlsRef, request, reducedMot
         return;
     }
     moveTo(next);
-  }, [request, camera, scene, size, limits, currentView, moveTo]);
+  }, [request, camera, scene, size, limits, currentView, moveTo, viewFor]);
 
   useFrame((_, delta) => {
     const transition = transitionRef.current;

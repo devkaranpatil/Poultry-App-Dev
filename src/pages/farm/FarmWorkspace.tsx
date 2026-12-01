@@ -170,7 +170,9 @@ function FarmTab({ sectionId }: { sectionId: SectionId }) {
         <div className="shrink-0 border-b border-border bg-card">
           <SectionRail facts={facts} base={base} active={sectionId} layout="chips" />
         </div>
-        <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto p-4">{panel}</div>
+        <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto p-4" data-testid="section-panel">
+          {panel}
+        </div>
       </div>
     );
   }
@@ -182,7 +184,9 @@ function FarmTab({ sectionId }: { sectionId: SectionId }) {
       <section className="relative min-w-0" aria-label={t('app.tab3d')}>
         {model}
       </section>
-      <div className="custom-scrollbar min-h-0 overflow-y-auto border-l border-border p-4">{panel}</div>
+      <div className="custom-scrollbar min-h-0 overflow-y-auto border-l border-border p-4" data-testid="section-panel">
+        {panel}
+      </div>
     </div>
   );
 }

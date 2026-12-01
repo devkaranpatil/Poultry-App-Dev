@@ -120,13 +120,20 @@ export function useFarmWorkspace({ demo = false }: { demo?: boolean } = {}): Far
   const activeResult = hasFreshResult ? result : null;
   const activeCalculationError = hasFreshResult ? calculationError : null;
 
+  // The page showing now: a child page may move on before the share link is cleared.
+  const pathRef = useRef(location.pathname);
+  useEffect(() => {
+    pathRef.current = location.pathname;
+  }, [location.pathname]);
+
   // Tell the user where the starting setup came from, then drop the share param
   // so a refresh restores their own (possibly edited) draft instead.
   useEffect(() => {
     if (initial.source === 'shared') {
       toast.success(t('app.sharedLoaded'));
-      // Clear the share param on the page it arrived at (any /farm page).
-      navigate({ pathname: location.pathname }, { replace: true });
+      // Clear the share param on the page showing by then (any /farm page), after a child page's own move.
+      const timer = window.setTimeout(() => navigate({ pathname: pathRef.current }, { replace: true }), 0);
+      return () => window.clearTimeout(timer);
     } else if (initial.source === 'estimate') {
       toast.success(t('ws.fromEstimate'));
     } else if (initial.source === 'draft' && !(location.state as { opened?: boolean } | null)?.opened) {

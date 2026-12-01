@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { SESSION_KEY, configureSetup, goToPath, goToStep, logIn, openResults, signUp, trackPageErrors } from "./helpers";
+import { SESSION_KEY, configureSetup, goToStep, logIn, openResults, openSection, signUp, trackPageErrors } from "./helpers";
 
 test.describe("workspace", () => {
   test("configure a poultry shed and get its figures", async ({ page }) => {
@@ -41,16 +41,16 @@ test.describe("workspace", () => {
     await loan.getByLabel("Repayment (years, with moratorium)").fill("5");
     await expect(loan.getByTestId("loan-years").getByRole("row")).toHaveCount(6);
 
-    // Site and rules: heat stress and the siting checklist for the chosen district.
+    // Site and rules: the siting checklist in Sheds & land, and the district's heat stress in Climate.
     await goToStep(page, "Site & rules");
-    await expect(page.getByTestId("heat-stress")).toBeVisible();
     const siting = page.getByTestId("siting-checklist");
     await siting.getByRole("checkbox").first().click();
     await expect(siting.getByText(/item\(s\) not confirmed yet|All confirmed/)).toBeVisible();
+    await openSection(page, "Climate");
+    await expect(page.getByTestId("heat-stress")).toBeVisible();
 
     // Questions go to the AI from the section they are about; the e2e backend has no model, so it says so.
-    await goToPath(page, "/farm/money");
-    await expect(page.getByRole("heading", { level: 1, name: "Money" })).toBeVisible();
+    await openSection(page, "Sheds & land");
     await page.getByRole("button", { name: "Ask AI about this" }).click();
     await expect(page.getByText("AI advisor isn't set up yet")).toBeVisible();
 
@@ -85,6 +85,8 @@ test.describe("workspace", () => {
     await page.reload();
     await expect(page.getByText("Ernakulam, Kerala")).toBeVisible();
     await expect(page.getByTestId("calc-status")).toHaveText(/Up to date/);
+    // The setup's progress sits with the shed's own controls, in Sheds & land.
+    await openSection(page, "Sheds & land");
     await expect(page.getByText("4 of 4 done")).toBeVisible();
   });
 
@@ -100,6 +102,7 @@ test.describe("workspace", () => {
     await page.keyboard.press("Escape");
 
     // Change the footprint, then save a second variant.
+    await openSection(page, "Sheds & land");
     await page.getByTestId("properties-panel").getByRole("button", { name: "Size", exact: true }).click();
     const length = page.getByRole("spinbutton", { name: "Length (m)" });
     await length.fill("28");

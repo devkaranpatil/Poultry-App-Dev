@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { configureSetup, goToStep, signUp, trackPageErrors } from "./helpers";
+import { configureSetup, goToStep, openSection, signUp, trackPageErrors } from "./helpers";
 
 type Project = (name: string, centre?: boolean) => { x: number; y: number } | null;
 
@@ -36,6 +36,20 @@ async function selectPart(page: Page, name: string) {
   await expect(page.getByTestId("part-editor")).toBeVisible();
 }
 
+/** Waits until the camera has finished moving: the model stays put on screen between two looks. */
+async function waitForCameraToSettle(page: Page) {
+  let last = "";
+  await expect
+    .poll(async () => {
+      const { x, y } = await screenPosition(page, "farm-model");
+      const now = `${Math.round(x)},${Math.round(y)}`;
+      const still = now === last;
+      last = now;
+      return still;
+    }, { intervals: [250] })
+    .toBe(true);
+}
+
 const dimensions = async (page: Page) => {
   const text = (await page.getByTestId("model-dimensions").textContent()) ?? "";
   const [length, width, ridge] = text.split("×").map((part) => parseFloat(part));
@@ -61,7 +75,11 @@ test.describe("editing the model in 3D", () => {
   test.beforeEach(async ({ page }) => {
     await signUp(page);
     await configureSetup(page);
+    // Choosing the district left the farm on Climate; the shed's parts are in Sheds & land.
+    await openSection(page, "Sheds & land");
     await waitForScene(page);
+    // Opening a section moves the camera to its view; measure the model on screen only once it has arrived.
+    await waitForCameraToSettle(page);
   });
 
   test("dragging the end handle changes the length everywhere", async ({ page }) => {

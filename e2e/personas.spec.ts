@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { goToPath, goToStep, signUp, trackPageErrors } from "./helpers";
+import { goToPath, goToStep, openSection, signUp, trackPageErrors } from "./helpers";
 
 /**
  * Journeys for the people the planner is for (docs/migration/implementation-plan.md, Phase 7): a first-time broiler
@@ -67,16 +67,18 @@ test.describe("personas", () => {
 
     // Only the location is left; then the farm model and the flock size.
     await chooseLocation(page);
-    await sidebarTab(page, "Birds");
+    await openSection(page, "Chickens & health");
     await pick(page, "Contract");
+    await openSection(page, "Sheds & land");
     await setFlock(page, 5000);
-    await page.getByRole("link", { name: "Done, back to my farm" }).click();
-    await page.getByRole("link", { name: /Sheds & land/ }).click();
-    await page.getByRole("region", { name: "More for this section" }).getByRole("link", { name: "Site & rules" }).click();
+
+    // Above 5,000 birds the CPCB rules and the pollution board's consent apply.
+    await goToStep(page, "Site & rules");
+    await expect(page.getByTestId("siting-checklist")).toContainText("Consent to establish and operate");
 
     // Every step answers its question in a plain sentence first, and Next leads on.
+    await goToStep(page, "Cost");
     const journey: Array<[string, string, RegExp]> = [
-      ["Site & rules", "Cost", /Pune has a .+ climate/],
       ["Cost", "Earnings", /The integrator pays for the first batch/],
       ["Earnings", "Loan", /(you run [\d.]+ batches of Broiler|does not cover its running costs|does not come back)/],
       ["Loan", "Risk", /The bank lends about ₹.+ and you put in ₹/],
@@ -86,10 +88,6 @@ test.describe("personas", () => {
       await expect(page.getByRole("heading", { level: 1, name: step })).toBeVisible();
       await expect(page.getByTestId("in-short")).toContainText(summary, { timeout: 30_000 });
 
-      if (step === "Site & rules") {
-        // Above 5,000 birds the CPCB rules and the pollution board's consent apply.
-        await expect(page.getByTestId("siting-checklist")).toContainText("Consent to establish and operate");
-      }
       if (step === "Earnings") {
         await expect(page.getByLabel("Growing charge (₹/kg)", { exact: true })).toBeVisible();
         // A word they do not know is one tap away.
@@ -115,10 +113,10 @@ test.describe("personas", () => {
     const [pdf] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download PDF" }).click()]);
     expect(pdf.suggestedFilename()).toMatch(/^farm-pune-.*\.pdf$/);
 
-    // The question goes to the AI from the Money section and shows where its answer came from.
-    await goToPath(page, "/farm/money");
-    await page.getByRole("button", { name: "Ask AI about this" }).click();
-    await page.getByRole("button", { name: "Can I get a bank loan for this farm?" }).click();
+    // The question goes to the AI from the Ask AI tab and shows where its answer came from.
+    await page.getByRole("navigation", { name: "Farm tabs" }).getByRole("link", { name: "Ask AI" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Ask AI" })).toBeVisible();
+    await page.getByRole("button", { name: "What should I tell the bank about this project?" }).click();
     await expect(page.getByText(ANSWER)).toBeVisible();
     await page.getByText("Sources (1)").click();
     await expect(page.getByRole("link", { name: "NABARD unit costs 2023-24" })).toHaveAttribute("href", /nabard\.org/);
@@ -131,8 +129,9 @@ test.describe("personas", () => {
     await signUp(page);
     await page.getByRole("button", { name: /Use recommended/i }).click();
     await chooseLocation(page, "Maharashtra", "Pune");
-    await sidebarTab(page, "Birds");
+    await openSection(page, "Chickens & health");
     await pick(page, "Layers in cages");
+    await openSection(page, "Sheds & land");
     await setFlock(page, 5000);
 
     // Earnings speak of eggs, with the flock calendar from chick to cull.
@@ -185,9 +184,11 @@ test.describe("personas", () => {
 
     await page.getByRole("button", { name: /Use recommended/i }).click();
     await chooseLocation(page, "Maharashtra", "Nagpur");
+    // The social category sits with the location, in Climate.
     await pick(page, "SC/ST");
-    await sidebarTab(page, "Birds");
+    await openSection(page, "Chickens & health");
     await pick(page, "Improved desi");
+    await openSection(page, "Sheds & land");
     await setFlock(page, 1100);
 
     // NLM covers a rural parent farm of low-input birds: the planner cannot know the breed or the hatchery, so it asks
@@ -200,8 +201,9 @@ test.describe("personas", () => {
     await expect(schemes).toContainText("Not eligible"); // AHIDF does not cover farms
     await expect(page.getByTestId("in-short")).toContainText("A scheme may pay up to");
 
-    // Nagpur's summers: heat stress months and the advice that goes with them.
+    // Nagpur's summers: heat stress months and the advice that goes with them, in Climate.
     await goToStep(page, "Site & rules");
+    await openSection(page, "Climate");
     await expect(page.getByTestId("heat-stress")).toContainText("April");
     expect(errors).toEqual([]);
   });

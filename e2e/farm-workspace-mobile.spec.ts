@@ -1,42 +1,42 @@
 import { expect, test, type Page } from "@playwright/test";
-import { configureSetup, signUp, trackPageErrors } from "./helpers";
+import { configureSetup, openSection, signUp, trackPageErrors } from "./helpers";
 
 async function noSideScroll(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 }
 
-// A signed-in farmer's own farm: sections, a money screen inside Money, and the designer. Real backend, phone size.
-test("the farm: sections, money screens and the designer", async ({ page }) => {
+// A signed-in farmer's own farm on a phone: the 3D model, the sections, a money tab and Ask AI. Real backend.
+test("the farm screen: sections beside the 3D model, money tabs and Ask AI", async ({ page }) => {
   const errors = trackPageErrors(page);
   await signUp(page);
-  await configureSetup(page, "Maharashtra", "Pune", { waitForResults: false });
-
-  // The workspace saves its draft 300 ms after the last change; wait for it before a full page load reads it.
-  await expect
-    .poll(() => page.evaluate(() => window.localStorage.getItem("farm.draft.v2") ?? ""))
-    .toContain("Pune");
-
-  await page.goto("/farm");
-  await expect(page.getByRole("heading", { name: "Your farm" })).toBeVisible();
-  await page.getByRole("link", { name: /Money/ }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Money" })).toBeVisible();
+  await configureSetup(page, "Maharashtra", "Pune");
+  await expect(page.getByRole("heading", { level: 1, name: "Climate" })).toBeVisible();
+  await expect(page.getByTestId("scene-canvas")).toBeVisible({ timeout: 30_000 });
   await noSideScroll(page);
-  await page.getByRole("region", { name: "More for this section" }).getByRole("link", { name: /Earnings/ }).click();
+
+  await openSection(page, "Feed & calcium");
+  await expect(page.getByTestId("scene-canvas")).toHaveAttribute("data-view", "focus-feeding");
+  // The section's own controls, below the model (the model has its own part sheet on a phone).
+  const panel = page.getByTestId("section-panel");
+  await expect(panel.getByTestId("part-editor")).toHaveAttribute("data-part", "feeding");
+  await noSideScroll(page);
+
+  await openSection(page, "Sheds & land");
+  await panel.getByTestId("properties-panel").getByRole("button", { name: "Size", exact: true }).click();
+  const length = page.getByRole("spinbutton", { name: "Length (m)" });
+  await length.fill("28");
+  await length.blur();
+  await expect(page.getByTestId("calc-status")).toHaveText(/Up to date/);
+  await expect(page.getByTestId("top-figures")).toContainText("₹");
+
+  const tabs = page.getByRole("navigation", { name: "Farm tabs" });
+  await tabs.getByRole("link", { name: "Earnings" }).click();
   await expect(page).toHaveURL(/\/farm\/money\/earnings$/);
   await expect(page.getByTestId("step-earnings")).toBeVisible();
   await noSideScroll(page);
-
-  await page.getByRole("banner").locator('a[href="/farm"]').click();
-  await expect(page.getByRole("heading", { name: "Your farm" })).toBeVisible();
-  await page.getByRole("link", { name: /Sheds & land/ }).click();
-  await noSideScroll(page);
-  await page.getByRole("button", { name: "Customise shed in 3D" }).click();
-  await expect(page).toHaveURL(/\/farm\/design$/);
-  await expect(page.getByRole("spinbutton", { name: "Number of sheds" })).toBeVisible();
-  await noSideScroll(page);
-  await page.getByRole("link", { name: "Done, back to my farm" }).click();
-  await expect(page.getByRole("heading", { name: "Your farm" })).toBeVisible();
-
-  await noSideScroll(page);
+  await tabs.getByRole("link", { name: "Ask AI" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Ask AI" })).toBeVisible();
+  await tabs.getByRole("link", { name: "Farm" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Sheds & land" })).toBeVisible();
   expect(errors).toEqual([]);
 });

@@ -127,11 +127,11 @@ describe('InstallAppPrompt', () => {
   it.each([
     ['a desktop', { coarse: false, width: 1440 }, '/'],
     ['the installed app', { standalone: true }, '/'],
-    ['the demo designer', {}, '/demo/design'],
+    ['the demo designer', {}, '/demo/sheds'],
     ['the sign-in page', {}, '/login'],
-    ['the shed designer', {}, '/farm/design'],
+    ['the farm screen', {}, '/farm'],
+    ['a farm section', {}, '/farm/water'],
     ['a money screen', {}, '/farm/money/cost'],
-    ['the siting rules', {}, '/farm/sheds/site'],
   ])('stays hidden on %s', (_label, options, path) => {
     device(options);
     renderAt(path);

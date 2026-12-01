@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   MAX_POLAR,
+  OVERVIEW_ASPECT,
   axisView,
   easeInOutCubic,
+  fitOverviewToAspect,
   frameDistance,
   frameView,
   fromSpherical,
@@ -253,5 +255,28 @@ describe('named views', () => {
       expect(target[2]).toBeLessThanOrEqual(-h.length / 2);
       expect(Math.abs(target[0])).toBeLessThan(h.width / 2);
     }
+  });
+});
+
+describe('fitting the overview to a narrow 3D view', () => {
+  const view: View = { position: [12, 10, 13], target: [0, 1, 0] };
+  const dist = (v: View) => length3([v.position[0] - v.target[0], v.position[1] - v.target[1], v.position[2] - v.target[2]]);
+
+  it('leaves a wide view as it is', () => {
+    expect(fitOverviewToAspect(view, OVERVIEW_ASPECT)).toEqual(view);
+    expect(fitOverviewToAspect(view, 2)).toEqual(view);
+  });
+
+  it('stands back in a narrow view (the Farm tab’s middle column), keeping the angle and the target', () => {
+    const fitted = fitOverviewToAspect(view, 820 / 782);
+    expect(fitted.target).toEqual(view.target);
+    expect(dist(fitted) / dist(view)).toBeCloseTo(OVERVIEW_ASPECT / (820 / 782), 5);
+    const direction = (v: View) => v.position.map((value, i) => (value - v.target[i]) / dist(v));
+    direction(fitted).forEach((value, i) => expect(value).toBeCloseTo(direction(view)[i], 9));
+  });
+
+  it('never stands back more than twice as far, nor past the orbit limit', () => {
+    expect(dist(fitOverviewToAspect(view, 0.3)) / dist(view)).toBeCloseTo(2, 9);
+    expect(dist(fitOverviewToAspect(view, 0.5, dist(view) * 1.1))).toBeCloseTo(dist(view) * 1.1, 9);
   });
 });

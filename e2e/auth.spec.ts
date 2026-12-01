@@ -8,7 +8,7 @@ async function signOutLocally(page: import("@playwright/test").Page) {
 
 test.describe("authentication", () => {
   test("signed-out visitors are sent to login", async ({ page }) => {
-    await page.goto("/farm/design");
+    await page.goto("/farm/sheds");
     await expect(page).toHaveURL(/\/login/);
   });
 
@@ -22,11 +22,11 @@ test.describe("authentication", () => {
   test("the session survives a reload and ends on sign out", async ({ page }) => {
     await signUp(page, uniqueEmail("session"));
     await page.reload();
-    await expect(page).toHaveURL(/\/farm\/design/);
+    await expect(page).toHaveURL(/\/farm\/sheds/);
 
     await page.goto("/account");
     await page.getByRole("button", { name: "Logout" }).first().click();
-    await page.goto("/farm/design");
+    await page.goto("/farm/sheds");
     await expect(page).toHaveURL(/\/login/);
   });
 

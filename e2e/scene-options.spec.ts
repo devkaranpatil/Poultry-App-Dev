@@ -1,5 +1,5 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
-import { signUp, trackPageErrors } from "./helpers";
+import { openSection, signUp, trackPageErrors } from "./helpers";
 
 /**
  * Every option the setup offers must produce its own 3D shed. These tests open each option through a share link,
@@ -48,7 +48,7 @@ interface SceneInfo {
 
 function shareUrl(overrides: Partial<Setup>) {
   const payload = Buffer.from(JSON.stringify({ ...BASE, ...overrides })).toString("base64url");
-  return `/farm/design?setup=${payload}`;
+  return `/farm/sheds?setup=${payload}`;
 }
 
 /** Console errors that matter: shader compile failures, WebGL errors, and uncaught exceptions. */
@@ -350,20 +350,22 @@ test.describe("3D models for every option", { tag: "@scene" }, () => {
     const consoleErrors = trackConsoleErrors(page);
     await openScene(page);
 
-    // The sidebar tab for the part, then the option's card.
-    const choose = async (tab: string, option: RegExp) => {
-      await page.getByTestId("properties-panel").getByRole("button", { name: tab, exact: true }).click();
-      await page.getByTestId("part-editor").getByRole("radio", { name: option }).click();
+    // The section that holds the part (its only control group, so its editor is already open), then the option's card.
+    const choose = async (section: string, part: string, option: RegExp) => {
+      await openSection(page, section);
+      const editor = page.getByTestId("part-editor");
+      await expect(editor).toHaveAttribute("data-part", part);
+      await editor.getByRole("radio", { name: option }).click();
     };
 
-    await choose("Birds", /Layers in cages/);
+    await choose("Chickens & health", "birds", /Layers in cages/);
     await expect(page.getByTestId("scene-canvas")).toHaveAttribute("data-bird", "layer-cage");
     await page.waitForFunction(() => {
       const scene = (window as unknown as { __farmScene: { getObjectByName(name: string): unknown } }).__farmScene;
       return Boolean(scene.getObjectByName("cages-rows"));
     });
 
-    await choose("Feeding", /Automatic lines/);
+    await choose("Feed & calcium", "feeding", /Automatic lines/);
     await expect(page.getByTestId("scene-canvas")).toHaveAttribute("data-feeding", "automatic");
     await page.waitForFunction(() => {
       const scene = (window as unknown as { __farmScene: { getObjectByName(name: string): unknown } }).__farmScene;
