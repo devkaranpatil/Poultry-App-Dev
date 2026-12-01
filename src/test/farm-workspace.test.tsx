@@ -73,8 +73,10 @@ describe('/farm', () => {
     saveDraft(PUNE);
     renderFarm('/farm/sheds');
     await screen.findByRole('heading', { level: 1, name: 'Sheds & land' }, { timeout: 3000 });
-    act(() => middle.select?.('feeding'));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Feed & calcium' })).toBeInTheDocument();
+    // The 3D panel is lazy: wait until it has mounted and handed over its select, or the click is lost.
+    await waitFor(() => expect(middle.select).toBeTypeOf('function'), { timeout: 3000 });
+    act(() => middle.select!('feeding'));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Feed & calcium' }, { timeout: 3000 })).toBeInTheDocument();
   });
 
   it('moves to Climate when "Use recommended" asks for the location', async () => {
