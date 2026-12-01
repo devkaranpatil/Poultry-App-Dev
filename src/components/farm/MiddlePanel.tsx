@@ -67,6 +67,8 @@ interface MiddlePanelProps {
    */
   selectedPart?: EditablePart | null;
   onSelectedPartChange?: (part: EditablePart | null) => void;
+  /** A camera view a farm section asks for (spec 4.2); applied whenever it changes. */
+  view?: ViewName;
 }
 
 type QualityMode = 'auto' | RenderQuality;
@@ -103,6 +105,7 @@ export function MiddlePanel({
   onConfigChange,
   selectedPart: controlledPart,
   onSelectedPartChange,
+  view,
 }: MiddlePanelProps) {
   const { t } = useI18n();
   const { resolvedTheme } = useTheme();
@@ -111,6 +114,7 @@ export function MiddlePanel({
   const isDark = resolvedTheme === 'dark';
   const [buildStage, setBuildStage] = useState<BuildStage>(1);
   const [cameraRequest, setCameraRequest] = useState<CameraRequest | null>(null);
+  const [lastView, setLastView] = useState<ViewName>('auto');
   const requestId = useRef(0);
   const [focusHighlight, setFocusHighlight] = useState<FocusTarget | null>(null);
   const [editMode, setEditMode] = useState(true);
@@ -190,11 +194,17 @@ export function MiddlePanel({
   const goToView = useCallback(
     (view: ViewName) => {
       const preset = VIEW_PRESET[view];
+      setLastView(view);
       requestCamera({ kind: 'preset', preset });
       setFocusHighlight(FOCUS_OF[preset] ?? null);
     },
     [requestCamera]
   );
+
+  // A farm section points the camera at its part of the model: once per change, so the farmer can still look around.
+  useEffect(() => {
+    if (view) goToView(view);
+  }, [view, goToView]);
 
   const selectPart = useCallback(
     (part: EditablePart | null) => {
@@ -503,6 +513,7 @@ export function MiddlePanel({
               feeding: t(optionKey('feeding', config.feedingSystem)),
             })}
             data-testid="scene-canvas"
+            data-view={lastView}
             data-build-stage={buildStage}
             data-quality={quality}
             data-bird={config.birdType}
