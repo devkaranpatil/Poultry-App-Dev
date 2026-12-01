@@ -1,5 +1,5 @@
 import type { ComponentProps } from 'react';
-import { useFarm } from '@/context/FarmWorkspaceContext';
+import { useFarm, useFarmBase } from '@/context/FarmWorkspaceContext';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { SectionPage } from '@/components/farm/sections/SectionPage';
 import { AskAiSection } from '@/components/farm/sections/AskAiSection';
@@ -21,13 +21,14 @@ export default function FarmSection() {
   const { t } = useI18n();
   const navigate = useNavigate();
   const { param } = useParams();
-  if (param && UUID.test(param)) return <Navigate to={`/farm/open/${param}`} replace />;
-  if (!isSectionId(param)) return <Navigate to="/farm" replace />;
+  const base = useFarmBase();
+  if (param && UUID.test(param)) return <Navigate to={base === '/farm' ? `/farm/open/${param}` : base} replace />;
+  if (!isSectionId(param)) return <Navigate to={base} replace />;
   const sectionId = param;
 
   let more: Array<{ to: string; label: string }> = [];
-  if (sectionId === 'money') more = MONEY_SUBSTEPS.map((step) => ({ to: `/farm/money/${step}`, label: t(`ws.steps.${step}`) }));
-  if (sectionId === 'sheds') more = [{ to: '/farm/sheds/site', label: t('ws.steps.site') }];
+  if (sectionId === 'money') more = MONEY_SUBSTEPS.map((step) => ({ to: `${base}/money/${step}`, label: t(`ws.steps.${step}`) }));
+  if (sectionId === 'sheds') more = [{ to: `${base}/sheds/site`, label: t('ws.steps.site') }];
 
   const extra =
     more.length > 0 ? (
@@ -53,9 +54,9 @@ export default function FarmSection() {
         <SectionPage
           plan={facts}
           sectionId={sectionId}
-          basePath="/farm"
+          basePath={base}
           extra={extra}
-          onCustomise={() => navigate('/farm/design')}
+          onCustomise={() => navigate(`${base}/design`)}
           askSlot={<FarmAskAi plan={facts} sectionId={sectionId} />}
         />
       )}

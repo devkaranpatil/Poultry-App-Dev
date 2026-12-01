@@ -4,7 +4,7 @@ import { RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { SECTION_ORDER } from '@/components/farm/sections/sectionContent';
-import { useFarm } from '@/context/FarmWorkspaceContext';
+import { useFarm, useFarmBase } from '@/context/FarmWorkspaceContext';
 import { useI18n } from '@/context/I18nContext';
 import { computeLoanPlan } from '@/lib/loan';
 import { calcToFacts, type FarmFacts } from '@/lib/planConfig';
@@ -13,12 +13,13 @@ import { calcToFacts, type FarmFacts } from '@/lib/planConfig';
 export function FarmStatus({ children }: { children: (facts: FarmFacts) => ReactNode }) {
   const { t } = useI18n();
   const farm = useFarm();
+  const base = useFarmBase();
   if (!farm.isVisualizerReady) {
     return (
       <div className="surface space-y-3 p-5">
         <p>{t('farm.finishFirst', { items: farm.missingItems.join(', ') })}</p>
         <Button asChild size="lg">
-          <Link to="/farm/design">{t('farm.openDesigner')}</Link>
+          <Link to={`${base}/design`}>{t('farm.openDesigner')}</Link>
         </Button>
       </div>
     );

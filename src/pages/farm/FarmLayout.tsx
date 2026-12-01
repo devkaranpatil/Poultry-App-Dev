@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Logo } from '@/components/brand/Logo';
 import { TopRightMenu } from '@/components/TopRightMenu';
 import { SavedSetupsDialog } from '@/components/farm/SavedSetupsDialog';
-import { FarmWorkspaceProvider, useFarm } from '@/context/FarmWorkspaceContext';
+import { FarmWorkspaceProvider, useFarm, useFarmBase } from '@/context/FarmWorkspaceContext';
 import { useAuth } from '@/context/AuthContext';
 import { useI18n } from '@/context/I18nContext';
 
@@ -21,6 +21,7 @@ function FarmChrome() {
   const { t } = useI18n();
   const { token } = useAuth();
   const farm = useFarm();
+  const base = useFarmBase();
   return (
     <div className="min-h-screen bg-background text-foreground">
       <header className="sticky top-0 z-30 border-b border-border bg-card">
@@ -29,7 +30,7 @@ function FarmChrome() {
             <Link to="/" className="shrink-0" aria-label={t('app.goHome')}>
               <Logo compact />
             </Link>
-            <Link to="/farm" className="min-w-0 truncate text-sm font-semibold hover:underline">
+            <Link to={base} className="min-w-0 truncate text-sm font-semibold hover:underline">
               {farm.config.district ? `${farm.config.district}, ${farm.config.state}` : t('app.untitledProject')}
             </Link>
           </div>
