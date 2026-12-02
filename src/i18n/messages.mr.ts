@@ -1402,7 +1402,6 @@ export const mr: Record<string, string> = {
   "farm.costShare": "तुमच्या एकूण {total} खर्चापैकी {amount}",
   "farm.costNone": "या भागाला बांधकाम खर्च नाही.",
   "farm.unverified": "तपासलेले नाही",
-  "farm.customise": "शेड 3D मध्ये बदला",
   "farm.short.sheds": "{length} मी × {width} मी चे {count} शेड तुमचे {birds} पक्षी ठेवतात.",
   "farm.short.shedsOne": "{length} मी × {width} मी चा 1 शेड तुमचे {birds} पक्षी ठेवतो.",
   "farm.short.water": "तुमचे पक्षी दररोज सुमारे {litres} लिटर पाणी पितात, आणि उष्ण दिवसांत {hot} लिटरपर्यंत.",

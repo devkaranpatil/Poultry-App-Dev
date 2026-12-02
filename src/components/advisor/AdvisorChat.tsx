@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { AlertTriangle, ArrowUp, BookOpen, Bot, ChevronDown, Clock, Loader2, LogIn, MessageCircle, Mic, MicOff, Sparkles, Square, ThumbsDown, ThumbsUp, Trash2 } from 'lucide-react';
 import { useSpeechInput } from '@/hooks/useSpeechInput';
 import { Button } from '@/components/ui/button';
@@ -203,6 +203,7 @@ export interface AdvisorChatProps {
 
 /** The advisor conversation: example questions, the messages with their sources, and the question box. */
 export function AdvisorChat({ ai, ready, suggestions, draft, onDraftChange, inputRef, onOpenSummary, wide = false }: AdvisorChatProps) {
+  const { pathname } = useLocation();
   const { t, language } = useI18n();
   // Voice questions fill the question box; the person checks the text and sends it.
   const speech = useSpeechInput({ locale: language, onText: onDraftChange });
@@ -240,7 +241,7 @@ export function AdvisorChat({ ai, ready, suggestions, draft, onDraftChange, inpu
           </span>
           <p className="mt-3 text-sm text-muted-foreground">{t('ai.needLogin')}</p>
           <Button asChild size="sm" className="mt-4">
-            <Link to="/login" state={{ from: '/farm' }}>
+            <Link to="/login" state={{ from: pathname }}>
               {t('summary.signIn')}
             </Link>
           </Button>

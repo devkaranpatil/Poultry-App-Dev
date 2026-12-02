@@ -1,4 +1,4 @@
-import { Link, Outlet, useLocation } from 'react-router-dom';
+import { Link, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { FolderOpen, Share2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Logo } from '@/components/brand/Logo';
@@ -8,10 +8,13 @@ import { SavedSetupsDialog } from '@/components/farm/SavedSetupsDialog';
 import { FarmWorkspaceProvider, useFarm, type FarmBase } from '@/context/FarmWorkspaceContext';
 import { useAuth } from '@/context/AuthContext';
 import { useI18n } from '@/context/I18nContext';
+import { loadGuestFarm } from '@/lib/guestFarm';
 import { cn } from '@/lib/utils';
 
 /** Every farm page (/farm, or /demo for the sample farm): one farm, a header with its name, status, share and saved setups. */
 export default function FarmLayout({ base = '/farm' }: { base?: FarmBase }) {
+  // No guest farm (or one that cannot be read): the visitor answers the questions first.
+  if (base === '/start/farm' && !loadGuestFarm()) return <Navigate to="/start" replace />;
   return (
     <FarmWorkspaceProvider base={base}>
       <FarmChrome base={base} />
@@ -49,7 +52,7 @@ function FarmChrome({ base }: { base: FarmBase }) {
             <Button variant="ghost" size="sm" className="h-11 w-11" onClick={() => void farm.share()} disabled={!farm.isModelRenderable} aria-label={t('app.share')}>
               <Share2 className="h-4 w-4" />
             </Button>
-            {token ? (
+            {token && base !== '/start/farm' ? (
               <Button variant="ghost" size="sm" className="h-11 w-11" onClick={() => farm.setSavedOpen(true)} aria-label={t('app.savedButton')}>
                 <FolderOpen className="h-4 w-4" />
               </Button>

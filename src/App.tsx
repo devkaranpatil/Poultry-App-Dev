@@ -16,7 +16,6 @@ const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Landing = lazy(() => import("./pages/Landing"));
 const Start = lazy(() => import("./pages/Start"));
 const StartResult = lazy(() => import("./pages/StartResult"));
-const StartFarm = lazy(() => import("./pages/StartFarm"));
 const FarmLayout = lazy(() => import("./pages/farm/FarmLayout"));
 const FarmWorkspace = lazy(() => import("./pages/farm/FarmWorkspace"));
 const ShedsRedirect = lazy(() => import("./pages/farm/FarmWorkspace").then((m) => ({ default: m.ShedsRedirect })));
@@ -144,8 +143,10 @@ const AppRoutes = () => {
         <Route path="/estimate" element={<Navigate to="/start" replace />} />
         <Route path="/start" element={<Start />} />
         <Route path="/start/result" element={<StartResult />} />
-        <Route path="/start/farm" element={<StartFarm />} />
-        <Route path="/start/farm/:section" element={<StartFarm />} />
+        {/* The visitor's own farm from the setup questions: no account, kept on the device. */}
+        <Route path="/start/farm" element={<FarmLayout base="/start/farm" />}>
+          {farmPages}
+        </Route>
         {/* "Try demo": the sample farm on the farm pages, no sign-in, nothing saved. */}
         <Route path="/demo" element={<FarmLayout base="/demo" />}>
           {farmPages}

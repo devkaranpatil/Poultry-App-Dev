@@ -17,7 +17,7 @@ import {
 /** Waits a little so the popup never covers the first look at the page or slows its first paint. */
 export const INSTALL_PROMPT_DELAY_MS = 8000;
 // Every farm page is full screen with its own controls, and sign-in or admin screens are the wrong moment.
-const HIDDEN_ON = ['/farm', '/demo', '/login', '/signup', '/forgot-password', '/reset-password', '/oauth', '/admin'];
+const HIDDEN_ON = ['/farm', '/demo', '/start/farm', '/login', '/signup', '/forgot-password', '/reset-password', '/oauth', '/admin'];
 
 /** On a phone or tablet, offers to install Kukkut to the home screen (Android: one tap; iPhone: the Share steps). */
 export function InstallAppPrompt() {

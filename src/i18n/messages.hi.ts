@@ -1415,7 +1415,6 @@ export const hi: Record<string, string> = {
   "farm.costShare": "आपकी कुल {total} लागत में से {amount}",
   "farm.costNone": "इस हिस्से में कोई निर्माण लागत नहीं।",
   "farm.unverified": "जाँचा नहीं गया",
-  "farm.customise": "शेड को 3D में बदलें",
   "farm.short.sheds": "{length} मी × {width} मी के {count} शेड में आपके {birds} पक्षी रहते हैं।",
   "farm.short.shedsOne": "{length} मी × {width} मी का 1 शेड आपके {birds} पक्षियों के लिए है।",
   "farm.short.water": "आपके पक्षी रोज़ लगभग {litres} लीटर पानी पीते हैं, और गर्म दिनों में {hot} लीटर तक।",

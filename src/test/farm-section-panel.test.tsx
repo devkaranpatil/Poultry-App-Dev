@@ -19,17 +19,16 @@ const wrap = (ui: React.ReactElement) =>
 beforeEach(() => window.localStorage.setItem('farm.locale', 'en'));
 
 describe('a section as a panel beside the 3D model', () => {
-  it('shows its controls after "In short", with no back link and no customise button', () => {
-    wrap(<SectionPage plan={facts} sectionId="sheds" basePath="/farm" variant="panel" controls={<p>the shed controls</p>} onCustomise={() => {}} />);
+  it('shows its controls after "In short", with no back link', () => {
+    wrap(<SectionPage plan={facts} sectionId="sheds" basePath="/farm" variant="panel" controls={<p>the shed controls</p>} />);
     expect(screen.getByRole('heading', { level: 1, name: 'Sheds & land' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'All sections' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Customise shed in 3D' })).toBeNull();
     const short = screen.getByRole('region', { name: IN_SHORT });
     expect(short.compareDocumentPosition(screen.getByText('the shed controls')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('keeps the full page as it was', () => {
-    wrap(<SectionPage plan={facts} sectionId="sheds" basePath="/farm" onCustomise={() => {}} />);
+    wrap(<SectionPage plan={facts} sectionId="sheds" basePath="/farm" />);
     expect(screen.getByRole('link', { name: 'All sections' })).toHaveAttribute('href', '/farm');
   });
 });

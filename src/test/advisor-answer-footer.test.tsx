@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { AdvisorChat } from '@/components/advisor/AdvisorChat';
 import { I18nProvider } from '@/context/I18nContext';
@@ -109,5 +109,27 @@ describe('advisor answer footer', () => {
     renderChat(fakeAi([question, { role: 'assistant', content: '1 sq ft.' }]));
     expect(screen.queryByText(/Answered by/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Helpful' })).not.toBeInTheDocument();
+  });
+});
+
+describe('the sign-in notice', () => {
+  it('sends the visitor back to the page they were on', () => {
+    window.localStorage.setItem('farm.locale', 'en');
+    function Login() {
+      const s = useLocation().state as { from?: string } | null;
+      return <p>from {s?.from}</p>;
+    }
+    render(
+      <MemoryRouter initialEntries={['/start/farm/ask']}>
+        <I18nProvider>
+          <Routes>
+            <Route path="/start/farm/ask" element={<AdvisorChat ai={undefined} ready suggestions={[]} draft="" onDraftChange={() => undefined} />} />
+            <Route path="/login" element={<Login />} />
+          </Routes>
+        </I18nProvider>
+      </MemoryRouter>
+    );
+    fireEvent.click(screen.getByRole('link', { name: 'Log in' }));
+    expect(screen.getByText('from /start/farm/ask')).toBeInTheDocument();
   });
 });

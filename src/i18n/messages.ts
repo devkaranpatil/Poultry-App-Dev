@@ -1409,7 +1409,6 @@ export const messages: Record<Locale, Record<string, string>> = {
     "farm.costShare": "{amount} of your {total} total",
     "farm.costNone": "No building cost for this section.",
     "farm.unverified": "not verified",
-    "farm.customise": "Customise shed in 3D",
     "farm.short.sheds": "{count} sheds of {length} m × {width} m hold your {birds} birds.",
     "farm.short.shedsOne": "1 shed of {length} m × {width} m holds your {birds} birds.",
     "farm.short.water": "Your birds drink about {litres} litres a day, and up to {hot} litres on hot days.",

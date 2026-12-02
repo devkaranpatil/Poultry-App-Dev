@@ -132,6 +132,7 @@ describe('InstallAppPrompt', () => {
     ['the farm screen', {}, '/farm'],
     ['a farm section', {}, '/farm/water'],
     ['a money screen', {}, '/farm/money/cost'],
+    ['the guest farm', {}, '/start/farm/sheds'],
   ])('stays hidden on %s', (_label, options, path) => {
     device(options);
     renderAt(path);

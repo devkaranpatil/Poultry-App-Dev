@@ -1,5 +1,5 @@
 import { render } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { vi } from 'vitest';
 import { I18nProvider } from '@/context/I18nContext';
 import { AuthProvider } from '@/context/AuthContext';
@@ -42,6 +42,15 @@ export const farmPages = (
   </>
 );
 
+const probe = { path: '' };
+function LocationProbe() {
+  const { pathname } = useLocation();
+  probe.path = pathname;
+  return null;
+}
+/** The path the router is on now. */
+export const currentPath = () => probe.path;
+
 /** The farm's route tree as App.tsx has it, under /farm (signed in) and /demo (the sample farm). */
 export function renderFarm(path = '/farm') {
   window.localStorage.setItem('farm.locale', 'en');
@@ -49,6 +58,7 @@ export function renderFarm(path = '/farm') {
     <MemoryRouter initialEntries={[path]}>
       <I18nProvider>
         <AuthProvider>
+          <LocationProbe />
           <Routes>
             <Route path="/farm" element={<FarmLayout />}>
               {farmPages}
@@ -56,6 +66,10 @@ export function renderFarm(path = '/farm') {
             <Route path="/demo" element={<FarmLayout base="/demo" />}>
               {farmPages}
             </Route>
+            <Route path="/start/farm" element={<FarmLayout base="/start/farm" />}>
+              {farmPages}
+            </Route>
+            <Route path="/start" element={<div>questions</div>} />
           </Routes>
         </AuthProvider>
       </I18nProvider>

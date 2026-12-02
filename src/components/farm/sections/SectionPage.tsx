@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Box } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { ArrowLeft } from 'lucide-react';
 import { useI18n } from '@/context/I18nContext';
 import { formatINRCompact } from '@/lib/format';
 import type { FarmFacts } from '@/lib/planConfig';
@@ -24,7 +23,7 @@ function Part({ id, title, children }: { id: string; title: string; children: Re
  * In the panel, `plan` is null until the figures are ready: the title, `lead` (in place of In short) and `controls`
  * keep their places and `fallback` stands in for the rest, so the controls are not remounted when the figures arrive.
  */
-export function SectionPage({ plan, sectionId, basePath, askSlot, onCustomise, extra, variant = 'page', controls, lead, fallback }: { plan: FarmFacts | null; sectionId: SectionId; basePath: string; askSlot?: ReactNode; onCustomise?: () => void; extra?: ReactNode; variant?: 'page' | 'panel'; controls?: ReactNode; lead?: ReactNode; fallback?: ReactNode }) {
+export function SectionPage({ plan, sectionId, basePath, askSlot, extra, variant = 'page', controls, lead, fallback }: { plan: FarmFacts | null; sectionId: SectionId; basePath: string; askSlot?: ReactNode; extra?: ReactNode; variant?: 'page' | 'panel'; controls?: ReactNode; lead?: ReactNode; fallback?: ReactNode }) {
   const { t } = useI18n();
   const panel = variant === 'panel';
   const section = plan?.sections.find((s) => s.id === sectionId);
@@ -49,13 +48,13 @@ export function SectionPage({ plan, sectionId, basePath, askSlot, onCustomise, e
 
       {controls}
 
-      {plan && section ? <SectionFigures plan={plan} section={section} sectionId={sectionId} onCustomise={panel ? undefined : onCustomise} extra={extra} askSlot={askSlot} /> : fallback}
+      {plan && section ? <SectionFigures plan={plan} section={section} sectionId={sectionId} extra={extra} askSlot={askSlot} /> : fallback}
     </article>
   );
 }
 
 /** Everything below the controls once the figures are ready: what you need, cost, how to do it, sources, ask AI. */
-function SectionFigures({ plan, section, sectionId, onCustomise, extra, askSlot }: { plan: FarmFacts; section: FarmFacts['sections'][number]; sectionId: SectionId; onCustomise?: () => void; extra?: ReactNode; askSlot?: ReactNode }) {
+function SectionFigures({ plan, section, sectionId, extra, askSlot }: { plan: FarmFacts; section: FarmFacts['sections'][number]; sectionId: SectionId; extra?: ReactNode; askSlot?: ReactNode }) {
   const { t } = useI18n();
   const total = plan.sections.reduce((sum, s) => sum + s.totalInr, 0);
   const isMoney = sectionId === 'money';
@@ -74,12 +73,6 @@ function SectionFigures({ plan, section, sectionId, onCustomise, extra, askSlot 
             </div>
           ))}
         </dl>
-        {sectionId === 'sheds' && onCustomise && (
-          <Button type="button" variant="outline" className="mt-2" onClick={onCustomise}>
-            <Box />
-            {t('farm.customise')}
-          </Button>
-        )}
       </Part>
 
       <Part id="part-cost" title={isMoney ? t('farm.money.allCosts') : t('farm.part.cost')}>
