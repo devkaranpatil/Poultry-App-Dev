@@ -117,7 +117,7 @@ The code fixes have unit tests; none is yet confirmed by the model (rerun only t
 | Coverage floors | `npm run test:coverage` | 2026-12-02 after Plan 7: 979 tests pass; statements 76.95%, branches 72.07%, functions 75.19%, lines 78.53% (floors 70/60/65/70) |
 | Lint and types | `npm run lint`, `npm run typecheck` | no errors (2026-12-02, after Plan 7; lint has 4 fast-refresh warnings in `src/test/helpers/renderFarm.tsx`) |
 | Production build | `npm run build` | passes on 2026-12-02 after Plan 7; 32 static state pages written |
-| Browser tests | `npm run test:e2e` | 2026-12-02 after Plan 7: full run 57 passed, 2 skipped (the phone-only layout test is skipped on desktop, the other on mobile) in 4.6 min |
+| Browser tests | `npm run test:e2e` | 2026-12-02 after Plan 7: full run 59 passed, 2 skipped (the phone-only layout test is skipped on desktop, the other on mobile) in 6.8 min, 61 tests in all |
 | 3D sweep | `npm run test:e2e:scene` | 2026-12-02 after Plan 7: 9 passed in 6.3 min (run on the local Chrome; with `CI=true` this machine lacks the bundled Chromium 1248) |
 | Calculation audit | `node backend/scripts/auditCalculations.js` | not rerun on 2026-12-01; the six NABARD 2023-24 units reproduced within 1.3% on 2026-11-30 (see `docs/backend-architecture.md`) |
 | Assistant evaluation | `cd backend && npm run eval:assistant` | not rerun; 78 of 85 on Qwen3-4B on a GPU (2026-11-02), up from 65 before the fixes of 2026-10-23 |
