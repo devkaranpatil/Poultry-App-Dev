@@ -22,6 +22,14 @@ export interface LoanTerms {
   frequency: RepaymentFrequency;
 }
 
+/** A stored or handed-over set of loan terms: four finite numbers and a repayment frequency. */
+export function isLoanTerms(value: unknown): value is LoanTerms {
+  if (!value || typeof value !== 'object') return false;
+  const v = value as Record<string, unknown>;
+  const numbers = ['loanSharePct', 'interestPct', 'tenureYears', 'moratoriumMonths'].every((k) => typeof v[k] === 'number' && Number.isFinite(v[k] as number));
+  return numbers && typeof v.frequency === 'string';
+}
+
 export const PERIODS_PER_YEAR: Record<RepaymentFrequency, number> = { monthly: 12, quarterly: 4, 'half-yearly': 2 };
 
 /** Highest loan share for a poultry unit: NABARD's model projects ask for a margin of 10% (desi birds) to 25%. */
