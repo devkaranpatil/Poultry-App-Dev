@@ -1,12 +1,14 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { RouterProvider, createMemoryRouter } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '@/context/I18nContext';
 import { AuthProvider } from '@/context/AuthContext';
 import StartResult from '@/pages/StartResult';
-import { EMPTY_ANSWERS, loadStartAnswers, saveStartAnswers } from '@/lib/startAnswers';
+import { EMPTY_ANSWERS, loadStartAnswers, saveStartAnswers, toPlanRequest } from '@/lib/startAnswers';
+import { clearGuestFarm, guestFarmFromPlan, loadGuestFarm, saveGuestFarm } from '@/lib/guestFarm';
 import * as calculationService from '@/services/calculation.service';
-import type { PlanResponse, PlanSummary } from '@/types/plan';
+import type { PlanRequest, PlanResponse, PlanSummary } from '@/types/plan';
+import { plan as guestPlan } from './fixtures/guestPlan';
 
 vi.mock('@/lib/supabase', async () => (await import('./helpers/mockSupabase')).supabaseModule);
 vi.mock('@/services/calculation.service', async (importOriginal) => {
@@ -45,87 +47,124 @@ function summary(overrides: Partial<PlanSummary> = {}): PlanSummary {
   };
 }
 
-function renderResult() {
+function renderResult(entries: string[] = ['/start/result'], index?: number) {
   window.localStorage.setItem('farm.locale', 'en');
-  return render(
-    <MemoryRouter initialEntries={['/start/result']}>
-      <I18nProvider>
-        <AuthProvider>
-          <Routes>
-            <Route path="/start" element={<p>start page</p>} />
-            <Route path="/start/result" element={<StartResult />} />
-          </Routes>
-        </AuthProvider>
-      </I18nProvider>
-    </MemoryRouter>
+  const router = createMemoryRouter(
+    [
+      { path: '/start', element: <p>start page</p> },
+      { path: '/start/result', element: <StartResult /> },
+      { path: '/start/farm', element: <p>guest farm</p> },
+    ],
+    { initialEntries: entries, initialIndex: index ?? entries.length - 1 }
   );
+  const view = render(
+    <I18nProvider>
+      <AuthProvider>
+        <RouterProvider router={router} />
+      </AuthProvider>
+    </I18nProvider>
+  );
+  return { router, ...view };
 }
+
+const mockPlan = (data: PlanResponse) => plan.mockResolvedValue(data);
+const expectedRequest = toPlanRequest(ANSWERS) as PlanRequest;
+const reached = { reached: true, limits: [] };
+const asked = () => guestFarmFromPlan({ plan: guestPlan, goal: reached, showGoal: false, request: expectedRequest, loan: null });
+const other = () => guestFarmFromPlan({ plan: guestPlan, goal: reached, showGoal: false, request: { ...expectedRequest, district: 'Nashik' }, loan: null });
 
 beforeEach(() => {
   vi.clearAllMocks();
   plan.mockReset();
   window.localStorage.clear();
+  clearGuestFarm();
   saveStartAnswers(ANSWERS);
 });
 
+afterEach(() => {
+  window.localStorage.clear();
+  clearGuestFarm();
+});
+
 describe('suggested farm', () => {
-  it('sends the answers and shows the sheds, birds, climate and money', async () => {
-    plan.mockResolvedValue({ kind: 'plan', plan: summary(), goal: { reached: true, limits: [] } });
-    renderResult();
-    expect(await screen.findByRole('heading', { name: 'Your suggested farm' })).toBeInTheDocument();
-    expect(plan).toHaveBeenCalledWith({ birdType: 'broiler', state: 'Maharashtra', district: 'Pune', birds: 1000 }, expect.any(AbortSignal));
-    expect(await screen.findByText('30 m × 7.6 m')).toBeInTheDocument();
-    expect(screen.getByTestId('result-sheds')).toHaveTextContent('2');
-    expect(screen.getByTestId('result-birds')).toHaveTextContent('6.5');
-    expect(screen.getByTestId('result-birds')).toHaveTextContent('500');
-    expect(screen.getByTestId('result-sheds')).toHaveTextContent('456');
-    expect(screen.getByText('Months hot enough to stress the birds: April, May.')).toBeInTheDocument();
-    expect(screen.getByText(/long side running east to west/)).toBeInTheDocument();
-    expect(screen.getByText('Profit after all running costs, not sales.')).toBeInTheDocument();
-    expect(screen.getByText('This farm meets everything you asked for.')).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'Top view: 2 sheds side by side' })).toBeInTheDocument();
-    expect(screen.queryByText(/State Pollution Control Board/)).toBeNull();
+  it('turns a single suggested farm into the guest farm and replaces itself with /start/farm', async () => {
+    mockPlan({ kind: 'plan', plan: guestPlan, goal: reached });
+    const { router } = renderResult(['/start', '/start/result'], 1);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/start/farm'));
+    expect(plan).toHaveBeenCalledWith(expectedRequest, expect.any(AbortSignal));
+    expect(loadGuestFarm()?.requestKey).toBe(JSON.stringify(expectedRequest));
+    // Back from the farm goes to the questions, not to a page that bounces forward.
+    await act(() => router.navigate(-1));
+    expect(router.state.location.pathname).toBe('/start');
   });
 
-  it('shows consent above 5,000 birds, the backyard line, state average, a loss and land fit', async () => {
-    plan.mockResolvedValue({
-      kind: 'plan',
-      plan: summary({
-        consentRequired: true,
-        housingSystem: 'backyard',
-        monthlyProfitInr: -4000,
-        land: { availableSqm: 1000, fits: false },
-        sections: [{ id: 'climate', costs: [], totalInr: 0, quantities: { hotMonths: [], basis: 'state', orientation: 'north-south', orientationSource: 'x' } }],
-      }),
-      goal: { reached: false, limits: [{ code: 'loss-making', breakEvenPrice: 120, product: 'meat', monthlyProfitInr: -4000 }] },
-    });
+  it('does not flash the single-plan cards while it moves on', async () => {
+    mockPlan({ kind: 'plan', plan: guestPlan, goal: reached });
+    const { router } = renderResult();
+    expect(screen.queryByTestId('result-sheds')).toBeNull();
+    await waitFor(() => expect(router.state.location.pathname).toBe('/start/farm'));
+    expect(screen.queryByTestId('result-sheds')).toBeNull();
+  });
+
+  it('silently replaces an unedited guest farm from other answers', async () => {
+    saveGuestFarm(other());
+    mockPlan({ kind: 'plan', plan: guestPlan, goal: reached });
+    const { router } = renderResult();
+    await waitFor(() => expect(router.state.location.pathname).toBe('/start/farm'));
+    expect(loadGuestFarm()?.requestKey).toBe(JSON.stringify(expectedRequest));
+  });
+
+  it('opens the same guest farm again for the same answers, keeping the edits', async () => {
+    saveGuestFarm({ ...asked(), edited: true, config: { ...asked().config, length: 44 } });
+    mockPlan({ kind: 'plan', plan: guestPlan, goal: reached });
+    const { router } = renderResult();
+    await waitFor(() => expect(router.state.location.pathname).toBe('/start/farm'));
+    expect(loadGuestFarm()?.config.length).toBe(44);
+  });
+
+  it('asks before replacing an edited guest farm, and keeps it on "Keep my farm"', async () => {
+    saveGuestFarm({ ...other(), edited: true });
+    mockPlan({ kind: 'plan', plan: guestPlan, goal: reached });
+    const { router } = renderResult();
+    expect(await screen.findByRole('alertdialog', { name: 'Replace your current farm?' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/start/result');
+    fireEvent.click(screen.getByRole('button', { name: 'Keep my farm' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/start/farm'));
+    expect(JSON.parse(loadGuestFarm()!.requestKey).district).toBe('Nashik');
+  });
+
+  it('replaces the edited guest farm on "Replace"', async () => {
+    saveGuestFarm({ ...other(), edited: true });
+    mockPlan({ kind: 'plan', plan: guestPlan, goal: reached });
+    const { router } = renderResult();
+    fireEvent.click(await screen.findByRole('button', { name: 'Replace' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/start/farm'));
+    expect(loadGuestFarm()).toMatchObject({ edited: false, requestKey: JSON.stringify(expectedRequest) });
+  });
+
+  it('still shows the two-plan comparison on its own screen, and writes no guest farm', async () => {
+    mockPlan({ kind: 'compare', withLoan: { kind: 'plan', plan: summary(), goal: reached }, withoutLoan: { kind: 'none', limits: [{ code: 'unsupported-setup' }] } });
     renderResult();
-    expect(await screen.findByText(/State Pollution Control Board/)).toBeInTheDocument();
-    expect(screen.getByText(/backyard flock this small/)).toBeInTheDocument();
-    expect(screen.getByText(/State average/)).toBeInTheDocument();
-    expect(screen.getByText('No month is hot enough to stress the birds.')).toBeInTheDocument();
-    expect(screen.getByText(/north to south/)).toBeInTheDocument();
-    expect(screen.getByText('Loss a month')).toBeInTheDocument();
-    expect(screen.getByText('The farm does not fit on your land.')).toBeInTheDocument();
-    expect(screen.getByText(/sell above ₹120 a kg live weight/)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'With a loan or without' })).toBeInTheDocument();
+    expect(loadGuestFarm()).toBeNull();
   });
 
   it('keeps the answers and offers a retry when the planner fails', async () => {
     plan.mockRejectedValueOnce(new Error('network'));
-    plan.mockResolvedValueOnce({ kind: 'plan', plan: summary(), goal: { reached: true, limits: [] } });
-    renderResult();
+    plan.mockResolvedValueOnce({ kind: 'plan', plan: guestPlan, goal: reached });
+    const { router } = renderResult();
     expect(await screen.findByText('Could not work this out, try again.')).toBeInTheDocument();
     expect(loadStartAnswers()).toEqual(ANSWERS);
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByText('30 m × 7.6 m')).toBeInTheDocument();
+    await waitFor(() => expect(router.state.location.pathname).toBe('/start/farm'));
     expect(plan).toHaveBeenCalledTimes(2);
   });
 
   it('lets the farmer pick an example farm', async () => {
     saveStartAnswers({ ...ANSWERS, birds: '' });
     plan.mockResolvedValueOnce({ kind: 'examples', examples: [summary({ birds: 1000 }), summary({ birds: 5000 }), summary({ birds: 10000 })] });
-    plan.mockResolvedValueOnce({ kind: 'plan', plan: summary({ birds: 5000 }), goal: { reached: true, limits: [] } });
-    renderResult();
+    plan.mockResolvedValueOnce({ kind: 'plan', plan: guestPlan, goal: reached });
+    const { router } = renderResult();
     expect(await screen.findByRole('heading', { name: 'Example farms' })).toBeInTheDocument();
     const picks = screen.getAllByRole('button', { name: 'Show this farm' });
     expect(picks).toHaveLength(3);
@@ -133,24 +172,13 @@ describe('suggested farm', () => {
     await waitFor(() => expect(plan).toHaveBeenLastCalledWith(expect.objectContaining({ birds: 5000 }), expect.any(AbortSignal)));
     expect(loadStartAnswers()?.birds).toBe('5000');
     expect(loadStartAnswers()?.birdsFromExample).toBe(true);
-    expect(await screen.findByTestId('result-birds')).toBeInTheDocument();
-    expect(screen.queryByText('Your goal')).toBeNull();
-    expect(screen.queryByText('This farm meets everything you asked for.')).toBeNull();
-  });
-
-  it('shows how often a laying flock is renewed instead of batches a year', async () => {
-    plan.mockResolvedValue({ kind: 'plan', plan: summary({ product: 'eggs', cycleMonths: 17, batchesPerYear: 0.7 }), goal: { reached: true, limits: [] } });
-    renderResult();
-    const birds = await screen.findByTestId('result-birds');
-    expect(birds).toHaveTextContent('New flock every');
-    expect(birds).toHaveTextContent('17 months');
-    expect(birds).not.toHaveTextContent('Batches a year');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/start/farm'));
   });
 
   it('shows with and without a loan side by side when the loan answer is "Not sure"', async () => {
     saveStartAnswers({ ...ANSWERS, birds: '', budget: '500000', loan: 'unsure' });
-    const withLoan: PlanResponse = { kind: 'plan', plan: summary({ birds: 2000, ownMoneyInr: 300000 }), goal: { reached: true, limits: [] } };
-    const withoutLoan: PlanResponse = { kind: 'plan', plan: summary({ birds: 400, ownMoneyInr: 480000 }), goal: { reached: true, limits: [] } };
+    const withLoan: PlanResponse = { kind: 'plan', plan: summary({ birds: 2000, ownMoneyInr: 300000 }), goal: reached };
+    const withoutLoan: PlanResponse = { kind: 'plan', plan: summary({ birds: 400, ownMoneyInr: 480000 }), goal: reached };
     plan.mockResolvedValueOnce({ kind: 'compare', withLoan, withoutLoan });
     plan.mockResolvedValueOnce(withLoan);
     renderResult();
@@ -174,16 +202,6 @@ describe('suggested farm', () => {
     expect(second.birds).toBe(20);
     expect(second).not.toHaveProperty('budgetInr');
     expect(second).not.toHaveProperty('loan');
-  });
-
-  it('names a short budget in the goal card', async () => {
-    plan.mockResolvedValue({
-      kind: 'plan',
-      plan: summary({ birds: 600 }),
-      goal: { reached: false, limits: [{ code: 'budget-short', maxBirds: 600, neededInr: 800000, budgetInr: 500000 }] },
-    });
-    renderResult();
-    expect(await screen.findByText(/Your money covers 600 birds/)).toBeInTheDocument();
   });
 
   it('sends the farmer back to the questions when there are no usable answers', async () => {

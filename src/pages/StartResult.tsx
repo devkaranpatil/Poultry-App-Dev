@@ -1,42 +1,54 @@
-import { useState, type ReactNode } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { ArrowLeft, FolderOpen, RotateCcw, Save } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Navigate, useNavigate } from 'react-router-dom';
+import { ArrowLeft, RotateCcw } from 'lucide-react';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PageHeader } from '@/components/system/Display';
-import { AuthModal } from '@/components/auth/AuthModal';
 import { SiteFooter, SiteHeader } from '@/components/layout/SiteChrome';
-import { PlanCards } from '@/components/start/result/PlanCards';
 import { CompareView, ExamplesView, NoPlanView } from '@/components/start/result/ResultViews';
-import { useAuth } from '@/context/AuthContext';
 import { useI18n } from '@/context/I18nContext';
-import { handOffToWorkspace, planToFarmConfig, singlePlanOf } from '@/lib/planConfig';
+import { guestFarmFromPlan, loadGuestFarm, saveGuestFarm, type GuestFarm } from '@/lib/guestFarm';
+import { singlePlanOf } from '@/lib/planConfig';
 import { useStartPlan } from '@/lib/useStartPlan';
 
-/** "Your suggested farm" (spec section 5): the planner's answer to the setup questions. */
+/** "Your suggested farm" (spec section 5): the planner's answer to the setup questions. A single farm goes on to /start/farm. */
 export default function StartResult() {
   const { t } = useI18n();
   const navigate = useNavigate();
   const { answers, request, status, retry, update } = useStartPlan();
-  const { isAuthenticated } = useAuth();
-  const [authOpen, setAuthOpen] = useState(false);
-  const [authMode, setAuthMode] = useState<'login' | 'signup'>('signup');
+  const [pending, setPending] = useState<GuestFarm | null>(null);
   const single = status.kind === 'done' ? singlePlanOf(status.data) : null;
-  const singlePlan = single?.plan ?? null;
+  const gaveGoal = Boolean(request && answers && ((request.birds && !answers.birdsFromExample) || request.budgetInr || request.incomeMonthlyInr));
+  const openFarm = () => navigate('/start/farm', { replace: true });
 
-  const saveToAccount = () => {
-    if (!singlePlan) return;
-    handOffToWorkspace(planToFarmConfig(singlePlan.config), answers?.loan ?? null);
-    if (isAuthenticated) navigate('/farm');
-    else setAuthOpen(true);
-  };
+  // A single suggested farm goes straight to the farm screen (spec section 3); this page replaces itself, so Back
+  // from the farm returns to the questions.
+  useEffect(() => {
+    if (status.kind !== 'done' || !single || !request) return;
+    const next = guestFarmFromPlan({ plan: single.plan, goal: single.goal, showGoal: gaveGoal, request, loan: answers?.loan ?? null });
+    const current = loadGuestFarm();
+    if (current?.requestKey === next.requestKey) return openFarm();
+    if (current?.edited) return setPending(next);
+    saveGuestFarm(next);
+    openFarm();
+    // Runs when the planner's answer arrives; `single` is derived from it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status]);
 
   if (!answers || !request) return <Navigate to="/start" replace />;
 
-  const gaveGoal = Boolean((request.birds && !answers.birdsFromExample) || request.budgetInr || request.incomeMonthlyInr);
-
   let body: ReactNode;
-  if (status.kind === 'loading') {
+  if (status.kind === 'loading' || single) {
     body = (
       <div className="grid gap-5 md:grid-cols-2" aria-busy="true" aria-label={t('start.result.loading')}>
         <Skeleton className="h-56 rounded-card" />
@@ -61,9 +73,7 @@ export default function StartResult() {
     );
   } else {
     const data = status.data;
-    if (single) body = <PlanCards plan={single.plan} goal={single.goal} showGoal={gaveGoal} />;
-    else if (data.kind === 'plan') body = null;
-    else if (data.kind === 'examples') body = <ExamplesView examples={data.examples} onPick={(birds) => update({ birds: String(birds), birdsFromExample: true })} />;
+    if (data.kind === 'examples') body = <ExamplesView examples={data.examples} onPick={(birds) => update({ birds: String(birds), birdsFromExample: true })} />;
     else if (data.kind === 'compare') body = <CompareView withLoan={data.withLoan} withoutLoan={data.withoutLoan} onUse={(loan) => update({ loan })} />;
     else body = <NoPlanView limits={data.limits} onSmallest={(birds) => update({ birds: String(birds), budget: '', loan: null, birdsFromExample: true })} />;
   }
@@ -75,26 +85,33 @@ export default function StartResult() {
         <PageHeader title={t('start.result.title')} />
         <div className="mt-8">{body}</div>
         <div className="mt-8 flex flex-wrap gap-3">
-          {singlePlan && (
-            <>
-              <Button asChild size="lg">
-                <Link to="/start/farm">
-                  <FolderOpen />
-                  {t('start.result.openFarm')}
-                </Link>
-              </Button>
-              <Button type="button" variant="outline" size="lg" onClick={saveToAccount}>
-                <Save />
-                {t('start.result.save')}
-              </Button>
-            </>
-          )}
           <Button type="button" variant="outline" size="lg" onClick={() => navigate('/start')}>
             <ArrowLeft />
             {t('start.result.change')}
           </Button>
         </div>
-        <AuthModal open={authOpen} mode={authMode} onOpenChange={setAuthOpen} onModeChange={setAuthMode} redirectTo="/farm" />
+        <AlertDialog open={pending !== null}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{t('start.replace.title')}</AlertDialogTitle>
+              <AlertDialogDescription>{t('start.replace.body')}</AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel className="min-h-11" onClick={openFarm}>
+                {t('start.replace.keep')}
+              </AlertDialogCancel>
+              <AlertDialogAction
+                className="min-h-11"
+                onClick={() => {
+                  if (pending) saveGuestFarm(pending);
+                  openFarm();
+                }}
+              >
+                {t('start.replace.replace')}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </main>
       <SiteFooter />
     </div>

@@ -1,11 +1,12 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '@/context/I18nContext';
 import { AuthProvider } from '@/context/AuthContext';
 import Start from '@/pages/Start';
 import StartResult from '@/pages/StartResult';
 import { EMPTY_ANSWERS, saveStartAnswers } from '@/lib/startAnswers';
+import { clearGuestFarm, loadGuestFarm } from '@/lib/guestFarm';
 import * as calculationService from '@/services/calculation.service';
 import { farmSummary } from './helpers/farmSummary';
 
@@ -25,6 +26,7 @@ function renderAt(path: string) {
           <Routes>
             <Route path="/start" element={<Start />} />
             <Route path="/start/result" element={<StartResult />} />
+            <Route path="/start/farm" element={<p>guest farm</p>} />
           </Routes>
         </AuthProvider>
       </I18nProvider>
@@ -36,18 +38,17 @@ beforeEach(() => {
   vi.clearAllMocks();
   plan.mockReset();
   window.localStorage.clear();
+  clearGuestFarm();
   saveStartAnswers({ ...EMPTY_ANSWERS, goal: 'meat', state: 'Maharashtra', district: 'Pune', birds: '6000' });
 });
 
-describe('Plan 2 follow-ups', () => {
-  it('marks the orientation advice as not verified and names the shed length default', async () => {
-    plan.mockResolvedValue({ kind: 'plan', plan: farmSummary({ shedLengthSource: 'planner-default' }), goal: { reached: true, limits: [] } });
-    renderAt('/start/result');
-    expect(await screen.findByText(/east to west/)).toHaveTextContent('not verified');
-    expect(screen.getByText(/planner default, not an official norm/)).toBeInTheDocument();
-  });
+afterEach(() => {
+  window.localStorage.clear();
+  clearGuestFarm();
+});
 
-  it('shows one plan for a backyard flock when the loan answer is "Not sure"', async () => {
+describe('Plan 2 follow-ups', () => {
+  it('sends a backyard flock straight to the farm when the loan answer is "Not sure"', async () => {
     saveStartAnswers({ ...EMPTY_ANSWERS, goal: 'desi', state: 'Maharashtra', district: 'Pune', budget: '100000', loan: 'unsure' });
     const backyard = farmSummary({ housingSystem: 'backyard', shedCount: 1 });
     plan.mockResolvedValue({
@@ -56,10 +57,9 @@ describe('Plan 2 follow-ups', () => {
       withoutLoan: { kind: 'plan', plan: backyard, goal: { reached: true, limits: [] } },
     });
     renderAt('/start/result');
-    expect(await screen.findByText(/backyard flock this small/)).toBeInTheDocument();
+    expect(await screen.findByText('guest farm')).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'With a loan or without' })).toBeNull();
-    expect(screen.getByRole('link', { name: 'Open my farm' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Save to my account' })).toBeInTheDocument();
+    expect(loadGuestFarm()).not.toBeNull();
   });
 
   it('says in each comparison column whether the goal is met', async () => {

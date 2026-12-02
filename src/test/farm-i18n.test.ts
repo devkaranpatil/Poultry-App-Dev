@@ -3,7 +3,7 @@ import { messages } from '@/i18n/messages';
 import { hi } from '@/i18n/messages.hi';
 import { mr } from '@/i18n/messages.mr';
 
-const NEW_START = ['start.result.openFarm', 'start.result.save', 'start.result.lengthDefault', 'start.result.invalid', 'start.chip.lakh', 'start.chip.thousand'];
+const NEW_START = ['start.result.lengthDefault', 'start.result.invalid', 'start.chip.lakh', 'start.chip.thousand'];
 const keys = [...Object.keys(messages.en).filter((key) => key.startsWith('farm.')), ...NEW_START];
 const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
 
