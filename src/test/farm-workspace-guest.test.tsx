@@ -116,6 +116,25 @@ describe('the farm workspace on the guest farm', () => {
     expect(result.current.loanTerms).toEqual(terms);
   });
 
+  it('leaves a stale hand-off alone: the guest farm edited after tapping Save stays, and /farm opens without it', () => {
+    const terms = { loanSharePct: 0, interestPct: 8, tenureYears: 6, moratoriumMonths: 3, frequency: 'monthly' as const };
+    saveEstimateHandoff(normalizeFarmConfig({ district: 'Satara', state: 'Maharashtra' }), {}, Date.now() - 5000, 0, terms);
+    saveGuestFarm(guest({ assumptions: { saleInrPerKg: 123 } }));
+    const { result } = renderWorkspace('/farm');
+    expect(result.current.config.district).not.toBe('Satara');
+    expect(result.current.initialSource).not.toBe('estimate');
+    expect(loadGuestFarm()).toMatchObject({ assumptions: { saleInrPerKg: 123 } });
+  });
+
+  it('takes a hand-off over a stored guest farm that has no updatedAt (older data)', () => {
+    const { updatedAt: _u, ...older } = guest();
+    window.localStorage.setItem('farm.guest.v1', JSON.stringify({ v: 1, farm: older }));
+    saveEstimateHandoff(normalizeFarmConfig({ district: 'Satara', state: 'Maharashtra' }), {}, Date.now() - 5000);
+    const { result } = renderWorkspace('/farm');
+    expect(result.current.initialSource).toBe('estimate');
+    expect(loadGuestFarm()).toBeNull();
+  });
+
   it('writes the signed-in draft on pagehide too', () => {
     const { result } = renderWorkspace('/farm');
     act(() => result.current.patchConfig({ district: 'Satara' }));

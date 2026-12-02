@@ -46,7 +46,10 @@ function readInitialConfig(base: FarmBase): InitialConfig {
   if (shared) return { config: shared, source: 'shared' };
   // "Save and refine" on the estimate: the same farm, with the prices the user set there.
   const handoff = takeEstimateHandoff();
-  if (handoff) {
+  // A hand-off older than the guest farm is stale (the farmer kept editing after tapping Save): leave both alone.
+  const guestFarm = loadGuestFarm();
+  const stale = handoff !== null && guestFarm?.updatedAt !== undefined && guestFarm.updatedAt > handoff.savedAt;
+  if (handoff && !stale) {
     // The guest farm has just moved into the account.
     clearGuestFarm();
     return { config: handoff.config, source: 'estimate', overrides: handoff.overrides, loanSharePct: handoff.loanSharePct, loanTerms: handoff.loanTerms };
@@ -95,6 +98,8 @@ export interface FarmWorkspace {
   /** The note over the model after the setup questions (guest farm only); null elsewhere or once closed. */
   welcome: GuestWelcome | null;
   dismissWelcome: () => void;
+  /** Write a change still waiting to be saved now (before the hand-off to the account is stamped). */
+  flushSave: () => void;
 }
 
 /**
@@ -192,22 +197,23 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
     }, 300);
     return () => window.clearTimeout(timer);
   }, [config, assumptions, loanTerms, demo, guest]);
+  const flushSave = useCallback(() => {
+    pendingSave.current?.();
+    pendingSave.current = null;
+  }, []);
   useEffect(() => {
-    const flush = () => {
-      pendingSave.current?.();
-      pendingSave.current = null;
-    };
+    const flush = flushSave;
     window.addEventListener('pagehide', flush);
     return () => {
       window.removeEventListener('pagehide', flush);
       flush();
     };
-  }, []);
+  }, [flushSave]);
 
   const dismissWelcome = useCallback(() => {
     setWelcome(null);
     const current = loadGuestFarm();
-    if (current) saveGuestFarm({ ...current, welcome: null });
+    if (current) saveGuestFarm({ ...current, welcome: null }, { keepStamp: true });
   }, []);
 
   // Each bird and farming model has its own production figures, prices and loan terms; the counted subsidy carries over.
@@ -367,5 +373,6 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
     setSavedOpen,
     welcome,
     dismissWelcome,
+    flushSave,
   };
 }

@@ -1,5 +1,5 @@
 import { normalizeFarmConfig, type FarmConfig } from '@/types/farm';
-import { isLoanTerms, type LoanTerms } from '@/lib/loan';
+import { PERIODS_PER_YEAR, isLoanTerms, type LoanTerms } from '@/lib/loan';
 import { planToFarmConfig } from '@/lib/planConfig';
 import type { LoanAnswer, PlanLimit, PlanRequest, PlanSummary } from '@/types/plan';
 
@@ -17,7 +17,8 @@ export interface GuestWelcome {
   /** The farmer gave a goal of their own (birds not from an example, money or income), so the goal lines show. */
   showGoal: boolean;
   limits: PlanLimit[];
-  land: { availableSqm: number; fits: boolean } | null;
+  /** `neededSqm` is the farm's footprint; farms stored before it existed show the fits line only. */
+  land: { availableSqm: number; fits: boolean; neededSqm?: number } | null;
   /** The notes the old result cards carried: shown on the welcome note. */
   notes: { consent: boolean; backyard: boolean; lengthDefault: boolean };
 }
@@ -37,10 +38,15 @@ export interface GuestFarm {
   welcome: GuestWelcome | null;
   /** For Plan 8's income card. */
   goal: { birds?: number; incomeMonthlyInr?: number } | null;
+  /** When it was last saved (ms): a hand-off older than this is stale. Absent in farms stored before it existed. */
+  updatedAt?: number;
 }
 
 // The farm for this visit when storage is blocked (a private window).
 let memory: GuestFarm | null = null;
+// Set once a write was refused: from then on this visit's copy wins over storage, which may hold an older farm.
+// While storage works, storage is the truth, so another tab's newer farm (or its clear) is never overwritten.
+let storageFailed = false;
 // Set when a clear could not be removed from storage: the stored farm must not come back this visit.
 let cleared = false;
 
@@ -61,6 +67,33 @@ function readNotes(value: unknown): GuestWelcome['notes'] {
   return { consent: notes.consent === true, backyard: notes.backyard === true, lengthDefault: notes.lengthDefault === true };
 }
 
+const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+function readLand(value: unknown): GuestWelcome['land'] | undefined {
+  if (value === null) return null;
+  if (!value || typeof value !== 'object') return undefined;
+  const land = value as Record<string, unknown>;
+  if (!finite(land.availableSqm) || typeof land.fits !== 'boolean') return undefined;
+  return { availableSqm: land.availableSqm, fits: land.fits, ...(finite(land.neededSqm) ? { neededSqm: land.neededSqm } : {}) };
+}
+
+/** A stored welcome that is not exactly the expected shape counts as no welcome, so it can never crash the screen. */
+function readWelcome(value: unknown): GuestWelcome | null {
+  if (!value || typeof value !== 'object') return null;
+  const w = value as Record<string, unknown>;
+  if (!finite(w.birds) || !finite(w.shedCount) || typeof w.showGoal !== 'boolean' || !Array.isArray(w.limits)) return null;
+  const land = readLand(w.land === undefined ? null : w.land);
+  if (land === undefined) return null;
+  return { birds: w.birds, shedCount: w.shedCount, showGoal: w.showGoal, limits: w.limits as PlanLimit[], land, notes: readNotes(w.notes) };
+}
+
+function readGoal(value: unknown): GuestFarm['goal'] {
+  if (!value || typeof value !== 'object') return null;
+  const g = value as Record<string, unknown>;
+  if ((g.birds !== undefined && !finite(g.birds)) || (g.incomeMonthlyInr !== undefined && !finite(g.incomeMonthlyInr))) return null;
+  return { ...(finite(g.birds) ? { birds: g.birds } : {}), ...(finite(g.incomeMonthlyInr) ? { incomeMonthlyInr: g.incomeMonthlyInr } : {}) };
+}
+
 function parse(raw: string): GuestFarm | null {
   try {
     const stored = JSON.parse(raw) as { v?: unknown; farm?: Partial<GuestFarm> };
@@ -74,8 +107,9 @@ function parse(raw: string): GuestFarm | null {
       loanTerms: isLoanTerms(farm.loanTerms) ? farm.loanTerms : null,
       ...(typeof share === 'number' && share >= 0 && share <= 100 ? { loanSharePct: share } : {}),
       edited: farm.edited === true,
-      welcome: farm.welcome ? { ...farm.welcome, notes: readNotes(farm.welcome.notes) } : null,
-      goal: farm.goal ?? null,
+      welcome: readWelcome(farm.welcome),
+      goal: readGoal(farm.goal),
+      ...(finite(farm.updatedAt) ? { updatedAt: farm.updatedAt } : {}),
     };
   } catch {
     return null;
@@ -83,24 +117,35 @@ function parse(raw: string): GuestFarm | null {
 }
 
 export function loadGuestFarm(): GuestFarm | null {
-  // This visit's copy wins over storage: a later write may have been refused, leaving an older farm stored.
   if (cleared) return null;
-  if (memory) return memory;
+  // After a refused write this visit's copy is the newest farm; otherwise storage is, whichever tab wrote it.
+  if (storageFailed && memory) return memory;
   try {
     const raw = window.localStorage.getItem(GUEST_FARM_KEY);
     return raw === null ? null : parse(raw);
   } catch {
-    return null;
+    return memory;
   }
 }
 
-export function saveGuestFarm(farm: GuestFarm): void {
-  memory = farm;
+const sameFarm = (a: GuestFarm, b: GuestFarm) => JSON.stringify({ ...a, updatedAt: 0 }) === JSON.stringify({ ...b, updatedAt: 0 });
+
+/**
+ * Writing the farm as it already is (the page saving again with nothing changed) keeps `updatedAt`, so only a real
+ * edit makes an earlier hand-off stale. `keepStamp`: a change that is not an edit (closing the welcome note) does too.
+ */
+export function saveGuestFarm(farm: GuestFarm, { keepStamp = false }: { keepStamp?: boolean } = {}): void {
+  const current = keepStamp ? null : loadGuestFarm();
+  const unchanged = current !== null && current.updatedAt !== undefined && sameFarm(current, farm);
+  const stamped = keepStamp ? farm : { ...farm, updatedAt: unchanged ? current.updatedAt : Date.now() };
+  memory = stamped;
   cleared = false;
   try {
-    window.localStorage.setItem(GUEST_FARM_KEY, JSON.stringify({ v: VERSION, farm }));
+    window.localStorage.setItem(GUEST_FARM_KEY, JSON.stringify({ v: VERSION, farm: stamped }));
+    storageFailed = false;
   } catch {
     // Blocked or full: the farm lives in memory for this visit.
+    storageFailed = true;
   }
 }
 
@@ -109,6 +154,7 @@ export function clearGuestFarm(): void {
   cleared = false;
   try {
     window.localStorage.removeItem(GUEST_FARM_KEY);
+    storageFailed = false;
   } catch {
     // Storage kept the old farm: remember the clear for this visit so it does not come back.
     cleared = true;
@@ -117,7 +163,7 @@ export function clearGuestFarm(): void {
 
 export function guestFarmFromPlan({ plan, goal, showGoal, request, loan }: { plan: PlanSummary; goal: { reached: boolean; limits: PlanLimit[] }; showGoal: boolean; request: PlanRequest; loan: LoanAnswer | null }): GuestFarm {
   const config = planToFarmConfig(plan.config);
-  // The same rule as handOffToWorkspace: no loan when the farmer said no, or for a backyard flock.
+  // No loan when the farmer said no, or for a backyard flock.
   const noLoan = loan === 'no' || config.housingSystem === 'backyard' || plan.housingSystem === 'backyard';
   const hasGoal = request.birds !== undefined || request.incomeMonthlyInr !== undefined;
   return {
@@ -127,7 +173,7 @@ export function guestFarmFromPlan({ plan, goal, showGoal, request, loan }: { pla
     loanTerms: null,
     ...(noLoan ? { loanSharePct: 0 } : {}),
     edited: false,
-    welcome: { birds: plan.birds, shedCount: plan.shedCount, showGoal, limits: goal.limits, land: plan.land,
+    welcome: { birds: plan.birds, shedCount: plan.shedCount, showGoal, limits: goal.limits, land: plan.land ? { ...plan.land, neededSqm: plan.footprint.areaSqm } : null,
       notes: {
         consent: plan.consentRequired === true,
         backyard: plan.housingSystem === 'backyard' || config.housingSystem === 'backyard',

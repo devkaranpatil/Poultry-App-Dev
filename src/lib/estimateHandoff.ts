@@ -10,6 +10,8 @@ const HANDOFF_KEY = 'farm.estimateHandoff.v1';
 export const HANDOFF_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 export interface EstimateHandoff {
+  /** When it was saved (ms): older than the guest farm means the farmer kept editing afterwards. */
+  savedAt: number;
   config: FarmConfig;
   /** The prices and rates the user changed, by assumption field. */
   overrides: Record<string, number>;
@@ -66,7 +68,7 @@ export function takeEstimateHandoff(now = Date.now()): EstimateHandoff | null {
     const share = parsed.loanSharePct;
     const loanSharePct = typeof share === 'number' && Number.isFinite(share) && share >= 0 && share <= 100 ? share : undefined;
     const loanTerms = isLoanTerms(parsed.loanTerms) ? parsed.loanTerms : undefined;
-    return { config: normalizeFarmConfig(parsed.config as Partial<FarmConfig>), overrides, ...(loanSharePct === undefined ? {} : { loanSharePct }), ...(loanTerms ? { loanTerms } : {}) };
+    return { savedAt: parsed.savedAt, config: normalizeFarmConfig(parsed.config as Partial<FarmConfig>), overrides, ...(loanSharePct === undefined ? {} : { loanSharePct }), ...(loanTerms ? { loanTerms } : {}) };
   } catch {
     return null;
   }

@@ -19,6 +19,8 @@ export function SaveToAccount() {
   const [mode, setMode] = useState<'login' | 'signup'>('signup');
 
   const save = () => {
+    // A change still waiting would be stamped after the hand-off and make it look stale.
+    farm.flushSave();
     saveEstimateHandoff(farm.config, numbersOnly(farm.assumptions), Date.now(), farm.loanTerms.loanSharePct, farm.loanTerms);
     if (isAuthenticated) {
       clearGuestFarm();

@@ -20,7 +20,7 @@ describe('guestFarmFromPlan', () => {
     expect(farm.loanSharePct).toBe(0);
     expect(farm.loanTerms).toBeNull();
     expect(farm.edited).toBe(false);
-    expect(farm.welcome).toEqual({ birds: 1000, shedCount: 2, showGoal: true, limits: [], land: { availableSqm: 4046.86, fits: true }, notes: { consent: false, backyard: false, lengthDefault: true } });
+    expect(farm.welcome).toEqual({ birds: 1000, shedCount: 2, showGoal: true, limits: [], land: { availableSqm: 4046.86, fits: true, neededSqm: 960 }, notes: { consent: false, backyard: false, lengthDefault: true } });
     expect(farm.goal).toEqual({ birds: 1000, incomeMonthlyInr: 20000 });
   });
 
@@ -90,7 +90,77 @@ describe('guest farm storage', () => {
   });
 });
 
+describe('a stored guest farm that is malformed', () => {
+  const base = () => guestFarmFromPlan({ plan, goal: { reached: true, limits: [] }, showGoal: false, request, loan: null });
+  const store = (over: Record<string, unknown>) => window.localStorage.setItem(GUEST_FARM_KEY, JSON.stringify({ v: 1, farm: { ...base(), ...over } }));
+
+  it.each([
+    ['limits not an array', { limits: 'x' }],
+    ['birds not a number', { birds: 'many' }],
+    ['showGoal not a boolean', { showGoal: 'yes' }],
+    ['land without a fits flag', { land: { availableSqm: 10 } }],
+    ['land that is not an object', { land: 5 }],
+  ])('loads with no welcome when %s', (_label, bad) => {
+    store({ welcome: { ...base().welcome, ...bad } });
+    expect(loadGuestFarm()).toMatchObject({ welcome: null, requestKey: base().requestKey });
+  });
+
+  it('keeps a welcome with no land, and drops an invalid neededSqm', () => {
+    store({ welcome: { ...base().welcome, land: null } });
+    expect(loadGuestFarm()?.welcome?.land).toBeNull();
+    store({ welcome: { ...base().welcome, land: { availableSqm: 10, fits: false, neededSqm: 'x' } } });
+    expect(loadGuestFarm()?.welcome?.land).toEqual({ availableSqm: 10, fits: false });
+  });
+
+  it('drops a goal that is not made of finite numbers', () => {
+    store({ goal: { birds: 'x' } });
+    expect(loadGuestFarm()?.goal).toBeNull();
+    store({ goal: { birds: 500 } });
+    expect(loadGuestFarm()?.goal).toEqual({ birds: 500 });
+  });
+
+  it('stamps updatedAt on every save, except one that keeps the stamp', () => {
+    saveGuestFarm(base());
+    expect(loadGuestFarm()?.updatedAt).toBeGreaterThan(0);
+    saveGuestFarm(base(), { keepStamp: true });
+    expect(loadGuestFarm()?.updatedAt).toBeUndefined();
+  });
+});
+
+describe('the save stamp', () => {
+  it('moves on an edit, and stays when the same farm is written again', () => {
+    const now = vi.spyOn(Date, 'now');
+    const farm = guestFarmFromPlan({ plan, goal: { reached: true, limits: [] }, showGoal: false, request, loan: null });
+    now.mockReturnValue(1000);
+    saveGuestFarm(farm);
+    now.mockReturnValue(2000);
+    saveGuestFarm({ ...farm, updatedAt: undefined });
+    expect(loadGuestFarm()?.updatedAt).toBe(1000);
+    now.mockReturnValue(3000);
+    saveGuestFarm({ ...farm, edited: true });
+    expect(loadGuestFarm()?.updatedAt).toBe(3000);
+  });
+});
+
+describe('two tabs', () => {
+  it("reads storage while it works, so another tab's newer farm or clear wins over this tab's copy", () => {
+    const farm = guestFarmFromPlan({ plan, goal: { reached: true, limits: [] }, showGoal: false, request, loan: null });
+    saveGuestFarm(farm);
+    window.localStorage.setItem(GUEST_FARM_KEY, JSON.stringify({ v: 1, farm: { ...farm, edited: true, assumptions: { saleInrPerKg: 150 } } }));
+    expect(loadGuestFarm()).toMatchObject({ edited: true, assumptions: { saleInrPerKg: 150 } });
+    window.localStorage.removeItem(GUEST_FARM_KEY);
+    expect(loadGuestFarm()).toBeNull();
+  });
+});
+
 describe('isLoanTerms', () => {
+  it('rejects a repayment frequency that is not a known one', () => {
+    const terms = { loanSharePct: 60, interestPct: 9, tenureYears: 7, moratoriumMonths: 6 };
+    expect(isLoanTerms({ ...terms, frequency: 'weekly' })).toBe(false);
+    expect(isLoanTerms({ ...terms, frequency: 'toString' })).toBe(false);
+    expect(isLoanTerms({ ...terms, frequency: 'half-yearly' })).toBe(true);
+  });
+
   it('accepts four numbers and a frequency, and nothing less', () => {
     expect(isLoanTerms({ loanSharePct: 60, interestPct: 9, tenureYears: 7, moratoriumMonths: 6, frequency: 'monthly' })).toBe(true);
     expect(isLoanTerms({ loanSharePct: 60, interestPct: 9, tenureYears: 7, frequency: 'monthly' })).toBe(false);
