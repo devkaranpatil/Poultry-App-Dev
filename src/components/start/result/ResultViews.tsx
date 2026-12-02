@@ -4,7 +4,7 @@ import { Money } from '@/components/system/Display';
 import { useI18n } from '@/context/I18nContext';
 import { formatNumber } from '@/lib/format';
 import type { PlanLimit, PlanResult, PlanSummary } from '@/types/plan';
-import { LimitList } from './PlanCards';
+import { LimitList } from './LimitList';
 
 function Mini({ plan }: { plan: PlanSummary }) {
   const { t } = useI18n();
