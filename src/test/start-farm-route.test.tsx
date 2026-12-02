@@ -2,11 +2,14 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { clearGuestFarm, guestFarmFromPlan, saveGuestFarm } from '@/lib/guestFarm';
 import { plan, request } from './fixtures/guestPlan';
-import { currentPath, renderFarm } from './helpers/renderFarm';
+import { renderFarm } from './helpers/renderFarm';
+import { currentPath } from './helpers/locationPath';
+import { authMock } from './helpers/mockSupabase';
 
 const guest = () => guestFarmFromPlan({ plan, goal: { reached: true, limits: [] }, showGoal: false, request, loan: null });
 
 afterEach(() => {
+  authMock.reset();
   clearGuestFarm();
   window.localStorage.clear();
 });
@@ -42,5 +45,19 @@ describe('/start/farm, the visitor\'s own farm', () => {
     renderFarm('/start/farm/money/earnings');
     const tabs = await screen.findByRole('navigation', { name: 'Farm tabs' }, { timeout: 3000 });
     expect(within(tabs).getByRole('link', { name: 'Earnings' })).toHaveAttribute('href', '/start/farm/money/earnings');
+  });
+
+  it('hides Saved setups from a signed-in visitor, in the header and on the report screen', async () => {
+    saveGuestFarm(guest());
+    renderFarm('/start/farm/money/report', { signedIn: true });
+    await screen.findByRole('navigation', { name: 'Farm tabs' }, { timeout: 3000 });
+    await screen.findByRole('button', { name: 'Copy a share link' }, { timeout: 3000 });
+    expect(screen.queryByRole('button', { name: /Saved setups/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Save to my account/i })).toBeNull();
+  });
+
+  it('still shows Saved setups to a signed-in visitor on the account farm', async () => {
+    renderFarm('/demo', { signedIn: true });
+    expect(await screen.findByRole('button', { name: /Saved setups/i }, { timeout: 3000 })).toBeInTheDocument();
   });
 });

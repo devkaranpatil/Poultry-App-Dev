@@ -1,5 +1,5 @@
 import { render } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { vi } from 'vitest';
 import { I18nProvider } from '@/context/I18nContext';
 import { AuthProvider } from '@/context/AuthContext';
@@ -8,6 +8,8 @@ import FarmAsk from '@/pages/farm/FarmAsk';
 import FarmStep from '@/pages/farm/FarmStep';
 import FarmWorkspace, { ShedsRedirect } from '@/pages/farm/FarmWorkspace';
 import { DEFAULT_CONFIG, normalizeFarmConfig } from '@/types/farm';
+import { LocationProbe } from './LocationProbe';
+import { authMock, makeSession } from './mockSupabase';
 import * as calculationService from '@/services/calculation.service';
 
 vi.mock('@/lib/supabase', async () => (await import('./mockSupabase')).supabaseModule);
@@ -42,17 +44,10 @@ export const farmPages = (
   </>
 );
 
-const probe = { path: '' };
-function LocationProbe() {
-  const { pathname } = useLocation();
-  probe.path = pathname;
-  return null;
-}
-/** The path the router is on now. */
-export const currentPath = () => probe.path;
-
 /** The farm's route tree as App.tsx has it, under /farm (signed in) and /demo (the sample farm). */
-export function renderFarm(path = '/farm') {
+export function renderFarm(path = '/farm', { signedIn = false }: { signedIn?: boolean } = {}) {
+  if (signedIn) authMock.setSession(makeSession());
+  else authMock.reset();
   window.localStorage.setItem('farm.locale', 'en');
   return render(
     <MemoryRouter initialEntries={[path]}>
@@ -76,3 +71,4 @@ export function renderFarm(path = '/farm') {
     </MemoryRouter>
   );
 }
+
