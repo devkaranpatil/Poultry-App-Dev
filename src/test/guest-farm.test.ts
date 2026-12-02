@@ -5,9 +5,10 @@ import type { PlanSummary } from '@/types/plan';
 import { plan, request } from './fixtures/guestPlan';
 
 afterEach(() => {
+  // Restore the spies first, so the clean-up below really clears storage and does not hit a blocked write.
+  vi.restoreAllMocks();
   clearGuestFarm();
   window.localStorage.clear();
-  vi.restoreAllMocks();
 });
 
 describe('guestFarmFromPlan', () => {
@@ -65,6 +66,27 @@ describe('guest farm storage', () => {
     expect(loadGuestFarm()?.requestKey).toBe(farm.requestKey);
     clearGuestFarm();
     expect(loadGuestFarm()).toBeNull();
+  });
+
+  it('keeps the newest farm for the visit when only a later write is refused', () => {
+    const first = guestFarmFromPlan({ plan, goal: { reached: true, limits: [] }, showGoal: false, request, loan: null });
+    saveGuestFarm(first);
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('quota'); });
+    saveGuestFarm({ ...first, edited: true, assumptions: { saleInrPerKg: 110 } });
+    // Storage still holds the first farm, but this visit must see the edit.
+    expect(loadGuestFarm()).toMatchObject({ edited: true, assumptions: { saleInrPerKg: 110 } });
+  });
+
+  it('keeps a cleared farm gone for the visit when only removing it from storage is refused', () => {
+    const farm = guestFarmFromPlan({ plan, goal: { reached: true, limits: [] }, showGoal: false, request, loan: null });
+    saveGuestFarm(farm);
+    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => { throw new Error('blocked'); });
+    clearGuestFarm();
+    // Storage still holds the farm, but the clear must hold for this visit.
+    expect(loadGuestFarm()).toBeNull();
+    // The next save starts a farm again.
+    saveGuestFarm(farm);
+    expect(loadGuestFarm()?.requestKey).toBe(farm.requestKey);
   });
 });
 

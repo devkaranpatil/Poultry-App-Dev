@@ -39,6 +39,8 @@ export interface GuestFarm {
 
 // The farm for this visit when storage is blocked (a private window).
 let memory: GuestFarm | null = null;
+// Set when a clear could not be removed from storage: the stored farm must not come back this visit.
+let cleared = false;
 
 /** Only the finite numbers of an object: prices and rates by field. */
 export function numbersOnly(value: unknown): Record<string, number> {
@@ -71,17 +73,20 @@ function parse(raw: string): GuestFarm | null {
 }
 
 export function loadGuestFarm(): GuestFarm | null {
+  // This visit's copy wins over storage: a later write may have been refused, leaving an older farm stored.
+  if (cleared) return null;
+  if (memory) return memory;
   try {
     const raw = window.localStorage.getItem(GUEST_FARM_KEY);
-    // Nothing stored: a farm may still live in memory from a write that storage refused.
-    return raw === null ? memory : parse(raw);
+    return raw === null ? null : parse(raw);
   } catch {
-    return memory;
+    return null;
   }
 }
 
 export function saveGuestFarm(farm: GuestFarm): void {
   memory = farm;
+  cleared = false;
   try {
     window.localStorage.setItem(GUEST_FARM_KEY, JSON.stringify({ v: VERSION, farm }));
   } catch {
@@ -91,10 +96,12 @@ export function saveGuestFarm(farm: GuestFarm): void {
 
 export function clearGuestFarm(): void {
   memory = null;
+  cleared = false;
   try {
     window.localStorage.removeItem(GUEST_FARM_KEY);
   } catch {
-    // Nothing stored to clear.
+    // Storage kept the old farm: remember the clear for this visit so it does not come back.
+    cleared = true;
   }
 }
 
