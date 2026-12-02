@@ -5,7 +5,9 @@ test("a guest farm is saved to a new account", async ({ page }) => {
   const errors = trackPageErrors(page);
   await answerQuestions(page);
   await expect(page).toHaveURL(/\/start\/farm$/);
-  await page.getByRole("region", { name: "This is your suggested farm" }).getByRole("button", { name: "Close" }).click();
+  const welcome = page.getByRole("region", { name: "This is your suggested farm" });
+  await welcome.getByRole("button", { name: "Close" }).click();
+  await expect(welcome).toHaveCount(0);
 
   await page.getByRole("button", { name: "Save to my account" }).click();
   const box = page.getByRole("dialog");

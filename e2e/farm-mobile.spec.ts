@@ -14,6 +14,7 @@ test("questions → 3D farm → change length → cost updates → Earnings → 
   // On a phone the note must not push its Close button out of view.
   await expect(close).toBeInViewport();
   await close.click();
+  await expect(welcome).toHaveCount(0);
 
   await expect(page.getByTestId("calc-status")).toHaveText(/Up to date/, { timeout: 15000 });
   const figures = page.getByTestId("top-figures");
@@ -42,7 +43,9 @@ test("questions → 3D farm → change length → cost updates → Earnings → 
 test("answering again after an edit asks before replacing the farm", async ({ page }) => {
   await answerQuestions(page);
   await expect(page).toHaveURL(/\/start\/farm$/);
-  await page.getByRole("region", { name: "This is your suggested farm" }).getByRole("button", { name: "Close" }).click();
+  const welcome = page.getByRole("region", { name: "This is your suggested farm" });
+  await welcome.getByRole("button", { name: "Close" }).click();
+  await expect(welcome).toHaveCount(0);
   await openSection(page, "Sheds & land");
   const length = page.getByRole("spinbutton", { name: "Length" });
   await length.fill(String(Number(await length.inputValue()) + 5));
