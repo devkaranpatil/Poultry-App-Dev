@@ -191,7 +191,7 @@ describe('saving the draft when the farm closes', () => {
         <MemoryRouter>
           <I18nProvider>
             <AuthProvider>
-              <FarmWorkspaceProvider demo>{children}</FarmWorkspaceProvider>
+              <FarmWorkspaceProvider base="/demo">{children}</FarmWorkspaceProvider>
             </AuthProvider>
           </I18nProvider>
         </MemoryRouter>

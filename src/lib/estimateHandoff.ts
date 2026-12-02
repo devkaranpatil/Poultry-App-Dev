@@ -1,4 +1,5 @@
 import { normalizeFarmConfig, type FarmConfig } from '@/types/farm';
+import { isLoanTerms, type LoanTerms } from '@/lib/loan';
 
 /**
  * Carries a no-account estimate into the workspace, so "Save and refine" opens the same farm with the same prices.
@@ -10,17 +11,26 @@ export const HANDOFF_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 export interface EstimateHandoff {
   config: FarmConfig;
-  /** The prices and rates the user changed on the estimate, by assumption field. */
+  /** The prices and rates the user changed, by assumption field. */
   overrides: Record<string, number>;
   /** The bank-loan share to start with, when the farmer's answers decided it (0: no loan); the usual terms otherwise. */
   loanSharePct?: number;
+  /** The whole loan terms, when the farm already had its own (a guest farm moving to the account). */
+  loanTerms?: LoanTerms;
 }
 
-export function saveEstimateHandoff(config: FarmConfig, overrides: Record<string, number>, savedAt = Date.now(), loanSharePct?: number): void {
+interface StoredHandoff { savedAt: number; config: FarmConfig; overrides: Record<string, number>; loanSharePct?: number; loanTerms?: LoanTerms }
+
+// The hand-off for this visit when storage is blocked: given once, like the stored one.
+let memory: StoredHandoff | null = null;
+
+export function saveEstimateHandoff(config: FarmConfig, overrides: Record<string, number>, savedAt = Date.now(), loanSharePct?: number, loanTerms?: LoanTerms): void {
+  const stored: StoredHandoff = { savedAt, config, overrides, loanSharePct, loanTerms };
+  memory = stored;
   try {
-    window.localStorage.setItem(HANDOFF_KEY, JSON.stringify({ savedAt, config, overrides, loanSharePct }));
+    window.localStorage.setItem(HANDOFF_KEY, JSON.stringify(stored));
   } catch {
-    // Storage can be full or blocked; the workspace then starts from its own draft.
+    // Storage can be full or blocked; the hand-off then lives in memory for this visit.
   }
 }
 
@@ -30,11 +40,22 @@ export function takeEstimateHandoff(now = Date.now()): EstimateHandoff | null {
     raw = window.localStorage.getItem(HANDOFF_KEY);
     window.localStorage.removeItem(HANDOFF_KEY);
   } catch {
-    return null;
+    raw = null;
   }
-  if (!raw) return null;
+  const fallback = memory;
+  memory = null;
+  let parsed: { savedAt?: unknown; config?: unknown; overrides?: unknown; loanSharePct?: unknown; loanTerms?: unknown } | null = null;
+  if (raw) {
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      return null;
+    }
+  } else if (fallback) {
+    parsed = fallback;
+  }
+  if (!parsed) return null;
   try {
-    const parsed = JSON.parse(raw) as { savedAt?: unknown; config?: unknown; overrides?: unknown; loanSharePct?: unknown };
     if (typeof parsed.savedAt !== 'number' || now - parsed.savedAt > HANDOFF_MAX_AGE_MS) return null;
     if (!parsed.config || typeof parsed.config !== 'object') return null;
     const overrides = Object.fromEntries(
@@ -44,7 +65,8 @@ export function takeEstimateHandoff(now = Date.now()): EstimateHandoff | null {
     );
     const share = parsed.loanSharePct;
     const loanSharePct = typeof share === 'number' && Number.isFinite(share) && share >= 0 && share <= 100 ? share : undefined;
-    return { config: normalizeFarmConfig(parsed.config as Partial<FarmConfig>), overrides, ...(loanSharePct === undefined ? {} : { loanSharePct }) };
+    const loanTerms = isLoanTerms(parsed.loanTerms) ? parsed.loanTerms : undefined;
+    return { config: normalizeFarmConfig(parsed.config as Partial<FarmConfig>), overrides, ...(loanSharePct === undefined ? {} : { loanSharePct }), ...(loanTerms ? { loanTerms } : {}) };
   } catch {
     return null;
   }

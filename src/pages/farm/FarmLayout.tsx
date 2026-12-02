@@ -5,25 +5,25 @@ import { Logo } from '@/components/brand/Logo';
 import { TopRightMenu } from '@/components/TopRightMenu';
 import { FarmTabBar } from '@/pages/farm/FarmTabBar';
 import { SavedSetupsDialog } from '@/components/farm/SavedSetupsDialog';
-import { FarmWorkspaceProvider, useFarm, useFarmBase } from '@/context/FarmWorkspaceContext';
+import { FarmWorkspaceProvider, useFarm, type FarmBase } from '@/context/FarmWorkspaceContext';
 import { useAuth } from '@/context/AuthContext';
 import { useI18n } from '@/context/I18nContext';
 import { cn } from '@/lib/utils';
 
 /** Every farm page (/farm, or /demo for the sample farm): one farm, a header with its name, status, share and saved setups. */
-export default function FarmLayout({ demo = false }: { demo?: boolean }) {
+export default function FarmLayout({ base = '/farm' }: { base?: FarmBase }) {
   return (
-    <FarmWorkspaceProvider demo={demo}>
-      <FarmChrome demo={demo} />
+    <FarmWorkspaceProvider base={base}>
+      <FarmChrome base={base} />
     </FarmWorkspaceProvider>
   );
 }
 
-function FarmChrome({ demo }: { demo: boolean }) {
+function FarmChrome({ base }: { base: FarmBase }) {
+  const demo = base === '/demo';
   const { t } = useI18n();
   const { token } = useAuth();
   const farm = useFarm();
-  const base = useFarmBase();
   const { pathname } = useLocation();
   // Every farm page fills the screen at every width, except Ask AI, which reads as a page.
   const fullScreen = pathname !== `${base}/ask`;

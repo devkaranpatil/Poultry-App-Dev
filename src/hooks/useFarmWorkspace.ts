@@ -3,10 +3,12 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { DEFAULT_CONFIG, FarmConfig, CalculationResult, normalizeFarmConfig, clampDimension } from '@/types/farm';
 import { calculationKey, useFarmCalculations } from '@/hooks/useFarmCalculations';
 import { toast } from '@/components/ui/sonner';
+import type { FarmBase } from '@/context/FarmWorkspaceContext';
 import { useAuth } from '@/context/AuthContext';
 import { useI18n } from '@/context/I18nContext';
 import { useAiAssistant, type AiAssistant } from '@/hooks/useAiAssistant';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { clearGuestFarm, loadGuestFarm, numbersOnly, saveGuestFarm, type GuestWelcome } from '@/lib/guestFarm';
 import { SHARE_PARAM, buildShareUrl, decodeShareParam, loadDraft, saveDraft } from '@/lib/configPersistence';
 import { DEMO_FARM } from '@/lib/demoFarm';
 import { buildShareMessage, whatsappUrl } from '@/lib/shareText';
@@ -27,15 +29,28 @@ const EMPTY_CONFIG: FarmConfig = normalizeFarmConfig({
 /** Debounce before results refresh automatically after an edit. */
 const AUTO_CALCULATE_DELAY_MS = 600;
 
-export type InitialSource = 'shared' | 'estimate' | 'draft' | 'empty' | 'demo';
+export type InitialSource = 'shared' | 'estimate' | 'draft' | 'empty' | 'demo' | 'guest';
 
-function readInitialConfig(demo = false): { config: FarmConfig; source: InitialSource; overrides?: Record<string, number>; loanSharePct?: number } {
-  if (demo) return { config: DEMO_FARM, source: 'demo' };
+interface InitialConfig { config: FarmConfig; source: InitialSource; overrides?: Record<string, number>; loanSharePct?: number; loanTerms?: LoanTerms }
+
+function readInitialConfig(base: FarmBase): InitialConfig {
+  if (base === '/demo') return { config: DEMO_FARM, source: 'demo' };
+  if (base === '/start/farm') {
+    // The visitor's own farm from the setup questions; share links, hand-offs and the signed-in draft are not theirs.
+    const g = loadGuestFarm();
+    return g
+      ? { config: g.config, source: 'guest', overrides: g.assumptions, loanSharePct: g.loanSharePct, loanTerms: g.loanTerms ?? undefined }
+      : { config: EMPTY_CONFIG, source: 'empty' };
+  }
   const shared = decodeShareParam(new URLSearchParams(window.location.search).get(SHARE_PARAM));
   if (shared) return { config: shared, source: 'shared' };
   // "Save and refine" on the estimate: the same farm, with the prices the user set there.
   const handoff = takeEstimateHandoff();
-  if (handoff) return { config: handoff.config, source: 'estimate', overrides: handoff.overrides, loanSharePct: handoff.loanSharePct };
+  if (handoff) {
+    // The guest farm has just moved into the account.
+    clearGuestFarm();
+    return { config: handoff.config, source: 'estimate', overrides: handoff.overrides, loanSharePct: handoff.loanSharePct, loanTerms: handoff.loanTerms };
+  }
   const draft = loadDraft();
   if (draft && JSON.stringify(draft) !== JSON.stringify(EMPTY_CONFIG)) return { config: draft, source: 'draft' };
   return { config: EMPTY_CONFIG, source: 'empty' };
@@ -77,31 +92,38 @@ export interface FarmWorkspace {
   share: () => Promise<void>;
   savedOpen: boolean;
   setSavedOpen: (open: boolean) => void;
+  /** The note over the model after the setup questions (guest farm only); null elsewhere or once closed. */
+  welcome: GuestWelcome | null;
+  dismissWelcome: () => void;
 }
 
 /**
  * The farm being worked on: its setup, prices, loan, the server's calculation for them and the advisor.
- * With `demo`, it opens the sample farm without sign-in ("Try demo"): changes work but are not kept,
- * and the visitor's own saved draft is left alone.
+ * On the /demo base, it opens the sample farm without sign-in ("Try demo"): changes work but are not kept,
+ * and the visitor's own saved draft is left alone. On /start/farm it opens the guest farm kept on the device.
  */
-export function useFarmWorkspace({ demo = false }: { demo?: boolean } = {}): FarmWorkspace {
+export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): FarmWorkspace {
+  const demo = base === '/demo';
+  const guest = base === '/start/farm';
   const { t, language } = useI18n();
   const isMobile = useIsMobile();
   const navigate = useNavigate();
   const location = useLocation();
   const { token } = useAuth();
 
-  const [initial] = useState(() => readInitialConfig(demo));
+  const [initial] = useState(() => readInitialConfig(base));
   const [config, setConfig] = useState<FarmConfig>(initial.config);
   // Bumped whenever a complete setup arrives from outside the form.
   const [restoredConfigVersion, setRestoredConfigVersion] = useState(initial.source === 'empty' ? 0 : 1);
   // One switch for the AI summary in the report, shown on the summary step and in the export options.
   const [includeAiSummary, setIncludeAiSummary] = useState(true);
   const [loanTerms, setLoanTerms] = useState<LoanTerms>(() => {
+    if (initial.loanTerms) return initial.loanTerms;
     const terms = poultryLoanTerms(initial.config.birdType);
     // A farmer who chose no loan on the setup questions starts without one (the own money they were shown).
     return initial.loanSharePct === undefined ? terms : { ...terms, loanSharePct: initial.loanSharePct };
   });
+  const [welcome, setWelcome] = useState<GuestWelcome | null>(() => (guest ? loadGuestFarm()?.welcome ?? null : null));
   // The setup form's filled-in fields live here so they survive leaving the Design step.
   const [setupTouched, setSetupTouched] = useState<Record<string, boolean>>({});
   const [isConfigValid, setIsConfigValid] = useState(true);
@@ -146,23 +168,47 @@ export function useFarmWorkspace({ demo = false }: { demo?: boolean } = {}): Far
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // The draft is written 300 ms after the last change; a change still waiting when the farm closes is written then.
-  const pendingDraft = useRef<FarmConfig | null>(null);
+  // The farm is written 300 ms after the last change; a change still waiting is written when the farm closes or the
+  // page is hidden (a reload does not unmount React). The demo writes nothing.
+  const pendingSave = useRef<(() => void) | null>(null);
+  const firstSnapshot = useRef<string | null>(null);
+  const editedRef = useRef(false);
   useEffect(() => {
-    if (demo) return; // the demo never overwrites the visitor's own draft
-    pendingDraft.current = config;
+    if (demo) return;
+    const snapshot = JSON.stringify([config, assumptions, loanTerms]);
+    if (firstSnapshot.current === null) firstSnapshot.current = snapshot;
+    if (snapshot !== firstSnapshot.current) editedRef.current = true;
+    const write = guest
+      ? () => {
+          const current = loadGuestFarm();
+          if (!current) return;
+          saveGuestFarm({ ...current, config, assumptions: numbersOnly(assumptions), loanTerms, edited: current.edited || editedRef.current });
+        }
+      : () => saveDraft(config);
+    pendingSave.current = write;
     const timer = window.setTimeout(() => {
-      saveDraft(config);
-      pendingDraft.current = null;
+      write();
+      pendingSave.current = null;
     }, 300);
     return () => window.clearTimeout(timer);
-  }, [config, demo]);
-  useEffect(
-    () => () => {
-      if (pendingDraft.current) saveDraft(pendingDraft.current);
-    },
-    []
-  );
+  }, [config, assumptions, loanTerms, demo, guest]);
+  useEffect(() => {
+    const flush = () => {
+      pendingSave.current?.();
+      pendingSave.current = null;
+    };
+    window.addEventListener('pagehide', flush);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      flush();
+    };
+  }, []);
+
+  const dismissWelcome = useCallback(() => {
+    setWelcome(null);
+    const current = loadGuestFarm();
+    if (current) saveGuestFarm({ ...current, welcome: null });
+  }, []);
 
   // Each bird and farming model has its own production figures, prices and loan terms; the counted subsidy carries over.
   const lastFamilyRef = useRef(`${config.birdType}|${config.farmingModel}`);
@@ -319,5 +365,7 @@ export function useFarmWorkspace({ demo = false }: { demo?: boolean } = {}): Far
     share,
     savedOpen,
     setSavedOpen,
+    welcome,
+    dismissWelcome,
   };
 }

@@ -53,7 +53,7 @@ export function renderFarm(path = '/farm') {
             <Route path="/farm" element={<FarmLayout />}>
               {farmPages}
             </Route>
-            <Route path="/demo" element={<FarmLayout demo />}>
+            <Route path="/demo" element={<FarmLayout base="/demo" />}>
               {farmPages}
             </Route>
           </Routes>

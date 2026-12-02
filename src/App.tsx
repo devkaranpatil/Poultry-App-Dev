@@ -147,7 +147,7 @@ const AppRoutes = () => {
         <Route path="/start/farm" element={<StartFarm />} />
         <Route path="/start/farm/:section" element={<StartFarm />} />
         {/* "Try demo": the sample farm on the farm pages, no sign-in, nothing saved. */}
-        <Route path="/demo" element={<FarmLayout demo />}>
+        <Route path="/demo" element={<FarmLayout base="/demo" />}>
           {farmPages}
         </Route>
         <Route path="/visualizer" element={<LegacyVisualizer />} />

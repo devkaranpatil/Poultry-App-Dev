@@ -1,6 +1,6 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { saveEstimateHandoff, takeEstimateHandoff, HANDOFF_MAX_AGE_MS } from '@/lib/estimateHandoff';
-import { DEFAULT_CONFIG } from '@/types/farm';
+import { DEFAULT_CONFIG, normalizeFarmConfig } from '@/types/farm';
 import { handOffToWorkspace } from '@/lib/planConfig';
 
 const config = { ...DEFAULT_CONFIG, state: 'Punjab', district: 'Ludhiana', length: 30, width: 9 };
@@ -15,6 +15,25 @@ describe('estimate hand-off', () => {
     expect(first?.config.length).toBe(30);
     expect(first?.overrides).toEqual({ saleInrPerKg: 120 });
     expect(takeEstimateHandoff()).toBeNull();
+  });
+
+  it('carries the full loan terms when given, and drops them when malformed', () => {
+    const terms = { loanSharePct: 60, interestPct: 9.5, tenureYears: 7, moratoriumMonths: 6, frequency: 'monthly' as const };
+    saveEstimateHandoff(normalizeFarmConfig({}), {}, Date.now(), undefined, terms);
+    expect(takeEstimateHandoff()?.loanTerms).toEqual(terms);
+
+    window.localStorage.setItem('farm.estimateHandoff.v1', JSON.stringify({ savedAt: Date.now(), config: {}, overrides: {}, loanTerms: { loanSharePct: 'x' } }));
+    expect(takeEstimateHandoff()?.loanTerms).toBeUndefined();
+  });
+
+  it('keeps the hand-off in memory when storage is blocked, and gives it once', () => {
+    const set = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked'); });
+    const get = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked'); });
+    saveEstimateHandoff(normalizeFarmConfig({ district: 'Pune' }), { saleInrPerKg: 100 });
+    expect(takeEstimateHandoff()?.config.district).toBe('Pune');
+    expect(takeEstimateHandoff()).toBeNull();
+    set.mockRestore();
+    get.mockRestore();
   });
 
   it('drops a hand-off older than a day', () => {
