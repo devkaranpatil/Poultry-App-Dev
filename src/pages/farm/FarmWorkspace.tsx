@@ -18,6 +18,7 @@ import { calcToFacts } from '@/lib/planConfig';
 import type { EditablePart } from '@/lib/sceneEdit';
 import type { SectionId } from '@/types/plan';
 import { FarmStatus } from './FarmStatus';
+import { WelcomeNote } from './WelcomeNote';
 
 const MiddlePanel = lazy(async () => {
   const module = await import('@/components/farm/MiddlePanel');
@@ -159,8 +160,9 @@ function FarmTab({ sectionId }: { sectionId: SectionId }) {
   if (isMobile) {
     return (
       <div className="flex h-full flex-col">
-        <section className="h-[40dvh] shrink-0" aria-label={t('app.tab3d')}>
+        <section className="relative h-[40dvh] shrink-0" aria-label={t('app.tab3d')}>
           {model}
+          <WelcomeNote />
         </section>
         <div className="shrink-0 border-b border-border bg-card">
           <SectionRail facts={facts} base={base} active={sectionId} layout="chips" />
@@ -176,6 +178,7 @@ function FarmTab({ sectionId }: { sectionId: SectionId }) {
       </div>
       <section className="relative min-w-0" aria-label={t('app.tab3d')}>
         {model}
+        <WelcomeNote />
       </section>
       <div className="custom-scrollbar min-h-0 overflow-y-auto border-l border-border p-4">{panel}</div>
     </div>

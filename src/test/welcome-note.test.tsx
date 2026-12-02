@@ -1,0 +1,99 @@
+import { fireEvent, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { clearGuestFarm, guestFarmFromPlan, loadGuestFarm, saveGuestFarm } from '@/lib/guestFarm';
+import { saveDraft } from '@/lib/configPersistence';
+import type { PlanSummary } from '@/types/plan';
+import { plan, request } from './fixtures/guestPlan';
+import { PUNE, renderFarm } from './helpers/renderFarm';
+
+const LAND_FITS_TEXT = 'The farm fits on your land.';
+const NAME = 'This is your suggested farm';
+const CONSENT = /Above 5,000 birds you need consent/;
+const BACKYARD = /A backyard flock this small needs no bank loan/;
+const LENGTH_DEFAULT = /Sheds are kept to \d+ m long/;
+
+// The fixture plan has planner-default lengths with 2 sheds, so the "plain" farm sets its own length.
+const plain = { ...plan, shedLengthSource: 'user' } as unknown as PlanSummary;
+
+const guest = (over: Partial<Parameters<typeof guestFarmFromPlan>[0]> = {}) =>
+  guestFarmFromPlan({ plan: plain, goal: { reached: true, limits: [] }, showGoal: false, request, loan: null, ...over });
+
+const openNote = async () => screen.findByRole('region', { name: NAME }, { timeout: 3000 });
+
+afterEach(() => {
+  clearGuestFarm();
+  window.localStorage.clear();
+});
+
+describe('WelcomeNote', () => {
+  it('greets the visitor over the model with the suggested farm, and Close hides it for good', async () => {
+    saveGuestFarm(guest());
+    renderFarm('/start/farm');
+    const note = await openNote();
+    expect(note).toHaveTextContent(/2 sheds, 1,000 birds/);
+    fireEvent.click(within(note).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('region', { name: NAME })).toBeNull();
+    expect(loadGuestFarm()?.welcome).toBeNull();
+  });
+
+  it('lists what kept the farm from the goal when the farmer gave one', async () => {
+    saveGuestFarm(guest({ showGoal: true, goal: { reached: false, limits: [{ code: 'income-short', monthlyProfitInr: 12000, incomeMonthlyInr: 20000 }] } }));
+    renderFarm('/start/farm');
+    const note = await openNote();
+    expect(within(note).getByRole('list')).toBeInTheDocument();
+  });
+
+  it('says the farm fits the land when the farmer gave land', async () => {
+    saveGuestFarm(guest());
+    renderFarm('/start/farm');
+    expect(await openNote()).toHaveTextContent(LAND_FITS_TEXT);
+  });
+
+  it('never shows on /farm', async () => {
+    saveDraft(PUNE);
+    renderFarm('/farm');
+    await screen.findByRole('heading', { level: 1, name: 'Sheds & land' }, { timeout: 3000 });
+    expect(screen.queryByRole('region', { name: NAME })).toBeNull();
+  });
+
+  it('shows the consent note when consent is required', async () => {
+    saveGuestFarm(guest({ plan: { ...plain, consentRequired: true } as unknown as PlanSummary }));
+    renderFarm('/start/farm');
+    const note = await openNote();
+    expect(note).toHaveTextContent(CONSENT);
+    expect(note).not.toHaveTextContent(BACKYARD);
+  });
+
+  it('shows the backyard note for a backyard flock', async () => {
+    saveGuestFarm(guest({ plan: { ...plain, housingSystem: 'backyard' } as unknown as PlanSummary }));
+    renderFarm('/start/farm');
+    const note = await openNote();
+    expect(note).toHaveTextContent(BACKYARD);
+    expect(note).not.toHaveTextContent(CONSENT);
+  });
+
+  it('shows the shed-length note when the planner chose the length and there are several sheds', async () => {
+    saveGuestFarm(guest({ plan }));
+    renderFarm('/start/farm');
+    expect(await openNote()).toHaveTextContent(LENGTH_DEFAULT);
+  });
+
+  it('shows none of the three notes for a plain farm', async () => {
+    saveGuestFarm(guest());
+    renderFarm('/start/farm');
+    const note = await openNote();
+    expect(note).not.toHaveTextContent(CONSENT);
+    expect(note).not.toHaveTextContent(BACKYARD);
+    expect(note).not.toHaveTextContent(LENGTH_DEFAULT);
+  });
+
+  it('opens a farm stored before the notes existed with none of them', async () => {
+    const stored = guest();
+    const { notes: _notes, ...welcome } = stored.welcome!;
+    window.localStorage.setItem('farm.guest.v1', JSON.stringify({ v: 1, farm: { ...stored, welcome } }));
+
+    renderFarm('/start/farm');
+    const note = await openNote();
+    expect(note).not.toHaveTextContent(CONSENT);
+  });
+});

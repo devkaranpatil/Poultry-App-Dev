@@ -20,7 +20,7 @@ describe('guestFarmFromPlan', () => {
     expect(farm.loanSharePct).toBe(0);
     expect(farm.loanTerms).toBeNull();
     expect(farm.edited).toBe(false);
-    expect(farm.welcome).toEqual({ birds: 1000, shedCount: 2, showGoal: true, limits: [], land: { availableSqm: 4046.86, fits: true } });
+    expect(farm.welcome).toEqual({ birds: 1000, shedCount: 2, showGoal: true, limits: [], land: { availableSqm: 4046.86, fits: true }, notes: { consent: false, backyard: false, lengthDefault: true } });
     expect(farm.goal).toEqual({ birds: 1000, incomeMonthlyInr: 20000 });
   });
 

@@ -18,6 +18,8 @@ export interface GuestWelcome {
   showGoal: boolean;
   limits: PlanLimit[];
   land: { availableSqm: number; fits: boolean } | null;
+  /** The notes the old result cards carried: shown on the welcome note. */
+  notes: { consent: boolean; backyard: boolean; lengthDefault: boolean };
 }
 
 export interface GuestFarm {
@@ -51,6 +53,14 @@ export function numbersOnly(value: unknown): Record<string, number> {
   );
 }
 
+const NO_NOTES: GuestWelcome['notes'] = { consent: false, backyard: false, lengthDefault: false };
+
+function readNotes(value: unknown): GuestWelcome['notes'] {
+  const notes = value as Partial<GuestWelcome['notes']> | null | undefined;
+  if (!notes || typeof notes !== 'object') return NO_NOTES;
+  return { consent: notes.consent === true, backyard: notes.backyard === true, lengthDefault: notes.lengthDefault === true };
+}
+
 function parse(raw: string): GuestFarm | null {
   try {
     const stored = JSON.parse(raw) as { v?: unknown; farm?: Partial<GuestFarm> };
@@ -64,7 +74,7 @@ function parse(raw: string): GuestFarm | null {
       loanTerms: isLoanTerms(farm.loanTerms) ? farm.loanTerms : null,
       ...(typeof share === 'number' && share >= 0 && share <= 100 ? { loanSharePct: share } : {}),
       edited: farm.edited === true,
-      welcome: farm.welcome ?? null,
+      welcome: farm.welcome ? { ...farm.welcome, notes: readNotes(farm.welcome.notes) } : null,
       goal: farm.goal ?? null,
     };
   } catch {
@@ -117,7 +127,13 @@ export function guestFarmFromPlan({ plan, goal, showGoal, request, loan }: { pla
     loanTerms: null,
     ...(noLoan ? { loanSharePct: 0 } : {}),
     edited: false,
-    welcome: { birds: plan.birds, shedCount: plan.shedCount, showGoal, limits: goal.limits, land: plan.land },
+    welcome: { birds: plan.birds, shedCount: plan.shedCount, showGoal, limits: goal.limits, land: plan.land,
+      notes: {
+        consent: plan.consentRequired === true,
+        backyard: plan.housingSystem === 'backyard' || config.housingSystem === 'backyard',
+        lengthDefault: plan.shedLengthSource === 'planner-default' && plan.shedCount > 1,
+      },
+    },
     goal: hasGoal
       ? { ...(request.birds !== undefined ? { birds: request.birds } : {}), ...(request.incomeMonthlyInr !== undefined ? { incomeMonthlyInr: request.incomeMonthlyInr } : {}) }
       : null,
