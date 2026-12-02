@@ -1126,6 +1126,7 @@ export const hi: Record<string, string> = {
   "landing.tryEstimate": "मुफ़्त अनुमान देखें",
   "landing.tryDemo": "डेमो फ़ार्म देखें",
   "site.costByState": "राज्यवार पोल्ट्री फ़ार्म लागत",
+  "farm.saveToAccount": "मेरे खाते में सहेजें",
   "demo.banner": "नागपुर के पास डेमो फ़ार्म। कुछ भी बदलें; कुछ सहेजा नहीं जाता।",
   "demo.signup": "अपना फ़ार्म बनाने के लिए साइन अप करें",
   "landing.exampleSub": "{birds} ब्रॉयलर · खुला शेड",

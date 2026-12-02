@@ -1138,6 +1138,7 @@ export const messages: Record<Locale, Record<string, string>> = {
     "landing.tryEstimate": "Try a free estimate",
     "landing.tryDemo": "Try the demo farm",
     "site.costByState": "Poultry farm cost by state",
+    "farm.saveToAccount": "Save to my account",
     "demo.banner": "Demo farm near Nagpur. Change anything; nothing is saved.",
     "demo.signup": "Sign up to plan your own",
     "landing.exampleSub": "{birds} broilers · open-sided shed",

@@ -1,0 +1,44 @@
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { clearGuestFarm, guestFarmFromPlan, loadGuestFarm, saveGuestFarm, type GuestFarm } from '@/lib/guestFarm';
+import { takeEstimateHandoff } from '@/lib/estimateHandoff';
+import { saveDraft } from '@/lib/configPersistence';
+import { plan, request } from './fixtures/guestPlan';
+import { PUNE, renderFarm } from './helpers/renderFarm';
+import { currentPath } from './helpers/locationPath';
+import { authMock } from './helpers/mockSupabase';
+
+const guest = (over: Partial<GuestFarm> = {}) => ({ ...guestFarmFromPlan({ plan, goal: { reached: true, limits: [] }, showGoal: false, request, loan: 'no' }), ...over });
+
+afterEach(() => {
+  authMock.reset();
+  clearGuestFarm();
+  window.localStorage.clear();
+});
+
+describe('Save to my account', () => {
+  it('signed in: hands the farm with its prices and loan terms to /farm and clears the guest farm', async () => {
+    saveGuestFarm(guest({ assumptions: { saleInrPerKg: 111 } }));
+    renderFarm('/start/farm/sheds', { signedIn: true });
+    fireEvent.click(await screen.findByRole('button', { name: 'Save to my account' }, { timeout: 3000 }));
+    await waitFor(() => expect(currentPath()).toBe('/farm'));
+    expect(loadGuestFarm()).toBeNull();
+    expect(await screen.findByRole('link', { name: 'Pune, Maharashtra' }, { timeout: 3000 })).toBeInTheDocument();
+  });
+
+  it('signed out: opens the sign-in box, keeps the guest farm, and leaves the hand-off for /farm', async () => {
+    saveGuestFarm(guest());
+    renderFarm('/start/farm/sheds', { signedIn: false });
+    fireEvent.click(await screen.findByRole('button', { name: 'Save to my account' }, { timeout: 3000 }));
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(loadGuestFarm()).not.toBeNull();
+    expect(takeEstimateHandoff()).toMatchObject({ config: { district: 'Pune' }, loanTerms: { loanSharePct: 0 } });
+  });
+
+  it('shows Save to my account only on the guest farm', async () => {
+    saveDraft(PUNE);
+    renderFarm('/farm/sheds');
+    await screen.findByRole('heading', { level: 1, name: 'Sheds & land' }, { timeout: 3000 });
+    expect(screen.queryByRole('button', { name: 'Save to my account' })).toBeNull();
+  });
+});

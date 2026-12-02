@@ -53,7 +53,7 @@ describe('/start/farm, the visitor\'s own farm', () => {
     await screen.findByRole('navigation', { name: 'Farm tabs' }, { timeout: 3000 });
     await screen.findByRole('button', { name: 'Copy a share link' }, { timeout: 3000 });
     expect(screen.queryByRole('button', { name: /Saved setups/i })).toBeNull();
-    expect(screen.queryByRole('button', { name: /Save to my account/i })).toBeNull();
+    expect(screen.getByRole('button', { name: /Save to my account/i })).toBeInTheDocument();
   });
 
   it('still shows Saved setups to a signed-in visitor on the account farm', async () => {

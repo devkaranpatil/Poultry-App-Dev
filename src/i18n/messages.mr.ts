@@ -1113,6 +1113,7 @@ export const mr: Record<string, string> = {
   "landing.tryEstimate": "मोफत अंदाज पहा",
   "landing.tryDemo": "डेमो फार्म पाहा",
   "site.costByState": "राज्यनिहाय पोल्ट्री फार्म खर्च",
+  "farm.saveToAccount": "माझ्या खात्यात जतन करा",
   "demo.banner": "नागपूरजवळील डेमो फार्म. काहीही बदला; काहीही जतन होत नाही.",
   "demo.signup": "स्वतःचा फार्म आखण्यासाठी साइन अप करा",
   "landing.exampleSub": "{birds} ब्रॉयलर · उघडा शेड",

@@ -3,6 +3,7 @@ import { FolderOpen, Share2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Logo } from '@/components/brand/Logo';
 import { TopRightMenu } from '@/components/TopRightMenu';
+import { SaveToAccount } from '@/pages/farm/SaveToAccount';
 import { FarmTabBar } from '@/pages/farm/FarmTabBar';
 import { SavedSetupsDialog } from '@/components/farm/SavedSetupsDialog';
 import { FarmWorkspaceProvider, useFarm, type FarmBase } from '@/context/FarmWorkspaceContext';
@@ -49,6 +50,7 @@ function FarmChrome({ base }: { base: FarmBase }) {
             ) : null}
           </div>
           <div className="flex items-center gap-1">
+            {base === '/start/farm' ? <SaveToAccount /> : null}
             <Button variant="ghost" size="sm" className="h-11 w-11" onClick={() => void farm.share()} disabled={!farm.isModelRenderable} aria-label={t('app.share')}>
               <Share2 className="h-4 w-4" />
             </Button>
