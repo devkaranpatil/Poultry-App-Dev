@@ -37,8 +37,14 @@ export default function StartResult() {
     if (status.kind !== 'done' || !single || !request) return;
     const next = guestFarmFromPlan({ plan: single.plan, goal: single.goal, showGoal: gaveGoal, request, loan: answers?.loan ?? null });
     const current = loadGuestFarm();
-    if (current?.requestKey === next.requestKey) return openFarm();
-    if (current?.edited) return setPending(next);
+    if (current?.requestKey === next.requestKey) {
+      openFarm();
+      return;
+    }
+    if (current?.edited) {
+      setPending(next);
+      return;
+    }
     saveGuestFarm(next);
     openFarm();
     // Runs when the planner's answer arrives; `single` is derived from it.
@@ -47,7 +53,7 @@ export default function StartResult() {
 
   if (!answers || !request) return <Navigate to="/start" replace />;
 
-  let body: ReactNode;
+  let body: ReactNode = null;
   if (status.kind === 'loading' || single) {
     body = (
       <div className="grid gap-5 md:grid-cols-2" aria-busy="true" aria-label={t('start.result.loading')}>
@@ -75,7 +81,7 @@ export default function StartResult() {
     const data = status.data;
     if (data.kind === 'examples') body = <ExamplesView examples={data.examples} onPick={(birds) => update({ birds: String(birds), birdsFromExample: true })} />;
     else if (data.kind === 'compare') body = <CompareView withLoan={data.withLoan} withoutLoan={data.withoutLoan} onUse={(loan) => update({ loan })} />;
-    else body = <NoPlanView limits={data.limits} onSmallest={(birds) => update({ birds: String(birds), budget: '', loan: null, birdsFromExample: true })} />;
+    else if (data.kind === 'none') body = <NoPlanView limits={data.limits} onSmallest={(birds) => update({ birds: String(birds), budget: '', loan: null, birdsFromExample: true })} />;
   }
 
   return (
