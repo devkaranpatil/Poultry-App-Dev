@@ -36,6 +36,18 @@ describe('WelcomeNote', () => {
     expect(loadGuestFarm()?.welcome).toBeNull();
   });
 
+  it('keeps Close outside the scrolling body, ahead of it, so it never scrolls out of sight', async () => {
+    saveGuestFarm(guest({ showGoal: true, goal: { reached: false, limits: [{ code: 'income-short', monthlyProfitInr: 12000, incomeMonthlyInr: 20000 }] } }));
+    renderFarm('/start/farm');
+    const note = await openNote();
+    const close = within(note).getByRole('button', { name: 'Close' });
+    const body = within(note).getByTestId('welcome-body');
+    expect(body.contains(close)).toBe(false);
+    expect(body).toHaveClass('overflow-y-auto');
+    expect(close.compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(close).toHaveClass('h-11', 'min-w-11');
+  });
+
   it('lists what kept the farm from the goal when the farmer gave one', async () => {
     saveGuestFarm(guest({ showGoal: true, goal: { reached: false, limits: [{ code: 'income-short', monthlyProfitInr: 12000, incomeMonthlyInr: 20000 }] } }));
     renderFarm('/start/farm');
