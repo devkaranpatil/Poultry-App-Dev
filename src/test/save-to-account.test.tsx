@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { clearGuestFarm, guestFarmFromPlan, loadGuestFarm, saveGuestFarm, type GuestFarm } from '@/lib/guestFarm';
+import * as handoff from '@/lib/estimateHandoff';
 import { takeEstimateHandoff } from '@/lib/estimateHandoff';
 import { saveDraft } from '@/lib/configPersistence';
 import { plan, request } from './fixtures/guestPlan';
@@ -8,9 +9,17 @@ import { PUNE, renderFarm } from './helpers/renderFarm';
 import { currentPath } from './helpers/locationPath';
 import { authMock } from './helpers/mockSupabase';
 
+vi.mock('@/lib/estimateHandoff', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/estimateHandoff')>();
+  return { ...actual, saveEstimateHandoff: vi.fn(actual.saveEstimateHandoff) };
+});
+
+const TERMS = { loanSharePct: 0, interestPct: 9.5, tenureYears: 6, moratoriumMonths: 3, frequency: 'monthly' } as const;
+
 const guest = (over: Partial<GuestFarm> = {}) => ({ ...guestFarmFromPlan({ plan, goal: { reached: true, limits: [] }, showGoal: false, request, loan: 'no' }), ...over });
 
 afterEach(() => {
+  vi.mocked(handoff.saveEstimateHandoff).mockClear();
   authMock.reset();
   clearGuestFarm();
   window.localStorage.clear();
@@ -18,9 +27,15 @@ afterEach(() => {
 
 describe('Save to my account', () => {
   it('signed in: hands the farm with its prices and loan terms to /farm and clears the guest farm', async () => {
-    saveGuestFarm(guest({ assumptions: { saleInrPerKg: 111 } }));
+    saveGuestFarm(guest({ assumptions: { saleInrPerKg: 111 }, loanTerms: { ...TERMS } }));
     renderFarm('/start/farm/sheds', { signedIn: true });
     fireEvent.click(await screen.findByRole('button', { name: 'Save to my account' }, { timeout: 3000 }));
+    expect(vi.mocked(handoff.saveEstimateHandoff)).toHaveBeenCalledTimes(1);
+    const [config, overrides, , share, terms] = vi.mocked(handoff.saveEstimateHandoff).mock.calls[0];
+    expect(config.district).toBe('Pune');
+    expect(overrides).toMatchObject({ saleInrPerKg: 111 });
+    expect(share).toBe(0);
+    expect(terms).toEqual(TERMS);
     await waitFor(() => expect(currentPath()).toBe('/farm'));
     expect(loadGuestFarm()).toBeNull();
     expect(await screen.findByRole('link', { name: 'Pune, Maharashtra' }, { timeout: 3000 })).toBeInTheDocument();
@@ -32,6 +47,10 @@ describe('Save to my account', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Save to my account' }, { timeout: 3000 }));
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
     expect(loadGuestFarm()).not.toBeNull();
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(loadGuestFarm()).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Save to my account' })).toBeInTheDocument();
     expect(takeEstimateHandoff()).toMatchObject({ config: { district: 'Pune' }, loanTerms: { loanSharePct: 0 } });
   });
 

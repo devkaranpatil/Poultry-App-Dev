@@ -31,7 +31,7 @@ export function SaveToAccount() {
 
   return (
     <>
-      <Button type="button" size="sm" className="h-11" onClick={save} disabled={!farm.isModelRenderable} aria-label={t('farm.saveToAccount')}>
+      <Button type="button" size="sm" className="h-11 min-w-11" onClick={save} disabled={!farm.isModelRenderable} aria-label={t('farm.saveToAccount')}>
         <Save className="h-4 w-4" />
         <span className="hidden min-[420px]:inline">{t('farm.saveToAccount')}</span>
       </Button>
