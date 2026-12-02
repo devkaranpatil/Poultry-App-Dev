@@ -98,12 +98,20 @@ describe('suggested farm', () => {
     expect(router.state.location.pathname).toBe('/start');
   });
 
-  it('does not flash the single-plan cards while it moves on', async () => {
-    mockPlan({ kind: 'plan', plan: guestPlan, goal: reached });
+  it('shows only the loading skeleton, never the single-plan cards, once the planner has answered with a single farm', async () => {
+    // An edited guest farm keeps the page on screen behind the replace prompt, so the body can be looked at after the answer.
+    saveGuestFarm({ ...other(), edited: true });
+    let resolve!: (data: PlanResponse) => void;
+    plan.mockReturnValue(new Promise<PlanResponse>((r) => (resolve = r)));
     const { router } = renderResult();
+    await waitFor(() => expect(plan).toHaveBeenCalled());
     expect(screen.queryByTestId('result-sheds')).toBeNull();
-    await waitFor(() => expect(router.state.location.pathname).toBe('/start/farm'));
+    await act(async () => resolve({ kind: 'plan', plan: guestPlan, goal: reached }));
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/start/result');
     expect(screen.queryByTestId('result-sheds')).toBeNull();
+    expect(screen.queryByTestId('result-birds')).toBeNull();
+    expect(document.querySelector('[aria-busy="true"]')).not.toBeNull();
   });
 
   it('silently replaces an unedited guest farm from other answers', async () => {
