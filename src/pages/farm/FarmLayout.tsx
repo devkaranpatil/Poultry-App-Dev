@@ -12,7 +12,7 @@ import { useI18n } from '@/context/I18nContext';
 import { loadGuestFarm } from '@/lib/guestFarm';
 import { cn } from '@/lib/utils';
 
-/** Every farm page (/farm, or /demo for the sample farm): one farm, a header with its name, status, share and saved setups. */
+/** Every farm page (/farm, /demo for the sample farm, or /start/farm for the guest farm): one farm, a header with its name, status, share and saved setups. */
 export default function FarmLayout({ base = '/farm' }: { base?: FarmBase }) {
   // No guest farm (or one that cannot be read): the visitor answers the questions first.
   if (base === '/start/farm' && !loadGuestFarm()) return <Navigate to="/start" replace />;

@@ -13,7 +13,7 @@ const BACKYARD = /A backyard flock this small needs no bank loan/;
 const LENGTH_DEFAULT = /Sheds are kept to \d+ m long/;
 
 // The fixture plan has planner-default lengths with 2 sheds, so the "plain" farm sets its own length.
-const plain = { ...plan, shedLengthSource: 'user' } as unknown as PlanSummary;
+const plain = { ...plan, shedLengthSource: 'land' } as unknown as PlanSummary;
 
 const guest = (over: Partial<Parameters<typeof guestFarmFromPlan>[0]> = {}) =>
   guestFarmFromPlan({ plan: plain, goal: { reached: true, limits: [] }, showGoal: false, request, loan: null, ...over });
@@ -59,6 +59,43 @@ describe('WelcomeNote', () => {
     saveGuestFarm(guest());
     renderFarm('/start/farm');
     expect(await openNote()).toHaveTextContent(LAND_FITS_TEXT);
+  });
+
+  it('shows the land needed and the land the farmer has, as the old land card did', async () => {
+    saveGuestFarm(guest());
+    renderFarm('/start/farm');
+    const note = await openNote();
+    expect(note).toHaveTextContent('Land needed');
+    expect(note).toHaveTextContent('960 m² (about 0.24 acres)');
+    expect(note).toHaveTextContent('Your land');
+    expect(note).toHaveTextContent('4,047 m² (about 1.00 acres)');
+    expect(note).toHaveTextContent(LAND_FITS_TEXT);
+  });
+
+  it('shows only the fits line for a farm stored before the land needed was kept', async () => {
+    const stored = guest();
+    const { neededSqm: _n, ...land } = stored.welcome!.land!;
+    window.localStorage.setItem('farm.guest.v1', JSON.stringify({ v: 1, farm: { ...stored, welcome: { ...stored.welcome, land } } }));
+    renderFarm('/start/farm');
+    const note = await openNote();
+    expect(note).toHaveTextContent(LAND_FITS_TEXT);
+    expect(note).not.toHaveTextContent('Land needed');
+  });
+
+  it('says "1 shed" for a single shed, and shows no length note for the planner default with one shed', async () => {
+    saveGuestFarm(guest({ plan: { ...plan, shedCount: 1 } as unknown as PlanSummary }));
+    renderFarm('/start/farm');
+    const note = await openNote();
+    expect(note).toHaveTextContent(/1 shed, 1,000 birds/);
+    expect(note).not.toHaveTextContent(LENGTH_DEFAULT);
+  });
+
+  it('opens with no note, and no crash, when the stored welcome is malformed', async () => {
+    const stored = guest();
+    window.localStorage.setItem('farm.guest.v1', JSON.stringify({ v: 1, farm: { ...stored, welcome: { ...stored.welcome, limits: 'x' } } }));
+    renderFarm('/start/farm');
+    await screen.findByRole('heading', { level: 1, name: 'Sheds & land' }, { timeout: 3000 });
+    expect(screen.queryByRole('region', { name: NAME })).toBeNull();
   });
 
   it('never shows on /farm', async () => {
