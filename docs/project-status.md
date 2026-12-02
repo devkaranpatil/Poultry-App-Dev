@@ -1,6 +1,6 @@
 # Project status and roadmap
 
-Last updated: 2026-12-01. **What is still open for launch lives in `docs/launch-readiness.md`;** this file describes
+Last updated: 2026-12-02. **What is still open for launch lives in `docs/launch-readiness.md`;** this file describes
 what the product does and how it is checked. Kukkut (named 2026-11-08; formerly the working name Poultry Planner) is a working prototype: every feature below runs end to end on
 a laptop, against the Supabase database it shares with the polyhouse planner, with the AI on local open-source models.
 It was migrated from that polyhouse planner in seven phases (`docs/migration`); the polyhouse code is on the
@@ -100,17 +100,25 @@ The code fixes have unit tests; none is yet confirmed by the model (rerun only t
 - **2026-12-01:** Farmer-first Plan 4: a signed-in farmer's farm lives at `/farm` — the seven sections for their own farm, Money holding the Cost, Earnings, Loan & schemes, Risk, AI summary and Report screens, Sheds holding the siting rules and the 3D designer at `/farm/design` (now with the number of sheds). Saved farms open at `/farm/:id`; the dashboard starts new farms in the designer. The farm's state moved out of the workspace page into a shared provider. `/visualizer`, the step rail and `/estimate` still work; Plan 5 redirects them, migrates the e2e suite, adds the PDF/Excel section breakdown and updates PRODUCT.md.
 - **2026-12-01:** Farmer-first Plan 5: the farm is the only workspace. `/visualizer` redirects to the same screen under `/farm` (share links keep their setup) and `/estimate` to `/start`; share links now point at `/farm`. The demo runs on the farm pages at `/demo`. The farm header says when the figures are up to date. The PDF has a "Cost by farm section" table and the Excel workbook a "By section" sheet with live formulas checked against the Cost sheet; both add up to the project cost exactly. The step rail, welcome guide, docked advisor, money ask box and the estimate page are deleted; Ask AI lives on each section. The e2e suite walks the farm. PRODUCT.md describes the new journey. Plan 4 follow-ups are done: a change made just before leaving the farm is saved, section pages say when figures are updating, "own money" follows the loan terms (and starts with no loan when the farmer said no to one on `/start`), the farm header has 44 px targets, and the designer fills the screen on desktop. A shared farm now survives switching between the login and sign-up pages. Hindi and Marathi link wording awaiting native review.
 - **2026-12-02:** Farmer-first Plan 6: the farm is one screen. A tab bar runs across the top (Farm, Cost, Earnings, Loan & schemes, Risk, Ask AI, Report), showing the cost, monthly profit and own money. The Farm tab has the sections on the left, the 3D model in the middle and the open section's controls on the right; on a phone, the 3D view is on top with chips below. Each section shows only its own designer controls and points the camera at its part of the model, and clicking a part opens its section. `/farm/design` and `/farm/sheds/site` redirect to Sheds & land. A share link no longer pulls a page back while it clears. The section panel draws one tree whether the shed is unfinished, the figures are loading, failed or ready, so a number being typed is no longer lost when the first figures arrive.
+- **2026-12-02:** Farmer-first Plan 7: the guest farm.
+  - The setup questions lead straight to the farm screen at `/start/farm`, with no account and a welcome note over the 3D model.
+  - The welcome note also shows the land needed against the farmer's land, and the consent, backyard and default-shed-length notes that the old result cards showed.
+  - The farm is kept on the device (`farm.guest.v1`), in memory when storage is blocked, and saved 300 ms after a change and when the page closes.
+  - Answering again replaces it, asking first if it was changed.
+  - "Save to my account" moves the farm, its prices and its loan terms to `/farm`. It moves the farm only if the farmer has not edited it since tapping Save; if a later edit is newer, `/farm` leaves the guest farm alone.
+  - `/start/result` keeps only the comparison, the example farms and "no farm fits".
+  - Known limits: the welcome note's land check describes the suggested farm, not the edited one (an editable land control is its own plan). Default prices are stored with the guest farm and the account farm as if the farmer had set them, so later changes to the defaults do not reach those farms. Share links from the guest farm point to `/farm`.
 
 ## How it is verified
 
 | Check | Command | Last result (2026-12-02) |
 |---|---|---|
-| Unit and integration tests | `npm test` | 927 passed in 96 files (2026-12-02, after the Plan 6 fix pass) |
-| Coverage floors | `npm run test:coverage` | 2026-12-02: 923 tests pass; statements 76.65%, branches 71.52%, functions 75.01%, lines 78.29% (floors 70/60/65/70) |
-| Lint and types | `npm run lint`, `npm run typecheck` | no errors (2026-12-02, after the Plan 6 fix pass) |
-| Production build | `npm run build` | passes on 2026-12-02 after Plan 6; 32 static state pages written |
-| Browser tests | `npm run test:e2e` | 2026-12-02 after Plan 6 and its fix pass: full run 55 passed, 2 skipped (the phone-only layout test is skipped on desktop, the other on mobile) in 7.0 min. The earlier intermittent personas failure (the 5,000-bird flock never committed) had a real cause: the section panel remounted its controls when the first figures arrived, dropping a number typed but not yet blurred. Fixed by keeping the controls at one place in the tree; the test now also checks the flock size before waiting for "Up to date" |
-| 3D sweep | `npm run test:e2e:scene` | 2026-12-02 after the Plan 6 fix pass: 9 passed in 4.7 min (run on the local Chrome; with `CI=true` this machine lacks the bundled Chromium 1248) |
+| Unit and integration tests | `npm test` | 979 passed in 100 files (2026-12-02, after Plan 7) |
+| Coverage floors | `npm run test:coverage` | 2026-12-02 after Plan 7: 979 tests pass; statements 76.95%, branches 72.07%, functions 75.19%, lines 78.53% (floors 70/60/65/70) |
+| Lint and types | `npm run lint`, `npm run typecheck` | no errors (2026-12-02, after Plan 7; lint has 4 fast-refresh warnings in `src/test/helpers/renderFarm.tsx`) |
+| Production build | `npm run build` | passes on 2026-12-02 after Plan 7; 32 static state pages written |
+| Browser tests | `npm run test:e2e` | 2026-12-02 after Plan 7: full run 57 passed, 2 skipped (the phone-only layout test is skipped on desktop, the other on mobile) in 4.6 min |
+| 3D sweep | `npm run test:e2e:scene` | 2026-12-02 after Plan 7: 9 passed in 6.3 min (run on the local Chrome; with `CI=true` this machine lacks the bundled Chromium 1248) |
 | Calculation audit | `node backend/scripts/auditCalculations.js` | not rerun on 2026-12-01; the six NABARD 2023-24 units reproduced within 1.3% on 2026-11-30 (see `docs/backend-architecture.md`) |
 | Assistant evaluation | `cd backend && npm run eval:assistant` | not rerun; 78 of 85 on Qwen3-4B on a GPU (2026-11-02), up from 65 before the fixes of 2026-10-23 |
 
