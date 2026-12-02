@@ -102,3 +102,19 @@ export async function configureSetup(
   // Results recalculate automatically once the setup is complete; the farm header says so.
   if (waitForResults) await expect(page.getByTestId("calc-status")).toHaveText(/Up to date/);
 }
+
+/** The setup questions with a bird count and a district, land skipped: the real planner answers with one farm. */
+export async function answerQuestions(
+  page: Page,
+  { goal = /Meat/, birds = "1000", state = "Maharashtra", district = "Pune" }: { goal?: RegExp; birds?: string; state?: string; district?: string } = {}
+) {
+  await page.goto("/start");
+  await page.getByRole("radio", { name: goal }).check({ force: true });
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByLabel("Birds").fill(birds);
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByLabel("State").selectOption(state);
+  await page.getByLabel("District").selectOption(district);
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Skip, I don't know yet" }).click();
+}

@@ -3,7 +3,7 @@ import { trackPageErrors } from "./helpers";
 
 // The real planner answers these: no mocks, no account, phone size (Pixel 7 project).
 test.describe("setup questions to suggested farm", () => {
-  test("100 floor layers in Pune give a suggested farm with sheds, birds and money", async ({ page }) => {
+  test("100 floor layers in Pune give a guest farm", async ({ page }) => {
     const errors = trackPageErrors(page);
     await page.goto("/start");
     await page.getByRole("radio", { name: /Eggs/ }).check({ force: true });
@@ -16,12 +16,8 @@ test.describe("setup questions to suggested farm", () => {
     await page.getByRole("button", { name: "Next" }).click();
     await page.getByRole("button", { name: "Skip, I don't know yet" }).click();
 
-    await expect(page).toHaveURL(/\/start\/result$/);
-    await expect(page.getByRole("heading", { name: "Your suggested farm" })).toBeVisible();
-    await expect(page.getByTestId("result-sheds")).toContainText("Number of sheds");
-    await expect(page.getByTestId("result-birds")).toContainText("100");
-    await expect(page.getByTestId("result-money")).toContainText("Profit after all running costs, not sales.");
-    await expect(page.getByTestId("result-climate")).toBeVisible();
+    await expect(page).toHaveURL(/\/start\/farm$/);
+    await expect(page.getByRole("region", { name: "This is your suggested farm" })).toContainText("100 birds");
     // Nothing scrolls sideways on a phone.
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     expect(errors).toEqual([]);

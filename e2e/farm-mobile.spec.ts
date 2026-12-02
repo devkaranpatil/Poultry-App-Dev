@@ -1,36 +1,71 @@
 import { expect, test } from "@playwright/test";
-import { trackPageErrors } from "./helpers";
+import { answerQuestions, openSection, trackPageErrors } from "./helpers";
 
-// Spec section 12: 100 layers → suggested farm → Water section → Ask AI button visible. Real planner, phone size.
-test("100 floor layers: from the landing page to the Water section with Ask AI", async ({ page }) => {
+// English text of the locale key summary.signIn.
+const SIGN_IN_LABEL = "Log in";
+
+test("questions → 3D farm → change length → cost updates → Earnings → back → reload keeps it", async ({ page }) => {
   const errors = trackPageErrors(page);
-  await page.goto("/");
-  await page.getByRole("link", { name: "Try a free estimate" }).first().click();
-  await expect(page).toHaveURL(/\/start$/);
+  await answerQuestions(page);
+  await expect(page).toHaveURL(/\/start\/farm$/);
+  const welcome = page.getByRole("region", { name: "This is your suggested farm" });
+  await expect(welcome).toContainText("1,000 birds");
+  const close = welcome.getByRole("button", { name: "Close" });
+  // On a phone the note must not push its Close button out of view.
+  await expect(close).toBeInViewport();
+  await close.click();
 
-  await page.getByRole("radio", { name: /Eggs/ }).check({ force: true });
-  await page.getByRole("radio", { name: "On the floor" }).check({ force: true });
-  await page.getByRole("button", { name: "Next" }).click();
-  await page.getByLabel("Birds").fill("100");
-  await page.getByRole("button", { name: "Next" }).click();
-  await page.getByLabel("State").selectOption("Maharashtra");
-  await page.getByLabel("District").selectOption("Pune");
-  await page.getByRole("button", { name: "Next" }).click();
-  await page.getByRole("button", { name: "Skip, I don't know yet" }).click();
+  await expect(page.getByTestId("calc-status")).toHaveText(/Up to date/, { timeout: 15000 });
+  const figures = page.getByTestId("top-figures");
+  const before = await figures.textContent();
+  await openSection(page, "Sheds & land");
+  const length = page.getByRole("spinbutton", { name: "Length" });
+  await length.fill(String(Number(await length.inputValue()) + 10));
+  await length.blur();
+  await expect(page.getByTestId("calc-status")).toHaveText(/Up to date/, { timeout: 15000 });
+  await expect(figures).not.toHaveText(before ?? "");
 
-  await expect(page.getByRole("heading", { name: "Your suggested farm" })).toBeVisible();
-  await page.getByRole("link", { name: "Open my farm" }).click();
-  await expect(page.getByRole("heading", { name: "Your farm" })).toBeVisible();
-  await page.getByRole("link", { name: /Water/ }).click();
+  const tabs = page.getByRole("navigation", { name: "Farm tabs" });
+  await tabs.getByRole("link", { name: "Earnings" }).click();
+  await expect(page).toHaveURL(/\/start\/farm\/money\/earnings$/);
+  await tabs.getByRole("link", { name: "Farm" }).click();
+  await expect(page).toHaveURL(/\/start\/farm$/);
 
-  await expect(page).toHaveURL(/\/start\/farm\/water$/);
-  await expect(page.getByRole("heading", { level: 1, name: "Water" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "What you need" })).toContainText("Water a day");
-  await expect(page.getByRole("button", { name: "Ask AI about this" })).toBeVisible();
-  await expect(page.getByText("Answers take about a minute.")).toBeVisible();
+  const edited = await page.getByRole("spinbutton", { name: "Length" }).inputValue();
+  await page.reload();
+  await expect(page.getByRole("spinbutton", { name: "Length" })).toHaveValue(edited);
+  await expect(page.getByRole("region", { name: "This is your suggested farm" })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-
-  await page.getByRole("link", { name: "All sections" }).click();
-  await expect(page.getByRole("heading", { name: "Your farm" })).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test("answering again after an edit asks before replacing the farm", async ({ page }) => {
+  await answerQuestions(page);
+  await expect(page).toHaveURL(/\/start\/farm$/);
+  await page.getByRole("region", { name: "This is your suggested farm" }).getByRole("button", { name: "Close" }).click();
+  await openSection(page, "Sheds & land");
+  const length = page.getByRole("spinbutton", { name: "Length" });
+  await length.fill(String(Number(await length.inputValue()) + 5));
+  await length.blur();
+  await page.waitForTimeout(400); // the guest farm is saved 300 ms after a change; the next goto leaves the page
+
+  await answerQuestions(page, { district: "Nashik" });
+  await expect(page.getByRole("alertdialog", { name: "Replace your current farm?" })).toBeVisible();
+  await page.getByRole("button", { name: "Keep my farm" }).click();
+  await expect(page).toHaveURL(/\/start\/farm$/);
+  await expect(page.getByRole("link", { name: /Pune, Maharashtra/ })).toBeVisible();
+});
+
+test("Back from the guest farm returns to the questions", async ({ page }) => {
+  await answerQuestions(page);
+  await expect(page).toHaveURL(/\/start\/farm$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/start$/);
+});
+
+test("Ask AI on the guest farm asks the visitor to sign in", async ({ page }) => {
+  await answerQuestions(page);
+  await page.getByRole("navigation", { name: "Farm tabs" }).getByRole("link", { name: "Ask AI" }).click();
+  await expect(page).toHaveURL(/\/start\/farm\/ask$/);
+  await expect(page.getByRole("link", { name: SIGN_IN_LABEL })).toBeVisible();
 });

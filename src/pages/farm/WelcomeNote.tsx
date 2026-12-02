@@ -18,7 +18,7 @@ export function WelcomeNote() {
   return (
     <section
       aria-labelledby={id}
-      className="absolute inset-x-3 top-3 z-10 mx-auto flex max-h-[calc(100%-1.5rem)] max-w-md flex-col rounded-card border border-border bg-card/95 p-4 text-[15px] shadow-lg"
+      className="absolute inset-x-3 top-3 z-40 mx-auto flex max-h-[calc(100%-1.5rem)] max-w-md flex-col rounded-card border border-border bg-card/95 p-4 text-[15px] shadow-lg"
     >
       <div className="flex shrink-0 items-start justify-between gap-2">
         <h2 id={id} className="font-display text-lg font-extrabold">

@@ -1,0 +1,23 @@
+import { expect, test } from "@playwright/test";
+import { PASSWORD, answerQuestions, trackPageErrors, uniqueEmail } from "./helpers";
+
+test("a guest farm is saved to a new account", async ({ page }) => {
+  const errors = trackPageErrors(page);
+  await answerQuestions(page);
+  await expect(page).toHaveURL(/\/start\/farm$/);
+  await page.getByRole("region", { name: "This is your suggested farm" }).getByRole("button", { name: "Close" }).click();
+
+  await page.getByRole("button", { name: "Save to my account" }).click();
+  const box = page.getByRole("dialog");
+  await expect(box).toBeVisible();
+  // The box opens on sign up; pick it anyway so the test does not depend on the default.
+  await box.getByRole("tab", { name: "Sign Up" }).click();
+  await box.getByLabel("Name").fill("E2E Grower");
+  await box.getByLabel("Email").fill(uniqueEmail("guest-save"));
+  await box.getByLabel("Password").fill(PASSWORD);
+  await box.getByRole("button", { name: "Create account" }).click();
+
+  await expect(page).toHaveURL(/\/farm$/);
+  await expect(page.getByRole("link", { name: /Pune, Maharashtra/ })).toBeVisible();
+  expect(errors).toEqual([]);
+});
