@@ -10,12 +10,17 @@ import { FarmWorkspaceProvider, useFarm, type FarmBase } from '@/context/FarmWor
 import { useAuth } from '@/context/AuthContext';
 import { useI18n } from '@/context/I18nContext';
 import { loadGuestFarm } from '@/lib/guestFarm';
+import { loadStartAnswers, toPlanRequest } from '@/lib/startAnswers';
 import { cn } from '@/lib/utils';
 
 /** Every farm page (/farm, /demo for the sample farm, or /start/farm for the guest farm): one farm, a header with its name, status, share and saved setups. */
 export default function FarmLayout({ base = '/farm' }: { base?: FarmBase }) {
-  // No guest farm (or one that cannot be read): the visitor answers the questions first.
-  if (base === '/start/farm' && !loadGuestFarm()) return <Navigate to="/start" replace />;
+  // No guest farm (or one that cannot be read): the visitor answers the questions first, or sees the result of the
+  // answers they already gave (an old /start/farm link), which builds the farm again.
+  if (base === '/start/farm' && !loadGuestFarm()) {
+    const answers = loadStartAnswers();
+    return <Navigate to={answers && toPlanRequest(answers) ? '/start/result' : '/start'} replace />;
+  }
   return (
     <FarmWorkspaceProvider base={base}>
       <FarmChrome base={base} />

@@ -112,6 +112,24 @@ describe('a stored guest farm that is malformed', () => {
     expect(loadGuestFarm()?.welcome?.land).toEqual({ availableSqm: 10, fits: false });
   });
 
+  it('keeps each well-formed limit and drops one missing a field its message reads', () => {
+    const good = [
+      { code: 'budget-short', maxBirds: 500, neededInr: 900000, budgetInr: 400000 },
+      { code: 'loss-making', breakEvenPrice: null, product: 'meat', monthlyProfitInr: -5000 },
+      { code: 'unsupported-setup' },
+    ];
+    const bad = [
+      { code: 'budget-short', maxBirds: 500 },
+      { code: 'land-short', maxBirds: 'x', landNeededSqm: 10, availableSqm: 5 },
+      { code: 'loss-making', breakEvenPrice: 98, product: 'fish', monthlyProfitInr: -5000 },
+      { code: 'no-such-code' },
+      'budget-short',
+      null,
+    ];
+    store({ welcome: { ...base().welcome, limits: [...good, ...bad] } });
+    expect(loadGuestFarm()?.welcome?.limits).toEqual(good);
+  });
+
   it('drops a goal that is not made of finite numbers', () => {
     store({ goal: { birds: 'x' } });
     expect(loadGuestFarm()?.goal).toBeNull();
@@ -139,6 +157,16 @@ describe('the save stamp', () => {
     now.mockReturnValue(3000);
     saveGuestFarm({ ...farm, edited: true });
     expect(loadGuestFarm()?.updatedAt).toBe(3000);
+  });
+
+  it('still moves forward on an edit when the clock has gone back', () => {
+    const now = vi.spyOn(Date, 'now');
+    const farm = guestFarmFromPlan({ plan, goal: { reached: true, limits: [] }, showGoal: false, request, loan: null });
+    now.mockReturnValue(5000);
+    saveGuestFarm(farm);
+    now.mockReturnValue(1000);
+    saveGuestFarm({ ...farm, edited: true });
+    expect(loadGuestFarm()?.updatedAt).toBe(5001);
   });
 });
 

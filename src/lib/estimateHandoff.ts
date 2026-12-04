@@ -19,15 +19,17 @@ export interface EstimateHandoff {
   loanSharePct?: number;
   /** The whole loan terms, when the farm already had its own (a guest farm moving to the account). */
   loanTerms?: LoanTerms;
+  /** The guest farm's `updatedAt` when Save was tapped: a different stamp now means it was edited afterwards. */
+  guestUpdatedAt?: number;
 }
 
-interface StoredHandoff { savedAt: number; config: FarmConfig; overrides: Record<string, number>; loanSharePct?: number; loanTerms?: LoanTerms }
+interface StoredHandoff { savedAt: number; config: FarmConfig; overrides: Record<string, number>; loanSharePct?: number; loanTerms?: LoanTerms; guestUpdatedAt?: number }
 
 // The hand-off for this visit when storage is blocked: given once, like the stored one.
 let memory: StoredHandoff | null = null;
 
-export function saveEstimateHandoff(config: FarmConfig, overrides: Record<string, number>, savedAt = Date.now(), loanSharePct?: number, loanTerms?: LoanTerms): void {
-  const stored: StoredHandoff = { savedAt, config, overrides, loanSharePct, loanTerms };
+export function saveEstimateHandoff(config: FarmConfig, overrides: Record<string, number>, savedAt = Date.now(), loanSharePct?: number, loanTerms?: LoanTerms, guestUpdatedAt?: number): void {
+  const stored: StoredHandoff = { savedAt, config, overrides, loanSharePct, loanTerms, guestUpdatedAt };
   memory = stored;
   try {
     window.localStorage.setItem(HANDOFF_KEY, JSON.stringify(stored));
@@ -46,7 +48,7 @@ export function takeEstimateHandoff(now = Date.now()): EstimateHandoff | null {
   }
   const fallback = memory;
   memory = null;
-  let parsed: { savedAt?: unknown; config?: unknown; overrides?: unknown; loanSharePct?: unknown; loanTerms?: unknown } | null = null;
+  let parsed: { savedAt?: unknown; config?: unknown; overrides?: unknown; loanSharePct?: unknown; loanTerms?: unknown; guestUpdatedAt?: unknown } | null = null;
   if (raw) {
     try {
       parsed = JSON.parse(raw);
@@ -68,7 +70,9 @@ export function takeEstimateHandoff(now = Date.now()): EstimateHandoff | null {
     const share = parsed.loanSharePct;
     const loanSharePct = typeof share === 'number' && Number.isFinite(share) && share >= 0 && share <= 100 ? share : undefined;
     const loanTerms = isLoanTerms(parsed.loanTerms) ? parsed.loanTerms : undefined;
-    return { savedAt: parsed.savedAt, config: normalizeFarmConfig(parsed.config as Partial<FarmConfig>), overrides, ...(loanSharePct === undefined ? {} : { loanSharePct }), ...(loanTerms ? { loanTerms } : {}) };
+    const stamp = parsed.guestUpdatedAt;
+    const guestUpdatedAt = typeof stamp === 'number' && Number.isFinite(stamp) ? stamp : undefined;
+    return { savedAt: parsed.savedAt, config: normalizeFarmConfig(parsed.config as Partial<FarmConfig>), overrides, ...(loanSharePct === undefined ? {} : { loanSharePct }), ...(loanTerms ? { loanTerms } : {}), ...(guestUpdatedAt === undefined ? {} : { guestUpdatedAt }) };
   } catch {
     return null;
   }

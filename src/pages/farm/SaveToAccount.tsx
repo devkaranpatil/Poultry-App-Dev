@@ -7,7 +7,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useFarm } from '@/context/FarmWorkspaceContext';
 import { useI18n } from '@/context/I18nContext';
 import { saveEstimateHandoff } from '@/lib/estimateHandoff';
-import { clearGuestFarm, numbersOnly } from '@/lib/guestFarm';
+import { clearGuestFarm, loadGuestFarm, numbersOnly } from '@/lib/guestFarm';
 
 /** "Save to my account" on the guest farm (spec section 6): the farm, its prices and loan terms move to /farm. */
 export function SaveToAccount() {
@@ -21,7 +21,8 @@ export function SaveToAccount() {
   const save = () => {
     // A change still waiting would be stamped after the hand-off and make it look stale.
     farm.flushSave();
-    saveEstimateHandoff(farm.config, numbersOnly(farm.assumptions), Date.now(), farm.loanTerms.loanSharePct, farm.loanTerms);
+    // The guest farm's stamp now: /farm compares it with the stamp then, so an edit after this makes the hand-off stale.
+    saveEstimateHandoff(farm.config, numbersOnly(farm.assumptions), Date.now(), farm.loanTerms.loanSharePct, farm.loanTerms, loadGuestFarm()?.updatedAt);
     if (isAuthenticated) {
       clearGuestFarm();
       navigate('/farm');

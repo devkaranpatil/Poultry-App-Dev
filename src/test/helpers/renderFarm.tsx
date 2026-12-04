@@ -65,6 +65,7 @@ export function renderFarm(path = '/farm', { signedIn = false }: { signedIn?: bo
               {farmPages}
             </Route>
             <Route path="/start" element={<div>questions</div>} />
+            <Route path="/start/result" element={<div>result</div>} />
           </Routes>
         </AuthProvider>
       </I18nProvider>
