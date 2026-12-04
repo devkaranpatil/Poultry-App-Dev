@@ -46,9 +46,13 @@ function readInitialConfig(base: FarmBase): InitialConfig {
   if (shared) return { config: shared, source: 'shared' };
   // "Save and refine" on the estimate: the same farm, with the prices the user set there.
   const handoff = takeEstimateHandoff();
-  // A hand-off older than the guest farm is stale (the farmer kept editing after tapping Save): leave both alone.
+  // A hand-off is stale when the farmer kept editing the guest farm after tapping Save: leave both alone. It names the
+  // guest farm's stamp at Save, so any later edit (which always changes the stamp) shows, whatever the clock did;
+  // hand-offs written before that field existed fall back to comparing times.
   const guestFarm = loadGuestFarm();
-  const stale = handoff !== null && guestFarm?.updatedAt !== undefined && guestFarm.updatedAt > handoff.savedAt;
+  const guestStamp = guestFarm?.updatedAt;
+  const stale = handoff !== null && guestStamp !== undefined
+    && (handoff.guestUpdatedAt !== undefined ? guestStamp !== handoff.guestUpdatedAt : guestStamp > handoff.savedAt);
   if (handoff && !stale) {
     // The guest farm has just moved into the account.
     clearGuestFarm();
@@ -176,6 +180,7 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
   // The farm is written 300 ms after the last change; a change still waiting is written when the farm closes or the
   // page is hidden (a reload does not unmount React). The demo writes nothing.
   const pendingSave = useRef<(() => void) | null>(null);
+  const saveTimer = useRef<number | undefined>(undefined);
   const firstSnapshot = useRef<string | null>(null);
   const editedRef = useRef(false);
   useEffect(() => {
@@ -195,9 +200,12 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
       write();
       pendingSave.current = null;
     }, 300);
+    saveTimer.current = timer;
     return () => window.clearTimeout(timer);
   }, [config, assumptions, loanTerms, demo, guest]);
   const flushSave = useCallback(() => {
+    // The waiting write happens now, so its timer has nothing left to do.
+    window.clearTimeout(saveTimer.current);
     pendingSave.current?.();
     pendingSave.current = null;
   }, []);

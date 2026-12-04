@@ -3,7 +3,7 @@
 The one current checklist. When a task is done or a limit changes, change it here first; `project-status.md` describes
 what the product does and how it is checked, and `docs/remaining` holds the detail for each open task.
 
-Last updated: 2026-11-07.
+Last updated: 2026-12-04.
 
 **The first promise:** "Estimate whether a poultry farm project in your district can work, and see what drives the
 result." Everything below is judged against that sentence. Other features (3D design, risk simulation, schemes, AI
@@ -17,10 +17,11 @@ advice, Hindi and Marathi) support it and are not the pitch.
 | Live database migration applied (2026-11-05) | `docs/remaining/08` |
 | NABARD unit costs for all 28 states, schemes for 11 states (2026-11-06) | `docs/remaining/12` |
 | Small polyhouse leftovers removed (2026-11-04) | `docs/remaining/13` |
-| **No-account estimate** at `/estimate`: state, district, bird type and shed size in; base, downside and upside cases out; sale price, feed, chick and mortality editable, each with its source and a "verify" mark when unverified (2026-11-07) | `src/pages/Estimate.tsx`, `src/lib/estimateScenarios.ts` |
+| **No-account estimate** at `/estimate`: state, district, bird type and shed size in; base, downside and upside cases out; sale price, feed, chick and mortality editable, each with its source and a "verify" mark when unverified (2026-11-07). Replaced on 2026-12-01 (Plan 5) by the setup questions at `/start` and the guest farm at `/start/farm`; `/estimate` now redirects to `/start` | `src/pages/` (`/start` routes) |
 | **Landing example from the calculator**: the card calls the same `/api/farm/calculate`, shows a loss as a loss, names its assumptions and says they are default prices, not a quote (2026-11-07) | `src/components/landing/ExampleEstimate.tsx` |
 | **Empty document extraction detected**: a source whose text is under 500 characters is reported as unusable, left out of the knowledge base, logged at server start and named to the assistant as a gap (2026-11-07) | `backend/services/rag/corpus.js` |
 | **Scanned scheme PDFs read with OCR** (2026-11-07): the six Bihar, Odisha, Uttarakhand and Uttar Pradesh scheme documents are scans; `fetch_knowledge.py` now falls back to Tesseract (Hindi and English) when a PDF has no text layer, and all six give 1,600 to 6,500 words. Hindi tables and signature blocks have some OCR noise; check an answer against the PDF before relying on a figure | `datasets/scripts/fetch_knowledge.py` |
+| **Deployed** (2026-11-28): the frontend at https://kukkut.pages.dev (Cloudflare Pages) and the API and AI at https://kukkut-api.duckdns.org (Oracle Always Free, Mumbai, Caddy). Every merge to `main` deploys both after CI, runs `deploy/smoke.sh` and rolls the API back if it fails. Checked live on 2026-12-04 | `docs/deploy.md`, `.github/workflows/deploy-*.yml` |
 
 ## Open: before inviting more users
 
@@ -31,7 +32,7 @@ advice, Hindi and Marathi) support it and are not the pitch.
 | 3 | Poultry-expert review of the highest-impact calculations (break-even, mortality, FCR, working capital) | no one outside the project has checked them | a poultry consultant | `docs/remaining/14` (brief written, no reviewer yet) |
 | 4 | Validate with a few growers, consultants and lenders: do they trust the estimate enough to use it in a real decision? | decides what to build next | owner | not started |
 | 5 | Assistant evaluation: 78 of 85 on 2026-11-07 (CPU, after the OCR text); seven open | answer quality | developer | `docs/remaining/01` |
-| 6 | Deploy: free set-up prepared (Cloudflare Pages, Oracle Always Free in Hyderabad, DuckDNS and Caddy); accounts and server not created yet | the app is only on this laptop | owner | `docs/deploy.md` (checklist at the top) |
+| 6 | Production hardening: Resend as Supabase's SMTP sender (needs a domain), leaked-password protection in Supabase, error monitoring, database backups | Supabase's built-in email has a very low hourly limit; failures and data loss would go unseen | owner | `docs/deploy.md` |
 
 ## Known limits users must be told
 

@@ -77,6 +77,33 @@ function readLand(value: unknown): GuestWelcome['land'] | undefined {
   return { availableSqm: land.availableSqm, fits: land.fits, ...(finite(land.neededSqm) ? { neededSqm: land.neededSqm } : {}) };
 }
 
+// The number fields each limit's message reads; a stored limit missing one is dropped.
+const LIMIT_NUMBERS: Record<PlanLimit['code'], string[]> = {
+  'budget-short': ['maxBirds', 'neededInr', 'budgetInr'],
+  'land-short': ['maxBirds', 'landNeededSqm', 'availableSqm'],
+  'income-short': ['monthlyProfitInr', 'incomeMonthlyInr'],
+  'loss-making': ['monthlyProfitInr'],
+  'birds-below-min': ['minBirds'],
+  'birds-above-max': ['maxBirds'],
+  'budget-below-minimum': ['minimumInr', 'minimumBirds'],
+  'land-too-small': ['landNeededSqm'],
+  'income-above-max': ['maxBirds', 'monthlyProfitInr'],
+  'unsupported-setup': [],
+};
+
+/** One stored limit, only when it has every field its message needs. */
+function readLimit(value: unknown): PlanLimit | null {
+  if (!value || typeof value !== 'object') return null;
+  const l = value as Record<string, unknown>;
+  if (typeof l.code !== 'string' || !Object.prototype.hasOwnProperty.call(LIMIT_NUMBERS, l.code)) return null;
+  if (!LIMIT_NUMBERS[l.code as PlanLimit['code']].every((field) => finite(l[field]))) return null;
+  if (l.code === 'loss-making') {
+    if ((l.breakEvenPrice !== null && !finite(l.breakEvenPrice)) || (l.product !== 'meat' && l.product !== 'eggs')) return null;
+    if (l.affordableBirds !== undefined && !finite(l.affordableBirds)) return null;
+  }
+  return l as unknown as PlanLimit;
+}
+
 /** A stored welcome that is not exactly the expected shape counts as no welcome, so it can never crash the screen. */
 function readWelcome(value: unknown): GuestWelcome | null {
   if (!value || typeof value !== 'object') return null;
@@ -84,7 +111,8 @@ function readWelcome(value: unknown): GuestWelcome | null {
   if (!finite(w.birds) || !finite(w.shedCount) || typeof w.showGoal !== 'boolean' || !Array.isArray(w.limits)) return null;
   const land = readLand(w.land === undefined ? null : w.land);
   if (land === undefined) return null;
-  return { birds: w.birds, shedCount: w.shedCount, showGoal: w.showGoal, limits: w.limits as PlanLimit[], land, notes: readNotes(w.notes) };
+  const limits = w.limits.map(readLimit).filter((l): l is PlanLimit => l !== null);
+  return { birds: w.birds, shedCount: w.shedCount, showGoal: w.showGoal, limits, land, notes: readNotes(w.notes) };
 }
 
 function readGoal(value: unknown): GuestFarm['goal'] {
@@ -133,11 +161,13 @@ const sameFarm = (a: GuestFarm, b: GuestFarm) => JSON.stringify({ ...a, updatedA
 /**
  * Writing the farm as it already is (the page saving again with nothing changed) keeps `updatedAt`, so only a real
  * edit makes an earlier hand-off stale. `keepStamp`: a change that is not an edit (closing the welcome note) does too.
+ * A new stamp is always above the last one, even if the clock moved back, so an edit always changes it.
  */
 export function saveGuestFarm(farm: GuestFarm, { keepStamp = false }: { keepStamp?: boolean } = {}): void {
   const current = keepStamp ? null : loadGuestFarm();
   const unchanged = current !== null && current.updatedAt !== undefined && sameFarm(current, farm);
-  const stamped = keepStamp ? farm : { ...farm, updatedAt: unchanged ? current.updatedAt : Date.now() };
+  const next = Math.max(Date.now(), (current?.updatedAt ?? 0) + 1);
+  const stamped = keepStamp ? farm : { ...farm, updatedAt: unchanged ? current.updatedAt : next };
   memory = stamped;
   cleared = false;
   try {

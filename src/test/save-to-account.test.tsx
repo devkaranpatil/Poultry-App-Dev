@@ -54,6 +54,24 @@ describe('Save to my account', () => {
     expect(takeEstimateHandoff()).toMatchObject({ config: { district: 'Pune' }, loanTerms: { loanSharePct: 0 } });
   });
 
+  it('writes an edit made just before Save, so the hand-off names the edited farm and /farm takes it', async () => {
+    saveGuestFarm(guest());
+    renderFarm('/start/farm/sheds', { signedIn: false });
+    const field = await screen.findByRole('spinbutton', { name: 'Number of sheds' }, { timeout: 3000 });
+    fireEvent.change(field, { target: { value: '3' } });
+    fireEvent.blur(field);
+    // Well inside the 300 ms the page waits before writing the farm.
+    fireEvent.click(screen.getByRole('button', { name: 'Save to my account' }));
+    const stored = loadGuestFarm();
+    expect(stored?.config.shedCount).toBe(3);
+    const call = vi.mocked(handoff.saveEstimateHandoff).mock.calls[0];
+    expect(call[0].shedCount).toBe(3);
+    expect(call[5]).toBe(stored?.updatedAt);
+    // The flushed write's timer is gone: nothing writes the farm again afterwards.
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(loadGuestFarm()?.updatedAt).toBe(stored?.updatedAt);
+  });
+
   it('shows Save to my account only on the guest farm', async () => {
     saveDraft(PUNE);
     renderFarm('/farm/sheds');

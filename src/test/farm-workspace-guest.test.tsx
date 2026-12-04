@@ -126,6 +126,37 @@ describe('the farm workspace on the guest farm', () => {
     expect(loadGuestFarm()).toMatchObject({ assumptions: { saleInrPerKg: 123 } });
   });
 
+  it('judges a hand-off by the guest farm stamp it names, not the clock', () => {
+    const real = Date.now();
+    const now = vi.spyOn(Date, 'now');
+    // The clock ran a minute ahead when the farm was last edited, then was corrected before Save.
+    now.mockReturnValue(real + 60_000);
+    saveGuestFarm(guest());
+    now.mockRestore();
+    const stamp = loadGuestFarm()?.updatedAt;
+    // Older than the guest farm by the clock, but naming its stamp: it is the farm as it is, so it is taken.
+    saveEstimateHandoff(normalizeFarmConfig({ district: 'Satara', state: 'Maharashtra' }), {}, real, undefined, undefined, stamp);
+    const { result } = renderWorkspace('/farm');
+    expect(result.current.initialSource).toBe('estimate');
+    expect(loadGuestFarm()).toBeNull();
+  });
+
+  it('leaves a hand-off alone when the guest farm was edited after Save, even after the clock went back', () => {
+    const real = Date.now();
+    const now = vi.spyOn(Date, 'now');
+    now.mockReturnValue(real);
+    saveGuestFarm(guest());
+    const stamp = loadGuestFarm()?.updatedAt;
+    saveEstimateHandoff(normalizeFarmConfig({ district: 'Satara', state: 'Maharashtra' }), {}, real, undefined, undefined, stamp);
+    // The clock goes back a minute, then the farmer edits: by time the edit looks older than the hand-off.
+    now.mockReturnValue(real - 60_000);
+    saveGuestFarm(guest({ assumptions: { saleInrPerKg: 123 } }));
+    now.mockRestore();
+    const { result } = renderWorkspace('/farm');
+    expect(result.current.initialSource).not.toBe('estimate');
+    expect(loadGuestFarm()).toMatchObject({ assumptions: { saleInrPerKg: 123 } });
+  });
+
   it('takes a hand-off over a stored guest farm that has no updatedAt (older data)', () => {
     const { updatedAt: _u, ...older } = guest();
     window.localStorage.setItem('farm.guest.v1', JSON.stringify({ v: 1, farm: older }));
