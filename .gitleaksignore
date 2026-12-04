@@ -3,3 +3,8 @@
 80f90ec298d798d959f246b87985e78b2bee6e35:src/lib/estimateHandoff.ts:generic-api-key:8
 # The fake publishable key the e2e tests give their local mock auth server.
 c3f3a6f10b485971a390cc1ed36484dbeb015eea:playwright.config.ts:generic-api-key:13
+# Reviewed 2026-12-03: not secrets.
+# The guest farm's localStorage key name ('farm.guest.v1'), in the code and in the Plan 7 plan doc.
+dd0ab411abdd2b89c3bb6d6d1892224456fcc7b9:src/lib/guestFarm.ts:generic-api-key:11
+350110ceac6a9f971584b4987f20da5728502788:docs/superpowers/plans/2026-12-02-farmer-first-plan-7-guest-farm.md:generic-api-key:84
+350110ceac6a9f971584b4987f20da5728502788:docs/superpowers/plans/2026-12-02-farmer-first-plan-7-guest-farm.md:generic-api-key:251

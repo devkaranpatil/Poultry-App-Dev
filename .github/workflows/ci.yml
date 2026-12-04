@@ -128,7 +128,9 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
       - name: Backend production dependencies (blocking)
-        run: npm audit --omit=dev --audit-level=high --prefix backend
+        # High/critical advisories fail the build unless listed, with a review date,
+        # in backend/audit-allowlist.json.
+        run: node scripts/audit-backend.mjs
       - name: Frontend dependencies (report only)
         # Remaining findings are in Tailwind v3's build-time toolchain; see README.
         continue-on-error: true
