@@ -1,8 +1,9 @@
 # Project status and roadmap
 
-Last updated: 2026-12-02. **What is still open for launch lives in `docs/launch-readiness.md`;** this file describes
-what the product does and how it is checked. Kukkut (named 2026-11-08; formerly the working name Poultry Planner) is a working prototype: every feature below runs end to end on
-a laptop, against the Supabase database it shares with the polyhouse planner, with the AI on local open-source models.
+Last updated: 2026-12-04. **What is still open for launch lives in `docs/launch-readiness.md`;** this file describes
+what the product does and how it is checked. Kukkut (named 2026-11-08; formerly the working name Poultry Planner) is a working prototype: every feature below runs end to end,
+live at https://kukkut.pages.dev with the API on a free Oracle server (`docs/deploy.md`) and on a laptop, against the
+Supabase database it shares with the polyhouse planner, with the AI on local open-source models.
 It was migrated from that polyhouse planner in seven phases (`docs/migration`); the polyhouse code is on the
 `polyhouse` git tag, and its own status history ends there.
 
@@ -163,12 +164,12 @@ of memory. CI runs the whole suite in one go.
 2. Price snapshots for broilers and eggs (NECC, integrator rates) with dates, and price risk from their spread.
 3. Batch planning: a calendar of placements, vaccinations and sales per shed.
 
-### Then: decide where it runs
+### Where it runs
 
-- The AI needs about 4 GB of RAM and is slow on a small CPU server. Options: a CPU server with 8+ cores, a small GPU
-  server (answers in seconds), or launching the planner first and adding the AI later.
-- Production checklist: environment variables, Resend as Supabase's SMTP provider, leaked-password protection in
-  Supabase, error monitoring, backups.
+- Decided 2026-11-08 and live since 2026-11-28: Cloudflare Pages for the frontend, an Oracle Always Free ARM server
+  for the API and the AI (slow answers on its CPU), deployed from `main` by GitHub Actions (`docs/deploy.md`).
+- Still to do in production: Resend as Supabase's SMTP provider, leaked-password protection in Supabase, error
+  monitoring, backups (`docs/launch-readiness.md`, task 6).
 
 ### Feature ideas (later)
 
