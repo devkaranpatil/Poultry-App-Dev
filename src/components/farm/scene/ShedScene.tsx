@@ -6,7 +6,7 @@ import type * as THREE from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import type { FarmConfig } from '@/types/farm';
 import { partForObject, type EditablePart, type FocusTarget, type ResizeKey } from '@/lib/sceneEdit';
-import { sceneReach, type EnvironmentId, type SkyId } from '@/lib/sceneEnvironment';
+import { sceneReach, type EnvironmentId, type SkyId, type WeatherId } from '@/lib/sceneEnvironment';
 import type { OrientationChannel } from '@/lib/orientationChannel';
 import type { Vec3 } from '@/lib/viewMath';
 import type { CameraRequest } from '../CameraController';
@@ -79,6 +79,7 @@ interface SceneProps {
   guides: readonly ResizeKey[];
   environment: EnvironmentId;
   sky: SkyId;
+  weather?: WeatherId;
 }
 
 export function Scene({
@@ -106,6 +107,7 @@ export function Scene({
   guides,
   environment,
   sky,
+  weather = 'clear',
 }: SceneProps) {
   const orbitControlsRef = useRef<OrbitControlsImpl | null>(null);
   const gl = useThree((state) => state.gl);
@@ -155,6 +157,7 @@ export function Scene({
       <SceneEnvironment
         environment={environment}
         sky={sky}
+        weather={weather}
         quality={quality}
         isDark={isDark}
         reach={reach}

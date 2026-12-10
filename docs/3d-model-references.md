@@ -80,13 +80,41 @@ No downloaded model is used: the free CC0 chickens found (December 2026) were ca
 are paid or need attribution. A licensed GLB could replace `chickenGeometry` later if its legs, neck and tail sit
 where the flock shader expects them.
 
-Movement: floor birds are simulated on the CPU (`flockSim.ts`): each bird idles and pecks, wanders near its place,
-walks to a feeder, drinker, pan or nipple line and eats there, or sits to rest. It turns at a limited rate, speeds up
-and slows down gradually, is pushed apart from other birds (about 22 cm body width), walks round the fittings, and
-moves off when the camera comes within about 1.3 m of the litter. The simulation sets each bird's place and heading in
-the instance matrices; the 'flock' shader (`sceneMaterials.ts`) swings the legs in step with the distance walked,
-bobs the body and thrusts the head while walking, pecks while feeding and folds the legs when resting. Caged birds
-stay in place and take turns at the trough.
+Movement: floor birds are simulated on the CPU (`flockSim.ts`): each bird idles and pecks, scratches the litter
+(feet raking back, then pecking), wanders near its place drifting with its neighbours, walks to a feeder, drinker, pan
+or nipple line and eats there, stretches and flaps its wings, or sits to rest. Walking birds look about four body
+lengths ahead and turn away from birds and fittings in their path, and slow behind a bird in front, so the flock flows
+round itself; what contact remains pushes birds apart (about 22 cm body width) and out of the fittings. A camera
+within about 1.3 m of the litter makes the nearest birds run, a third of them with a burst of wingbeats, and a running
+bird startles neighbours within 45 cm. The pose (stride, walking) comes from how far each bird actually moved, so a
+bird nudged aside steps rather than slides. The simulation sets each bird's place and heading in the instance
+matrices; the 'flock' shader (`sceneMaterials.ts`) swings the legs in step, rakes them when scratching, bobs the body
+and thrusts the head while walking, pecks while feeding, lifts and beats the wings (tagged by `aWing` in the hen's
+geometry) and folds the legs when resting. Caged birds stay in place, take turns at the trough and now and then
+shuffle their wings.
+
+Fittings (`fittingGeometry.ts`): each is turned on a lathe from the real part's profile and painted in its own
+colours: the 18 inch tube feeder (red pan with feed showing, grill, orange hopper tube, hanger), the Plasson-type bell
+drinker (tray with water, bell, ballast cap), the auger-line pan feeder (pan, eight-spoke grill, drop cone), the square
+line hopper, the hover brooder (galvanised canopy, glowing burner, chain), the ribbed bulk silo with braced legs and a
+ladder, and the black ribbed 1,000 litre water tank on its braced stand.
+
+## Landscape and weather by place
+
+`src/lib/sceneEnvironment.ts`: each state (and some districts) has its own landscape. A grower may pick another, but
+only one found around the place (`landscapesFor`: a Himalayan district offers mountains or hills, never desert or
+coast; the Thar offers desert, plains or plateau). Weather (`weathersFor`): rain everywhere (the monsoon reaches every
+state), fog everywhere but the desert, snow only where the place's own landscape is mountains, except the warm
+foothill districts Una and Hamirpur, whose coldest month averages 12.9 °C (NASA POWER 2001-2025 climatology in
+`backend/data/climateProfiles.json`). Those district means come from a coarse grid and miss the cold of high valleys
+(Shimla shows 10.8 °C though it gets snow), so the rule goes by landscape rather than by temperature alone. Haridwar
+and Udham Singh Nagar are drawn as plains. Picks that do not fit a place are shown greyed with the reason and fall
+back to the place's own. Rain, fog and snow bring a grey sky (`skyUnderWeather`; night stays night), thicker haze and
+dimmer light; rain and snow fall round the shed but never over its roof (`WeatherEffects.tsx`), and snow lies on the
+ground round the shed, fading into the haze.
+
+Not covered: Jammu & Kashmir and Ladakh are not in the location list (`shared/india-locations.json`); adding them needs
+their climate, scheme and district data first.
 
 ## Checking screenshots against these references
 

@@ -1,8 +1,10 @@
 /**
- * The landscape and sky drawn around the shed. Each location has its own landscape (a Deccan
+ * The landscape, sky and weather drawn around the shed. Each location has its own landscape (a Deccan
  * farm looks nothing like a Himalayan terrace or the Thar), chosen from the state and, where a
- * district differs from its state, the district. The grower can pick another one, or a different
- * sky, from the 3D view; the picks are remembered in the browser.
+ * district differs from its state, the district. The grower can pick another landscape, but only one
+ * found around that place (no desert in the Himalaya), and weather the place gets (snow only in the
+ * mountains); the picks are remembered in the browser and fall back to the place's own when the
+ * location changes to one where they do not fit.
  */
 
 export const ENVIRONMENTS = ['plains', 'deccan', 'coastal', 'arid', 'hills', 'mountains'] as const;
@@ -10,6 +12,10 @@ export type EnvironmentId = (typeof ENVIRONMENTS)[number];
 
 export const SKIES = ['day', 'golden', 'overcast', 'night'] as const;
 export type SkyId = (typeof SKIES)[number];
+
+export const WEATHERS = ['clear', 'rain', 'fog', 'snow'] as const;
+export type WeatherId = (typeof WEATHERS)[number];
+export const DEFAULT_WEATHER: WeatherId = 'clear';
 
 /** What the grower picked: 'auto' follows the location. */
 export type EnvironmentChoice = EnvironmentId | 'auto';
@@ -92,20 +98,76 @@ const DISTRICT_ENVIRONMENT: Record<string, EnvironmentId> = {
   // The Darjeeling Himalaya.
   'West Bengal/Darjeeling': 'mountains',
   'West Bengal/Kalimpong': 'mountains',
+  // Uttarakhand's Gangetic plain and Terai, below the hills.
+  'Uttarakhand/Haridwar': 'plains',
+  'Uttarakhand/Udham Singh Nagar': 'plains',
 };
+
+/**
+ * The landscapes found around a place whose own landscape is the key: the place's own first, then its
+ * neighbours (a Deccan district may have plain or Ghats country nearby; a Himalayan one has green hills,
+ * never desert or coast).
+ */
+const NEARBY: Record<EnvironmentId, EnvironmentId[]> = {
+  plains: ['plains', 'deccan', 'hills'],
+  deccan: ['deccan', 'plains', 'hills'],
+  coastal: ['coastal', 'plains', 'hills'],
+  arid: ['arid', 'plains', 'deccan'],
+  hills: ['hills', 'plains', 'mountains'],
+  mountains: ['mountains', 'hills'],
+};
+
+/**
+ * Mountain districts too warm for snow at farm level: the coldest month averages 12.9 °C (NASA POWER
+ * 2001-2025 climatology, backend/data/climateProfiles.json). The district means are taken over a coarse grid
+ * and miss the cold of the high valleys, so the rest of the mountain districts keep snow.
+ */
+const NO_SNOW = new Set(['Himachal Pradesh/Una', 'Himachal Pradesh/Hamirpur']);
 
 /** The landscape a location usually has. */
 export function environmentForLocation(state: string, district: string): EnvironmentId {
   return DISTRICT_ENVIRONMENT[`${state}/${district}`] ?? STATE_ENVIRONMENT[state] ?? DEFAULT_ENVIRONMENT;
 }
 
-/** The landscape to draw: the grower's pick, or the location's own. */
+/** The landscapes a grower may pick for a place: those found around it. Before a place is chosen, any. */
+export function landscapesFor(state: string, district: string): EnvironmentId[] {
+  if (!state) return [...ENVIRONMENTS];
+  return NEARBY[environmentForLocation(state, district)];
+}
+
+/**
+ * The weather a place gets: rain everywhere (the monsoon reaches every state), fog and mist everywhere but the
+ * desert, snow only in the mountains. Before a place is chosen, all but snow.
+ */
+export function weathersFor(state: string, district: string): WeatherId[] {
+  const local = state ? environmentForLocation(state, district) : null;
+  return WEATHERS.filter((weather) => {
+    if (weather === 'snow') return local === 'mountains' && !NO_SNOW.has(`${state}/${district}`);
+    if (weather === 'fog') return local !== 'arid';
+    return true;
+  });
+}
+
+/** The landscape to draw: the grower's pick when it is found around the place, else the place's own. */
 export function resolveEnvironment(choice: EnvironmentChoice, state: string, district: string): EnvironmentId {
-  return choice === 'auto' ? environmentForLocation(state, district) : choice;
+  const local = environmentForLocation(state, district);
+  if (choice === 'auto') return local;
+  return landscapesFor(state, district).includes(choice) ? choice : local;
+}
+
+/** The weather to draw: the grower's pick when the place gets it, else clear. */
+export function resolveWeather(choice: WeatherId, state: string, district: string): WeatherId {
+  return weathersFor(state, district).includes(choice) ? choice : DEFAULT_WEATHER;
+}
+
+/** Rain, fog and snow fall from a grey sky; the lights follow it (a clear night stays night). */
+export function skyUnderWeather(sky: SkyId, weather: WeatherId): SkyId {
+  return weather === 'clear' || sky === 'night' ? sky : 'overcast';
 }
 
 export const ENVIRONMENT_STORAGE_KEY = 'farm.scene.environment';
 export const SKY_STORAGE_KEY = 'farm.scene.sky';
+export const WEATHER_STORAGE_KEY = 'farm.scene.weather';
 
 export function readEnvironmentChoice(): EnvironmentChoice {
   try {
@@ -122,6 +184,15 @@ export function readSkyChoice(): SkyId {
     return value && (SKIES as readonly string[]).includes(value) ? (value as SkyId) : DEFAULT_SKY;
   } catch {
     return DEFAULT_SKY;
+  }
+}
+
+export function readWeatherChoice(): WeatherId {
+  try {
+    const value = window.localStorage.getItem(WEATHER_STORAGE_KEY);
+    return value && (WEATHERS as readonly string[]).includes(value) ? (value as WeatherId) : DEFAULT_WEATHER;
+  } catch {
+    return DEFAULT_WEATHER;
   }
 }
 

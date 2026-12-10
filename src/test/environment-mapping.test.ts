@@ -43,9 +43,11 @@ describe('landscape for a location', () => {
     expect(environmentForLocation('', '')).toBe(DEFAULT_ENVIRONMENT);
   });
 
-  it('uses the pick over the location, except on Auto', () => {
+  it('uses a pick found around the place over its own landscape, and ignores one that is not', () => {
     expect(resolveEnvironment('auto', 'Kerala', 'Kottayam')).toBe('coastal');
-    expect(resolveEnvironment('arid', 'Kerala', 'Kottayam')).toBe('arid');
+    expect(resolveEnvironment('hills', 'Kerala', 'Kottayam')).toBe('hills');
+    // No desert on the Kerala coast: the place's own landscape is drawn instead.
+    expect(resolveEnvironment('arid', 'Kerala', 'Kottayam')).toBe('coastal');
   });
 });
 
