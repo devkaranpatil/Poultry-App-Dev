@@ -191,6 +191,31 @@ test.describe("3D models for every option", { tag: "@scene" }, () => {
     await signUp(page);
   });
 
+  test("floor birds walk about without standing inside each other", async ({ page }) => {
+    await openScene(page, { birdType: "broiler", feedingSystem: "manual" }, "inside");
+    const sample = () =>
+      page.evaluate(() => {
+        type Mesh = { instanceMatrix: { array: Float32Array }; count: number };
+        const scene = (window as unknown as { __farmScene: { getObjectByName(name: string): Mesh | undefined } }).__farmScene;
+        const mesh = scene.getObjectByName("birds-bodies")!;
+        const m = mesh.instanceMatrix.array;
+        return Array.from({ length: mesh.count }, (_, i) => [m[i * 16 + 12], m[i * 16 + 14]] as [number, number]);
+      });
+    const before = await sample();
+    await page.waitForTimeout(3000);
+    const after = await sample();
+    const moved = before.filter(([x, z], i) => Math.hypot(after[i][0] - x, after[i][1] - z) > 0.02).length;
+    expect(moved, "birds that walked in 3 s").toBeGreaterThan(before.length * 0.05);
+    // Any two birds stay more than a body apart, give or take the push of a crowded step.
+    let overlaps = 0;
+    for (let i = 0; i < after.length; i += 1) {
+      for (let j = i + 1; j < after.length; j += 1) {
+        if (Math.hypot(after[i][0] - after[j][0], after[i][1] - after[j][1]) < 0.12) overlaps += 1;
+      }
+    }
+    expect(overlaps, "birds inside each other").toBeLessThan(after.length * 0.02);
+  });
+
   test("each bird builds its own flock: litter for floor birds, A-type cages for layers", async ({ page }, testInfo) => {
     test.setTimeout(420_000);
     const errors = trackPageErrors(page);

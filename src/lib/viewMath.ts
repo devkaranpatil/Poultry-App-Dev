@@ -31,6 +31,45 @@ export const clamp = (value: number, min: number, max: number) => Math.min(Math.
 
 export const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
+/** The most a camera move may start faster than its own ease would (in units of the move per its duration). */
+export const MAX_START_SLOPE = 2;
+
+/**
+ * easeInOutCubic that leaves t = 0 at a given slope instead of from rest, still arriving gently: a move that takes
+ * over from one still under way keeps the camera's speed instead of stopping it dead and starting again.
+ */
+export function easeFrom(t: number, startSlope: number): number {
+  const s = clamp(startSlope, 0, MAX_START_SLOPE);
+  if (s === 0) return easeInOutCubic(t);
+  // A cubic Hermite from slope s to rest: it never overshoots for s up to 3. Faded in from the usual ease so a
+  // barely moving camera gets nearly the usual curve.
+  const hermite = s * t * (1 - t) * (1 - t) + t * t * (3 - 2 * t);
+  const w = Math.min(1, s / 0.25);
+  return easeInOutCubic(t) * (1 - w) + hermite * w;
+}
+
+const viewDistance = (a: View, b: View) => length3(sub(a.position, b.position)) + length3(sub(a.target, b.target));
+
+/**
+ * The start slope for a new move from `from` to `to` lasting `duration` s, when the camera is already moving at
+ * `speed` (metres a second, camera and target together). 0 from rest.
+ */
+export function startSlope(speed: number, from: View, to: View, duration: number): number {
+  const span = viewDistance(from, to);
+  if (speed <= 0 || span < EPSILON || duration <= 0) return 0;
+  return clamp((speed * duration) / span, 0, MAX_START_SLOPE);
+}
+
+/** How fast the camera moves at progress t of a move (metres a second, camera and target together). */
+export function moveSpeed(from: View, to: View, duration: number, t: number, slope: number): number {
+  if (duration <= 0 || t >= 1) return 0;
+  const h = 1e-3;
+  const a = interpolateView(from, to, easeFrom(Math.max(0, t - h), slope));
+  const b = interpolateView(from, to, easeFrom(Math.min(1, t + h), slope));
+  const dt = (Math.min(1, t + h) - Math.max(0, t - h)) * duration;
+  return dt > 0 ? viewDistance(a, b) / dt : 0;
+}
+
 const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;

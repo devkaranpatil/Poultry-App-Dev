@@ -3,7 +3,10 @@ import {
   MAX_POLAR,
   OVERVIEW_ASPECT,
   axisView,
+  easeFrom,
   easeInOutCubic,
+  moveSpeed,
+  startSlope,
   fitOverviewToAspect,
   frameDistance,
   frameView,
@@ -68,6 +71,26 @@ describe('view transitions', () => {
     const small = transitionDuration(front, orbitView(front, 0.1, 0), false);
     expect(big).toBeGreaterThan(small);
     expect(big).toBeLessThanOrEqual(1.1);
+  });
+  it('carries the speed of an interrupted move into the next one', () => {
+    // From rest it is the usual ease.
+    for (const t of [0, 0.2, 0.5, 0.8, 1]) expect(easeFrom(t, 0)).toBeCloseTo(easeInOutCubic(t), 9);
+    // Under way it leaves at that speed and still arrives exactly, at rest.
+    expect(easeFrom(0, 1.5)).toBe(0);
+    expect(easeFrom(1, 1.5)).toBe(1);
+    expect((easeFrom(0.001, 1.5) - easeFrom(0, 1.5)) / 0.001).toBeCloseTo(1.5, 1);
+    expect((easeFrom(1, 1.5) - easeFrom(0.999, 1.5)) / 0.001).toBeCloseTo(0, 1);
+    for (const slope of [0.1, 1, 2]) {
+      for (let t = 0; t < 0.99; t += 0.01) expect(easeFrom(t + 0.01, slope)).toBeGreaterThanOrEqual(easeFrom(t, slope));
+      for (let t = 0; t <= 1; t += 0.01) expect(easeFrom(t, slope)).toBeLessThanOrEqual(1 + 1e-9);
+    }
+    // A camera half-way through a swing is moving; at either end it is not.
+    const side: View = { position: [30, 8, 0], target: [1, 3, 0] };
+    expect(moveSpeed(front, side, 1, 0.5, 0)).toBeGreaterThan(10);
+    expect(moveSpeed(front, side, 1, 1, 0)).toBe(0);
+    expect(startSlope(0, front, side, 1)).toBe(0);
+    expect(startSlope(moveSpeed(front, side, 1, 0.5, 0), side, back, 1)).toBeGreaterThan(0);
+    expect(startSlope(1e6, side, back, 1)).toBeLessThanOrEqual(2);
   });
 });
 

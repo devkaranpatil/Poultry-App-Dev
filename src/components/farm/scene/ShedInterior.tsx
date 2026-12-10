@@ -1,4 +1,5 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
@@ -6,6 +7,7 @@ import { InstancedPart } from './instancing';
 import { InstanceSet, addSegment } from './instanceSet';
 import { geo } from './sceneGeometry';
 import { CAGE, FITTING_CAP, PLINTH, type InteriorLayout, type RenderQuality, type ShedLayout } from './shedLayout';
+import { createFlock, floorWorld, stepFlock, type FlockState, type FlockWorld, type Threat } from './flockSim';
 import { createMotionDepthMaterial, createMotionMaterial, useSceneClock } from './sceneMaterials';
 import { createConcreteMaterial, createLitterMaterial } from './shedMaterials';
 import { metrePlane, useDisposal } from './structureHelpers';
@@ -68,84 +70,256 @@ function painted(geometry: THREE.BufferGeometry, color: string): THREE.BufferGeo
   return flat;
 }
 
-let birdGeometry: { body: THREE.BufferGeometry; details: THREE.BufferGeometry } | null = null;
+type BirdShape = { body: THREE.BufferGeometry; details: THREE.BufferGeometry };
+const birdGeometry = new Map<RenderQuality, BirdShape>();
 
-/**
- * A low-poly hen about 32 cm long facing +z, standing on y = 0: the body and head take the plumage colour (one
- * instance colour each), and the comb, wattle, beak and legs are painted into a second mesh.
- */
-function chickenGeometry() {
-  if (birdGeometry) return birdGeometry;
-  const body = mergeGeometries(
-    [
-      painted(new THREE.SphereGeometry(1, 9, 7).scale(0.11, 0.1, 0.16).translate(0, 0.14, 0), '#ffffff'),
-      painted(new THREE.SphereGeometry(0.055, 8, 6).translate(0, 0.26, 0.12), '#ffffff'),
-      painted(new THREE.ConeGeometry(0.07, 0.14, 6).rotateX(-0.9).translate(0, 0.2, -0.15), '#ffffff'),
-    ],
-    false
-  )!;
-  const details = mergeGeometries(
-    [
-      painted(new THREE.BoxGeometry(0.014, 0.045, 0.065).translate(0, 0.315, 0.12), '#c8261e'),
-      painted(new THREE.SphereGeometry(0.02, 6, 4).translate(0, 0.215, 0.17), '#c8261e'),
-      painted(new THREE.ConeGeometry(0.016, 0.045, 6).rotateX(Math.PI / 2).translate(0, 0.255, 0.19), '#e3a32c'),
-      painted(new THREE.CylinderGeometry(0.01, 0.01, 0.09, 5).translate(-0.04, 0.045, 0), '#e3a32c'),
-      painted(new THREE.CylinderGeometry(0.01, 0.01, 0.09, 5).translate(0.04, 0.045, 0), '#e3a32c'),
-    ],
-    false
-  )!;
-  birdGeometry = { body, details };
-  return birdGeometry;
+/** Mesh detail of the hen at each quality: the more birds drawn, the fewer triangles each. */
+const BIRD_DETAIL: Record<RenderQuality, number> = { high: 1, balanced: 0.75, lite: 0.5 };
+
+/** A sphere scaled to an ellipsoid with these radii, its segments scaled by the detail level. */
+function ellipsoid(rx: number, ry: number, rz: number, detail: number, width = 12, height = 8): THREE.BufferGeometry {
+  return new THREE.SphereGeometry(1, Math.max(5, Math.round(width * detail)), Math.max(4, Math.round(height * detail))).scale(rx, ry, rz);
 }
 
 /**
- * The flock: up to BIRD_CAP birds as two instanced meshes, in the breed's colours and slightly varied poses. Each
- * bird pecks, looks about and, on a floor, walks a small loop back to its place (the 'flock' motion, in the vertex
- * shader, so a thousand birds cost the CPU nothing per frame). With reduced motion asked for, they stand still.
+ * The hen's body: an egg-shaped ellipsoid, full at the breast, narrowing towards the rear, its back sweeping up
+ * into the tail, and flat underneath.
  */
-export function BirdFlock({ interior }: { interior: InteriorLayout }) {
+function henBody(detail: number): THREE.BufferGeometry {
+  const geometry = new THREE.SphereGeometry(1, Math.max(8, Math.round(20 * detail)), Math.max(6, Math.round(14 * detail)));
+  const position = geometry.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < position.count; i += 1) {
+    let x = position.getX(i);
+    let y = position.getY(i);
+    const z = position.getZ(i);
+    const rear = Math.max(-z, 0);
+    y += 0.5 * rear * rear * (0.55 + 0.45 * y);
+    x *= 1 - 0.28 * rear;
+    if (y < -0.6) y = -0.6 + (y + 0.6) * 0.5;
+    position.setXYZ(i, x * 0.105, y * 0.09, z * (z > 0 ? 0.14 : 0.15));
+  }
+  geometry.computeVertexNormals();
+  return geometry.translate(0, 0.175, -0.01);
+}
+
+/**
+ * A hen about 34 cm long facing +z, standing on y = 0, modelled on a commercial broiler: an egg-shaped body with
+ * the back sweeping up into a fan of tail feathers, wings folded on the sides, feathered thighs, a tapering neck
+ * and a head with a serrated single comb, wattles, earlobes, eyes and beak, and yellow shanks with four toes.
+ *
+ * The plumage parts (body, wings, tail, thighs, neck, head) are one mesh tinted per bird by its instance colour,
+ * the wings and tail a shade darker so they read against the body; the comb, wattles, beak, eyes and legs keep their
+ * own colours in a second mesh. Both meshes are posed by the 'flock' shader (sceneMaterials.ts), which finds the
+ * legs, neck and tail by height and depth in this model space, so keep the proportions in step with it.
+ */
+function chickenGeometry(quality: RenderQuality): BirdShape {
+  const cached = birdGeometry.get(quality);
+  if (cached) return cached;
+  const d = BIRD_DETAIL[quality];
+  const wing = '#e2dccf';
+  const tailShade = '#ece7dd';
+  const red = '#c8261e';
+  const yellow = '#e3a32c';
+  const tail = [-2, -1, 0, 1, 2].map((k) =>
+    painted(
+      ellipsoid(0.01, 0.062, 0.034, d, 8, 6)
+        .rotateX(-0.65 - Math.abs(k) * 0.08)
+        .rotateZ(k * 0.2)
+        .translate(k * 0.015, 0.255 - Math.abs(k) * 0.01, -0.145),
+      tailShade
+    )
+  );
+  const body = mergeGeometries(
+    [
+      painted(henBody(d), '#ffffff'),
+      // Hackles: the neck, tapering up to the head and leaning forward.
+      painted(new THREE.CylinderGeometry(0.03, 0.05, 0.1, Math.max(6, Math.round(10 * d)), 1, true).rotateX(0.6).translate(0, 0.245, 0.095), '#f6f3ee'),
+      painted(ellipsoid(0.036, 0.04, 0.047, d).translate(0, 0.29, 0.13), '#ffffff'),
+      ...[-1, 1].map((side) => painted(ellipsoid(0.024, 0.06, 0.11, d).rotateX(-0.18).rotateZ(side * 0.16).translate(side * 0.092, 0.188, -0.025), wing)),
+      ...[-1, 1].map((side) => painted(ellipsoid(0.034, 0.045, 0.045, d, 10, 6).translate(side * 0.045, 0.11, -0.005), '#f4f0e8')),
+      ...tail,
+    ],
+    false
+  )!;
+  const legs = [-1, 1].flatMap((side) => {
+    const x = side * 0.042;
+    const toes = [-0.45, 0, 0.45].map((angle) =>
+      painted(new THREE.BoxGeometry(0.007, 0.005, 0.045).translate(0, 0.0025, 0.02).rotateY(angle).translate(x, 0, 0), yellow)
+    );
+    return [
+      painted(new THREE.CylinderGeometry(0.008, 0.009, 0.085, 6).translate(x, 0.045, 0), yellow),
+      ...toes,
+      painted(new THREE.BoxGeometry(0.006, 0.005, 0.02).translate(x, 0.0025, -0.012), yellow),
+    ];
+  });
+  const comb = [0, 1, 2, 3, 4].map((k) =>
+    painted(new THREE.ConeGeometry(0.009, 0.022 + Math.sin((k / 4) * Math.PI) * 0.012, 5).translate(0, 0.338 + Math.sin((k / 4) * Math.PI) * 0.004, 0.102 + k * 0.014), red)
+  );
+  const details = mergeGeometries(
+    [
+      painted(ellipsoid(0.006, 0.014, 0.038, d, 8, 6).translate(0, 0.327, 0.13), red),
+      ...comb,
+      ...[-1, 1].map((side) => painted(ellipsoid(0.007, 0.02, 0.011, d, 8, 6).translate(side * 0.008, 0.252, 0.164), red)),
+      ...[-1, 1].map((side) => painted(ellipsoid(0.004, 0.01, 0.008, d, 6, 4).translate(side * 0.034, 0.281, 0.121), red)),
+      ...[-1, 1].map((side) => painted(new THREE.SphereGeometry(0.0065, 6, 4).translate(side * 0.029, 0.298, 0.152), '#1b1714')),
+      painted(new THREE.ConeGeometry(0.012, 0.034, 6).rotateX(Math.PI / 2 + 0.3).translate(0, 0.281, 0.18), yellow),
+      ...legs,
+    ],
+    false
+  )!;
+  const shape = { body, details };
+  birdGeometry.set(quality, shape);
+  return shape;
+}
+
+/** Where the simulation's birds are drawn, and the shed they move about in. */
+function flockWorld(layout: ShedLayout, interior: InteriorLayout): FlockWorld {
+  if (interior.mode === 'floor') return floorWorld({ halfWidth: layout.halfWidth, halfLength: layout.halfLength, ...interior });
+  return { bounds: { x0: -layout.halfWidth, x1: layout.halfWidth, z0: -layout.halfLength, z1: layout.halfLength }, obstacles: [], food: [], mobile: false };
+}
+
+/** Writes the simulated birds into the instance matrices (position, heading, size) and the shader's pose data. */
+function writePose(flock: FlockState, heights: Float32Array, matrices: THREE.InstancedBufferAttribute, motion: THREE.InstancedBufferAttribute, sit: THREE.InstancedBufferAttribute) {
+  const m = matrices.array as Float32Array;
+  const p = motion.array as Float32Array;
+  const s = sit.array as Float32Array;
+  for (let i = 0; i < flock.count; i += 1) {
+    const scale = flock.scale[i];
+    const c = Math.cos(flock.heading[i]) * scale;
+    const n = Math.sin(flock.heading[i]) * scale;
+    const o = i * 16;
+    // A turn about y (0 faces +z), then uniform scale, column by column.
+    m[o] = c;
+    m[o + 1] = 0;
+    m[o + 2] = -n;
+    m[o + 3] = 0;
+    m[o + 4] = 0;
+    m[o + 5] = scale;
+    m[o + 6] = 0;
+    m[o + 7] = 0;
+    m[o + 8] = n;
+    m[o + 9] = 0;
+    m[o + 10] = c;
+    m[o + 11] = 0;
+    m[o + 12] = flock.x[i];
+    m[o + 13] = heights[i];
+    m[o + 14] = flock.z[i];
+    m[o + 15] = 1;
+    p[i * 4] = flock.seed[i];
+    p[i * 4 + 1] = flock.gait[i];
+    p[i * 4 + 2] = flock.walk[i];
+    p[i * 4 + 3] = flock.feed[i];
+    s[i] = flock.sit[i];
+  }
+  matrices.needsUpdate = true;
+  motion.needsUpdate = true;
+  sit.needsUpdate = true;
+}
+
+/** A camera lower than this over the litter (metres) makes the birds under it move away. */
+const CAMERA_SCARE_HEIGHT = 1.3;
+/** Longest step the flock takes in one frame, so a stalled tab does not send birds through the walls. */
+const FLOCK_MAX_STEP = 0.1;
+
+/**
+ * The flock: up to BIRD_CAP birds as two instanced meshes, in the breed's colours. Floor birds are simulated
+ * (flockSim.ts): they wander, walk to the feeders and drinkers and eat there, sit to rest, keep out of each other's
+ * way and walk round the fittings, and move off when the camera comes down among them. Caged birds stay put and
+ * take turns at the trough. The simulation sets where each bird stands and faces; the 'flock' shader poses its legs,
+ * head and body. With reduced motion asked for, the birds stand still.
+ */
+export function BirdFlock({ layout, interior, quality }: { layout: ShedLayout; interior: InteriorLayout; quality: RenderQuality }) {
   const still = usePrefersReducedMotion();
   useSceneClock(!still);
-  const sets = useMemo(() => {
-    const body = new InstanceSet();
-    const details = new InstanceSet();
-    const ground = interior.mode === 'cage' ? 0 : LITTER_TOP;
-    for (const bird of interior.birds) {
-      const position: [number, number, number] = [bird.position[0], bird.position[1] + ground, bird.position[2]];
-      body.add(position, bird.scale, bird.color, bird.yaw, bird.pitch);
-      details.add(position, bird.scale, '#ffffff', bird.yaw, bird.pitch);
-    }
-    return { body, details };
-  }, [interior]);
+  const camera = useThree((state) => state.camera);
+  const groupRef = useRef<THREE.Group>(null);
   const walk = interior.mode === 'floor' ? 1 : 0;
-  const materials = useMemo(() => {
-    if (still) {
-      return {
-        body: new THREE.MeshStandardMaterial({ roughness: 0.92, vertexColors: true }),
-        details: new THREE.MeshStandardMaterial({ roughness: 0.7, vertexColors: true }),
-      };
+
+  const built = useMemo(() => {
+    const count = interior.birds.length;
+    const shape = chickenGeometry(quality);
+    const body = shape.body.clone();
+    const details = shape.details.clone();
+    const dynamic = (size: number) => new THREE.InstancedBufferAttribute(new Float32Array(count * size), size).setUsage(THREE.DynamicDrawUsage);
+    const matrices = dynamic(16);
+    const motion = dynamic(4);
+    const sit = dynamic(1);
+    for (const geometry of [body, details]) {
+      geometry.setAttribute('aMotion', motion);
+      geometry.setAttribute('aSit', sit);
     }
-    return {
-      body: createMotionMaterial('flock', { roughness: 0.92, vertexColors: true }, { walk }),
-      details: createMotionMaterial('flock', { roughness: 0.7, vertexColors: true }, { walk }),
-      // The shadows move with the birds.
-      shadow: createMotionDepthMaterial('flock', { walk }),
+    const colors = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3);
+    const white = new THREE.InstancedBufferAttribute(new Float32Array(count * 3).fill(1), 3);
+    const colour = new THREE.Color();
+    const ground = interior.mode === 'cage' ? 0 : LITTER_TOP;
+    const heights = new Float32Array(count);
+    interior.birds.forEach((bird, i) => {
+      colour.set(bird.color);
+      colors.setXYZ(i, colour.r, colour.g, colour.b);
+      heights[i] = bird.position[1] + ground;
+    });
+    const flock = createFlock(
+      interior.birds.map((bird) => ({ x: bird.position[0], z: bird.position[2], yaw: bird.yaw, scale: bird.scale })),
+      count * 131 + Math.round(layout.halfLength * 100)
+    );
+    const world = flockWorld(layout, interior);
+    writePose(flock, heights, matrices, motion, sit);
+
+    const materials = still
+      ? {
+          body: new THREE.MeshStandardMaterial({ roughness: 0.92, vertexColors: true }),
+          details: new THREE.MeshStandardMaterial({ roughness: 0.6, vertexColors: true }),
+          shadow: undefined,
+        }
+      : {
+          body: createMotionMaterial('flock', { roughness: 0.92, vertexColors: true }, { walk }),
+          details: createMotionMaterial('flock', { roughness: 0.6, vertexColors: true }, { walk }),
+          // The shadows move with the birds.
+          shadow: createMotionDepthMaterial('flock', { walk }),
+        };
+
+    const make = (name: string, geometry: THREE.BufferGeometry, material: THREE.Material, tint: THREE.InstancedBufferAttribute) => {
+      const mesh = new THREE.InstancedMesh(geometry, material, count);
+      mesh.name = name;
+      mesh.instanceMatrix = matrices;
+      mesh.instanceColor = tint;
+      mesh.frustumCulled = false;
+      mesh.userData.instanceCount = count;
+      return mesh;
     };
-  }, [still, walk]);
-  const items = useMemo(() => Object.values(materials), [materials]);
-  useDisposal(items);
-  const shape = chickenGeometry();
+    const bodies = make('birds-bodies', body, materials.body, colors);
+    bodies.castShadow = true;
+    if (materials.shadow) bodies.customDepthMaterial = materials.shadow;
+    const parts = make('birds-details', details, materials.details, white);
+    return { count, flock, world, heights, matrices, motion, sit, bodies, parts, disposables: [body, details, ...[materials.body, materials.details, materials.shadow].filter((m): m is NonNullable<typeof m> => m !== undefined)] };
+  }, [interior, layout, quality, still, walk]);
+  useDisposal(built.disposables);
+
+  const threat = useRef<Threat>({ x: 0, z: 0, r: 0.9 });
+  const local = useMemo(() => new THREE.Vector3(), []);
+  useFrame((_, delta) => {
+    if (still || built.count === 0) return;
+    const dt = Math.min(delta, FLOCK_MAX_STEP);
+    let scare: Threat | null = null;
+    const group = groupRef.current;
+    if (built.world.mobile && group) {
+      local.copy(camera.position);
+      group.worldToLocal(local);
+      if (local.y - LITTER_TOP < CAMERA_SCARE_HEIGHT) {
+        threat.current.x = local.x;
+        threat.current.z = local.z;
+        scare = threat.current;
+      }
+    }
+    stepFlock(built.flock, built.world, dt, scare);
+    writePose(built.flock, built.heights, built.matrices, built.motion, built.sit);
+  });
+
+  if (built.count === 0) return null;
   return (
-    <group name="birds-flock" userData={{ birdsShown: interior.birdsShown, birdsTotal: interior.birdsTotal }}>
-      <InstancedPart
-        name="birds-bodies"
-        set={sets.body}
-        geometry={shape.body}
-        material={materials.body}
-        customDepthMaterial={'shadow' in materials ? materials.shadow : undefined}
-        castShadow
-      />
-      <InstancedPart name="birds-details" set={sets.details} geometry={shape.details} material={materials.details} />
+    <group ref={groupRef} name="birds-flock" userData={{ birdsShown: interior.birdsShown, birdsTotal: interior.birdsTotal }}>
+      <primitive object={built.bodies} />
+      <primitive object={built.parts} />
     </group>
   );
 }

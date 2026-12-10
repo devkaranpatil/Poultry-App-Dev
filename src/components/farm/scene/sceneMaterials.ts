@@ -7,8 +7,8 @@ import * as THREE from 'three';
  * Thousands of blades are drawn as instanced meshes, so their motion is done in the vertex shader (no per-frame
  * matrix updates on the CPU). The mode patches the standard material:
  *  - sway:  plants lean in the air, more the higher the vertex is
- *  - flock: each bird pecks, looks around and (on the floor) walks a small loop back to its place, on its own
- *           timing, seeded from where it stands (see FLOCK below)
+ *  - flock: the birds' poses: stepping legs, head thrust, pecking, looking about and sitting, driven by the
+ *           per-bird state the flock simulation writes each frame (see FLOCK below)
  */
 
 /** One clock shared by every animated material; updated once per frame by useSceneClock. */
@@ -39,46 +39,65 @@ uniform float uWalk;
 float motionHash( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
 `;
 
+/** Per-bird state written each frame by the flock simulation (flockSim.ts), read by the flock shader. */
+const FLOCK_HEAD = /* glsl */ `
+attribute vec4 aMotion; // seed, stride phase (radians), walking 0..1, pecking 0..1
+attribute float aSit;   // 0 standing, 1 sitting on the litter
+`;
+
 /**
- * One bird's routine, in its own model space (it faces +z and stands on y = 0, the neck about 20 cm up), before
- * the instance matrix places it. A cycle of 14 to 22 s, offset per bird: the first half feeding (quick pecks down
- * to the litter or the trough), then a short walk round a loop of 20 to 40 cm that ends where it began (floor
- * birds only), then looking about. Every step is continuous, so a bird never jumps.
+ * One bird's pose, in its own model space (it faces +z and stands on y = 0, the neck about 21 cm up), before the
+ * instance matrix places it. Where the bird is and which way it faces come from the simulation in the instance
+ * matrix; the shader only bends the body: the legs swing in step with the distance walked (so the feet do not
+ * slide), the body rises and rolls a little with each stride, the head thrusts forward and back as a chicken's
+ * does when walking, pecks while feeding and looks about otherwise, and a resting bird folds its legs and settles.
  */
 const FLOCK = /* glsl */ `
     vec3 bird = transformed;
-    #ifdef USE_INSTANCING
-      vec2 home = vec2( instanceMatrix[3][0], instanceMatrix[3][2] );
-    #else
-      vec2 home = vec2( 0.0 );
-    #endif
-    float seed = motionHash( home );
+    float seed = aMotion.x;
+    float gait = aMotion.y;
+    float walking = aMotion.z * uWalk;
+    float feeding = aMotion.w;
+    float sit = aSit;
     float birdTime = uTime + seed * 53.0;
-    float phase = fract( uTime / ( 14.0 + seed * 8.0 ) + seed );
+
+    // Legs: below the thighs, each side swings about its hip, the two half a stride apart; the foot in the air lifts.
+    float leg = 1.0 - smoothstep( 0.06, 0.09, bird.y );
+    float legSide = bird.x < 0.0 ? 0.0 : 3.14159265;
+    float swing = sin( gait + legSide ) * 0.55 * walking * leg;
+    vec3 hip = vec3( 0.0, 0.1, 0.0 );
+    vec3 fromHip = bird - hip;
+    fromHip.yz = vec2( fromHip.y * cos( swing ) - fromHip.z * sin( swing ), fromHip.y * sin( swing ) + fromHip.z * cos( swing ) );
+    bird = mix( bird, hip + fromHip, leg );
+    bird.y += leg * walking * 0.018 * max( cos( gait + legSide ), 0.0 );
+
+    // The body bobs twice a stride and rolls onto the standing leg.
+    float upper = 1.0 - leg;
+    bird.y += upper * walking * 0.01 * abs( sin( gait ) );
+    bird.x += upper * walking * 0.006 * sin( gait ) * ( bird.y - 0.08 ) * 5.0;
 
     // The head and neck: everything forward of the breast and above the back.
-    float head = smoothstep( 0.04, 0.11, bird.z ) * smoothstep( 0.15, 0.2, bird.y );
-    float feeding = 1.0 - smoothstep( 0.46, 0.5, phase );
-    float peck = feeding * pow( max( sin( birdTime * 5.5 ), 0.0 ), 6.0 ) * 0.95;
-    float look = ( 1.0 - feeding ) * sin( birdTime * 1.1 ) * 0.55;
-    vec3 neck = vec3( 0.0, 0.2, 0.07 );
+    float head = smoothstep( 0.05, 0.12, bird.z ) * smoothstep( 0.19, 0.24, bird.y );
+    float peck = feeding * pow( max( sin( birdTime * 5.5 ), 0.0 ), 6.0 ) * 1.05;
+    float look = ( 1.0 - feeding ) * ( 1.0 - walking ) * sin( birdTime * 1.1 ) * 0.6;
+    // Walking, the head holds still in the air then snaps forward: a sawtooth against the stride.
+    float thrust = walking * ( fract( gait / 3.14159265 ) - 0.5 ) * 0.03;
+    vec3 neck = vec3( 0.0, 0.21, 0.08 );
     vec3 fromNeck = bird - neck;
     float pitch = peck * head;
     fromNeck.yz = vec2( fromNeck.y * cos( pitch ) - fromNeck.z * sin( pitch ), fromNeck.y * sin( pitch ) + fromNeck.z * cos( pitch ) );
     float turn = look * head;
     fromNeck.xz = vec2( fromNeck.x * cos( turn ) + fromNeck.z * sin( turn ), -fromNeck.x * sin( turn ) + fromNeck.z * cos( turn ) );
     bird = neck + fromNeck;
+    bird.z += head * thrust;
 
-    // The walk: once round a small loop to one side, turning with the path, a little bounce in each step.
-    float walking = uWalk * step( 0.55, phase ) * ( 1.0 - step( 0.8, phase ) );
-    float along = clamp( ( phase - 0.55 ) / 0.25, 0.0, 1.0 ) * walking;
-    float loopAngle = along * 6.2831853;
-    float side = seed > 0.5 ? 1.0 : -1.0;
-    float radius = 0.1 + seed * 0.1;
-    float heading = side * loopAngle;
-    bird.xz = vec2( bird.x * cos( heading ) + bird.z * sin( heading ), -bird.x * sin( heading ) + bird.z * cos( heading ) );
-    bird.xz += vec2( side * radius * ( 1.0 - cos( loopAngle ) ), radius * sin( loopAngle ) );
-    bird.y += walking * 0.012 * abs( sin( birdTime * 12.0 ) );
+    // The tail flicks now and then.
+    float tail = ( 1.0 - smoothstep( -0.16, -0.1, bird.z ) ) * smoothstep( 0.18, 0.22, bird.y );
+    bird.x += tail * 0.012 * sin( birdTime * 9.0 ) * step( 0.92, fract( birdTime * 0.07 ) );
+
+    // Resting: the legs fold under and the body settles onto the litter.
+    bird.y = mix( bird.y, bird.y * 0.15 + 0.005, sit * leg );
+    bird.y -= sit * upper * 0.075;
 
     vec4 mvPosition = vec4( bird, 1.0 );
     #ifdef USE_INSTANCING
@@ -135,7 +154,7 @@ function patchMotion(material: THREE.Material, mode: MotionMode, motion: MotionP
     shader.uniforms.uWalk = { value: motion.walk ?? 1 };
 
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\n${VERTEX_HEAD}`)
+      .replace('#include <common>', `#include <common>\n${VERTEX_HEAD}${mode === 'flock' ? FLOCK_HEAD : ''}`)
       .replace('#include <project_vertex>', PROJECT[mode]);
   };
   // uWalk is fixed per material; a floor flock and a caged flock keep separate programs.

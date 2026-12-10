@@ -6,14 +6,16 @@ import { FarmConfig } from '@/types/farm';
 import type { EditablePart } from '@/lib/sceneEdit';
 import {
   axisView,
-  easeInOutCubic,
+  easeFrom,
   fitOverviewToAspect,
   frameView,
   houseBox,
   interpolateView,
+  moveSpeed,
   oppositeView,
   orbitView,
   presetView,
+  startSlope,
   transitionDuration,
   zoomView,
   type CameraPreset,
@@ -48,8 +50,8 @@ const toVec = (vector: THREE.Vector3): Vec3 => [vector.x, vector.y, vector.z];
 
 /**
  * Moves the camera when the view asks: named views, framing a part, the gizmo axes, numpad orbit
- * steps and zoom. Moves swing around the target with an eased curve (instant for reduced motion),
- * and any orbit by the user cancels a move in progress. Config changes never move the camera, so
+ * steps and zoom. Moves swing around the target with an eased curve (instant for reduced motion); a
+ * move that interrupts another keeps the camera's speed rather than stopping it dead. Any orbit by the user cancels a move in progress. Config changes never move the camera, so
  * resizing the house does not make the view jump.
  */
 export function CameraController({ config, orbitControlsRef, request, reducedMotion, limits }: CameraControllerProps) {
@@ -61,7 +63,7 @@ export function CameraController({ config, orbitControlsRef, request, reducedMot
   configRef.current = config;
   const initializedRef = useRef(false);
   const handledRef = useRef<number | null>(null);
-  const transitionRef = useRef<{ from: View; to: View; elapsed: number; duration: number } | null>(null);
+  const transitionRef = useRef<{ from: View; to: View; elapsed: number; duration: number; slope: number } | null>(null);
 
   // The overview stands back in a narrow 3D view, so the whole shed and the grips at its ends are on screen.
   const viewFor = useCallback(
@@ -100,7 +102,10 @@ export function CameraController({ config, orbitControlsRef, request, reducedMot
         transitionRef.current = null;
         apply(to);
       } else {
-        transitionRef.current = { from, to, elapsed: 0, duration };
+        // Taking over from a move still under way: carry its speed on instead of stopping and starting again.
+        const running = transitionRef.current;
+        const speed = running ? moveSpeed(running.from, running.to, running.duration, Math.min(running.elapsed / running.duration, 1), running.slope) : 0;
+        transitionRef.current = { from, to, elapsed: 0, duration, slope: startSlope(speed, from, to, duration) };
       }
       invalidate();
     },
@@ -163,7 +168,7 @@ export function CameraController({ config, orbitControlsRef, request, reducedMot
     if (!transition) return;
     transition.elapsed += Math.min(delta, 0.1);
     const t = Math.min(transition.elapsed / transition.duration, 1);
-    apply(interpolateView(transition.from, transition.to, easeInOutCubic(t)));
+    apply(interpolateView(transition.from, transition.to, easeFrom(t, transition.slope)));
     if (t >= 1) transitionRef.current = null;
     invalidate();
   });
