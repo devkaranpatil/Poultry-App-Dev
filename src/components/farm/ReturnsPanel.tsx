@@ -1,7 +1,8 @@
 import { Info, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { ASSUMPTION_LIMITS, clampAssumption, type Range } from '@/lib/inputLimits';
+import { LimitedNumberInput } from './LimitedNumberInput';
 import { useI18n } from '@/context/I18nContext';
 import { Explain, Labelled, type TermId } from '@/components/workspace/Explain';
 import { MoreDetails } from '@/components/workspace/MoreDetails';
@@ -30,7 +31,6 @@ interface ReturnsPanelProps {
 interface FieldSpec {
   field: string;
   step: number;
-  max?: number;
   term?: TermId;
 }
 
@@ -41,7 +41,7 @@ const FIELDS: Record<'meat' | 'contract' | 'eggs', FieldSpec[]> = {
     { field: 'chickInr', step: 1 },
     { field: 'feedInrPerKg', step: 0.5 },
     { field: 'vaccineInrPerBird', step: 1 },
-    { field: 'mortalityPct', step: 0.5, max: 100, term: 'mortality' },
+    { field: 'mortalityPct', step: 0.5, term: 'mortality' },
     { field: 'saleWeightKg', step: 0.05 },
     { field: 'fcr', step: 0.05, term: 'fcr' },
     { field: 'rearingDays', step: 1, term: 'batch' },
@@ -49,7 +49,7 @@ const FIELDS: Record<'meat' | 'contract' | 'eggs', FieldSpec[]> = {
   ],
   contract: [
     { field: 'growingChargeInrPerKg', step: 0.25, term: 'growingCharge' },
-    { field: 'mortalityPct', step: 0.5, max: 100, term: 'mortality' },
+    { field: 'mortalityPct', step: 0.5, term: 'mortality' },
     { field: 'saleWeightKg', step: 0.05 },
     { field: 'fcr', step: 0.05, term: 'fcr' },
     { field: 'labourInrPerBird', step: 0.5 },
@@ -62,7 +62,7 @@ const FIELDS: Record<'meat' | 'contract' | 'eggs', FieldSpec[]> = {
     { field: 'chickInr', step: 1 },
     { field: 'feedInrPerKg', step: 0.5 },
     { field: 'vaccineInrPerBird', step: 1 },
-    { field: 'layingMortalityPct', step: 0.5, max: 100, term: 'mortality' },
+    { field: 'layingMortalityPct', step: 0.5, term: 'mortality' },
     { field: 'eggsPerHen', step: 5 },
     { field: 'layingFeedKgPerBird', step: 0.5 },
     { field: 'culledBirdInr', step: 5 },
@@ -76,7 +76,7 @@ function AssumptionField({
   term,
   value,
   step,
-  max,
+  range,
   onChange,
 }: {
   id: string;
@@ -84,7 +84,7 @@ function AssumptionField({
   term?: TermId;
   value: number;
   step: number;
-  max?: number;
+  range: Range;
   onChange: (value: number) => void;
 }) {
   return (
@@ -95,20 +95,7 @@ function AssumptionField({
         </Label>
         {term ? <Explain term={term} label={label} /> : null}
       </div>
-      <Input
-        id={id}
-        type="number"
-        inputMode="decimal"
-        min={0}
-        max={max}
-        step={step}
-        value={Number.isFinite(value) ? value : ''}
-        onChange={(event) => {
-          const next = parseFloat(event.target.value);
-          onChange(Number.isFinite(next) ? next : 0);
-        }}
-        className="h-9"
-      />
+      <LimitedNumberInput id={id} value={Number.isFinite(value) ? value : 0} range={range} step={step} onCommit={onChange} />
     </div>
   );
 }
@@ -273,7 +260,7 @@ export function ReturnsPanel({ birdType, farmingModel, state, assumptions, onAss
           </Button>
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {FIELDS[kind].map(({ field, step, max, term }) => (
+          {FIELDS[kind].map(({ field, step, term }) => (
             <AssumptionField
               key={field}
               id={`returns-${field}`}
@@ -281,8 +268,8 @@ export function ReturnsPanel({ birdType, farmingModel, state, assumptions, onAss
               term={term}
               value={values[field]}
               step={step}
-              max={max}
-              onChange={(value) => update(field, value)}
+              range={ASSUMPTION_LIMITS[field]}
+              onChange={(value) => update(field, clampAssumption(field, value))}
             />
           ))}
         </div>

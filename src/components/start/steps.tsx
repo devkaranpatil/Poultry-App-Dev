@@ -2,7 +2,7 @@ import { Button } from '@/components/ui/button';
 import { fieldControlClass } from '@/components/system/Field';
 import { useI18n } from '@/context/I18nContext';
 import { formatNumber } from '@/lib/format';
-import { goalErrors, landErrors, type AmountError, type StartAnswers } from '@/lib/startAnswers';
+import { START_LIMITS, goalErrors, landErrors, type AmountError, type StartAnswers } from '@/lib/startAnswers';
 import { INDIAN_DISTRICTS, INDIAN_STATES } from '@/types/farm';
 import { cn } from '@/lib/utils';
 import { ChoiceCards } from './ChoiceCards';
@@ -15,7 +15,8 @@ const INCOME_CHIPS = [10000, 25000, 50000, 100000];
 
 function useErrorText() {
   const { t } = useI18n();
-  return (error?: AmountError) => (error ? t(`start.error.${error}`) : null);
+  // "Too large" says how large is allowed, so the farmer knows what to type instead.
+  return (error?: AmountError, max?: number) => (error ? t(`start.error.${error}`, { max: max === undefined ? '' : formatNumber(max) }) : null);
 }
 
 /** A number box with quick-pick chips. A text input (not type=number) so "1,00,000" can be typed and kept. */
@@ -120,15 +121,15 @@ export function GoalsStep({ answers, onChange }: { answers: StartAnswers; onChan
     <div className="grid gap-6">
       <p className="text-[15px] text-muted-foreground">{t('start.goals.hint')}</p>
       <div className="grid gap-6 lg:grid-cols-3">
-        <AmountField id="start-birds" label={t('start.goals.birds')} value={answers.birds} chips={BIRD_CHIPS} chipLabel={formatNumber} error={errorText(errors.birds)} onChange={(birds) => onChange({ birds, birdsFromExample: false })} />
-        <AmountField id="start-budget" label={t('start.goals.budget')} value={answers.budget} chips={BUDGET_CHIPS} chipLabel={moneyChip} error={errorText(errors.budget)} onChange={(budget) => onChange({ budget })} />
+        <AmountField id="start-birds" label={t('start.goals.birds')} value={answers.birds} chips={BIRD_CHIPS} chipLabel={formatNumber} error={errorText(errors.birds, START_LIMITS.birds)} onChange={(birds) => onChange({ birds, birdsFromExample: false })} />
+        <AmountField id="start-budget" label={t('start.goals.budget')} value={answers.budget} chips={BUDGET_CHIPS} chipLabel={moneyChip} error={errorText(errors.budget, START_LIMITS.budget)} onChange={(budget) => onChange({ budget })} />
         <AmountField
           id="start-income"
           label={t('start.goals.income')}
           value={answers.income}
           chips={INCOME_CHIPS}
           chipLabel={moneyChip}
-          error={errorText(errors.income)}
+          error={errorText(errors.income, START_LIMITS.income)}
           note={t('start.goals.incomeNote')}
           onChange={(income) => onChange({ income })}
         />
@@ -195,6 +196,8 @@ export function PlaceStep({ answers, onChange }: { answers: StartAnswers; onChan
   );
 }
 
+const LAND_LIMIT = { landAcres: START_LIMITS.acres, landGuntha: START_LIMITS.guntha, landLength: START_LIMITS.metres, landWidth: START_LIMITS.metres };
+
 export function LandStep({ answers, onChange }: { answers: StartAnswers; onChange: Change }) {
   const { t } = useI18n();
   const errorText = useErrorText();
@@ -213,7 +216,7 @@ export function LandStep({ answers, onChange }: { answers: StartAnswers; onChang
         aria-invalid={error ? true : undefined}
         onChange={(e) => onChange({ [key]: e.target.value, landSkipped: false })}
       />
-      {error && <p className="text-[14px] font-semibold text-destructive">{errorText(error)}</p>}
+      {error && <p className="text-[14px] font-semibold text-destructive">{errorText(error, LAND_LIMIT[key])}</p>}
     </div>
   );
   return (

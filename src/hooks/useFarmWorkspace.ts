@@ -15,6 +15,7 @@ import { buildShareMessage, whatsappUrl } from '@/lib/shareText';
 import { takeEstimateHandoff } from '@/lib/estimateHandoff';
 import { defaultPoultryAssumptions, type PoultryAssumptions, type PoultryReturns } from '@/lib/poultryFinance';
 import { poultryLoanTerms, type LoanTerms } from '@/lib/loan';
+import { clampAssumptions } from '@/lib/inputLimits';
 
 const EMPTY_CONFIG: FarmConfig = normalizeFarmConfig({
   ...DEFAULT_CONFIG,
@@ -139,10 +140,13 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
   const [savedOpen, setSavedOpen] = useState(false);
   // The siting rules the farmer has confirmed on the Site step; the report warns about the rest.
   const [sitingTicks, setSitingTicks] = useState<Record<string, boolean>>({});
-  const [assumptions, setAssumptions] = useState<PoultryAssumptions>(() => ({
-    ...defaultPoultryAssumptions(initial.config.birdType, initial.config.farmingModel, initial.config.state),
-    ...(initial.overrides ?? {}),
-  }));
+  // Figures carried in from a saved farm or a hand-off are kept within the ranges the screens allow.
+  const [assumptions, setAssumptions] = useState<PoultryAssumptions>(() =>
+    clampAssumptions({
+      ...defaultPoultryAssumptions(initial.config.birdType, initial.config.farmingModel, initial.config.state),
+      ...(initial.overrides ?? {}),
+    })
+  );
 
   const { calculate, isLoading, result, error: calculationError, lastCalculatedKey } = useFarmCalculations();
   // A result belongs to a setup and the assumptions it was worked out with: editing a price recalculates too.
