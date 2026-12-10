@@ -69,9 +69,24 @@ every 0.75 m and nipples every 0.3 m (0.45 m in cages); the silo stands beside t
   Gramapriya, Kuroiler) are mixed brown, black, golden and speckled, and smaller.
 - Chicks are brooded under hovers (gas or electric) for the first two weeks.
 
-Model: one low-poly hen (body, head, tail, red comb and wattle, yellow beak and legs) drawn as two instanced meshes;
-`PLUMAGE` and `BIRD_SCALE` in `shedLayout.ts` set the colours and sizes. Broiler and desi sheds get a few hover
-brooders, about one per 40 m².
+Model: one procedural hen modelled on a broiler (`chickenGeometry` in `ShedInterior.tsx`): an egg-shaped body whose
+back sweeps up into a five-feather tail, folded wings a shade darker, feathered thighs, a tapering neck, a head with a
+serrated single comb, wattles, earlobes, eyes and beak, and yellow shanks with four toes. It is drawn as two instanced
+meshes (plumage tinted per bird; comb, beak, eyes and legs in their own colours), with fewer triangles at lower
+quality (`BIRD_DETAIL`). `PLUMAGE` and `BIRD_SCALE` in `shedLayout.ts` set the colours and sizes. Broiler and desi
+sheds get a few hover brooders, about one per 40 m².
+
+No downloaded model is used: the free CC0 chickens found (December 2026) were cartoon mascots, and the realistic ones
+are paid or need attribution. A licensed GLB could replace `chickenGeometry` later if its legs, neck and tail sit
+where the flock shader expects them.
+
+Movement: floor birds are simulated on the CPU (`flockSim.ts`): each bird idles and pecks, wanders near its place,
+walks to a feeder, drinker, pan or nipple line and eats there, or sits to rest. It turns at a limited rate, speeds up
+and slows down gradually, is pushed apart from other birds (about 22 cm body width), walks round the fittings, and
+moves off when the camera comes within about 1.3 m of the litter. The simulation sets each bird's place and heading in
+the instance matrices; the 'flock' shader (`sceneMaterials.ts`) swings the legs in step with the distance walked,
+bobs the body and thrusts the head while walking, pecks while feeding and folds the legs when resting. Caged birds
+stay in place and take turns at the trough.
 
 ## Checking screenshots against these references
 

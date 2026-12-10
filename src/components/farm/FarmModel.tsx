@@ -197,7 +197,7 @@ export function FarmModel({ config, buildStage = 6, quality = 'high', focusHighl
       </Swap>
 
       <Swap id={showBirds ? `${birdType}|${interior.mode}` : null} kind="grow" duration={0.5}>
-        <BirdFlock interior={interior} />
+        <BirdFlock layout={layout} interior={interior} quality={quality} />
       </Swap>
 
       {showFrame && guides.length > 0 && (
