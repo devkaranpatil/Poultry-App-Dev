@@ -42,15 +42,17 @@ float motionHash( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) )
 /** Per-bird state written each frame by the flock simulation (flockSim.ts), read by the flock shader. */
 const FLOCK_HEAD = /* glsl */ `
 attribute vec4 aMotion; // seed, stride phase (radians), walking 0..1, pecking 0..1
-attribute float aSit;   // 0 standing, 1 sitting on the litter
+attribute vec3 aPose;   // sitting 0..1, scratching 0..1, flapping 0..1
+attribute float aWing;  // 1 on the wing feathers, 0 elsewhere (set in the hen's geometry)
 `;
 
 /**
  * One bird's pose, in its own model space (it faces +z and stands on y = 0, the neck about 21 cm up), before the
  * instance matrix places it. Where the bird is and which way it faces come from the simulation in the instance
  * matrix; the shader only bends the body: the legs swing in step with the distance walked (so the feet do not
- * slide), the body rises and rolls a little with each stride, the head thrusts forward and back as a chicken's
- * does when walking, pecks while feeding and looks about otherwise, and a resting bird folds its legs and settles.
+ * slide) or rake back through the litter when scratching, the body rises and rolls a little with each stride, the
+ * head thrusts forward and back as a chicken's does when walking, pecks while feeding and looks about otherwise, the
+ * wings lift and beat when flapping, and a resting bird folds its legs and settles.
  */
 const FLOCK = /* glsl */ `
     vec3 bird = transformed;
@@ -58,13 +60,17 @@ const FLOCK = /* glsl */ `
     float gait = aMotion.y;
     float walking = aMotion.z * uWalk;
     float feeding = aMotion.w;
-    float sit = aSit;
+    float sit = aPose.x;
+    float scratch = aPose.y;
+    float flap = aPose.z;
     float birdTime = uTime + seed * 53.0;
 
     // Legs: below the thighs, each side swings about its hip, the two half a stride apart; the foot in the air lifts.
     float leg = 1.0 - smoothstep( 0.06, 0.09, bird.y );
     float legSide = bird.x < 0.0 ? 0.0 : 3.14159265;
-    float swing = sin( gait + legSide ) * 0.55 * walking * leg;
+    // Scratching: each foot in turn rakes back through the litter, quick and hard, while the bird stands.
+    float rake = scratch * ( 1.0 - walking ) * 0.75 * pow( max( sin( birdTime * 7.0 + legSide ), 0.0 ), 3.0 );
+    float swing = ( sin( gait + legSide ) * 0.55 * walking + rake ) * leg;
     vec3 hip = vec3( 0.0, 0.1, 0.0 );
     vec3 fromHip = bird - hip;
     fromHip.yz = vec2( fromHip.y * cos( swing ) - fromHip.z * sin( swing ), fromHip.y * sin( swing ) + fromHip.z * cos( swing ) );
@@ -90,6 +96,15 @@ const FLOCK = /* glsl */ `
     fromNeck.xz = vec2( fromNeck.x * cos( turn ) + fromNeck.z * sin( turn ), -fromNeck.x * sin( turn ) + fromNeck.z * cos( turn ) );
     bird = neck + fromNeck;
     bird.z += head * thrust;
+
+    // Wings: lifted out from the shoulder and beaten, a stretch or the first strides of a run.
+    float wingSide = bird.x < 0.0 ? -1.0 : 1.0;
+    float beat = flap * ( 0.75 + 0.55 * sin( uTime * 26.0 + seed * 20.0 ) );
+    vec2 shoulder = vec2( wingSide * 0.07, 0.23 );
+    vec2 fromShoulder = bird.xy - shoulder;
+    float lift = aWing * beat * wingSide;
+    fromShoulder = vec2( fromShoulder.x * cos( lift ) - fromShoulder.y * sin( lift ), fromShoulder.x * sin( lift ) + fromShoulder.y * cos( lift ) );
+    bird.xy = mix( bird.xy, shoulder + fromShoulder, aWing );
 
     // The tail flicks now and then.
     float tail = ( 1.0 - smoothstep( -0.16, -0.1, bird.z ) ) * smoothstep( 0.18, 0.22, bird.y );
