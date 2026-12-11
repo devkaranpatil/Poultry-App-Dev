@@ -1,13 +1,21 @@
 /**
  * The flock's movement, kept free of three.js so it can be unit tested. Each bird is a small agent on the litter:
- * it stands and pecks, wanders, walks to a feeder or drinker to eat, or sits to rest, on its own timer. Steering
- * turns it at a limited rate and speeds it up and down with a limited acceleration, so it never snaps round or
- * starts at full speed. Birds push each other apart, walk round the fittings and stay inside the walls. A camera
- * brought down among them makes the nearest birds hurry out of the way.
+ * it stands and pecks, scratches the litter, wanders, walks to a feeder or drinker to eat, stretches and flaps its
+ * wings, or sits to rest, on its own timer.
  *
- * Caged birds do not move; they only switch between eating at the trough and looking about.
+ * Steering looks ahead: a walking bird turns away from birds and fittings in its path and slows behind a bird in
+ * front, so the flock flows round itself instead of bumping and being shoved apart. Wandering birds drift a little
+ * with their neighbours. Turns are rate-limited and speed changes gradual, so no bird snaps round or starts at full
+ * speed. What contact remains is resolved by pushing birds apart, out of the fittings and inside the walls. A camera
+ * brought down among them makes the nearest birds run, and a running bird startles its neighbours in turn.
  *
- * Everything lives in flat typed arrays so a flock of 1,200 costs well under a millisecond per frame.
+ * The pose the shader draws (stride, walking, pecking, sitting, scratching, flapping) is worked out from how far each
+ * bird actually moved, contacts included, so even a bird nudged aside steps rather than slides.
+ *
+ * Caged birds do not move; they only switch between eating at the trough and looking about, and now and then
+ * shuffle their wings.
+ *
+ * Everything lives in flat typed arrays so a flock of 1,200 costs a millisecond or two per frame.
  */
 
 export const Mode = {
@@ -17,6 +25,8 @@ export const Mode = {
   Eat: 3,
   Rest: 4,
   Flee: 5,
+  Scratch: 6,
+  Flap: 7,
 } as const;
 export type Mode = (typeof Mode)[keyof typeof Mode];
 
@@ -66,6 +76,11 @@ export const LEASH = 1.4;
 const FOOD_REACH = 3.5;
 /** One stride per this many metres at scale 1. */
 const STRIDE = 0.11;
+/** How far ahead a walking bird looks for birds and fittings in its way, in body radii. */
+const LOOK_AHEAD = 4;
+/** A running bird this close (metres) startles a neighbour, about this often a second. */
+const STARTLE_RANGE = 0.45;
+const STARTLE_RATE = 3;
 const CELL = 0.5;
 
 export interface FlockState {
@@ -87,14 +102,20 @@ export interface FlockState {
   readonly wanderTurn: Float32Array;
   /** Per-bird random number in [0, 1), for the shader's timing. */
   readonly seed: Float32Array;
-  /** Stride phase in radians: advances with distance walked, so the feet do not slide. */
+  /** Stride phase in radians: advances with distance actually moved, so the feet do not slide. */
   readonly gait: Float32Array;
-  /** 0 standing, 1 walking at full pace (smoothed). */
+  /** 0 standing, 1 walking at full pace (smoothed, from the distance actually moved). */
   readonly walk: Float32Array;
   /** 0 to 1: how much of the time the head is down pecking (smoothed). */
   readonly feed: Float32Array;
   /** 0 standing, 1 sitting on the litter (smoothed). */
   readonly sit: Float32Array;
+  /** 0 to 1: raking the litter with the feet (smoothed). */
+  readonly scratch: Float32Array;
+  /** 0 to 1: wings out and beating (smoothed). */
+  readonly flap: Float32Array;
+  /** 1 when this run started with a burst of wingbeats (about a third of frights do). */
+  readonly flapRun: Uint8Array;
   readonly random: () => number;
 }
 
@@ -147,6 +168,9 @@ export function createFlock(birds: readonly BirdStart[], seed = 1): FlockState {
     walk: f(),
     feed: f(),
     sit: f(),
+    scratch: f(),
+    flap: f(),
+    flapRun: new Uint8Array(n),
     random: seeded(seed),
   };
   const random = state.random;
@@ -170,17 +194,29 @@ function nextActivity(state: FlockState, world: FlockWorld, i: number) {
   const random = state.random;
   state.hasFace[i] = 0;
   if (!world.mobile) {
-    // Caged: eat at the trough, then look about.
-    const eating = state.mode[i] !== Mode.Eat;
+    // Caged: eat at the trough, then look about; now and then a shuffle of the wings.
+    const was = state.mode[i];
+    if (was !== Mode.Flap && random() < 0.06) {
+      state.mode[i] = Mode.Flap;
+      state.timer[i] = 0.5 + random() * 0.4;
+      return;
+    }
+    const eating = was !== Mode.Eat;
     state.mode[i] = eating ? Mode.Eat : Mode.Idle;
     state.timer[i] = eating ? 4 + random() * 8 : 3 + random() * 6;
     return;
   }
   const roll = random();
-  if (roll < 0.3) {
+  if (roll < 0.2) {
     state.mode[i] = Mode.Idle; // stand and peck at the litter, or look about
     state.timer[i] = 2 + random() * 5;
-  } else if (roll < 0.62) {
+  } else if (roll < 0.32) {
+    state.mode[i] = Mode.Scratch; // rake the litter, then peck at what turned up
+    state.timer[i] = 1.5 + random() * 3;
+  } else if (roll < 0.36) {
+    state.mode[i] = Mode.Flap; // stretch and beat the wings
+    state.timer[i] = 0.6 + random() * 0.6;
+  } else if (roll < 0.64) {
     state.mode[i] = Mode.Wander;
     state.timer[i] = 2 + random() * 4;
     state.wanderTurn[i] = (random() - 0.5) * 1.2;
@@ -220,12 +256,14 @@ function pickFood(state: FlockState, world: FlockWorld, i: number): boolean {
   return true;
 }
 
-/** Reusable spatial hash for the neighbour search. */
+/** Reusable spatial hash for the neighbour search, and the positions at the start of the step. */
 interface Grid {
   head: Int32Array;
   next: Int32Array;
   columns: number;
   rows: number;
+  prevX: Float32Array;
+  prevZ: Float32Array;
 }
 const grids = new WeakMap<FlockState, Grid>();
 
@@ -234,7 +272,14 @@ function gridFor(state: FlockState, world: FlockWorld): Grid {
   const rows = Math.max(1, Math.ceil((world.bounds.z1 - world.bounds.z0) / CELL) + 1);
   let grid = grids.get(state);
   if (!grid || grid.columns !== columns || grid.rows !== rows) {
-    grid = { head: new Int32Array(columns * rows), next: new Int32Array(state.count), columns, rows };
+    grid = {
+      head: new Int32Array(columns * rows),
+      next: new Int32Array(state.count),
+      columns,
+      rows,
+      prevX: new Float32Array(state.count),
+      prevZ: new Float32Array(state.count),
+    };
     grids.set(state, grid);
   }
   return grid;
@@ -243,23 +288,92 @@ function gridFor(state: FlockState, world: FlockWorld): Grid {
 const column = (grid: Grid, world: FlockWorld, x: number) => Math.min(grid.columns - 1, Math.max(0, Math.floor((x - world.bounds.x0) / CELL)));
 const row = (grid: Grid, world: FlockWorld, z: number) => Math.min(grid.rows - 1, Math.max(0, Math.floor((z - world.bounds.z0) / CELL)));
 
+function fillGrid(state: FlockState, world: FlockWorld, grid: Grid) {
+  grid.head.fill(-1);
+  for (let i = 0; i < state.count; i += 1) {
+    const cell = row(grid, world, state.z[i]) * grid.columns + column(grid, world, state.x[i]);
+    grid.next[i] = grid.head[cell];
+    grid.head[cell] = i;
+  }
+}
+
+/** Calls visit(j) for every other bird in the cells around bird i (a 3 x 3 block, 1.5 m across). */
+function forNeighbours(state: FlockState, world: FlockWorld, grid: Grid, i: number, visit: (j: number) => void) {
+  const c = column(grid, world, state.x[i]);
+  const r = row(grid, world, state.z[i]);
+  for (let rr = Math.max(0, r - 1); rr <= Math.min(grid.rows - 1, r + 1); rr += 1) {
+    for (let cc = Math.max(0, c - 1); cc <= Math.min(grid.columns - 1, c + 1); cc += 1) {
+      for (let j = grid.head[rr * grid.columns + cc]; j !== -1; j = grid.next[j]) if (j !== i) visit(j);
+    }
+  }
+}
+
+/**
+ * Looks ahead along the bird's heading: returns a change of heading (radians) away from the birds and fittings in
+ * its path, and how much to slow for a bird close in front (1 no change, 0.2 nearly stopped).
+ */
+function avoidance(state: FlockState, world: FlockWorld, grid: Grid, i: number, heading: number): { turn: number; slow: number } {
+  const { x, z, scale } = state;
+  const fx = Math.sin(heading);
+  const fz = Math.cos(heading);
+  const reach = BODY_RADIUS * scale[i] * LOOK_AHEAD;
+  let turn = 0;
+  let slow = 1;
+  const consider = (ox: number, oz: number, radius: number, isBird: boolean) => {
+    const dx = ox - x[i];
+    const dz = oz - z[i];
+    const ahead = dx * fx + dz * fz;
+    if (ahead <= 0 || ahead > reach + radius) return;
+    // Offset across the path, positive on the side a positive change of heading turns towards.
+    const side = dx * fz - dz * fx;
+    const clearance = radius + BODY_RADIUS * scale[i];
+    if (Math.abs(side) >= clearance) return;
+    const urgency = (1 - ahead / (reach + radius)) * (1 - Math.abs(side) / clearance);
+    // Turn to the other side; dead ahead, each bird picks by its seed, so a pair splits both ways.
+    const away = Math.abs(side) < 1e-3 ? (state.seed[i] > 0.5 ? 1 : -1) : -Math.sign(side);
+    turn += away * urgency * 1.4;
+    if (isBird) slow = Math.min(slow, (ahead / (reach + radius)) * 0.8 + 0.2);
+  };
+  forNeighbours(state, world, grid, i, (j) => consider(x[j], z[j], BODY_RADIUS * scale[j], true));
+  for (const o of world.obstacles) {
+    if (Math.abs(o.x - x[i]) > reach + o.r + 0.3 || Math.abs(o.z - z[i]) > reach + o.r + 0.3) continue;
+    consider(o.x, o.z, o.r, false);
+  }
+  return { turn: Math.max(-1.2, Math.min(1.2, turn)), slow };
+}
+
+/** Sets a bird running away along a heading (a bird already running keeps its run). */
+function startle(state: FlockState, i: number, away: number) {
+  if (state.mode[i] === Mode.Flee) return;
+  state.flapRun[i] = state.random() < 0.35 ? 1 : 0;
+  state.mode[i] = Mode.Flee;
+  state.timer[i] = 0.6 + state.random() * 0.6;
+  state.goalFace[i] = away;
+  state.hasFace[i] = 1;
+}
+
 /** Advances the flock by dt seconds (clamp dt before calling: a stalled tab should not teleport birds). */
 export function stepFlock(state: FlockState, world: FlockWorld, dt: number, threat: Threat | null = null): void {
   if (dt <= 0) return;
   const n = state.count;
   const { x, z, heading, speed, scale } = state;
+  const grid = gridFor(state, world);
+  grid.prevX.set(x);
+  grid.prevZ.set(z);
+  if (world.mobile) fillGrid(state, world, grid);
 
   for (let i = 0; i < n; i += 1) {
     state.timer[i] -= dt;
 
-    // A camera brought down among the birds sends the nearest ones scurrying.
-    if (world.mobile && threat) {
-      const d = Math.hypot(x[i] - threat.x, z[i] - threat.z);
-      if (d < threat.r) {
-        state.mode[i] = Mode.Flee;
-        state.timer[i] = 0.6 + state.random() * 0.6;
-        state.goalFace[i] = headingTo(threat.x, threat.z, x[i], z[i]);
-        state.hasFace[i] = 1;
+    if (world.mobile) {
+      // A camera brought down among the birds sends the nearest ones running.
+      if (threat && Math.hypot(x[i] - threat.x, z[i] - threat.z) < threat.r) startle(state, i, headingTo(threat.x, threat.z, x[i], z[i]));
+      // A running neighbour close by may set this bird off too, running the same way.
+      if (state.mode[i] !== Mode.Flee && state.random() < STARTLE_RATE * dt) {
+        forNeighbours(state, world, grid, i, (j) => {
+          if (state.mode[i] === Mode.Flee || state.mode[j] !== Mode.Flee || speed[j] < WALK_SPEED) return;
+          if (Math.hypot(x[j] - x[i], z[j] - z[i]) < STARTLE_RANGE) startle(state, i, heading[j] + (state.random() - 0.5) * 0.8);
+        });
       }
     }
 
@@ -275,6 +389,15 @@ export function stepFlock(state: FlockState, world: FlockWorld, dt: number, thre
       // Wobble the path a little.
       state.wanderTurn[i] += (state.random() - 0.5) * 2 * dt;
       state.wanderTurn[i] *= 1 - Math.min(1, dt * 0.8);
+      // Drift with the neighbours that are walking too: a flock moves loosely together.
+      let ax = 0;
+      let az = 0;
+      forNeighbours(state, world, grid, i, (j) => {
+        if (speed[j] < 0.05) return;
+        ax += Math.sin(heading[j]);
+        az += Math.cos(heading[j]);
+      });
+      if (ax !== 0 || az !== 0) desiredHeading += angleTo(desiredHeading, Math.atan2(ax, az)) * 0.25;
       const fromHome = Math.hypot(x[i] - state.homeX[i], z[i] - state.homeZ[i]);
       if (fromHome > LEASH) desiredHeading = headingTo(x[i], z[i], state.homeX[i], state.homeZ[i]);
       desiredSpeed = pace * 0.75;
@@ -300,6 +423,13 @@ export function stepFlock(state: FlockState, world: FlockWorld, dt: number, thre
     }
     if (!world.mobile) desiredSpeed = 0;
 
+    // Look ahead and steer round birds and fittings in the way; slow behind a bird in front.
+    if (world.mobile && desiredSpeed > 0) {
+      const ahead = avoidance(state, world, grid, i, heading[i]);
+      desiredHeading += ahead.turn;
+      if (mode !== Mode.Flee) desiredSpeed *= ahead.slow;
+    }
+
     // Turn at a limited rate; a fast bird turns wider.
     const turn = angleTo(heading[i], desiredHeading);
     const maxTurn = (turnRate / (1 + speed[i] * 1.5)) * dt;
@@ -315,30 +445,33 @@ export function stepFlock(state: FlockState, world: FlockWorld, dt: number, thre
 
     x[i] += Math.sin(heading[i]) * speed[i] * dt;
     z[i] += Math.cos(heading[i]) * speed[i] * dt;
-
-    // The pose the shader draws, eased so nothing pops.
-    state.walk[i] = approach(state.walk[i], Math.min(1, speed[i] / (WALK_SPEED * 0.8)), 10, dt);
-    state.gait[i] = (state.gait[i] + (speed[i] / (STRIDE * scale[i])) * Math.PI * dt) % (TAU * 64);
-    const pecking = state.mode[i] === Mode.Eat || (state.mode[i] === Mode.Idle && state.seed[i] > 0.4);
-    state.feed[i] = approach(state.feed[i], pecking ? 1 : 0, 3, dt);
-    const resting = state.mode[i] === Mode.Rest;
-    state.sit[i] = approach(state.sit[i], resting ? 1 : 0, resting ? 1.5 : 4, dt);
   }
 
-  if (world.mobile) resolveContacts(state, world);
+  if (world.mobile) resolveContacts(state, world, grid);
+
+  // The pose the shader draws, eased so nothing pops, from how far each bird really moved this step.
+  for (let i = 0; i < n; i += 1) {
+    const moved = Math.hypot(x[i] - grid.prevX[i], z[i] - grid.prevZ[i]);
+    const actual = Math.min(moved / dt, RUN_SPEED * 1.5);
+    const mode = state.mode[i];
+    state.walk[i] = approach(state.walk[i], Math.min(1, actual / (WALK_SPEED * 0.8)), 10, dt);
+    state.gait[i] = (state.gait[i] + (moved / (STRIDE * scale[i])) * Math.PI) % (TAU * 64);
+    const pecking = mode === Mode.Eat || mode === Mode.Scratch || (mode === Mode.Idle && state.seed[i] > 0.4);
+    state.feed[i] = approach(state.feed[i], pecking ? (mode === Mode.Scratch ? 0.5 : 1) : 0, 3, dt);
+    const resting = mode === Mode.Rest;
+    state.sit[i] = approach(state.sit[i], resting ? 1 : 0, resting ? 1.5 : 4, dt);
+    state.scratch[i] = approach(state.scratch[i], mode === Mode.Scratch ? 1 : 0, 6, dt);
+    // Wings beat when stretching, and for the first moment of some runs.
+    const flapping = mode === Mode.Flap || (mode === Mode.Flee && state.flapRun[i] === 1 && state.timer[i] > 0.45);
+    state.flap[i] = approach(state.flap[i], flapping ? 1 : 0, flapping ? 12 : 5, dt);
+  }
 }
 
 /** Pushes overlapping birds apart, and birds out of the fittings and back inside the walls. */
-function resolveContacts(state: FlockState, world: FlockWorld) {
+function resolveContacts(state: FlockState, world: FlockWorld, grid: Grid) {
   const n = state.count;
   const { x, z, scale } = state;
-  const grid = gridFor(state, world);
-  grid.head.fill(-1);
-  for (let i = 0; i < n; i += 1) {
-    const cell = row(grid, world, z[i]) * grid.columns + column(grid, world, x[i]);
-    grid.next[i] = grid.head[cell];
-    grid.head[cell] = i;
-  }
+  fillGrid(state, world, grid);
   for (let i = 0; i < n; i += 1) {
     const ri = BODY_RADIUS * scale[i];
     const c = column(grid, world, x[i]);

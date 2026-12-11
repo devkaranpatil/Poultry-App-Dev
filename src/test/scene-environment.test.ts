@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { ENVIRONMENTS, SKIES, sceneReach } from '@/lib/sceneEnvironment';
+import {
+  ENVIRONMENTS,
+  MAPPED_STATES,
+  SKIES,
+  environmentForLocation,
+  landscapesFor,
+  resolveEnvironment,
+  resolveWeather,
+  sceneReach,
+  skyUnderWeather,
+  weathersFor,
+} from '@/lib/sceneEnvironment';
 import type { RenderQuality } from '@/components/farm/scene/shedLayout';
 import {
   buildBackdropPlan,
@@ -131,3 +142,40 @@ describe('landscape geometry', () => {
     ground.dispose();
   });
 });
+
+describe('what a place allows', () => {
+  it('offers only the landscapes found around a place', () => {
+    expect(landscapesFor('Himachal Pradesh', 'Kullu')).toEqual(['mountains', 'hills']);
+    expect(landscapesFor('Himachal Pradesh', 'Kullu')).not.toContain('arid');
+    expect(landscapesFor('Rajasthan', 'Jaisalmer')).not.toContain('mountains');
+    expect(landscapesFor('Rajasthan', 'Jaisalmer')).not.toContain('coastal');
+    expect(landscapesFor('', '')).toEqual([...ENVIRONMENTS]);
+    // Every mapped place offers its own landscape first.
+    for (const state of MAPPED_STATES) expect(landscapesFor(state, '')[0]).toBe(environmentForLocation(state, ''));
+  });
+
+  it("draws the place's own landscape when a remembered pick does not fit it", () => {
+    expect(resolveEnvironment('arid', 'Himachal Pradesh', 'Kullu')).toBe('mountains');
+    expect(resolveEnvironment('hills', 'Himachal Pradesh', 'Kullu')).toBe('hills');
+    expect(resolveEnvironment('auto', 'Rajasthan', 'Jaisalmer')).toBe('arid');
+  });
+
+  it('snows only in the mountains, and not in their warm foothills', () => {
+    expect(weathersFor('Himachal Pradesh', 'Kinnaur')).toContain('snow');
+    expect(weathersFor('Sikkim', 'Gangtok')).toContain('snow');
+    expect(weathersFor('Himachal Pradesh', 'Una')).not.toContain('snow');
+    expect(weathersFor('Uttarakhand', 'Haridwar')).not.toContain('snow');
+    expect(weathersFor('Maharashtra', 'Pune')).toEqual(['clear', 'rain', 'fog']);
+    expect(weathersFor('Rajasthan', 'Jaisalmer')).toEqual(['clear', 'rain']);
+    expect(resolveWeather('snow', 'Maharashtra', 'Pune')).toBe('clear');
+    expect(resolveWeather('rain', 'Rajasthan', 'Jaisalmer')).toBe('rain');
+  });
+
+  it('greys the sky over rain, fog and snow, but keeps a night a night', () => {
+    expect(skyUnderWeather('day', 'rain')).toBe('overcast');
+    expect(skyUnderWeather('golden', 'snow')).toBe('overcast');
+    expect(skyUnderWeather('night', 'rain')).toBe('night');
+    expect(skyUnderWeather('golden', 'clear')).toBe('golden');
+  });
+});
+

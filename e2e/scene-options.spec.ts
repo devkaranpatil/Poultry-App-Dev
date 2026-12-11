@@ -191,6 +191,42 @@ test.describe("3D models for every option", { tag: "@scene" }, () => {
     await signUp(page);
   });
 
+  test("offers only the landscapes and weather a place has, and draws rain and snow", async ({ page }, testInfo) => {
+    // Kinnaur, high in the Himachal Himalaya: mountains or hills, never desert or coast; it snows.
+    await openScene(page, { state: "Himachal Pradesh", district: "Kinnaur" });
+    const picker = page.getByTestId("environment-picker");
+    await expect(picker).toHaveAttribute("data-environment", "mountains");
+    await picker.click();
+    await expect(page.getByTestId("landscape-arid")).toBeDisabled();
+    await expect(page.getByTestId("landscape-coastal")).toBeDisabled();
+    await expect(page.getByTestId("landscape-hills")).toBeEnabled();
+    await expect(page.getByTestId("landscape-limited")).toContainText("Kinnaur");
+    await page.getByTestId("weather-snow").click();
+    await expect(picker).toHaveAttribute("data-weather", "snow");
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() =>
+      Boolean((window as unknown as { __farmScene: { getObjectByName(name: string): unknown } }).__farmScene.getObjectByName("weather-snow-flakes"))
+    );
+    await page.waitForTimeout(800);
+    const snow = await snap(page, testInfo, "weather-snow-kinnaur");
+    expect(await contrast(page, snow), "snow: image is not blank").toBeGreaterThan(8);
+
+    // Pune, on the Deccan: no snow, so the remembered pick falls back to clear; rain is offered.
+    await openScene(page, { state: "Maharashtra", district: "Pune" });
+    await expect(picker).toHaveAttribute("data-weather", "clear");
+    await picker.click();
+    await expect(page.getByTestId("weather-snow")).toBeDisabled();
+    await expect(page.getByTestId("landscape-mountains")).toBeDisabled();
+    await page.getByTestId("weather-rain").click();
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() =>
+      Boolean((window as unknown as { __farmScene: { getObjectByName(name: string): unknown } }).__farmScene.getObjectByName("weather-rain-drops"))
+    );
+    await page.waitForTimeout(800);
+    const rain = await snap(page, testInfo, "weather-rain-pune");
+    expect(await contrast(page, rain), "rain: image is not blank").toBeGreaterThan(8);
+  });
+
   test("floor birds walk about without standing inside each other", async ({ page }) => {
     await openScene(page, { birdType: "broiler", feedingSystem: "manual" }, "inside");
     const sample = () =>

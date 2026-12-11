@@ -100,9 +100,12 @@ function pickOption<T extends string>(options: ReadonlyArray<{ value: T }>, valu
   return options.some((option) => option.value === value) ? (value as T) : fallback;
 }
 
-function pickNumber(value: unknown, fallback: number): number {
+/** A shed size within the planner's limits; anything not a number takes the default. */
+function pickDimension(key: DimensionKey, value: unknown, fallback: number): number {
   const num = typeof value === 'number' ? value : Number(value);
-  return Number.isFinite(num) && num >= 0 ? num : fallback;
+  if (value === null || value === undefined || value === '' || !Number.isFinite(num)) return fallback;
+  const { min, max } = DIMENSION_LIMITS[key];
+  return Math.min(max, Math.max(min, num));
 }
 
 function pickString(value: unknown, fallback: string): string {
@@ -125,11 +128,13 @@ export function normalizeFarmConfig(config?: Partial<FarmConfig> | null): FarmCo
   const d = DEFAULT_CONFIG;
   const density = input.stockingDensity === null || input.stockingDensity === undefined || input.stockingDensity === '' ? null : Number(input.stockingDensity);
   const tiers = Number(input.cageTiers);
+  // Sizes from a share link or an old save are kept within the limits the screens enforce, ridge above the eaves.
+  const eavesHeight = pickDimension('eavesHeight', input.eavesHeight, d.eavesHeight);
   const next: FarmConfig = {
-    length: pickNumber(input.length, d.length),
-    width: pickNumber(input.width, d.width),
-    eavesHeight: pickNumber(input.eavesHeight, d.eavesHeight),
-    ridgeHeight: pickNumber(input.ridgeHeight, d.ridgeHeight),
+    length: pickDimension('length', input.length, d.length),
+    width: pickDimension('width', input.width, d.width),
+    eavesHeight,
+    ridgeHeight: Math.max(eavesHeight, pickDimension('ridgeHeight', input.ridgeHeight, d.ridgeHeight)),
     housingSystem: pickOption(HOUSING_OPTIONS, input.housingSystem, d.housingSystem),
     roofType: pickOption(ROOF_OPTIONS, input.roofType, d.roofType),
     frameMaterial: pickOption(FRAME_OPTIONS, input.frameMaterial, d.frameMaterial),
@@ -137,7 +142,10 @@ export function normalizeFarmConfig(config?: Partial<FarmConfig> | null): FarmCo
     sideWalls: pickOption(SIDE_WALL_OPTIONS, input.sideWalls, d.sideWalls),
     entry: pickOption(ENTRY_OPTIONS, input.entry, d.entry),
     birdType: pickOption(BIRD_OPTIONS, input.birdType, d.birdType),
-    stockingDensity: density !== null && Number.isFinite(density) && density > 0 ? density : null,
+    stockingDensity:
+      density !== null && Number.isFinite(density) && density > 0
+        ? Math.min(STOCKING_DENSITY_LIMITS.max, Math.max(STOCKING_DENSITY_LIMITS.min, density))
+        : null,
     cageTiers: tiers === 2 || tiers === 4 ? tiers : 3,
     shedCount: pickShedCount(input.shedCount),
     feedingSystem: pickOption(FEEDING_OPTIONS, input.feedingSystem, d.feedingSystem),

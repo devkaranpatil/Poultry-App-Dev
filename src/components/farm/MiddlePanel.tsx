@@ -22,13 +22,18 @@ import { isTypingTarget, resolveViewportKey, type ViewName } from '@/lib/viewpor
 import {
   ENVIRONMENT_STORAGE_KEY,
   SKY_STORAGE_KEY,
+  WEATHER_STORAGE_KEY,
   DEFAULT_SKY,
+  DEFAULT_WEATHER,
   readEnvironmentChoice,
   readSkyChoice,
+  readWeatherChoice,
   resolveEnvironment,
+  resolveWeather,
   saveSceneChoice,
   type EnvironmentChoice,
   type SkyId,
+  type WeatherId,
 } from '@/lib/sceneEnvironment';
 import { EnvironmentPicker } from './EnvironmentPicker';
 import {
@@ -136,6 +141,13 @@ export function MiddlePanel({
   const chooseSky = useCallback((choice: SkyId) => {
     setSky(choice);
     saveSceneChoice(SKY_STORAGE_KEY, choice, DEFAULT_SKY);
+  }, []);
+  // Weather is the grower's pick too, but only weather the place gets: snow in the mountains, not in Pune.
+  const [weatherChoice, setWeatherChoice] = useState<WeatherId>(readWeatherChoice);
+  const weather = resolveWeather(weatherChoice, config.state, config.district);
+  const chooseWeather = useCallback((choice: WeatherId) => {
+    setWeatherChoice(choice);
+    saveSceneChoice(WEATHER_STORAGE_KEY, choice, DEFAULT_WEATHER);
   }, []);
   const selectedPart = controlledPart !== undefined ? controlledPart : ownPart;
   const setSelectedPart = onSelectedPartChange ?? setOwnPart;
@@ -576,6 +588,7 @@ export function MiddlePanel({
                   guides={guides}
                   environment={environment}
                   sky={sky}
+                  weather={weather}
                 />
               </Suspense>
             </Canvas>
@@ -637,10 +650,12 @@ export function MiddlePanel({
               choice={environmentChoice}
               environment={environment}
               sky={sky}
+              weather={weather}
               state={config.state}
               district={config.district}
               onChoiceChange={chooseEnvironment}
               onSkyChange={chooseSky}
+              onWeatherChange={chooseWeather}
             />
 
             {/* While a grip is held the header reads out the change, as Blender does. */}

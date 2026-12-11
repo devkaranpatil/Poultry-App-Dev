@@ -7,6 +7,7 @@ import { InstancedPart } from './instancing';
 import { InstanceSet, addSegment } from './instanceSet';
 import { geo } from './sceneGeometry';
 import { CAGE, FITTING_CAP, PLINTH, type InteriorLayout, type RenderQuality, type ShedLayout } from './shedLayout';
+import { bellDrinkerGeometry, hopperGeometry, hoverBrooderGeometry, panFeederGeometry, siloGeometry, tubeFeederGeometry, waterTankGeometry } from './fittingGeometry';
 import { createFlock, floorWorld, stepFlock, type FlockState, type FlockWorld, type Threat } from './flockSim';
 import { createMotionDepthMaterial, createMotionMaterial, useSceneClock } from './sceneMaterials';
 import { createConcreteMaterial, createLitterMaterial } from './shedMaterials';
@@ -59,7 +60,7 @@ export function LitterFloor({ layout, interior, quality }: { layout: ShedLayout;
 /* ------------------------------------------------------------------------------------------------ birds */
 
 /** Paints every vertex of a geometry one colour, for merging pieces of different colours into one mesh. */
-function painted(geometry: THREE.BufferGeometry, color: string): THREE.BufferGeometry {
+function painted(geometry: THREE.BufferGeometry, color: string, wing = 0): THREE.BufferGeometry {
   const flat = geometry.index ? geometry.toNonIndexed() : geometry;
   if (flat !== geometry) geometry.dispose();
   flat.deleteAttribute('uv');
@@ -67,6 +68,8 @@ function painted(geometry: THREE.BufferGeometry, color: string): THREE.BufferGeo
   const colors = new Float32Array(flat.attributes.position.count * 3);
   for (let i = 0; i < colors.length; i += 3) colors.set([c.r, c.g, c.b], i);
   flat.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  // Marks the wing feathers, which the flock shader lifts and beats on their own.
+  flat.setAttribute('aWing', new THREE.BufferAttribute(new Float32Array(flat.attributes.position.count).fill(wing), 1));
   return flat;
 }
 
@@ -135,7 +138,7 @@ function chickenGeometry(quality: RenderQuality): BirdShape {
       // Hackles: the neck, tapering up to the head and leaning forward.
       painted(new THREE.CylinderGeometry(0.03, 0.05, 0.1, Math.max(6, Math.round(10 * d)), 1, true).rotateX(0.6).translate(0, 0.245, 0.095), '#f6f3ee'),
       painted(ellipsoid(0.036, 0.04, 0.047, d).translate(0, 0.29, 0.13), '#ffffff'),
-      ...[-1, 1].map((side) => painted(ellipsoid(0.024, 0.06, 0.11, d).rotateX(-0.18).rotateZ(side * 0.16).translate(side * 0.092, 0.188, -0.025), wing)),
+      ...[-1, 1].map((side) => painted(ellipsoid(0.024, 0.06, 0.11, d).rotateX(-0.18).rotateZ(side * 0.16).translate(side * 0.092, 0.188, -0.025), wing, 1)),
       ...[-1, 1].map((side) => painted(ellipsoid(0.034, 0.045, 0.045, d, 10, 6).translate(side * 0.045, 0.11, -0.005), '#f4f0e8')),
       ...tail,
     ],
@@ -179,10 +182,10 @@ function flockWorld(layout: ShedLayout, interior: InteriorLayout): FlockWorld {
 }
 
 /** Writes the simulated birds into the instance matrices (position, heading, size) and the shader's pose data. */
-function writePose(flock: FlockState, heights: Float32Array, matrices: THREE.InstancedBufferAttribute, motion: THREE.InstancedBufferAttribute, sit: THREE.InstancedBufferAttribute) {
+function writePose(flock: FlockState, heights: Float32Array, matrices: THREE.InstancedBufferAttribute, motion: THREE.InstancedBufferAttribute, pose: THREE.InstancedBufferAttribute) {
   const m = matrices.array as Float32Array;
   const p = motion.array as Float32Array;
-  const s = sit.array as Float32Array;
+  const s = pose.array as Float32Array;
   for (let i = 0; i < flock.count; i += 1) {
     const scale = flock.scale[i];
     const c = Math.cos(flock.heading[i]) * scale;
@@ -209,11 +212,13 @@ function writePose(flock: FlockState, heights: Float32Array, matrices: THREE.Ins
     p[i * 4 + 1] = flock.gait[i];
     p[i * 4 + 2] = flock.walk[i];
     p[i * 4 + 3] = flock.feed[i];
-    s[i] = flock.sit[i];
+    s[i * 3] = flock.sit[i];
+    s[i * 3 + 1] = flock.scratch[i];
+    s[i * 3 + 2] = flock.flap[i];
   }
   matrices.needsUpdate = true;
   motion.needsUpdate = true;
-  sit.needsUpdate = true;
+  pose.needsUpdate = true;
 }
 
 /** A camera lower than this over the litter (metres) makes the birds under it move away. */
@@ -223,8 +228,8 @@ const FLOCK_MAX_STEP = 0.1;
 
 /**
  * The flock: up to BIRD_CAP birds as two instanced meshes, in the breed's colours. Floor birds are simulated
- * (flockSim.ts): they wander, walk to the feeders and drinkers and eat there, sit to rest, keep out of each other's
- * way and walk round the fittings, and move off when the camera comes down among them. Caged birds stay put and
+ * (flockSim.ts): they wander, scratch the litter, flap, walk to the feeders and drinkers and eat there, sit to rest,
+ * steer round each other and the fittings, and run when the camera comes down among them. Caged birds stay put and
  * take turns at the trough. The simulation sets where each bird stands and faces; the 'flock' shader poses its legs,
  * head and body. With reduced motion asked for, the birds stand still.
  */
@@ -243,10 +248,10 @@ export function BirdFlock({ layout, interior, quality }: { layout: ShedLayout; i
     const dynamic = (size: number) => new THREE.InstancedBufferAttribute(new Float32Array(count * size), size).setUsage(THREE.DynamicDrawUsage);
     const matrices = dynamic(16);
     const motion = dynamic(4);
-    const sit = dynamic(1);
+    const pose = dynamic(3);
     for (const geometry of [body, details]) {
       geometry.setAttribute('aMotion', motion);
-      geometry.setAttribute('aSit', sit);
+      geometry.setAttribute('aPose', pose);
     }
     const colors = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3);
     const white = new THREE.InstancedBufferAttribute(new Float32Array(count * 3).fill(1), 3);
@@ -263,7 +268,7 @@ export function BirdFlock({ layout, interior, quality }: { layout: ShedLayout; i
       count * 131 + Math.round(layout.halfLength * 100)
     );
     const world = flockWorld(layout, interior);
-    writePose(flock, heights, matrices, motion, sit);
+    writePose(flock, heights, matrices, motion, pose);
 
     const materials = still
       ? {
@@ -291,7 +296,7 @@ export function BirdFlock({ layout, interior, quality }: { layout: ShedLayout; i
     bodies.castShadow = true;
     if (materials.shadow) bodies.customDepthMaterial = materials.shadow;
     const parts = make('birds-details', details, materials.details, white);
-    return { count, flock, world, heights, matrices, motion, sit, bodies, parts, disposables: [body, details, ...[materials.body, materials.details, materials.shadow].filter((m): m is NonNullable<typeof m> => m !== undefined)] };
+    return { count, flock, world, heights, matrices, motion, pose, bodies, parts, disposables: [body, details, ...[materials.body, materials.details, materials.shadow].filter((m): m is NonNullable<typeof m> => m !== undefined)] };
   }, [interior, layout, quality, still, walk]);
   useDisposal(built.disposables);
 
@@ -312,7 +317,7 @@ export function BirdFlock({ layout, interior, quality }: { layout: ShedLayout; i
       }
     }
     stepFlock(built.flock, built.world, dt, scare);
-    writePose(built.flock, built.heights, built.matrices, built.motion, built.sit);
+    writePose(built.flock, built.heights, built.matrices, built.motion, built.pose);
   });
 
   if (built.count === 0) return null;
@@ -392,20 +397,24 @@ export function CageRows({ interior, quality }: { interior: InteriorLayout; qual
 export function FeedingModel({ layout, interior, automatic }: { layout: ShedLayout; interior: InteriorLayout; automatic: boolean }) {
   const ground = interior.mode === 'cage' ? PLINTH : LITTER_TOP;
   const sets = useMemo(() => {
-    const plastic = new InstanceSet();
+    const feeders = new InstanceSet();
+    const drinkers = new InstanceSet();
+    const panSet = new InstanceSet();
+    const hoppers = new InstanceSet();
     const red = new InstanceSet();
     const steel = new InstanceSet();
     const pipes = new InstanceSet();
     const feed = new InstanceSet();
     const hang = Math.max(layout.eavesHeight - 0.05, 1);
+    // Each fitting turned a little, so the rows do not look stamped.
+    const turn = (x: number, z: number) => ((Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1) * Math.PI;
     for (const [x, z] of interior.feeders) {
-      plastic.add([x, ground + 0.03, z], [0.22, 0.06, 0.22]);
-      plastic.add([x, ground + 0.26, z], [0.11, 0.38, 0.11]);
-      addSegment(pipes, [x, ground + 0.45, z], [x, hang, z], 0.004);
+      feeders.add([x, ground, z], 1, '#ffffff', turn(x, z));
+      addSegment(pipes, [x, ground + 0.54, z], [x, hang, z], 0.004);
     }
     for (const [x, z] of interior.drinkers) {
-      red.add([x, ground + 0.2, z], [0.2, 0.22, 0.2]);
-      addSegment(pipes, [x, ground + 0.31, z], [x, hang, z], 0.006);
+      drinkers.add([x, ground, z], 1, '#ffffff', turn(x, z));
+      addSegment(pipes, [x, ground + 0.38, z], [x, hang, z], 0.006);
     }
     for (const line of interior.panLines) {
       if (line.y > 0) {
@@ -415,9 +424,9 @@ export function FeedingModel({ layout, interior, automatic }: { layout: ShedLayo
       }
     }
     for (const [x, , z] of interior.pans) {
-      plastic.add([x, ground + 0.04, z], [0.18, 0.08, 0.18]);
+      panSet.add([x, ground, z], 1, '#ffffff', turn(x, z));
       const line = interior.panLines.find((candidate) => candidate.x === x);
-      if (line && line.y > 0) addSegment(pipes, [x, ground + 0.08, z], [x, ground + line.y, z], 0.015);
+      if (line && line.y > 0) addSegment(pipes, [x, ground + 0.12, z], [x, ground + line.y, z], 0.015);
     }
     for (const line of interior.nippleLines) {
       const y = interior.mode === 'cage' ? line.y : ground + line.y;
@@ -434,7 +443,9 @@ export function FeedingModel({ layout, interior, automatic }: { layout: ShedLayo
       feed.add([trough.x, trough.y + 0.03, (trough.z0 + trough.z1) / 2], [CAGE.trough * 0.8, 0.02, length]);
     }
     for (const [x, y, z] of interior.hoppers) {
-      steel.add([x, interior.mode === 'cage' ? y : ground + y, z], interior.mode === 'cage' ? [1.6, 0.4, 0.5] : [0.5, 0.5, 0.5]);
+      // Cage rows have the feed trolley; floor lines a square hopper with its boot where the old box's base was.
+      if (interior.mode === 'cage') steel.add([x, y, z], [1.6, 0.4, 0.5]);
+      else hoppers.add([x, ground + y - 0.25, z], 1);
     }
     // The trolley runs on a rail along the top of each cage row.
     if (interior.mode === 'cage' && interior.hoppers.length > 0) {
@@ -443,17 +454,18 @@ export function FeedingModel({ layout, interior, automatic }: { layout: ShedLayo
         for (const side of [-1, 1]) steel.add([row.x + side * 0.7, top, (row.z0 + row.z1) / 2], [0.04, 0.04, row.z1 - row.z0]);
       }
     }
-    return { plastic, red, steel, pipes, feed };
+    return { feeders, drinkers, panSet, hoppers, red, steel, pipes, feed };
   }, [interior, layout.eavesHeight, ground]);
 
   const materials = useMemo(
     () => ({
-      plastic: new THREE.MeshStandardMaterial({ color: '#d9622b', roughness: 0.55 }),
+      // The shaped fittings carry their own colours (fittingGeometry.ts); moulded plastic, a little glossy.
+      fitting: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.05, side: THREE.DoubleSide }),
       red: new THREE.MeshStandardMaterial({ color: '#c0392b', roughness: 0.5 }),
       steel: new THREE.MeshStandardMaterial({ color: '#b3bac0', metalness: 0.45, roughness: 0.4 }),
       pipe: new THREE.MeshStandardMaterial({ color: '#9aa3a8', metalness: 0.4, roughness: 0.5 }),
       feed: new THREE.MeshStandardMaterial({ color: '#c9a35a', roughness: 1 }),
-      silo: new THREE.MeshStandardMaterial({ color: '#c9cfd4', metalness: 0.5, roughness: 0.35 }),
+      silo: new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.55, roughness: 0.38 }),
     }),
     []
   );
@@ -462,8 +474,11 @@ export function FeedingModel({ layout, interior, automatic }: { layout: ShedLayo
 
   return (
     <group name="feeding-model" userData={{ feeders: interior.feeders.length, drinkers: interior.drinkers.length, pans: interior.pans.length, nipples: interior.nipples.length }}>
-      <InstancedPart name="feeding-plastic" set={sets.plastic} geometry={geo.cylinderRound()} material={materials.plastic} castShadow />
-      <InstancedPart name="feeding-drinkers" set={sets.red} geometry={geo.cylinderRound()} material={materials.red} castShadow />
+      <InstancedPart name="feeding-plastic" set={sets.feeders} geometry={tubeFeederGeometry()} material={materials.fitting} castShadow />
+      <InstancedPart name="feeding-drinkers" set={sets.drinkers} geometry={bellDrinkerGeometry()} material={materials.fitting} castShadow />
+      <InstancedPart name="feeding-pans" set={sets.panSet} geometry={panFeederGeometry()} material={materials.fitting} castShadow />
+      <InstancedPart name="feeding-hoppers" set={sets.hoppers} geometry={hopperGeometry()} material={materials.silo} castShadow />
+      <InstancedPart name="feeding-nipples" set={sets.red} geometry={geo.cylinderRound()} material={materials.red} castShadow />
       <InstancedPart name="feeding-lines" set={sets.steel} geometry={geo.box()} material={materials.steel} castShadow />
       <InstancedPart name="feeding-pipes" set={sets.pipes} geometry={geo.cylinder()} material={materials.pipe} />
       <InstancedPart name="feeding-feed" set={sets.feed} geometry={geo.box()} material={materials.feed} />
@@ -472,24 +487,11 @@ export function FeedingModel({ layout, interior, automatic }: { layout: ShedLayo
   );
 }
 
-/** A galvanised bulk feed bin on four legs, beside the back of the shed. */
+/** A galvanised bulk feed bin, ribbed, on braced legs with a ladder, beside the back of the shed. */
 function FeedSilo({ position, material }: { position: [number, number]; material: THREE.Material }) {
   return (
     <group name="feeding-silo" position={[position[0], 0, position[1]]}>
-      <mesh position={[0, 3.0, 0]} material={material} castShadow>
-        <cylinderGeometry args={[0.9, 0.9, 2.2, 16]} />
-      </mesh>
-      <mesh position={[0, 4.35, 0]} material={material} castShadow>
-        <coneGeometry args={[0.9, 0.5, 16]} />
-      </mesh>
-      <mesh position={[0, 1.5, 0]} rotation={[Math.PI, 0, 0]} material={material} castShadow>
-        <coneGeometry args={[0.9, 0.8, 16]} />
-      </mesh>
-      {[0, 1, 2, 3].map((k) => (
-        <mesh key={k} position={[Math.cos((k * Math.PI) / 2 + Math.PI / 4) * 0.75, 1.0, Math.sin((k * Math.PI) / 2 + Math.PI / 4) * 0.75]} material={material}>
-          <boxGeometry args={[0.06, 2.0, 0.06]} />
-        </mesh>
-      ))}
+      <mesh geometry={siloGeometry()} material={material} castShadow receiveShadow />
     </group>
   );
 }
@@ -500,9 +502,8 @@ function FeedSilo({ position, material }: { position: [number, number]; material
 export function SiteExtras({ layout, interior }: { layout: ShedLayout; interior: InteriorLayout }) {
   const materials = useMemo(
     () => ({
-      hover: new THREE.MeshStandardMaterial({ color: '#d4d8db', metalness: 0.4, roughness: 0.4, side: THREE.DoubleSide }),
-      tank: new THREE.MeshStandardMaterial({ color: '#2b2b2b', roughness: 0.6 }),
-      stand: new THREE.MeshStandardMaterial({ color: '#6f7a83', metalness: 0.4, roughness: 0.5 }),
+      hover: new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.45, roughness: 0.4, side: THREE.DoubleSide }),
+      tank: new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.2, roughness: 0.55 }),
     }),
     []
   );
@@ -516,26 +517,12 @@ export function SiteExtras({ layout, interior }: { layout: ShedLayout; interior:
       {interior.brooders.length > 0 ? (
         <group name="birds-brooders">
           {interior.brooders.map(([x, z]) => (
-            <mesh key={`${x}|${z}`} position={[x, LITTER_TOP + 0.75, z]} material={materials.hover} castShadow>
-              <coneGeometry args={[0.6, 0.35, 16, 1, true]} />
-            </mesh>
+            <mesh key={`${x}|${z}`} geometry={hoverBrooderGeometry()} position={[x, LITTER_TOP + 0.6, z]} material={materials.hover} castShadow />
           ))}
         </group>
       ) : null}
       <group name="site-tank" position={[tankX, 0, tankZ]}>
-        <mesh position={[0, 3.0, 0]} material={materials.tank} castShadow>
-          <cylinderGeometry args={[0.6, 0.6, 1.0, 16]} />
-        </mesh>
-        <mesh position={[0, 2.45, 0]} material={materials.stand}>
-          <boxGeometry args={[1.3, 0.08, 1.3]} />
-        </mesh>
-        {[-1, 1].flatMap((sx) =>
-          [-1, 1].map((sz) => (
-            <mesh key={`${sx}${sz}`} position={[sx * 0.6, 1.2, sz * 0.6]} material={materials.stand}>
-              <boxGeometry args={[0.06, 2.4, 0.06]} />
-            </mesh>
-          ))
-        )}
+        <mesh geometry={waterTankGeometry()} material={materials.tank} castShadow receiveShadow />
       </group>
     </group>
   );

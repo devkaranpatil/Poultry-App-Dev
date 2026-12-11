@@ -1,8 +1,8 @@
 import { useMemo, type ReactNode } from 'react';
 import { AlertTriangle, Info, Landmark, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { LimitedNumberInput } from './LimitedNumberInput';
 import { useI18n } from '@/context/I18nContext';
 import { Explain, Labelled, type TermId } from '@/components/workspace/Explain';
 import { MoreDetails } from '@/components/workspace/MoreDetails';
@@ -34,6 +34,7 @@ function TermField({
   term,
   value,
   step,
+  min = 0,
   max,
   onChange,
 }: {
@@ -42,6 +43,7 @@ function TermField({
   term?: TermId;
   value: number;
   step: number;
+  min?: number;
   max: number;
   onChange: (value: number) => void;
 }) {
@@ -53,20 +55,7 @@ function TermField({
         </Label>
         {term ? <Explain term={term} label={label} /> : null}
       </div>
-      <Input
-        id={id}
-        type="number"
-        inputMode="decimal"
-        min={0}
-        max={max}
-        step={step}
-        value={Number.isFinite(value) ? value : ''}
-        onChange={(event) => {
-          const next = parseFloat(event.target.value);
-          onChange(Number.isFinite(next) ? next : 0);
-        }}
-        className="h-9"
-      />
+      <LimitedNumberInput id={id} value={Number.isFinite(value) ? value : 0} range={{ min, max }} step={step} onCommit={onChange} />
     </div>
   );
 }
@@ -139,7 +128,7 @@ export function LoanPanel({ summary, birdType, terms, onTermsChange }: LoanPanel
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <TermField id="loan-share" label={t('loan.share')} value={terms.loanSharePct} step={5} max={100} onChange={(loanSharePct) => update({ loanSharePct })} />
           <TermField id="loan-interest" label={t('loan.interest')} value={terms.interestPct} step={0.25} max={30} onChange={(interestPct) => update({ interestPct })} />
-          <TermField id="loan-tenure" label={t('loan.tenure')} value={terms.tenureYears} step={1} max={15} onChange={(tenureYears) => update({ tenureYears })} />
+          <TermField id="loan-tenure" label={t('loan.tenure')} value={terms.tenureYears} step={1} min={1} max={15} onChange={(tenureYears) => update({ tenureYears })} />
           <TermField
             id="loan-moratorium"
             label={t('loan.moratorium')}

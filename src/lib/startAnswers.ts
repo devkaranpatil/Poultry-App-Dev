@@ -30,7 +30,11 @@ export const SQM_PER_GUNTHA = 101.17;
 const STORAGE_KEY = 'farm.startAnswers.v1';
 
 // The planner's request limits (backend/validators/requestSchemas.js, farmPlanRequest).
-const MAX = { birds: 100000, budget: 1_000_000_000, income: 100_000_000, acres: 10000, guntha: 400000, metres: 10000 };
+// The planner's own limits for what a farmer types: a large commercial farm fits (1 lakh birds, a 10 crore budget,
+// 500 acres), a slip of the finger (99999999) does not. The backend allows more (farmPlanRequest), so these are the
+// stricter of the two.
+export const START_LIMITS = { birds: 100_000, budget: 100_000_000, income: 50_000_000, acres: 500, guntha: 20_000, metres: 2_000 } as const;
+const MAX = START_LIMITS;
 
 export type AmountError = 'positive' | 'whole' | 'tooBig';
 

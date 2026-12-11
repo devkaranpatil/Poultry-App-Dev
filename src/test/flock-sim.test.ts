@@ -104,4 +104,60 @@ describe('the flock simulation', () => {
     });
     expect(Array.from(a.flock.x)).toEqual(Array.from(b.flock.x));
   });
+
+  it('steps round a bird coming the other way instead of walking into it', () => {
+    const world: FlockWorld = { bounds: { x0: -5, x1: 5, z0: -5, z1: 5 }, obstacles: [], food: [], mobile: true };
+    const flock = createFlock([{ x: 0, z: -1.2, yaw: 0, scale: 1 }, { x: 0.02, z: 1.2, yaw: Math.PI, scale: 1 }], 5);
+    const send = (i: number, gz: number) => {
+      flock.mode[i] = Mode.Seek;
+      flock.timer[i] = 30;
+      flock.goalX[i] = flock.x[i];
+      flock.goalZ[i] = gz;
+    };
+    send(0, 1.4);
+    send(1, -1.4);
+    let closest = Infinity;
+    run(14, (dt) => {
+      stepFlock(flock, world, dt);
+      closest = Math.min(closest, Math.hypot(flock.x[0] - flock.x[1], flock.z[0] - flock.z[1]));
+    });
+    // They pass (each ends past the other) and never press into each other.
+    expect(flock.z[0]).toBeGreaterThan(flock.z[1]);
+    expect(closest).toBeGreaterThan(BODY_RADIUS * 2 * 0.9);
+  });
+
+  it('spreads a fright: a running bird sets its close neighbours off', () => {
+    const world: FlockWorld = { bounds: { x0: -5, x1: 5, z0: -5, z1: 5 }, obstacles: [], food: [], mobile: true };
+    const flock = createFlock(
+      Array.from({ length: 6 }, (_, k) => ({ x: (k % 3) * 0.3, z: Math.floor(k / 3) * 0.3, yaw: 0, scale: 1 })),
+      9
+    );
+    for (let i = 0; i < flock.count; i += 1) {
+      flock.mode[i] = Mode.Idle;
+      flock.timer[i] = 30;
+    }
+    // Only the first bird sees the threat.
+    run(0.2, (dt) => stepFlock(flock, world, dt, { x: -0.3, z: 0, r: 0.35 }));
+    let ran = 0;
+    run(1.2, (dt) => {
+      stepFlock(flock, world, dt);
+      ran = Math.max(ran, Array.from(flock.mode).filter((m) => m === Mode.Flee).length);
+    });
+    expect(ran).toBeGreaterThan(1);
+  });
+
+  it('scratches the litter and flaps its wings now and then', () => {
+    const { world, flock } = shed();
+    let scratched = 0;
+    let flapped = 0;
+    run(40, (dt) => {
+      stepFlock(flock, world, dt);
+      for (let i = 0; i < flock.count; i += 1) {
+        scratched = Math.max(scratched, flock.scratch[i]);
+        flapped = Math.max(flapped, flock.flap[i]);
+      }
+    });
+    expect(scratched).toBeGreaterThan(0.8);
+    expect(flapped).toBeGreaterThan(0.8);
+  });
 });

@@ -1,8 +1,10 @@
 import { useCallback, useMemo } from 'react';
 import { Grid, Sky, Stars } from '@react-three/drei';
-import type { EnvironmentId, SceneReach, SkyId } from '@/lib/sceneEnvironment';
+import * as THREE from 'three';
+import { skyUnderWeather, type EnvironmentId, type SceneReach, type SkyId, type WeatherId } from '@/lib/sceneEnvironment';
 import { SceneAmbience } from '../SceneAmbience';
 import { EnvironmentBackdrop } from './EnvironmentBackdrop';
+import { WeatherEffects } from './WeatherEffects';
 import { groundHeight, hemisphereGround, houseClearance, LANDSCAPE_LOOKS, sceneFog, shaded, SKY_LOOKS } from './environmentLooks';
 
 type RenderQuality = 'high' | 'balanced' | 'lite';
@@ -11,6 +13,8 @@ interface SceneEnvironmentProps {
   /** The landscape around the house (from the location, or the grower's pick). */
   environment: EnvironmentId;
   sky: SkyId;
+  /** Rain, fog or snow over the place (only weather the place gets reaches here). */
+  weather?: WeatherId;
   quality: RenderQuality;
   /**
    * The UI theme. Ignored here: the sky choice sets the mood (a dark UI over a sunny farm reads fine,
@@ -24,21 +28,39 @@ interface SceneEnvironmentProps {
   height: number;
 }
 
+/** How each weather changes the scene: the key light and ambient, the fog distances, and the haze colour it tints. */
+const WEATHER_LOOKS: Record<WeatherId, { light: number; ambient: number; fog: number; tint: string | null }> = {
+  clear: { light: 1, ambient: 1, fog: 1, tint: null },
+  rain: { light: 0.8, ambient: 0.9, fog: 0.55, tint: '#8f99a3' },
+  fog: { light: 0.7, ambient: 1.15, fog: 0.2, tint: '#d9dee2' },
+  snow: { light: 0.9, ambient: 1.25, fog: 0.5, tint: '#e6ecf1' },
+};
+
+const mixHex = (a: string, b: string, t: number) => `#${new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString()}`;
+
 /**
  * Everything around the shed: sky, lights, fog, the ground and the living backdrop. The shed
  * itself is drawn by FarmModel; this sets the place it stands in. The sky (group `sky-<id>`)
  * sets the light; the landscape (group `environment-<id>`) the land.
  */
-export function SceneEnvironment({ environment, sky, quality, reach, length, width, height }: SceneEnvironmentProps) {
+export function SceneEnvironment({ environment, sky: chosenSky, weather = 'clear', quality, reach, length, width, height }: SceneEnvironmentProps) {
+  // Rain, fog and snow come with a grey sky; the weather then thickens the haze and tints it.
+  const sky = skyUnderWeather(chosenSky, weather);
   const land = LANDSCAPE_LOOKS[environment];
   const look = SKY_LOOKS[sky];
-  const fog = sceneFog(environment, sky, reach, quality);
+  const weatherLook = WEATHER_LOOKS[weather];
+  const baseFog = sceneFog(environment, sky, reach, quality);
+  const fog = {
+    color: weatherLook.tint && sky !== 'night' ? mixHex(baseFog.color, weatherLook.tint, 0.6) : baseFog.color,
+    near: baseFog.near * weatherLook.fog,
+    far: baseFog.far * weatherLook.fog,
+  };
   const useShadows = quality !== 'lite' && look.shadows;
   const shadowMapSize = quality === 'high' ? 1024 : 512;
   const showDome = quality === 'high' && look.dome !== null;
   // Lower settings had a slightly brighter key to make up for having no sky dome; keep that balance.
   const qualityBoost = quality === 'high' ? 1 : quality === 'balanced' ? 0.9 : 0.8;
-  const ambient = look.ambient * (quality === 'high' ? 1 : 1.2);
+  const ambient = look.ambient * (quality === 'high' ? 1 : 1.2) * weatherLook.ambient;
   const hemi = look.hemisphere.intensity * (quality === 'high' ? 1 : 1.1);
 
   // The sun stands off along its direction, far enough that the shadow camera sees the whole house.
@@ -74,7 +96,7 @@ export function SceneEnvironment({ environment, sky, quality, reach, length, wid
           key={`${reach.extent}-${sky}`}
           position={sun}
           color={look.sun.color}
-          intensity={look.sun.intensity * qualityBoost * (quality === 'high' ? 1 : 1.1)}
+          intensity={look.sun.intensity * qualityBoost * (quality === 'high' ? 1 : 1.1) * weatherLook.light}
           castShadow={useShadows}
           shadow-mapSize-width={shadowMapSize}
           shadow-mapSize-height={shadowMapSize}
@@ -127,6 +149,7 @@ export function SceneEnvironment({ environment, sky, quality, reach, length, wid
             fadeStrength={1.5}
           />
         )}
+        <WeatherEffects weather={weather} quality={quality} reach={reach} halfWidth={width / 2} halfLength={length / 2} />
         <EnvironmentBackdrop environment={environment} quality={quality} reach={reach} length={length} width={width} shade={look.shade} />
         {/* Living backdrop: grass, clouds, pollen or fireflies */}
         <SceneAmbience
@@ -135,9 +158,9 @@ export function SceneEnvironment({ environment, sky, quality, reach, length, wid
           height={height}
           quality={quality}
           grassColors={land.grass}
-          grassDensity={land.grassDensity}
+          grassDensity={weather === 'snow' ? 0 : land.grassDensity}
           groundAt={groundAt}
-          clouds={look.clouds}
+          clouds={weather === 'rain' ? { ...look.clouds, color: '#7f8891', count: look.clouds.count * 1.4 } : look.clouds}
           moteColor={look.motes}
           shade={look.shade}
         />
