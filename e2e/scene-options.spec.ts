@@ -192,6 +192,8 @@ test.describe("3D models for every option", { tag: "@scene" }, () => {
   });
 
   test("offers only the landscapes and weather a place has, and draws rain and snow", async ({ page }, testInfo) => {
+    // Two scene builds (Kinnaur, then Pune) on software WebGL take well over the default minute.
+    test.setTimeout(240_000);
     // Kinnaur, high in the Himachal Himalaya: mountains or hills, never desert or coast; it snows.
     await openScene(page, { state: "Himachal Pradesh", district: "Kinnaur" });
     const picker = page.getByTestId("environment-picker");
