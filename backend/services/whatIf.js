@@ -79,6 +79,18 @@ const OPTION_WORDS = {
   state: Object.fromEntries(Object.keys(INDIA_LOCATIONS).map((state) => [state, new RegExp(`\\b${state.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i")])),
 };
 
+// The words that name each price or rate. A number in the question is not enough: for "What if mortality goes up to
+// 10 percent?" the model also set a growing charge of Rs 10 a kg (eval, 2026-12-13), which counts only on contract.
+const ASSUMPTION_WORDS = {
+  saleInrPerKg: /\b(sale|sell|selling|sold|price|rate|market|kg|kilo|rs|rupees?)\b|₹|भाव|दाम|कीमत|किंमत|दर|रुपये|रुपए|किलो/i,
+  eggInr: /\beggs?\b/i,
+  growingChargeInrPerKg: /grow(ing|er)?[\s-]*charge|\bcharges?\b|contract|integrator/i,
+  feedInrPerKg: /\bfeed\b/i,
+  chickInr: /\bchicks?\b|\bDOC\b|day[\s-]*old/i,
+  mortalityPct: /mortality|\bdeaths?\b|\bdie|\bdying\b|\blosses\b|\bloss of birds\b/i,
+  subsidyInr: /subsid|\bgrant\b/i,
+};
+
 const DEVANAGARI_DIGITS = "०१२३४५६७८९";
 const numbersIn = (text) =>
   new Set(
@@ -133,7 +145,9 @@ function groundExtraction(extracted, question) {
     else if (!numbers.has(grounded[field])) grounded[field] = null;
   }
   for (const field of ["birds", ...ASSUMPTION_FIELDS]) {
-    if (typeof grounded[field] === "number" && !numbers.has(grounded[field])) grounded[field] = null;
+    if (typeof grounded[field] !== "number") continue;
+    const unnamed = ASSUMPTION_WORDS[field] && !ASSUMPTION_WORDS[field].test(question);
+    if (!numbers.has(grounded[field]) || unnamed) grounded[field] = null;
   }
   return grounded;
 }
