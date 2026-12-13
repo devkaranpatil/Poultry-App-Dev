@@ -1,5 +1,32 @@
 # 01. Run the assistant evaluation to the end
 
+**Fixes (2026-12-14, branch `eval-answer-fixes`):** all seven problems below were fixed in code, and the eval checks were tightened so the weak answers now fail:
+- **`shed-rate`:** the project facts now give the planner's shed rate and its source (Rs 319 per sq ft, NABARD Unit Cost 2023-24, Jharkhand). Rule 1 says to give the project's NABARD figure first when the sources list several states.
+- **`edge-typos`:** the facts list the CPCB distances for farms above 5,000 birds (`siting.forFarmsAbove5000Birds`), and rule 1 says a question about another farm size is answered for that size.
+- **`edge-no-source-quail`, `hi-in-english-app`:**
+  - Rule 2 is repeated as the last line of the message (`NO_SOURCE_REMINDER`).
+  - The rule says "no figures at all".
+  - `hi-in-english-app` must now say there is no source and give no feeding count.
+- **`mr-consent`:**
+  - The Marathi instruction names the Hindi words to avoid.
+  - Marathi with more Hindi marker words than Marathi ones is not cached.
+  - The check bans तुम्हारी, कम से कम, पंजीकरण and है.
+- **`whatif-5000`:**
+  - The greeting rule is sent only with a short message that has no figure.
+  - `ECHOES_PROMPT` catches the copied sentence.
+- **`whatif-mortality-10`:** a price or rate change is kept only when the question names it (`ASSUMPTION_WORDS` in `backend/services/whatIf.js`).
+
+**Re-run results, 2026-12-14:**
+- **Groq and NVIDIA chain, 16 questions:** 13 of 16. `shed-rate`, `edge-typos`, `whatif-5000` and `whatif-mortality-10` pass, and so do the siting, cost and NABARD questions around them.
+- **After the no-source reminder, NVIDIA alone:**
+  - The quail and Hindi feeding questions pass, and five regression questions still pass.
+  - **Nemotron still writes Marathi mixed with Hindi**, so `mr-consent` fails on NVIDIA.
+- **Groq alone could not be measured:** its daily limit was used up (502 on every question). Run it again after the reset with this command:
+
+```
+npm run eval:assistant -- --provider=primary --delay-ms=15000 --only=edge-no-source-quail,hi-in-english-app,mr-consent,hinglish-nlm,edge-typos,whatif-mortality-10
+```
+
 **Status (2026-12-13, full run on hosted models):** `npm run eval:assistant -- --provider=primary,nvidia`, 89 questions: **85 of 89** as scored (fact 36/38, project 12/12, what-if 11/11, edge 13/15, **language 8/8**, http 5/5), and **86 of 89** after an eval fix: `nlm-edp` was right ("Rs 25 lakh") but the model wrote a narrow no-break space (U+202F) that the pattern's plain space did not match. `evalAssistant.js` now turns such spaces and no-break hyphens into plain ones before matching. Report: `backend/.data/eval-2026-12-13T18-40-05-635Z.txt`.
 - **Provider mix:** `primary` (Groq, `qwen/qwen3.8-27b`) answered about 10 questions, then hit the free tier's per-minute limit and, after about 45 questions, its **daily limit of 200,000 tokens**. NVIDIA answered the rest, so this score mostly measures NVIDIA's model. At about 2,800 tokens a question, the free Groq tier carries about 70 questions a day in production before falling through to NVIDIA.
 - **The answer-language rule works.** Both Hinglish questions were answered in Hinglish in Latin letters, the English question in the Hindi and Marathi apps was answered in English, and the Hindi question in the English app in Hindi.

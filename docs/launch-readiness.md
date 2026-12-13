@@ -49,7 +49,7 @@ advice, Hindi and Marathi) support it and are not the pitch.
 - Scheme coverage is 11 states. Bihar, Odisha, Uttarakhand and Uttar Pradesh documents are OCR text of scans: figures may carry reading errors.
 - Heat stress uses monthly means; the PDF download is English only (the printable report is in English, Hindi or Marathi).
 
-Research on competitors, tools for the 3D model and frontend, and the workflow: `docs/research/2026-12-13-improvements-tools-workflow.md`.
+Research on competitors, tools for the 3D model and frontend, and the workflow: `docs/research/2026-12-13-improvements-tools-workflow.md`. The ranked plan built from it, covering workflow, frontend features, 3D and AI capacity: `docs/next-steps.md`.
 
 ## Next, after validation (not before)
 
