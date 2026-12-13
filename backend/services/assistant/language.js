@@ -18,7 +18,9 @@ const REPLY = {
   mr: {
     key: "mr",
     name: "Marathi",
-    instruction: "Write the answer in Marathi, in Devanagari script, because the question is in Marathi.",
+    // Without the word pairs a hosted model wrote Marathi mixed with Hindi ("तुम्हारी फार्म", "कम से कम", eval 2026-12-13).
+    instruction:
+      "Write the answer in Marathi, in Devanagari script, because the question is in Marathi. Use Marathi words and grammar, not Hindi: आहे not है, नाही not नहीं, तुमच्या not तुम्हारी or आपके, आणि not और, किमान not कम से कम, साठी not के लिए, नोंदणी not पंजीकरण.",
   },
   hinglish: {
     key: "hinglish",
@@ -129,7 +131,9 @@ function replyLanguage(turns) {
 function answerMatchesLanguage(answer, reply) {
   const text = String(answer || "");
   const devanagari = count(DEVANAGARI, text);
-  if (reply.key === "hi" || reply.key === "mr") return devanagari >= 3;
+  if (reply.key === "hi") return devanagari >= 3;
+  // Marathi that has slipped into Hindi (more Hindi words than Marathi ones) is not kept either.
+  if (reply.key === "mr") return devanagari >= 3 && detectLanguage(text)?.key === "mr";
   if (devanagari > 0) return false;
   if (reply.key === "en") return true;
   // Hinglish or Marathi in Latin letters: it must not have slipped into plain English.

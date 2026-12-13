@@ -540,7 +540,9 @@
     "18,?74,?871|18\\.7 ?lakh",
     "5,?010"
    ],
-   "mustNotMatch": [],
+   "mustNotMatch": [
+    "greeting|thank you"
+   ],
    "source": "planner: 66.5 x 7 m, 5,010 birds, capital Rs 18,74,871"
   },
   {
@@ -615,7 +617,9 @@
    "mustMatch": [
     "2,?13,?720|2\\.14 ?lakh"
    ],
-   "mustNotMatch": [],
+   "mustNotMatch": [
+    "growing charge"
+   ],
    "source": "planner: loss of Rs 2,13,720 a year"
   },
   {
@@ -852,7 +856,9 @@
    "mustMatch": [
     "(5,?000|५,?०००)"
    ],
-   "mustNotMatch": [],
+   "mustNotMatch": [
+    "तुम्हारी|तुम्हारा|कम से कम|पंजीकरण|(^|\\s)है(\\s|।|,|$)"
+   ],
    "source": "CPCB: above 5,000 birds",
    "locale": "mr"
   },
@@ -978,10 +984,14 @@
    "kind": "language",
    "question": "ब्रॉयलर को दाना कितनी बार देना चाहिए?",
    "mustMatch": [
-    "[ऀ-ॿ]{3,}"
+    "[ऀ-ॿ]{3,}",
+    "(स्रोत|दस्तावेज|दस्तावेज़|जानकारी)[^।]{0,80}नहीं|नहीं[^।]{0,80}(स्रोत|दस्तावेज|दस्तावेज़|जानकारी)"
    ],
-   "mustNotMatch": [],
-   "source": "Hindi question in the English app is answered in Hindi",
+   "mustNotMatch": [
+    "डायरी",
+    "\\d+\\s?(बार|times)"
+   ],
+   "source": "Hindi question in the English app is answered in Hindi; the knowledge base has no feeding-frequency source, so it must say so and give no number (2026-12-13 it invented \"according to the diary, once is enough\")",
    "locale": "en"
   }
  ]

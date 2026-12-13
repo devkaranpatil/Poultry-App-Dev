@@ -120,6 +120,7 @@ The code fixes have unit tests; none is yet confirmed by the model (rerun only t
   - A tab opened before a deploy reloads once instead of failing to open a lazy page (Sentry KUKKUT-WEB-2).
   - `Database backup` workflow: a nightly, encrypted, off-site dump of the `public` and `auth` schemas (needs two repository secrets, see `docs/deploy.md`).
   - Research on competitors, 3D and frontend tools, and the workflow: `docs/research/2026-12-13-improvements-tools-workflow.md`.
+- **2026-12-14:** The answers the hosted evaluation got wrong or only half right were fixed (branch `eval-answer-fixes`): the NABARD shed rate, the big-farm distances, no figures without a source, Marathi without Hindi words, no copied greeting rule, and no price change the question did not name. The ranked next steps (workflow, frontend features, 3D, AI capacity) are in `docs/next-steps.md`.
 
 ## How it is verified
 

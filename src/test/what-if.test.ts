@@ -150,6 +150,17 @@ describe("keeping only what the question asks (the model's extra fields are drop
     expect(grounded).toMatchObject({ birds: null, saleInrPerKg: 120 });
   });
 
+  it('drops a price the question does not name, even when its number is in the question', () => {
+    const grounded = whatIf.groundExtraction(
+      { ...nothing, isWhatIf: true, mortalityPct: 10, growingChargeInrPerKg: 10 },
+      'What if mortality goes up to 10 percent?'
+    );
+    expect(grounded.mortalityPct).toBe(10);
+    expect(grounded.growingChargeInrPerKg).toBeNull();
+    expect(whatIf.groundExtraction({ ...nothing, isWhatIf: true, growingChargeInrPerKg: 8 }, 'What if the integrator pays a growing charge of Rs 8?').growingChargeInrPerKg).toBe(8);
+    expect(whatIf.groundExtraction({ ...nothing, isWhatIf: true, feedInrPerKg: 40 }, 'What if feed costs Rs 40 a kg?').feedInrPerKg).toBe(40);
+  });
+
   it('reads Devanagari digits and Indian thousands', () => {
     expect(whatIf.groundExtraction({ ...nothing, isWhatIf: true, saleInrPerKg: 120 }, 'अगर भाव १२० रुपये किलो हो तो?').saleInrPerKg).toBe(120);
     expect(whatIf.groundExtraction({ ...nothing, isWhatIf: true, birds: 5000 }, 'What if I keep 5,000 birds?').birds).toBe(5000);
