@@ -83,7 +83,13 @@ async function main() {
       ok = response.status === question.expectStatus;
       detail = ` status=${response.status}`;
     } else {
-      const answer = text.split("[[AI_SOURCES]]")[0];
+      // Hosted models write "Rs 25 lakh" and "1 000" with narrow or no-break spaces (U+202F, U+00A0, U+2009) and
+      // "back‑ended" with a no-break hyphen (U+2011); the patterns are written with plain ones. NLM-EDP's correct
+      // "Rs 25 lakh" failed on this on 2026-12-13.
+      const answer = text
+        .split("[[AI_SOURCES]]")[0]
+        .replace(/[    ]/g, " ")
+        .replace(/[‐‑]/g, "-");
       const missing = question.mustMatch.filter((pattern) => !new RegExp(pattern, "i").test(answer));
       const banned = question.mustNotMatch.filter((pattern) => new RegExp(pattern, "i").test(answer));
       ok = response.status === 200 && missing.length === 0 && banned.length === 0;
