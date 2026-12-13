@@ -217,8 +217,6 @@ export interface SkyLook {
   /** Shadows from the sun: off under a thick monsoon sky. */
   shadows: boolean;
   clouds: { color: string; opacity: number; count: number };
-  /** Pollen in the day, fireflies at night. */
-  motes: string;
   /** Multiplies the foliage and ground colours (the dark is darker than any light setting gives). */
   shade: number;
 }
@@ -239,7 +237,6 @@ export const SKY_LOOKS: Record<SkyId, SkyLook> = {
     hazeTint: 1,
     shadows: true,
     clouds: { color: '#ffffff', opacity: 0.82, count: 1 },
-    motes: '#fff6c8',
     shade: 1,
   },
   // An hour before sunset: low warm sun from the west, long shadows, orange and pink horizon.
@@ -257,7 +254,6 @@ export const SKY_LOOKS: Record<SkyId, SkyLook> = {
     hazeTint: 0.35,
     shadows: true,
     clouds: { color: '#ffc4a0', opacity: 0.85, count: 1 },
-    motes: '#ffd79a',
     shade: 0.95,
   },
   // Monsoon: a low grey sky, flat light, weak shadows, thick haze.
@@ -275,7 +271,6 @@ export const SKY_LOOKS: Record<SkyId, SkyLook> = {
     hazeTint: 0.25,
     shadows: false,
     clouds: { color: '#9aa3ab', opacity: 0.9, count: 2.2 },
-    motes: '#e8eef0',
     shade: 0.92,
   },
   // Moonlit night: cool dim key, dark blue sky, stars; enough ambient to read the house.
@@ -293,7 +288,6 @@ export const SKY_LOOKS: Record<SkyId, SkyLook> = {
     hazeTint: 0,
     shadows: true,
     clouds: { color: '#2b3650', opacity: 0.55, count: 0.6 },
-    motes: '#d8ff8a',
     shade: 0.8,
   },
 };
