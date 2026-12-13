@@ -1,0 +1,71 @@
+name: Database backup
+
+# A nightly logical backup of the Supabase database (the free plan keeps no backups you can download).
+#   secret  SUPABASE_DB_URL      the session-pooler connection string (Supabase > Connect > Session pooler), with the password
+#   secret  BACKUP_PASSPHRASE    a long random passphrase; keep a copy outside GitHub, it is needed to restore
+# The dump is encrypted with the passphrase before it is stored, because this repository is public and its run
+# artifacts can be downloaded by anyone. Each artifact is kept for 30 days.
+#
+# Restore (see docs/deploy.md, "Backups"):
+#   gpg --decrypt kukkut-db-<date>.dump.gpg > kukkut.dump
+#   pg_restore --clean --if-exists --no-owner --no-privileges -d "$TARGET_DB_URL" kukkut.dump
+
+on:
+  schedule:
+    - cron: "30 21 * * *" # 03:00 India time
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+    steps:
+      - name: Check the secrets are set
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "::error::Set the SUPABASE_DB_URL and BACKUP_PASSPHRASE repository secrets (see the comment at the top of this file)."
+            exit 1
+          fi
+
+      - name: Install the PostgreSQL 17 client
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17
+          /usr/lib/postgresql/17/bin/pg_dump --version
+
+      - name: Dump and encrypt
+        run: |
+          set -euo pipefail
+          stamp=$(date -u +%Y-%m-%dT%H%MZ)
+          echo "STAMP=$stamp" >> "$GITHUB_ENV"
+          # The app's own schema and Supabase Auth's users; Supabase's managed schemas are recreated by the platform.
+          /usr/lib/postgresql/17/bin/pg_dump "$SUPABASE_DB_URL" \
+            --format=custom --no-owner --no-privileges \
+            --schema=public --schema=auth \
+            --file=kukkut.dump
+          test -s kukkut.dump
+          /usr/lib/postgresql/17/bin/pg_restore --list kukkut.dump > /dev/null # the dump can be read back
+          gpg --batch --yes --pinentry-mode loopback --passphrase "$BACKUP_PASSPHRASE" \
+            --symmetric --cipher-algo AES256 --output "kukkut-db-$stamp.dump.gpg" kukkut.dump
+          rm kukkut.dump
+          ls -l "kukkut-db-$stamp.dump.gpg"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: kukkut-db-${{ env.STAMP }}
+          path: kukkut-db-${{ env.STAMP }}.dump.gpg
+          retention-days: 30
+          if-no-files-found: error
