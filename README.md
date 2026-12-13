@@ -103,7 +103,8 @@ python datasets/scripts/fetch_knowledge.py   # the official documents it reads (
 
 How it answers:
 
-1. A Hindi or Marathi question is put into English (the documents are English).
+1. The answer will be in the question's own language (English, Hindi, Marathi or Hinglish), whatever language the
+   app is set to. A question that is not in English is put into English for the search (the documents are English).
 2. Keyword search (BM25) and multilingual embeddings (bge-m3) each rank the passages; a reranker (bge-reranker-v2-m3)
    keeps the ones that answer the question.
 3. The chat model (Qwen3-4B, Apache-2.0) answers only from those passages and the project's own numbers, citing them.

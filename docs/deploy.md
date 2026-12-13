@@ -185,6 +185,19 @@ pre-authenticated request URL (ending in `/o/`) to copy each one off the server 
 the connection; otherwise a transaction-pooler `DATABASE_URL` (port 6543) is switched to the session port 5432.
 Restore into an empty database: `gunzip -c kukkut-<time>.sql.gz | psql "$DATABASE_URL"`.
 
+Off-site backups (added 2026-12-13): `.github/workflows/db-backup.yml` dumps the `public` **and** `auth` schemas every
+night at 03:00 India time, encrypts the dump with a passphrase (the repository is public, so its artifacts are too) and
+keeps it as a run artifact for 30 days. It needs two repository secrets (Settings > Secrets and variables > Actions):
+`SUPABASE_DB_URL`, the session-pooler connection string with its password, and `BACKUP_PASSPHRASE`, a long random
+passphrase also kept outside GitHub. Run it once by hand (Actions > Database backup > Run workflow) to check it.
+Restore: download the artifact, `gpg --decrypt kukkut-db-<time>.dump.gpg > kukkut.dump`, then
+`pg_restore --clean --if-exists --no-owner --no-privileges -d "$TARGET_DB_URL" kukkut.dump`.
+
+Error monitoring: the frontend reports to Sentry project `kukkut-web` through the GitHub variable `VITE_SENTRY_DSN`
+(set). The API reports to `kukkut-api` only when `SENTRY_DSN` is in the server's `backend/.env` (copy it from Sentry >
+kukkut-api > Settings > Client Keys, then `sudo systemctl restart poultry-api`); as of 2026-12-13 that project has
+never received an event.
+
 ## Updating
 
 Frontend: push to `main` (`.github/workflows/deploy-frontend.yml`).
