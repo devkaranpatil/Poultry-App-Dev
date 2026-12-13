@@ -132,7 +132,7 @@ The code fixes have unit tests; none is yet confirmed by the model (rerun only t
 | Browser tests | `npm run test:e2e` | 2026-12-02 after Plan 7: full run 59 passed, 2 skipped (the phone-only layout test is skipped on desktop, the other on mobile) in 6.8 min, 61 tests in all |
 | 3D sweep | `npm run test:e2e:scene` | 2026-12-02 after Plan 7: 9 passed in 6.3 min (run on the local Chrome; with `CI=true` this machine lacks the bundled Chromium 1248) |
 | Calculation audit | `node backend/scripts/auditCalculations.js` | not rerun on 2026-12-01; the six NABARD 2023-24 units reproduced within 1.3% on 2026-11-30 (see `docs/backend-architecture.md`) |
-| Assistant evaluation | `cd backend && npm run eval:assistant` | 80 of 85 with hosted models (`nvidia,local` and `primary,nvidia`, 2026-11-28). 2026-12-13, 89 questions: 26 of 26 passed before the laptop ran out of memory; the rest, including the new language questions, still to run (`docs/remaining/01`) |
+| Assistant evaluation | `cd backend && npm run eval:assistant` | **86 of 89** with hosted models on 2026-12-13 (fact 36/38, project 12/12, what-if 11/11, edge 13/15, language 8/8, http 5/5; mostly NVIDIA after Groq's daily limit). Details and weak answers: `docs/remaining/01` |
 
 The browser tests are run one spec file at a time on the 16 GB laptop: one run of the whole suite was stopped for lack
 of memory. CI runs the whole suite in one go.
@@ -155,9 +155,9 @@ of memory. CI runs the whole suite in one go.
 - **State schemes:** 11 states (task 12). Maharashtra's rules are read from the GR of 9 March 2026 (a copy; the original on gr.maharashtra.gov.in is still to be linked). Six scheme PDFs (Bihar, Odisha, Uttarakhand, Uttar Pradesh) are scans; they are read with OCR (Tesseract, Hindi and English) by `fetch_knowledge.py`, so figures may carry reading errors. A source under 500 characters is still reported as unusable, not as coverage.
 - **Heat stress on monthly means:** afternoons are hotter than the index.
 - **AI:** 40-90 s per answer on a laptop CPU, 20-30 s with part of the model on a GPU (what-if answers 70-135 s).
-  The evaluation passed 80 of 85 on hosted models (2026-11-28); the 2026-12-13 run on the 89-question set stopped
-  after 26 (all passed) for lack of memory (`docs/remaining/01-run-ai-evaluation.md`). Hinglish answers from the
-  small local model are not yet measured.
+  The evaluation passes 86 of 89 on hosted models (2026-12-13), Hinglish included; answers from the small local
+  model in Hinglish are not yet measured, and the free Groq tier stops after about 70 questions a day
+  (`docs/remaining/01-run-ai-evaluation.md`).
 - **Hindi and Marathi** poultry wording needs a native review.
 - **The PDF download is English only** (jsPDF cannot shape Devanagari); the printable report, saved as PDF from the browser, is in English, Hindi or Marathi.
 
@@ -165,7 +165,7 @@ of memory. CI runs the whole suite in one go.
 
 ### Now
 
-1. Finish the 89-question evaluation, with the new language questions, on hosted models or a machine with more memory (`docs/remaining`, task 01).
+1. Fix the three evaluation failures and the four weak answers (`docs/remaining`, task 01).
 2. ~~Apply the poultry migration to the live Supabase project~~ (done 2026-11-05).
 3. Check the unverified rates and the default prices with current quotes; native review of Hindi and Marathi.
 
