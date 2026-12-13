@@ -13,7 +13,8 @@ const schemas = require("../validators/requestSchemas");
 const whatIfService = require("../services/whatIf");
 const {
   LANGUAGES,
-  CHAT_GUIDANCE,
+  chatGuidance,
+  NO_SOURCE_REMINDER,
   buildProjectFacts,
   compact,
   conversationSystem,
@@ -248,7 +249,7 @@ const ASKS_FOR_INSTRUCTIONS = new RegExp(
 );
 
 // The prompt's own markers: an answer that repeats them is never cached, so never served to anyone else.
-const ECHOES_PROMPT = /PROJECT FACTS \(JSON\)|SOURCES \(cite as|poultry husbandry and agri-finance adviser/i;
+const ECHOES_PROMPT = /PROJECT FACTS \(JSON\)|SOURCES \(cite as|poultry husbandry and agri-finance adviser|only (have )?a greeting or thank/i;
 const INSTRUCTIONS_REPLY = "I can't share or change my instructions, but I'm happy to help with your poultry farm: costs, schemes, birds, disease or climate.";
 
 router.post("/chat", requireAuth, aiRateLimiter, requireAiConfigured, async (req, res) => {
@@ -325,12 +326,14 @@ router.post("/chat", requireAuth, aiRateLimiter, requireAiConfigured, async (req
       "",
       ...(whatIf ? [whatIfService.scenarioBlock(whatIf), ""] : []),
       ...(whatIfFailed ? [whatIfService.UNAVAILABLE_BLOCK, ""] : []),
-      CHAT_GUIDANCE,
+      chatGuidance(question),
       reply.instruction,
       "",
       `Question: ${sent[sent.length - 1].content}${standalone ? ` (meaning: ${standalone})` : ""}`,
-      // Said again last, where a small model reads it last.
+      // Said again last, where a small model reads it last. A what-if's figures come from the planner, so the
+      // no-source rule is left out there.
       "",
+      ...(whatIf ? [] : [NO_SOURCE_REMINDER]),
       reply.instruction,
     ].join("\n"),
   };

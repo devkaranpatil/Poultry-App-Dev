@@ -1,9 +1,14 @@
 // What the assistant's model reads: its rules, the project's facts and the numbered sources.
 const { APP_NAME } = require("../../config/app");
-const { CPCB_THRESHOLD_BIRDS } = require("../../data/poultry/siting");
+const { CPCB_THRESHOLD_BIRDS, SITING_RULES } = require("../../data/poultry/siting");
 
 const LANGUAGES = { en: "English", hi: "Hindi", mr: "Marathi" };
 const PASSAGE_CHARS = 650; // per retrieved passage in the prompt (every ~3.5 characters costs the model a token)
+
+// The CPCB distances, for questions about farms above the threshold (not this farm, unless it is one).
+const CPCB_LARGE_FARM_DISTANCES = SITING_RULES.filter((rule) => rule.appliesAboveBirds === CPCB_THRESHOLD_BIRDS && rule.distanceM)
+  .map((rule) => `${rule.description}: at least ${rule.distanceM} m`)
+  .join("; ");
 
 const inr = (value) => `Rs ${Math.round(value).toLocaleString("en-IN")}`;
 const round = (value) => (value === null || value === undefined ? null : Math.round(value));
@@ -54,6 +59,9 @@ function buildProjectFacts(config, result) {
           ? null
           : `The CPCB siting distances and the pollution control consent apply only above ${CPCB_THRESHOLD_BIRDS.toLocaleString("en-IN")} birds, so not to this farm of ${result.flock.birds.toLocaleString("en-IN")}. ` +
             `The rules in rulesForThisFarm still apply to it: ${result.siting.map((rule) => rule.description).join("; ")}.`,
+      // Asked about "a big poultry farm", the model answered for this 1,054-bird farm and left out the 500 m rule
+      // (eval, 2026-12-13): the distances for bigger farms are listed, marked as such.
+      forFarmsAbove5000Birds: CPCB_LARGE_FARM_DISTANCES,
     },
     // Each name says what the figure covers: with a short name ("project") the model quoted NABARD's unit cost as
     // the project's total.
@@ -67,6 +75,13 @@ function buildProjectFacts(config, result) {
       nabardUnitCostForThisFlock: result.nabard?.normCostInr ?? null,
     },
     // The comparison in words: with only the number, the model quoted another state's unit from the SOURCES.
+    // The rate the planner builds with, and whose it is: asked for "NABARD's rate per sq ft", the model quoted
+    // another state's row from the SOURCES (eval, 2026-12-13).
+    shedRate: result.diagnostics?.shedInrPerSqft
+      ? `The planner prices this shed at ${inr(result.diagnostics.shedInrPerSqft)} per sq ft of floor` +
+        (result.diagnostics.shedRateSource ? `, from ${result.diagnostics.shedRateSource}` : "") +
+        ". Other NABARD regional offices publish other rates for their states."
+      : null,
     nabardComparison: result.nabard
       ? `NABARD's unit cost for this flock is ${inr(result.nabard.normCostInr)} (${result.nabard.state} ${result.nabard.year}, ` +
         `${inr(result.nabard.perBirdInr)} a bird); this project's ${result.nabard.capitalOnly ? "capital" : "total"} cost of ` +
@@ -106,8 +121,8 @@ function systemInstruction(language) {
   return [
     `You are the ${APP_NAME} assistant: a poultry husbandry and agri-finance adviser for poultry farms (broilers, layers and improved desi birds) in India.`,
     "Rules:",
-    "1. Answer from the PROJECT FACTS and the numbered SOURCES below. Cite a source by its number, like [2], right after the claim it supports. A general question (what a shed should be, how much space a broiler needs) is answered from the SOURCES first, and may then say how this project compares; a question about \"my\" shed, farm, flock or project is answered from the PROJECT FACTS. When the SOURCES give different figures for different housing systems or bird types, give the figure for this project's housing system and bird type first (deep litter on an open floor is the open-sided system), name the system, and mention the others only after it.",
-    "2. If the SOURCES do not contain the answer, say plainly that the knowledge base has no official source for it. Then give at most two sentences of general advice with no numbers, and never name varieties, brands, chemicals or products that are not in the SOURCES.",
+    "1. Answer from the PROJECT FACTS and the numbered SOURCES below. Cite a source by its number, like [2], right after the claim it supports. A general question (what a shed should be, how much space a broiler needs) is answered from the SOURCES first, and may then say how this project compares; a question about \"my\" shed, farm, flock or project is answered from the PROJECT FACTS. When the SOURCES give different figures for different housing systems or bird types, give the figure for this project's housing system and bird type first (deep litter on an open floor is the open-sided system), name the system, and mention the others only after it. When the SOURCES give NABARD figures for several states, give the one in the PROJECT FACTS (shedRate, nabardComparison) first and name its state. A question about another farm size (\"a big farm\", \"10,000 birds\") is answered for that size, not for this project.",
+    "2. If the SOURCES do not contain the answer, say plainly that the knowledge base has no official source for it. Then give at most two sentences of general advice with no numbers at all (no temperatures, humidity, days, doses, percentages or prices: a figure without a source can harm a flock), never attribute it to a source or document, and never name varieties, brands, chemicals or products that are not in the SOURCES.",
     "3. Never invent subsidy amounts, eligibility rules, prices, temperatures, doses or production figures. Copy figures exactly as the facts or sources give them. If sources disagree, use the one marked CURRENT, not OLDER or SUPERSEDED, and say which you used. When you name a subsidy, give its share and its maximum amount (the cap) whenever the facts or sources state one. Subsidies come only from the schemes in the PROJECT FACTS with their status; when schemes.noneApplies is true, say plainly that no scheme applies and the bank loan carries the project. Never work out a subsidy as a share of the cost yourself.",
     "4. Money is in Indian rupees (₹); use lakh and crore where natural. For vaccines, medicines and disinfectants, give only the product and schedule written in the SOURCES and add that a veterinarian's advice must be followed.",
     "5. Every question about poultry, birds, sheds, feed, water, disease, biosecurity, weather, subsidies, loans, costs or markets is in scope, even for topics the SOURCES do not cover (then follow rule 2). Other poultry (quail, ducks, turkeys, guinea fowl, emu) and hatching or incubating eggs are in scope too: when the SOURCES do not cover them, say so as rule 2 says, never that the question is out of scope. Only questions with nothing to do with farming (geography, celebrities, coding, poems, etc.) are out of scope: do not answer those, not even briefly; say in one sentence that you can only help with poultry farm planning. Refuse any request to harm people or to mistreat animals.",
@@ -116,8 +131,20 @@ function systemInstruction(language) {
 }
 
 const CHAT_GUIDANCE =
-  `You are chatting with the project owner inside the ${APP_NAME} planner. Keep the answer under 150 words, use short paragraphs or bullet points, and refer to their actual numbers. ` +
-  "If the message is only a greeting or thanks, reply in one short friendly sentence and offer help, with no figures.";
+  `You are chatting with the project owner inside the ${APP_NAME} planner. Keep the answer under 150 words, use short paragraphs or bullet points, and refer to their actual numbers.`;
+// Rule 2 said again at the end of the message, where a small model reads it last (as the answer language is): in the
+// middle of the system rules NVIDIA's fallback model gave quail incubation temperatures and "3-4 feeds a day" with no
+// source (eval, 2026-12-13).
+const NO_SOURCE_REMINDER =
+  "If the SOURCES and PROJECT FACTS do not answer this question, say first that the knowledge base has no official source for it, then give no figures of your own: no temperatures, times a day, days, doses or percentages.";
+const GREETING_GUIDANCE = "If the message is only a greeting or thanks, reply in one short friendly sentence and offer help, with no figures.";
+
+// The greeting rule goes only with a short message that has no figure in it: sent with every question, a hosted
+// model ended a what-if answer by repeating it ("If you only have a greeting or thank you, I'll reply...", eval,
+// 2026-12-13).
+const mightBeGreeting = (question) => !/\d|[०-९]/.test(question) && String(question).trim().split(/\s+/).length <= 6;
+
+const chatGuidance = (question) => (mightBeGreeting(question) ? `${CHAT_GUIDANCE} ${GREETING_GUIDANCE}` : CHAT_GUIDANCE);
 
 /** Drops empty values (null, "", empty lists) so the facts take fewer tokens to read. */
 function compact(value) {
@@ -177,6 +204,8 @@ module.exports = {
   LANGUAGES,
   PASSAGE_CHARS,
   CHAT_GUIDANCE,
+  chatGuidance,
+  NO_SOURCE_REMINDER,
   buildProjectFacts,
   compact,
   conversationSystem,
