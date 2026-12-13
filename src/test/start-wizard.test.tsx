@@ -127,17 +127,20 @@ describe('setup questions', () => {
     expect(screen.getByText('Choose one to go on.')).toBeInTheDocument();
   });
 
-  it('accepts land in metres only with both sides, and Skip goes straight to the result', async () => {
+  it('offers land in hectares and square feet, checks the figure, and Skip goes straight to the result', async () => {
     saveStartAnswers({ ...EMPTY_ANSWERS, goal: 'meat', state: 'Maharashtra', district: 'Pune' });
     renderStart();
     await screen.findByRole('heading', { name: 'What do you want to raise?' });
     next();
     next();
     next();
-    fireEvent.click(screen.getByRole('radio', { name: 'Length × width' }));
-    fireEvent.change(screen.getByLabelText('Length (m)'), { target: { value: '60' } });
+    expect(screen.queryByRole('radio', { name: 'Length × width' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: 'Hectares' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Hectares' }), { target: { value: '0' } });
     fireEvent.click(screen.getByRole('button', { name: 'See my farm' }));
-    expect(screen.getByText('Enter both the length and the width.')).toBeInTheDocument();
+    expect(screen.getByText('Enter a number above zero.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: 'Square feet' }));
+    expect(screen.getByRole('textbox', { name: 'Square feet (sq ft)' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: "Skip, I don't know yet" }));
     expect(await screen.findByText('result page')).toBeInTheDocument();
     expect(loadStartAnswers()?.landSkipped).toBe(true);

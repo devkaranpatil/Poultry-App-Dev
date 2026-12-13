@@ -1,11 +1,15 @@
 import { formatINRCompact, formatNumber } from '@/lib/format';
-import { SQM_PER_ACRE } from '@/lib/startAnswers';
+import { SQM_PER_ACRE, SQM_PER_HECTARE, SQM_PER_SQFT } from '@/lib/startAnswers';
 import type { PlanLimit } from '@/types/plan';
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
 export function landAreaText(sqm: number, t: T): string {
-  return t('start.result.landArea', { sqm: formatNumber(Math.round(sqm)), acres: (sqm / SQM_PER_ACRE).toFixed(2) });
+  return t('start.result.landArea', {
+    sqft: formatNumber(Math.round(sqm / SQM_PER_SQFT)),
+    acres: (sqm / SQM_PER_ACRE).toFixed(2),
+    hectares: (sqm / SQM_PER_HECTARE).toFixed(2),
+  });
 }
 
 /** One plain sentence per limit the planner names (planner.js), never an error code. */

@@ -5,6 +5,9 @@ export type LoanAnswer = 'yes' | 'no' | 'unsure';
 export interface PlanLand {
   acres?: number;
   guntha?: number;
+  /** Land given in hectares or square feet, sent as square metres. */
+  areaSqm?: number;
+  /** A plot's sides; the setup questions no longer ask for them, but the planner still accepts them. */
   lengthM?: number;
   widthM?: number;
 }
