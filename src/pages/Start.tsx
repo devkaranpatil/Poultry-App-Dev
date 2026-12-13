@@ -54,9 +54,9 @@ export default function Start() {
     setIndex(Math.max(0, safeIndex - 1));
   };
 
-  // Number fields show their own messages; this line covers choices and half-answered land.
+  // Number fields (goals and land) show their own messages; this line covers the choices.
   const blocked = tried && !canLeave(step, answers);
-  const message = !blocked ? null : step === 'land' ? t('start.error.bothSides') : step === 'goals' ? null : t('start.error.choose');
+  const message = !blocked || step === 'land' || step === 'goals' ? null : t('start.error.choose');
 
   const screens: Record<StepId, JSX.Element> = {
     bird: <BirdStep answers={answers} onChange={change} />,

@@ -406,14 +406,42 @@ describe('AI chat', () => {
     expect(fake.calls.some((call) => call.schema)).toBe(false);
   });
 
-  it('repeats the answer language next to the question', async () => {
-    const fake = fakeEngine({ stream: () => textStream(['ठीक है']) });
+  it('answers an English question in English even when the app is in Hindi', async () => {
+    const fake = fakeEngine({ stream: () => textStream(['ok']) });
     setAiClientForTesting(fake.engine);
     await request(app)
       .post('/api/ai/chat')
       .set(auth())
       .send({ config: shedConfig, locale: 'hi', messages: [{ role: 'user', content: 'What is the NABARD broiler unit cost?' }] });
-    expect(fake.calls[0].turns[fake.calls[0].turns.length - 1].content).toMatch(/Answer in Hindi/);
+    const chat = fake.calls.find((call) => call.system?.includes('PROJECT FACTS'));
+    if (!chat) throw new Error('expected a chat request');
+    expect(chat.turns[chat.turns.length - 1].content).toMatch(/Write the answer in English/);
+    expect(chat.system).toContain('in English.');
+  });
+
+  it('answers a Hindi question in Hindi even when the app is in English', async () => {
+    const fake = fakeEngine({ complete: () => 'what is the cost of a broiler shed', stream: () => textStream(['ठीक है']) });
+    setAiClientForTesting(fake.engine);
+    await request(app)
+      .post('/api/ai/chat')
+      .set(auth())
+      .send({ config: shedConfig, locale: 'en', messages: [{ role: 'user', content: 'ब्रॉयलर शेड की लागत क्या है?' }] });
+    const chat = fake.calls.find((call) => call.system?.includes('PROJECT FACTS'));
+    if (!chat) throw new Error('expected a chat request');
+    expect(chat.turns[chat.turns.length - 1].content).toMatch(/Write the answer in Hindi, in Devanagari/);
+  });
+
+  it('answers a Hinglish question in Hinglish and translates it before searching', async () => {
+    const fake = fakeEngine({ complete: () => 'how much does a broiler shed cost', stream: () => textStream(['Aapke shed ka kharcha ...']) });
+    setAiClientForTesting(fake.engine);
+    await request(app)
+      .post('/api/ai/chat')
+      .set(auth())
+      .send({ config: shedConfig, locale: 'mr', messages: [{ role: 'user', content: 'mere broiler shed ka kharcha kitna hoga?' }] });
+    const translation = fake.calls.find((call) => call.system?.includes('Translate'));
+    const chat = fake.calls.find((call) => call.system?.includes('PROJECT FACTS'));
+    if (!translation || !chat) throw new Error('expected both a translation request and a chat request');
+    expect(chat.turns[chat.turns.length - 1].content).toMatch(/Hinglish with Latin letters only/);
   });
 
   it('marks older documents in the prompt so the model can prefer current ones', async () => {

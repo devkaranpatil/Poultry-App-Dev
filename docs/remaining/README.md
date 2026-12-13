@@ -4,13 +4,13 @@ What is left after the polyhouse to poultry migration (all seven phases are merg
 `phase-7`; the polyhouse code is on the `polyhouse` tag). One file per task. Each says what the task is, why it is
 open, what to do, and how to check it is done.
 
-Last updated: 2026-11-06.
+Last updated: 2026-12-13.
 
 ## The AI assistant
 
 | # | Task | Who | Size |
 |---|---|---|---|
-| 01 | [Run the assistant evaluation to the end](01-run-ai-evaluation.md) (78 of 85 on 2026-11-07; seven open) | developer | small |
+| 01 | [Run the assistant evaluation to the end](01-run-ai-evaluation.md) (80 of 85 on hosted models, 2026-11-28; the 2026-12-13 run on the new 89-question set passed 26 of 26 before the laptop ran out of memory) | developer | small |
 | 02 | [What-if answers quote the wrong column](02-fix-what-if-answers.md) | developer | small |
 | 03 | [An impossible change gets no limit](03-fix-impossible-change.md) | developer | small |
 | 04 | [Project cost questions quote the wrong figure](04-fix-project-cost-figures.md) | developer | small |

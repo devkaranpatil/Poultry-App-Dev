@@ -196,13 +196,13 @@ export function PlaceStep({ answers, onChange }: { answers: StartAnswers; onChan
   );
 }
 
-const LAND_LIMIT = { landAcres: START_LIMITS.acres, landGuntha: START_LIMITS.guntha, landLength: START_LIMITS.metres, landWidth: START_LIMITS.metres };
+const LAND_LIMIT = { landAcres: START_LIMITS.acres, landGuntha: START_LIMITS.guntha, landHectares: START_LIMITS.hectares, landSqft: START_LIMITS.sqft };
 
 export function LandStep({ answers, onChange }: { answers: StartAnswers; onChange: Change }) {
   const { t } = useI18n();
   const errorText = useErrorText();
   const errors = landErrors(answers);
-  const box = (id: string, label: string, value: string, key: 'landAcres' | 'landGuntha' | 'landLength' | 'landWidth', error?: AmountError) => (
+  const box = (id: string, label: string, value: string, key: keyof typeof LAND_LIMIT, error?: AmountError) => (
     <div className="grid content-start gap-2">
       <label htmlFor={id} className="text-[15px] font-semibold">
         {label}
@@ -230,17 +230,14 @@ export function LandStep({ answers, onChange }: { answers: StartAnswers; onChang
         choices={[
           { value: 'acres', label: t('start.land.acres') },
           { value: 'guntha', label: t('start.land.guntha') },
-          { value: 'metres', label: t('start.land.metres') },
+          { value: 'hectares', label: t('start.land.hectares') },
+          { value: 'sqft', label: t('start.land.sqft') },
         ]}
       />
       {answers.landUnit === 'acres' && box('start-acres', t('start.land.acres'), answers.landAcres, 'landAcres', errors.acres)}
       {answers.landUnit === 'guntha' && box('start-guntha', t('start.land.guntha'), answers.landGuntha, 'landGuntha', errors.guntha)}
-      {answers.landUnit === 'metres' && (
-        <div className="grid gap-5 sm:grid-cols-2">
-          {box('start-length', t('start.land.length'), answers.landLength, 'landLength', errors.length)}
-          {box('start-width', t('start.land.width'), answers.landWidth, 'landWidth', errors.width)}
-        </div>
-      )}
+      {answers.landUnit === 'hectares' && box('start-hectares', t('start.land.hectares'), answers.landHectares, 'landHectares', errors.hectares)}
+      {answers.landUnit === 'sqft' && box('start-sqft', t('start.land.sqftBox'), answers.landSqft, 'landSqft', errors.sqft)}
     </div>
   );
 }

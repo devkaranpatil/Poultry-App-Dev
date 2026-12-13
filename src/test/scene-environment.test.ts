@@ -49,7 +49,7 @@ describe('landscape and sky tables', () => {
     }
     for (const id of SKIES) {
       const look = SKY_LOOKS[id];
-      for (const color of [look.sun.color, look.fill.color, look.rim.color, look.hemisphere.sky, look.hemisphere.ground, look.fog, look.clouds.color, look.motes]) expect(color, id).toMatch(HEX);
+      for (const color of [look.sun.color, look.fill.color, look.rim.color, look.hemisphere.sky, look.hemisphere.ground, look.fog, look.clouds.color]) expect(color, id).toMatch(HEX);
       // The sun (or moon) is above the horizon, so the house is lit from above.
       expect(look.sun.direction[1], id).toBeGreaterThan(0);
     }

@@ -19,8 +19,6 @@ interface SceneAmbienceProps {
   groundAt: (x: number, z: number) => number;
   /** From the sky: cloud colour, opacity and how many (1 = a fair-weather sky). */
   clouds: { color: string; opacity: number; count: number };
-  /** Pollen by day, fireflies by night. */
-  moteColor: string;
   /** Darkens the grass under a night or monsoon sky. */
   shade: number;
 }
@@ -162,61 +160,19 @@ function Clouds({ count, color, opacity }: { count: number; color: string; opaci
   );
 }
 
-/** Pollen / dust motes rising in the sunlight around and above the structure. */
-function Motes({ length, width, height, count, color }: { length: number; width: number; height: number; count: number; color: string }) {
-  const ref = useRef<THREE.Points>(null);
-  const seeds = useMemo(() => {
-    const rand = rng(99);
-    return Array.from({ length: count }, () => ({
-      x: (rand() - 0.5) * (width + 14),
-      z: (rand() - 0.5) * (length + 14),
-      y: rand() * (height + 4),
-      v: 0.15 + rand() * 0.35,
-      phase: rand() * 6.28,
-    }));
-  }, [length, width, height, count]);
-  const positions = useMemo(() => new Float32Array(count * 3), [count]);
-
-  useFrame(({ clock }, delta) => {
-    const pts = ref.current;
-    if (!pts) return;
-    const t = clock.elapsedTime;
-    seeds.forEach((s, i) => {
-      s.y += s.v * delta;
-      if (s.y > height + 4) s.y = 0.2;
-      positions[i * 3] = s.x + Math.sin(t * 0.6 + s.phase) * 0.6;
-      positions[i * 3 + 1] = s.y;
-      positions[i * 3 + 2] = s.z + Math.cos(t * 0.5 + s.phase) * 0.6;
-    });
-    pts.geometry.attributes.position.needsUpdate = true;
-  });
-
-  return (
-    // The count changes with the quality level. WebGL cannot resize an uploaded buffer, so a new
-    // count must mean a new <points> object (otherwise every frame throws).
-    <points key={count} ref={ref} frustumCulled={false}>
-      <bufferGeometry>
-        <bufferAttribute attach="attributes-position" count={count} array={positions} itemSize={3} />
-      </bufferGeometry>
-      <pointsMaterial color={color} size={0.12} transparent opacity={0.65} depthWrite={false} sizeAttenuation />
-    </points>
-  );
-}
-
 /**
- * Living backdrop for the visualizers: swaying grass round the house, drifting clouds and pollen.
+ * Living backdrop for the visualizers: swaying grass round the house and drifting clouds. There are no floating
+ * motes: the pale points rising through the scene read as a fault, not as pollen (removed 2026-12-13).
  * The ground itself, trees and hills are EnvironmentBackdrop's.
  */
-export function SceneAmbience({ length, width, height, quality, grassColors, grassDensity, groundAt, clouds, moteColor, shade }: SceneAmbienceProps) {
+export function SceneAmbience({ length, width, quality, grassColors, grassDensity, groundAt, clouds, shade }: SceneAmbienceProps) {
   const grassCount = Math.round((quality === 'high' ? 3200 : quality === 'balanced' ? 1500 : 0) * grassDensity);
   const cloudCount = quality === 'lite' ? 0 : Math.round((quality === 'high' ? 7 : 4) * clouds.count);
-  const moteCount = quality === 'high' ? 140 : quality === 'balanced' ? 70 : 0;
 
   return (
     <group>
       {grassCount > 0 && <Grass length={length} width={width} count={grassCount} colors={grassColors} groundAt={groundAt} shade={shade} />}
       {cloudCount > 0 && <Clouds count={cloudCount} color={clouds.color} opacity={clouds.opacity} />}
-      {moteCount > 0 && <Motes length={length} width={width} height={height} count={moteCount} color={moteColor} />}
     </group>
   );
 }

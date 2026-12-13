@@ -10,11 +10,11 @@ export interface StartAnswers {
   loan: LoanAnswer | null;
   state: string;
   district: string;
-  landUnit: 'acres' | 'guntha' | 'metres';
+  landUnit: 'acres' | 'guntha' | 'hectares' | 'sqft';
   landAcres: string;
   landGuntha: string;
-  landLength: string;
-  landWidth: string;
+  landHectares: string;
+  landSqft: string;
   landSkipped: boolean;
   /** The birds figure came from an example farm or the smallest farm, not from the farmer's own goal. */
   birdsFromExample: boolean;
@@ -22,18 +22,20 @@ export interface StartAnswers {
 
 export const EMPTY_ANSWERS: StartAnswers = {
   goal: null, layerHousing: null, birds: '', budget: '', income: '', loan: null, state: '', district: '',
-  landUnit: 'acres', landAcres: '', landGuntha: '', landLength: '', landWidth: '', landSkipped: false, birdsFromExample: false,
+  landUnit: 'acres', landAcres: '', landGuntha: '', landHectares: '', landSqft: '', landSkipped: false, birdsFromExample: false,
 };
 
 export const SQM_PER_ACRE = 4046.86;
 export const SQM_PER_GUNTHA = 101.17;
+export const SQM_PER_HECTARE = 10_000;
+export const SQM_PER_SQFT = 0.09290304;
 const STORAGE_KEY = 'farm.startAnswers.v1';
 
 // The planner's request limits (backend/validators/requestSchemas.js, farmPlanRequest).
 // The planner's own limits for what a farmer types: a large commercial farm fits (1 lakh birds, a 10 crore budget,
 // 500 acres), a slip of the finger (99999999) does not. The backend allows more (farmPlanRequest), so these are the
 // stricter of the two.
-export const START_LIMITS = { birds: 100_000, budget: 100_000_000, income: 50_000_000, acres: 500, guntha: 20_000, metres: 2_000 } as const;
+export const START_LIMITS = { birds: 100_000, budget: 100_000_000, income: 50_000_000, acres: 500, guntha: 20_000, hectares: 200, sqft: 20_000_000 } as const;
 const MAX = START_LIMITS;
 
 export type AmountError = 'positive' | 'whole' | 'tooBig';
@@ -62,22 +64,18 @@ export function goalErrors(a: StartAnswers): Partial<Record<'birds' | 'budget' |
   return errors;
 }
 
-export function landErrors(a: StartAnswers): Partial<Record<'acres' | 'guntha' | 'length' | 'width', AmountError>> {
+type LandField = 'acres' | 'guntha' | 'hectares' | 'sqft';
+const LAND_TEXT: Record<StartAnswers['landUnit'], (a: StartAnswers) => string> = {
+  acres: (a) => a.landAcres,
+  guntha: (a) => a.landGuntha,
+  hectares: (a) => a.landHectares,
+  sqft: (a) => a.landSqft,
+};
+
+export function landErrors(a: StartAnswers): Partial<Record<LandField, AmountError>> {
   if (a.landSkipped) return {};
-  const errors: Partial<Record<'acres' | 'guntha' | 'length' | 'width', AmountError>> = {};
-  if (a.landUnit === 'acres') {
-    const e = amount(a.landAcres, MAX.acres).error;
-    if (e) errors.acres = e;
-  } else if (a.landUnit === 'guntha') {
-    const e = amount(a.landGuntha, MAX.guntha).error;
-    if (e) errors.guntha = e;
-  } else {
-    const length = amount(a.landLength, MAX.metres).error;
-    const width = amount(a.landWidth, MAX.metres).error;
-    if (length) errors.length = length;
-    if (width) errors.width = width;
-  }
-  return errors;
+  const e = amount(LAND_TEXT[a.landUnit](a), MAX[a.landUnit]).error;
+  return e ? { [a.landUnit]: e } : {};
 }
 
 const hasBudget = (a: StartAnswers) => amount(a.budget, MAX.budget).value !== undefined;
@@ -88,20 +86,21 @@ export function stepsFor(a: StartAnswers): StepId[] {
   return hasBudget(a) ? ['bird', 'goals', 'loan', 'place', 'land'] : ['bird', 'goals', 'place', 'land'];
 }
 
-/** The land the farmer gave, or null (skipped, empty, or only one side of the plot). */
+/** The land the farmer gave, or null (skipped or empty). Hectares and square feet go to the planner as an area. */
 function landOf(a: StartAnswers): PlanLand | null {
   if (a.landSkipped) return null;
-  if (a.landUnit === 'acres') {
-    const v = amount(a.landAcres, MAX.acres).value;
-    return v === undefined ? null : { acres: v };
+  const v = amount(LAND_TEXT[a.landUnit](a), MAX[a.landUnit]).value;
+  if (v === undefined) return null;
+  switch (a.landUnit) {
+    case 'acres':
+      return { acres: v };
+    case 'guntha':
+      return { guntha: v };
+    case 'hectares':
+      return { areaSqm: v * SQM_PER_HECTARE };
+    case 'sqft':
+      return { areaSqm: v * SQM_PER_SQFT };
   }
-  if (a.landUnit === 'guntha') {
-    const v = amount(a.landGuntha, MAX.guntha).value;
-    return v === undefined ? null : { guntha: v };
-  }
-  const lengthM = amount(a.landLength, MAX.metres).value;
-  const widthM = amount(a.landWidth, MAX.metres).value;
-  return lengthM === undefined || widthM === undefined ? null : { lengthM, widthM };
 }
 
 export function landSqm(a: StartAnswers): number | null {
@@ -109,13 +108,7 @@ export function landSqm(a: StartAnswers): number | null {
   if (!land) return null;
   if (land.acres) return land.acres * SQM_PER_ACRE;
   if (land.guntha) return land.guntha * SQM_PER_GUNTHA;
-  return (land.lengthM ?? 0) * (land.widthM ?? 0);
-}
-
-/** Metres need both sides: one side alone is half an answer. */
-function landHalfAnswered(a: StartAnswers): boolean {
-  if (a.landSkipped || a.landUnit !== 'metres') return false;
-  return (a.landLength.trim() === '') !== (a.landWidth.trim() === '');
+  return land.areaSqm ?? null;
 }
 
 export function canLeave(step: StepId, a: StartAnswers): boolean {
@@ -129,7 +122,7 @@ export function canLeave(step: StepId, a: StartAnswers): boolean {
     case 'place':
       return a.state !== '' && a.district !== '';
     case 'land':
-      return Object.keys(landErrors(a)).length === 0 && !landHalfAnswered(a);
+      return Object.keys(landErrors(a)).length === 0;
   }
 }
 
@@ -164,6 +157,21 @@ const pick = <T extends string>(value: unknown, options: readonly T[]): T | null
   typeof value === 'string' && (options as readonly string[]).includes(value) ? (value as T) : null;
 const text = (value: unknown) => (typeof value === 'string' ? value : '');
 
+/**
+ * The land part of stored answers. Answers saved before 2026-12-13 could give the plot as length x width in metres;
+ * that is read back as its area in square feet.
+ */
+function storedLand(p: Record<string, unknown>): Pick<StartAnswers, 'landUnit' | 'landAcres' | 'landGuntha' | 'landHectares' | 'landSqft'> {
+  const land = { landAcres: text(p.landAcres), landGuntha: text(p.landGuntha), landHectares: text(p.landHectares), landSqft: text(p.landSqft) };
+  if (p.landUnit === 'metres') {
+    const length = Number(text(p.landLength).replace(/[,\s]/g, ''));
+    const width = Number(text(p.landWidth).replace(/[,\s]/g, ''));
+    const sqft = length > 0 && width > 0 ? String(Math.round((length * width) / SQM_PER_SQFT)) : '';
+    return { ...land, landUnit: 'sqft', landSqft: sqft };
+  }
+  return { ...land, landUnit: pick(p.landUnit, ['acres', 'guntha', 'hectares', 'sqft'] as const) ?? 'acres' };
+}
+
 export function loadStartAnswers(): StartAnswers | null {
   let raw: string | null = null;
   try {
@@ -184,11 +192,7 @@ export function loadStartAnswers(): StartAnswers | null {
       loan: pick(p.loan, ['yes', 'no', 'unsure'] as const),
       state: text(p.state),
       district: text(p.district),
-      landUnit: pick(p.landUnit, ['acres', 'guntha', 'metres'] as const) ?? 'acres',
-      landAcres: text(p.landAcres),
-      landGuntha: text(p.landGuntha),
-      landLength: text(p.landLength),
-      landWidth: text(p.landWidth),
+      ...storedLand(p),
       landSkipped: p.landSkipped === true,
       birdsFromExample: p.birdsFromExample === true,
     };

@@ -151,7 +151,7 @@ export function SceneEnvironment({ environment, sky: chosenSky, weather = 'clear
         )}
         <WeatherEffects weather={weather} quality={quality} reach={reach} halfWidth={width / 2} halfLength={length / 2} />
         <EnvironmentBackdrop environment={environment} quality={quality} reach={reach} length={length} width={width} shade={look.shade} />
-        {/* Living backdrop: grass, clouds, pollen or fireflies */}
+        {/* Living backdrop: grass and clouds */}
         <SceneAmbience
           length={length}
           width={width}
@@ -161,7 +161,6 @@ export function SceneEnvironment({ environment, sky: chosenSky, weather = 'clear
           grassDensity={weather === 'snow' ? 0 : land.grassDensity}
           groundAt={groundAt}
           clouds={weather === 'rain' ? { ...look.clouds, color: '#7f8891', count: look.clouds.count * 1.4 } : look.clouds}
-          moteColor={look.motes}
           shade={look.shade}
         />
       </group>

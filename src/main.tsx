@@ -12,10 +12,12 @@ import "@fontsource/martel/700.css";
 import "@fontsource/martel/800.css";
 import "./index.css";
 import { initMonitoring } from "./lib/monitoring";
+import { handleStaleChunks } from "./lib/staleChunks";
 import { registerServiceWorker } from "./lib/serviceWorker";
 import { initInstallPrompt } from "./lib/installPrompt";
 
 initMonitoring();
+handleStaleChunks();
 registerServiceWorker();
 initInstallPrompt();
 // Someone who chose Hindi or Marathi gets that wording before the first paint instead of a flash of English.

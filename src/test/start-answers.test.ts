@@ -53,8 +53,10 @@ describe('which screens', () => {
     expect(canLeave('place', { ...base, district: '' })).toBe(false);
     expect(canLeave('goals', { ...base, birds: '-1' })).toBe(false);
     expect(canLeave('goals', base)).toBe(true);
-    expect(canLeave('land', { ...base, landUnit: 'metres', landLength: '40' })).toBe(false);
-    expect(canLeave('land', { ...base, landUnit: 'metres', landLength: '40', landWidth: '30' })).toBe(true);
+    expect(canLeave('land', { ...base, landUnit: 'hectares', landHectares: '-1' })).toBe(false);
+    expect(canLeave('land', { ...base, landUnit: 'hectares', landHectares: '0.5' })).toBe(true);
+    expect(canLeave('land', { ...base, landUnit: 'sqft', landSqft: '30000000' })).toBe(false);
+    expect(canLeave('land', { ...base, landUnit: 'sqft', landSqft: '20,000' })).toBe(true);
   });
 });
 
@@ -90,7 +92,8 @@ describe('toPlanRequest', () => {
   it('sends land in the unit chosen, and none when skipped', () => {
     expect(toPlanRequest({ ...base, landUnit: 'acres', landAcres: '2' })?.land).toEqual({ acres: 2 });
     expect(toPlanRequest({ ...base, landUnit: 'guntha', landGuntha: '20' })?.land).toEqual({ guntha: 20 });
-    expect(toPlanRequest({ ...base, landUnit: 'metres', landLength: '60', landWidth: '40' })?.land).toEqual({ lengthM: 60, widthM: 40 });
+    expect(toPlanRequest({ ...base, landUnit: 'hectares', landHectares: '2' })?.land).toEqual({ areaSqm: 20000 });
+    expect(toPlanRequest({ ...base, landUnit: 'sqft', landSqft: '10000' })?.land?.areaSqm).toBeCloseTo(929.0304);
     expect(toPlanRequest({ ...base, landUnit: 'acres', landAcres: '2', landSkipped: true })?.land).toBeUndefined();
   });
 
@@ -105,7 +108,8 @@ describe('toPlanRequest', () => {
   it('converts land to square metres', () => {
     expect(landSqm({ ...base, landUnit: 'acres', landAcres: '1' })).toBeCloseTo(4046.86);
     expect(landSqm({ ...base, landUnit: 'guntha', landGuntha: '1' })).toBeCloseTo(101.17);
-    expect(landSqm({ ...base, landUnit: 'metres', landLength: '10', landWidth: '5' })).toBe(50);
+    expect(landSqm({ ...base, landUnit: 'hectares', landHectares: '1' })).toBe(10000);
+    expect(landSqm({ ...base, landUnit: 'sqft', landSqft: '43560' })).toBeCloseTo(4046.86, 0);
     expect(landSqm(base)).toBeNull();
   });
 });
@@ -121,6 +125,13 @@ describe('storage', () => {
     expect(loadStartAnswers()?.birdsFromExample).toBe(true);
     window.localStorage.setItem('farm.startAnswers.v1', JSON.stringify({ goal: 'meat', birdsFromExample: 'yes' }));
     expect(loadStartAnswers()?.birdsFromExample).toBe(false);
+  });
+
+  it('reads an old length x width answer back as square feet', () => {
+    localStorage.setItem('farm.startAnswers.v1', JSON.stringify({ ...base, landUnit: 'metres', landLength: '60', landWidth: '40' }));
+    const loaded = loadStartAnswers();
+    expect(loaded?.landUnit).toBe('sqft');
+    expect(loaded?.landSqft).toBe('25833');
   });
 
   it('keeps the valid fields of an old or damaged save and blanks the rest', () => {

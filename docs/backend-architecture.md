@@ -162,8 +162,18 @@ http/https links become clickable) and the risk response.
 `services/llm/engine.js` loads GGUF weights with node-llama-cpp (`backend/.models`, installed by
 `npm run models:download`; `LLM_MODELS_DIR` points elsewhere). No external API is called.
 
+**Answer language** (2026-12-13): the answer is written in the language of the latest user message that has words,
+not in the language the app's menus are set to. Devanagari text is Hindi unless Marathi marker words (आहे, नाही,
+मध्ये, ...) outnumber Hindi ones (है, नहीं, में, ...). Latin text with two or more romanised Hindi words (kya, hai,
+kitna, chahiye, mera, ...), or one in a message of four words or fewer, is Hinglish; romanised Marathi words (ahe,
+kiti, majha, pahije, ...) make it Marathi in Latin letters; anything else is English. A message with no letters (a
+figure) takes the language of the one before it. The instruction is put in the system message and twice in the
+user message, and an answer in the wrong script (English for a Hindi question, Devanagari for a Hinglish one) is
+never cached.
+
 ```
-question -> [Hindi/Marathi: farming words swapped for English, then translated]
+question -> answer language read from the question (services/assistant/language.js), never from the app setting
+         -> [Hindi, Marathi or Hinglish: farming words swapped for English, then translated]
          -> services/rag: BM25 keywords + bge-m3 embeddings -> top candidates -> bge-reranker-v2-m3 -> best passages
          -> prompt = system (instructions + project facts, identical per project, kept warm by the model)
                    + user (numbered SOURCES, then the question)
@@ -240,8 +250,8 @@ known, and the chat shows them as a table.
   cosine 0.92 or more, compared in Node against the 500 newest entries of its context). "General" answers (no
   my/your words, every figure also in the sources) are shared per answer language, state and bird; anything else is
   keyed to the exact project figures. Stored only when the model (local or hosted) finished the answer on its own
-  and the figure check found nothing unverified, not when it repeats the prompt's own markers, and not a Hindi or
-  Marathi answer written without Devanagari. Entries retire after 30 days or when the documents or the prompt code change. A 👎
+  and the figure check found nothing unverified, not when it repeats the prompt's own markers, and not an answer
+  written in another language or script than the question's (`answerMatchesLanguage`). Entries retire after 30 days or when the documents or the prompt code change. A 👎
   (`POST /api/ai/feedback`) removes an entry and flags it for review. Embeddings are `real[]`, not pgvector: the
   PGlite used in development and CI has no vector extension. Translations of search queries are remembered in
   memory (500 entries).

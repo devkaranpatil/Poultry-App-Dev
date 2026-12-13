@@ -66,9 +66,9 @@ describe('WelcomeNote', () => {
     renderFarm('/start/farm');
     const note = await openNote();
     expect(note).toHaveTextContent('Land needed');
-    expect(note).toHaveTextContent('960 m² (about 0.24 acres)');
+    expect(note).toHaveTextContent('10,333 sq ft (about 0.24 acres, 0.10 hectares)');
     expect(note).toHaveTextContent('Your land');
-    expect(note).toHaveTextContent('4,047 m² (about 1.00 acres)');
+    expect(note).toHaveTextContent('43,560 sq ft (about 1.00 acres, 0.40 hectares)');
     expect(note).toHaveTextContent(LAND_FITS_TEXT);
   });
 

@@ -1,6 +1,6 @@
 # Project status and roadmap
 
-Last updated: 2026-12-04. **What is still open for launch lives in `docs/launch-readiness.md`;** this file describes
+Last updated: 2026-12-13. **What is still open for launch lives in `docs/launch-readiness.md`;** this file describes
 what the product does and how it is checked. Kukkut (named 2026-11-08; formerly the working name Poultry Planner) is a working prototype: every feature below runs end to end,
 live at https://kukkut.pages.dev with the API on a free Oracle server (`docs/deploy.md`) and on a laptop, against the
 Supabase database it shares with the polyhouse planner, with the AI on local open-source models.
@@ -109,19 +109,30 @@ The code fixes have unit tests; none is yet confirmed by the model (rerun only t
   - "Save to my account" moves the farm, its prices and its loan terms to `/farm`. It moves the farm only if the farmer has not edited it since tapping Save; if a later edit is newer, `/farm` leaves the guest farm alone.
   - `/start/result` keeps only the comparison, the example farms and "no farm fits".
   - Known limits: the welcome note's land check describes the suggested farm, not the edited one (an editable land control is its own plan). Default prices are stored with the guest farm and the account farm as if the farmer had set them, so later changes to the defaults do not reach those farms. Share links from the guest farm point to `/farm`.
+- **2026-12-04 (PR #10):** Plan 7 follow-ups: Save stops the waiting write's timer, a hand-off names the guest farm stamp, stored welcome limits are checked one by one, an old `/start/farm` link with finished answers opens the result.
+- **2026-12-10 (PR #11):** the flock is simulated on the CPU (feeders, resting, no overlaps, birds flee a low camera), legs step in the shader, a detailed procedural hen, and an interrupted camera move keeps its speed.
+- **2026-12-10 (PR #12):** the flock steers round itself, scratches, flaps and startles; weather (rain, fog, snow) and landscapes are offered only where the place has them; lathe-turned fittings; typed figures, share links and saved farms are kept within limits.
+- **2026-12-11 (PR #13):** the 3D sweep's place-and-weather test gets time for its two scene builds (CI on `main` was red).
+- **2026-12-13 (branch `language-units-hardening`):**
+  - The assistant answers in the language of the question, not the app's setting: English, Hindi, Marathi, Hinglish, or Marathi in Latin letters (`backend/services/assistant/language.js`). Hinglish questions are translated before the search, like Hindi ones. An answer in the wrong script is not cached.
+  - Land is asked in acres, guntha, hectares or square feet; length × width is gone (old answers become square feet). Land areas show as square feet with acres and hectares.
+  - The rising "pollen" motes are gone from the 3D scene.
+  - A tab opened before a deploy reloads once instead of failing to open a lazy page (Sentry KUKKUT-WEB-2).
+  - `Database backup` workflow: a nightly, encrypted, off-site dump of the `public` and `auth` schemas (needs two repository secrets, see `docs/deploy.md`).
+  - Research on competitors, 3D and frontend tools, and the workflow: `docs/research/2026-12-13-improvements-tools-workflow.md`.
 
 ## How it is verified
 
 | Check | Command | Last result (2026-12-02) |
 |---|---|---|
-| Unit and integration tests | `npm test` | 979 passed in 100 files (2026-12-02, after Plan 7) |
+| Unit and integration tests | `npm test` | 1,025 in 104 files on 2026-12-13; the one failure (the land step's old length × width test) was then rewritten and passes, along with the 18 new language and reload tests |
 | Coverage floors | `npm run test:coverage` | 2026-12-02 after Plan 7: 979 tests pass; statements 76.95%, branches 72.07%, functions 75.19%, lines 78.53% (floors 70/60/65/70) |
 | Lint and types | `npm run lint`, `npm run typecheck` | no errors (2026-12-02, after Plan 7; lint has 4 fast-refresh warnings in `src/test/helpers/renderFarm.tsx`) |
 | Production build | `npm run build` | passes on 2026-12-02 after Plan 7; 32 static state pages written |
 | Browser tests | `npm run test:e2e` | 2026-12-02 after Plan 7: full run 59 passed, 2 skipped (the phone-only layout test is skipped on desktop, the other on mobile) in 6.8 min, 61 tests in all |
 | 3D sweep | `npm run test:e2e:scene` | 2026-12-02 after Plan 7: 9 passed in 6.3 min (run on the local Chrome; with `CI=true` this machine lacks the bundled Chromium 1248) |
 | Calculation audit | `node backend/scripts/auditCalculations.js` | not rerun on 2026-12-01; the six NABARD 2023-24 units reproduced within 1.3% on 2026-11-30 (see `docs/backend-architecture.md`) |
-| Assistant evaluation | `cd backend && npm run eval:assistant` | not rerun; 78 of 85 on Qwen3-4B on a GPU (2026-11-02), up from 65 before the fixes of 2026-10-23 |
+| Assistant evaluation | `cd backend && npm run eval:assistant` | 80 of 85 with hosted models (`nvidia,local` and `primary,nvidia`, 2026-11-28). 2026-12-13, 89 questions: 26 of 26 passed before the laptop ran out of memory; the rest, including the new language questions, still to run (`docs/remaining/01`) |
 
 The browser tests are run one spec file at a time on the 16 GB laptop: one run of the whole suite was stopped for lack
 of memory. CI runs the whole suite in one go.
@@ -144,17 +155,17 @@ of memory. CI runs the whole suite in one go.
 - **State schemes:** 11 states (task 12). Maharashtra's rules are read from the GR of 9 March 2026 (a copy; the original on gr.maharashtra.gov.in is still to be linked). Six scheme PDFs (Bihar, Odisha, Uttarakhand, Uttar Pradesh) are scans; they are read with OCR (Tesseract, Hindi and English) by `fetch_knowledge.py`, so figures may carry reading errors. A source under 500 characters is still reported as unusable, not as coverage.
 - **Heat stress on monthly means:** afternoons are hotter than the index.
 - **AI:** 40-90 s per answer on a laptop CPU, 20-30 s with part of the model on a GPU (what-if answers 70-135 s).
-  The evaluation passes 78 of 85; five of the seven failures are fixed but not yet rerun, two are open
-  (`docs/remaining/01-run-ai-evaluation.md`).
+  The evaluation passed 80 of 85 on hosted models (2026-11-28); the 2026-12-13 run on the 89-question set stopped
+  after 26 (all passed) for lack of memory (`docs/remaining/01-run-ai-evaluation.md`). Hinglish answers from the
+  small local model are not yet measured.
 - **Hindi and Marathi** poultry wording needs a native review.
-- **PDF reports are English only** (jsPDF cannot render Devanagari).
-- **The backend "API Studio"** (`backend/studio`, a developer page) still animates a polyhouse.
+- **The PDF download is English only** (jsPDF cannot shape Devanagari); the printable report, saved as PDF from the browser, is in English, Hindi or Marathi.
 
 ## Roadmap
 
 ### Now
 
-1. Rerun the five questions fixed on 2026-11-02, and read the two open answers in the GPU report (`docs/remaining`, task 01).
+1. Finish the 89-question evaluation, with the new language questions, on hosted models or a machine with more memory (`docs/remaining`, task 01).
 2. ~~Apply the poultry migration to the live Supabase project~~ (done 2026-11-05).
 3. Check the unverified rates and the default prices with current quotes; native review of Hindi and Marathi.
 
@@ -168,8 +179,9 @@ of memory. CI runs the whole suite in one go.
 
 - Decided 2026-11-08 and live since 2026-11-28: Cloudflare Pages for the frontend, an Oracle Always Free ARM server
   for the API and the AI (slow answers on its CPU), deployed from `main` by GitHub Actions (`docs/deploy.md`).
-- Still to do in production: Resend as Supabase's SMTP provider, leaked-password protection in Supabase, error
-  monitoring, backups (`docs/launch-readiness.md`, task 6).
+- Still to do in production (state on 2026-12-13, `docs/launch-readiness.md` task 6): set the backup workflow's two
+  secrets, confirm the API's `SENTRY_DSN` (the frontend already reports), Resend once there is a domain, and
+  leaked-password protection, which needs the Supabase Pro plan.
 
 ### Feature ideas (later)
 
