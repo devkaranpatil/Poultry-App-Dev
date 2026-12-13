@@ -36,7 +36,7 @@ advice, Hindi and Marathi) support it and are not the pitch.
 | 2 | Native review of Hindi and Marathi, including the new `estimate.*` and `landing.example*` wording written on 2026-11-07 | wrong wording on a money screen loses trust | native speakers | `docs/remaining/10` |
 | 3 | Poultry-expert review of the highest-impact calculations (break-even, mortality, FCR, working capital) | no one outside the project has checked them | a poultry consultant | `docs/remaining/14` (brief written, no reviewer yet) |
 | 4 | Validate with a few growers, consultants and lenders: do they trust the estimate enough to use it in a real decision? | decides what to build next | owner | not started |
-| 5 | Assistant evaluation: 80 of 85 on hosted models (2026-11-28). The set is now 89 questions with the new language ones; the 2026-12-13 run passed 26 of 26 before the laptop ran out of memory, so the rest (and every language question) is still to run | answer quality | developer | `docs/remaining/01` |
+| 5 | Assistant evaluation: **86 of 89** on hosted models (2026-12-13), all 8 language questions including Hinglish. Open: three failures (NABARD shed rate, quail figures given without a source, the 500 m rule for big farms), four answers that pass but are weak, and the free Groq tier's limit of about 70 questions a day | answer quality | developer | `docs/remaining/01` |
 | 6 | Production hardening, state on 2026-12-13: **error monitoring** is live for the frontend (Sentry `kukkut-web`; its one open issue is fixed on this date) and the API project `kukkut-api` exists, but no API event has ever arrived, so check `SENTRY_DSN` in the server's `backend/.env`. **Backups**: the server dumps the `public` schema nightly and keeps 7 on the same machine; the new `Database backup` workflow keeps an encrypted off-site copy of `public` and `auth` for 30 days once the `SUPABASE_DB_URL` and `BACKUP_PASSPHRASE` secrets are set. **Leaked-password protection** needs the Supabase Pro plan (USD 25 a month); until then set a minimum password length of 8 or more in Auth settings. **Resend** needs a domain of your own | Supabase's built-in email has a very low hourly limit; failures and data loss would go unseen | owner | `docs/deploy.md` |
 
 ## Known limits users must be told
@@ -49,7 +49,7 @@ advice, Hindi and Marathi) support it and are not the pitch.
 - Scheme coverage is 11 states. Bihar, Odisha, Uttarakhand and Uttar Pradesh documents are OCR text of scans: figures may carry reading errors.
 - Heat stress uses monthly means; the PDF download is English only (the printable report is in English, Hindi or Marathi).
 
-Research on competitors, tools for the 3D model and frontend, and the workflow: `docs/research/2026-12-13-improvements-tools-workflow.md`.
+Research on competitors, tools for the 3D model and frontend, and the workflow: `docs/research/2026-12-13-improvements-tools-workflow.md`. The ranked plan built from it, covering workflow, frontend features, 3D and AI capacity: `docs/next-steps.md`.
 
 ## Next, after validation (not before)
 

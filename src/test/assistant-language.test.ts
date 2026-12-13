@@ -46,4 +46,13 @@ describe('the language an answer is written in', () => {
     expect(answerMatchesLanguage('Each broiler needs 1 sq ft of floor.', REPLY.hinglish)).toBe(false);
     expect(answerMatchesLanguage('हर ब्रॉयलर को 1 वर्ग फुट', REPLY.hinglish)).toBe(false);
   });
+
+  it('does not keep Marathi that slipped into Hindi', () => {
+    expect(answerMatchesLanguage('५,००० पेक्षा जास्त पक्षी असल्यास परवानगी लागते आणि तुमच्या फार्मसाठी ती आवश्यक नाही.', REPLY.mr)).toBe(true);
+    expect(answerMatchesLanguage('तुम्हारी फार्म में पक्षी संख्या कम है, इसलिए परवानगी की जरूरत नहीं है।', REPLY.mr)).toBe(false);
+  });
+
+  it('tells a hosted model which Hindi words to avoid in Marathi', () => {
+    expect(REPLY.mr.instruction).toContain('आहे not है');
+  });
 });

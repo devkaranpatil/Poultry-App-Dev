@@ -195,6 +195,7 @@ function calculateShedCost(shed, flockSize, prices = {}) {
       roofSqm: Math.round(roofSqm),
       envelopeFactor: envelope,
       shedInrPerSqft: rate.inrPerSqft,
+      shedRateSource: sourceOf(rate.source)?.document || null,
       equipmentInrPerBird: equipment.inrPerBird,
       // Chosen items whose price has no published source: the app marks them "verify".
       unsourcedRates: flagged,
