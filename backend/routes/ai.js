@@ -24,6 +24,7 @@ const {
 const { retrieve, promptTurns, retrievalQuery, withEnglishFarmingTerms, searchText } = require("../services/assistant/search");
 const { ADVISOR_SCHEMA, cleanAdvisor } = require("../services/assistant/advisor");
 const { unverifiedFigures } = require("../services/assistant/figureCheck");
+const { replyLanguage, answerMatchesLanguage, needsTranslation } = require("../services/assistant/language");
 
 const router = express.Router();
 
@@ -256,6 +257,10 @@ router.post("/chat", requireAuth, aiRateLimiter, requireAiConfigured, async (req
   const project = prepareProject(req, res);
   if (!project) return undefined;
   project.facts = withSection(project.facts, schemas.sectionId.parse(req.body?.section));
+  // The answer is written in the language of the question (Hindi, Marathi, Hinglish or English), not in the
+  // language the app's menus are set to.
+  const reply = replyLanguage(turns);
+  project.language = reply.name;
 
   if (ASKS_FOR_INSTRUCTIONS.test(turns[turns.length - 1].content)) {
     res.status(200).setHeader("content-type", "text/plain; charset=utf-8");
@@ -293,7 +298,7 @@ router.post("/chat", requireAuth, aiRateLimiter, requireAiConfigured, async (req
   let retrieved;
   let standalone = null;
   try {
-    const searched = await searchText(turns);
+    const searched = await searchText(turns, { translate: needsTranslation(reply) });
     standalone = searched.standalone;
     const query = searched.query;
     timing.translated = Date.now();
@@ -321,13 +326,12 @@ router.post("/chat", requireAuth, aiRateLimiter, requireAiConfigured, async (req
       ...(whatIf ? [whatIfService.scenarioBlock(whatIf), ""] : []),
       ...(whatIfFailed ? [whatIfService.UNAVAILABLE_BLOCK, ""] : []),
       CHAT_GUIDANCE,
-      // Repeated here because a small model otherwise answers in the language of the question.
-      `Answer in ${project.language}.`,
+      reply.instruction,
       "",
       `Question: ${sent[sent.length - 1].content}${standalone ? ` (meaning: ${standalone})` : ""}`,
-      // Models follow the question's language over an instruction before it: a question typed in English in the
-      // Hindi app came back in English. Said again last, where it is read last.
-      ...(project.language === "English" ? [] : ["", `Write the answer in ${project.language}, in Devanagari script, even if the question is in English.`]),
+      // Said again last, where a small model reads it last.
+      "",
+      reply.instruction,
     ].join("\n"),
   };
 
@@ -385,8 +389,9 @@ router.post("/chat", requireAuth, aiRateLimiter, requireAiConfigured, async (req
       let cacheId = null;
       // Stored only when the model, on this server or hosted, wrote it to the end (not cut off at the token limit)
       // and every figure checked out. Local answers are the main ones now, and repeats should not cost a minute each.
-      // A Hindi or Marathi answer must be written in Devanagari: a model that slipped into English is not kept.
-      const rightScript = project.language === LANGUAGES.en || /[ऀ-ॿ]{3,}/.test(answer);
+      // An answer that slipped out of the question's language (English for a Hindi question, Devanagari for a
+      // Hinglish one) is not kept.
+      const rightScript = answerMatchesLanguage(answer, reply);
       const storable = cacheable && !whatIf && meta.provider && meta.complete === true && rightScript && !ECHOES_PROMPT.test(answer);
       if (storable && trailer.unverified.length === 0 && answer.trim()) {
         cacheId = await cache

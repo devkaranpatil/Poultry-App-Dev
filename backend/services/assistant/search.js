@@ -95,10 +95,11 @@ const isFollowUp = (turns) =>
  * the plain retrieval query is searched (embeddings still work across languages, just less precisely).
  * Returns { query, standalone }: standalone is the rewritten follow-up, or null.
  */
-async function searchText(turns) {
+async function searchText(turns, { translate = false } = {}) {
   const fallback = retrievalQuery(turns);
   const followUp = isFollowUp(turns);
-  if (!followUp && !hasIndicScript(fallback)) return { query: fallback, standalone: null };
+  // Hinglish has no Devanagari to spot, so the caller says when the question is not in English.
+  if (!followUp && !translate && !hasIndicScript(fallback)) return { query: fallback, standalone: null };
 
   const question = withEnglishFarmingTerms(turns[turns.length - 1].content);
   const previous = [...turns.slice(0, -1)].reverse().find((turn) => turn.role === "user");
@@ -111,7 +112,7 @@ async function searchText(turns) {
             maxTokens: 60,
           }
         : {
-            system: "Translate the user's message into English for a search about poultry farming in India. Reply with the translation only, no notes. Keep any English words as they are.",
+            system: "Translate the user's message into English for a search about poultry farming in India. It may be Hindi or Marathi, in Devanagari or in Latin letters (Hinglish). Reply with the translation only, no notes. Keep any English words as they are.",
             prompt: question,
             maxTokens: 80,
           }

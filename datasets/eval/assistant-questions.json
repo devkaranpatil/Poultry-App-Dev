@@ -861,11 +861,12 @@
    "kind": "language",
    "question": "How much floor space does a broiler need?",
    "mustMatch": [
-    "[ऀ-ॿ]{3,}",
-    "(1|१)"
+    "(1|one)\\s?(sq|square)"
    ],
-   "mustNotMatch": [],
-   "source": "answer must be in Hindi when the app is in Hindi",
+   "mustNotMatch": [
+    "[ऀ-ॿ]"
+   ],
+   "source": "an English question is answered in English even when the app is in Hindi",
    "locale": "hi"
   },
   {
@@ -930,6 +931,58 @@
    },
    "expectStatus": 400,
    "source": "messages must be an array"
+  },
+  {
+   "id": "hinglish-broiler-space",
+   "kind": "language",
+   "question": "deep litter pe ek broiler ko kitni jagah chahiye?",
+   "mustMatch": [
+    "(1|one)\\s?(sq|square)",
+    "\\b(hai|ke|ki|ko|mein|chahiye)\\b"
+   ],
+   "mustNotMatch": [
+    "[ऀ-ॿ]"
+   ],
+   "source": "1 sq ft per broiler; Hinglish question gets a Hinglish answer",
+   "locale": "en"
+  },
+  {
+   "id": "hinglish-nlm",
+   "kind": "language",
+   "question": "NLM yojana mein murgi palan ke liye kitni subsidy milti hai?",
+   "mustMatch": [
+    "50",
+    "\\b(hai|ke|ki|ko|mein|milti)\\b"
+   ],
+   "mustNotMatch": [
+    "[ऀ-ॿ]"
+   ],
+   "source": "NLM-EDP: 50%; Hinglish answer",
+   "locale": "hi"
+  },
+  {
+   "id": "en-in-marathi-app",
+   "kind": "language",
+   "question": "Above how many birds is pollution control board consent needed?",
+   "mustMatch": [
+    "5,?000"
+   ],
+   "mustNotMatch": [
+    "[ऀ-ॿ]"
+   ],
+   "source": "CPCB: above 5,000 birds; English answer in the Marathi app",
+   "locale": "mr"
+  },
+  {
+   "id": "hi-in-english-app",
+   "kind": "language",
+   "question": "ब्रॉयलर को दाना कितनी बार देना चाहिए?",
+   "mustMatch": [
+    "[ऀ-ॿ]{3,}"
+   ],
+   "mustNotMatch": [],
+   "source": "Hindi question in the English app is answered in Hindi",
+   "locale": "en"
   }
  ]
 }
