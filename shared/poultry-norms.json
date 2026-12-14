@@ -105,6 +105,7 @@
     },
     "tnau-layer-management": { "document": "TNAU Agritech Portal, Layer management", "url": "https://agritech.tnau.ac.in/expert_system/poultry/Layer%20Management.html", "year": 2024, "verified": true },
     "tnau-broiler-management": { "document": "TNAU Agritech Portal, Broiler management", "url": "https://agritech.tnau.ac.in/expert_system/poultry/Broiler%20Management.html", "year": 2024, "verified": true },
+    "tnau-disease": { "document": "TNAU Agritech Portal, Disease control and management: vaccination schedule for layers", "url": "https://agritech.tnau.ac.in/expert_system/poultry/Disease%20Control%20And%20Management.html", "year": 2024, "verified": true },
     "tnau-equipment": { "document": "TNAU Agritech Portal, Poultry equipment", "url": "https://agritech.tnau.ac.in/expert_system/poultry/Poultry%20Farm%20Equipments.html", "year": 2024, "verified": true },
     "omafra-water-2023": { "document": "Ontario OMAFRA, Water requirements of livestock (Factsheet 23-023), poultry table", "url": "https://files.ontario.ca/omafra-water-requirements-livestock-23-023-en-2023-04-25.pdf", "year": 2023, "verified": false },
     "planner-default": { "document": "Kukkut planner default: a judgement, not an official norm", "url": "docs/superpowers/specs/2026-11-29-farmer-first-redesign-design.md", "year": 2026, "verified": false }
@@ -702,6 +703,35 @@
       "layer-floor": { "kind": "not-sourced", "source": "tnau-layer-management" },
       "desi": { "kind": "not-sourced", "source": "tnau-layer-management" }
     },
-    "hotWeatherWaterIncreasePct": { "value": 50, "source": "omafra-water-2023" }
+    "hotWeatherWaterIncreasePct": { "value": 50, "source": "omafra-water-2023" },
+    "vaccination": {
+      "note": "Ages in days from the day-old chick. Optional vaccines and ones given only where a disease is prevalent are left out. A veterinarian sets the final schedule.",
+      "broiler": {
+        "source": "tnau-broiler-management",
+        "schedule": [
+          { "fromDay": 0, "toDay": 0, "vaccine": "Marek's (at the hatchery)", "route": "S/C at the neck" },
+          { "fromDay": 5, "toDay": 7, "vaccine": "RD F1 (Ranikhet)", "route": "eye or nose drop" },
+          { "fromDay": 14, "toDay": 14, "vaccine": "IBD (Gumboro)", "route": "eye or nose drop" },
+          { "fromDay": 21, "toDay": 21, "vaccine": "RD LaSota", "route": "drinking water" },
+          { "fromDay": 28, "toDay": 28, "vaccine": "IBD booster", "route": "drinking water" }
+        ]
+      },
+      "layer": {
+        "source": "tnau-disease",
+        "schedule": [
+          { "fromDay": 0, "toDay": 0, "vaccine": "Marek's (HVT)", "route": "S/C" },
+          { "fromDay": 5, "toDay": 7, "vaccine": "RD F1 (Ranikhet)", "route": "eye or nose drop" },
+          { "fromDay": 12, "toDay": 14, "vaccine": "IBD (Gumboro), intermediate", "route": "eye or nose drop, or water" },
+          { "fromDay": 18, "toDay": 22, "vaccine": "Infectious bronchitis", "route": "eye or nose drop, or water" },
+          { "fromDay": 24, "toDay": 27, "vaccine": "Infectious bronchitis booster", "route": "drinking water" },
+          { "fromDay": 28, "toDay": 30, "vaccine": "RD LaSota booster", "route": "drinking water" },
+          { "fromDay": 56, "toDay": 56, "vaccine": "RD (R2B or RDVK)", "route": "S/C or I/M" },
+          { "fromDay": 63, "toDay": 63, "vaccine": "Fowl pox", "route": "wing web" },
+          { "fromDay": 84, "toDay": 91, "vaccine": "Infectious bronchitis booster", "route": "drinking water" },
+          { "fromDay": 126, "toDay": 126, "vaccine": "RD booster (R2B or RDVK)", "route": "S/C or I/M" },
+          { "fromDay": 315, "toDay": 350, "vaccine": "RD LaSota, then every 2 months", "route": "drinking water" }
+        ]
+      }
+    }
   }
 }
