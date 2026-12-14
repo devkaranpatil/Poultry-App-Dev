@@ -184,6 +184,39 @@ function buildOpenApi() {
           responses: { 200: ok("Deleted"), 401: errorResponse("Not signed in"), 404: errorResponse("Not found") },
         },
       },
+      "/api/batches": {
+        get: { tags: ["Batches"], summary: "The batches the person logged after building", security: signedIn, responses: { 200: ok("Logged batches"), 401: errorResponse("Not signed in") } },
+        post: {
+          tags: ["Batches"],
+          summary: "Log one batch: day placed, chicks, deaths, feed, what was sold and what it cost",
+          security: signedIn,
+          requestBody: body({
+            type: "object",
+            properties: {
+              placedOn: { type: "string", format: "date" },
+              birdsPlaced: { type: "integer", minimum: 1, maximum: 1000000 },
+              deaths: { type: "integer", minimum: 0 },
+              feedKg: { type: "number", minimum: 0 },
+              soldKg: { type: "number", minimum: 0 },
+              eggs: { type: "integer", minimum: 0 },
+              moneyInInr: { type: "number", minimum: 0 },
+              costsInr: { type: "number", minimum: 0 },
+              notes: { type: "string", maxLength: 500 },
+            },
+            required: ["placedOn", "birdsPlaced"],
+          }),
+          responses: { 201: ok("Logged"), 400: errorResponse("Invalid"), 401: errorResponse("Not signed in") },
+        },
+      },
+      "/api/batches/{id}": {
+        delete: {
+          tags: ["Batches"],
+          summary: "Delete a logged batch",
+          security: signedIn,
+          parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+          responses: { 200: ok("Deleted"), 401: errorResponse("Not signed in"), 404: errorResponse("Not found") },
+        },
+      },
       "/api/ai/status": {
         get: { tags: ["AI"], summary: "Is the advisor available, and how far the document search has loaded", responses: { 200: ok("Status") } },
       },
