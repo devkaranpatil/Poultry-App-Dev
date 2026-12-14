@@ -125,6 +125,33 @@ function buildOpenApi() {
           responses: { 200: ok("The plan", { data: { type: "object" } }), 400: errorResponse("Invalid answers") },
         },
       },
+      "/api/farm/compare": {
+        post: {
+          tags: ["Farm"],
+          summary: "The farm beside one other design (more birds, another shed, bird, farming model, feeding or roof)",
+          description: "Builds the other design by the same rules as a what-if question and returns its setup, assumptions and full calculation.",
+          requestBody: body({
+            type: "object",
+            properties: {
+              config: { type: "object" },
+              assumptions: { type: "object" },
+              change: {
+                type: "object",
+                properties: {
+                  birds: { type: "integer", minimum: 10, maximum: 200000 },
+                  birdType: { type: "string" },
+                  housingSystem: { type: "string" },
+                  farmingModel: { type: "string" },
+                  feedingSystem: { type: "string" },
+                  roofSheet: { type: "string" },
+                },
+              },
+            },
+            required: ["config", "change"],
+          }),
+          responses: { 200: ok("The other design", { data: { type: "object" } }), 400: errorResponse("No change, or a design that cannot be built") },
+        },
+      },
       "/api/risk/simulate": {
         post: {
           tags: ["Risk"],
