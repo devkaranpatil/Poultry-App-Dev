@@ -123,6 +123,21 @@ const poultryCalculateRequest = z.object({
   bankFinanced: z.boolean().default(true),
 });
 
+// Item 13: the farm and one change to compare it with. Options are checked by the calculation itself.
+const designOption = z.string().trim().min(1).max(40).optional();
+const farmCompareRequest = z.object({
+  config: z.record(z.string(), z.unknown(), { error: "A shed configuration is required" }),
+  assumptions: poultryAssumptions,
+  change: z.object({
+    birds: z.number().int().min(10).max(200000).optional(),
+    birdType: designOption,
+    housingSystem: designOption,
+    farmingModel: designOption,
+    feedingSystem: designOption,
+    roofSheet: designOption,
+  }),
+});
+
 const poultryRiskRequest = z.object({
   config: z.record(z.string(), z.unknown(), { error: "A shed configuration is required" }),
   assumptions: poultryAssumptions,
@@ -181,5 +196,6 @@ module.exports = {
   poultryCalculateRequest,
   poultryRiskRequest,
   farmPlanRequest,
+  farmCompareRequest,
   saveConfigurationBody,
 };

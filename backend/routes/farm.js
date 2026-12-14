@@ -3,7 +3,8 @@
 
 const express = require("express");
 const { success, failure } = require("../utils/response");
-const { firstIssue, poultryCalculateRequest, farmPlanRequest } = require("../validators/requestSchemas");
+const { firstIssue, poultryCalculateRequest, farmPlanRequest, farmCompareRequest } = require("../validators/requestSchemas");
+const { compareDesign } = require("../services/whatIf");
 const { runPoultryCalculation, normalizePoultryConfig } = require("../services/poultry/calculator");
 const { planFarm } = require("../services/poultry/planner");
 const { buildSections } = require("../services/poultry/sections");
@@ -50,6 +51,26 @@ router.post("/plan", (req, res) => {
   } catch (err) {
     console.error("Farm plan error:", err);
     return failure(res, "Failed to plan the farm", 500, undefined, req);
+  }
+});
+
+// Item 13 of docs/next-steps.md: the farm beside one other design (more birds, another shed, contract farming...),
+// built by the same rules as a what-if question. The other design's setup comes back in the client's shape (state, not
+// stateName) so the farmer can take it.
+router.post("/compare", (req, res) => {
+  const parsed = farmCompareRequest.safeParse(req.body ?? {});
+  if (!parsed.success) return failure(res, firstIssue(parsed.error), 400, undefined, req);
+  const { config, assumptions, change } = parsed.data;
+  try {
+    const current = runPoultryCalculation(config, assumptions);
+    if (current.errors) return failure(res, "Validation failed", 400, { errors: current.errors }, req);
+    const other = compareDesign({ rawConfig: config, assumptions: assumptions ?? null, change, runCalculation: runPoultryCalculation });
+    if (other.error) return failure(res, other.error, 400, { changes: other.changes }, req);
+    const { stateName, ...rest } = other.config;
+    return success(res, { data: { changes: other.changes, config: { ...rest, state: stateName ?? config.state }, assumptions: other.assumptions, result: other.result } }, 200, req);
+  } catch (err) {
+    console.error("Farm compare error:", err);
+    return failure(res, "Failed to compare the designs", 500, undefined, req);
   }
 });
 

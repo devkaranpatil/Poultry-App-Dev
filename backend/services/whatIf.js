@@ -240,6 +240,46 @@ function figures(result) {
 function planScenario({ rawConfig, assumptions, extracted: modelReading, question, runCalculation }) {
   if (!modelReading || modelReading.isWhatIf !== true) return null;
   const extracted = question === undefined ? modelReading : groundExtraction(modelReading, question);
+  const { config, next, changes, familyChanged } = scenarioSetup(rawConfig, assumptions, extracted);
+  if (changes.length === 0) return null;
+
+  const baseline = runCalculation(rawConfig, assumptions || undefined);
+  const scenario = runCalculation(config, next);
+  if (baseline.errors) return null;
+  if (scenario.errors) return { changes, error: Object.values(scenario.errors)[0] };
+  const notes = [];
+  if (familyChanged) notes.push("The bird or the farming model changes, so its production figures and prices start from the planner's defaults for it.");
+  // The shed grows in half metres, so it holds a few more birds than asked; the model kept repeating the number asked.
+  const birds = scenario.result.flock.birds;
+  if (positive(extracted.birds) && birds !== extracted.birds) {
+    notes.push(
+      `${extracted.birds.toLocaleString("en-IN")} birds were asked for; the shed made for them (${config.length} x ${config.width} m) holds ${birds.toLocaleString("en-IN")}. Give both numbers.`
+    );
+  }
+  return { changes, baseline: figures(baseline.result), scenario: figures(scenario.result), note: notes.join(" ") || null };
+}
+
+/** The changes a design comparison may ask for: the shed and the flock, not prices (the price card moves those). */
+const COMPARE_FIELDS = ["birds", "birdType", "housingSystem", "farmingModel", "feedingSystem", "roofSheet"];
+
+/**
+ * Item 13 of docs/next-steps.md: another design of the same farm, built by the same rules as a what-if question (a
+ * single change still makes a valid shed; another bird or farming model starts from its own prices), with no model
+ * reading a question. Returns the other design's setup and assumptions, so the farmer can take it, and its figures.
+ * @param {{ rawConfig: object, assumptions: object|null, change: object, runCalculation: Function }} input
+ */
+function compareDesign({ rawConfig, assumptions, change, runCalculation }) {
+  const extracted = { isWhatIf: true };
+  for (const field of COMPARE_FIELDS) extracted[field] = change[field] ?? (field === "birds" ? null : UNCHANGED);
+  const { config, next, changes } = scenarioSetup(rawConfig, assumptions, extracted);
+  if (changes.length === 0) return { changes, error: "Choose a change to compare." };
+  const scenario = runCalculation(config, next);
+  if (scenario.errors) return { changes, error: Object.values(scenario.errors)[0] };
+  return { changes, config: scenario.config ?? config, assumptions: scenario.result.assumptions, result: scenario.result };
+}
+
+/** The changed setup and assumptions for a what-if, and the list of what changed. */
+function scenarioSetup(rawConfig, assumptions, extracted) {
   const { config, changes } = applyChanges(rawConfig, extracted);
 
   const base = assumptions || {};
@@ -266,25 +306,10 @@ function planScenario({ rawConfig, assumptions, extracted: modelReading, questio
       next[field] = value;
     }
   }
-  if (changes.length === 0) return null;
-
-  const baseline = runCalculation(rawConfig, assumptions || undefined);
-  const scenario = runCalculation(config, next);
-  if (baseline.errors) return null;
-  if (scenario.errors) return { changes, error: Object.values(scenario.errors)[0] };
-  const notes = [];
-  if (familyChanged) notes.push("The bird or the farming model changes, so its production figures and prices start from the planner's defaults for it.");
-  // The shed grows in half metres, so it holds a few more birds than asked; the model kept repeating the number asked.
-  const birds = scenario.result.flock.birds;
-  if (positive(extracted.birds) && birds !== extracted.birds) {
-    notes.push(
-      `${extracted.birds.toLocaleString("en-IN")} birds were asked for; the shed made for them (${config.length} x ${config.width} m) holds ${birds.toLocaleString("en-IN")}. Give both numbers.`
-    );
-  }
-  return { changes, baseline: figures(baseline.result), scenario: figures(scenario.result), note: notes.join(" ") || null };
+  return { config, next, changes, familyChanged };
 }
 
-const inr = (value) => (value === null ? "not available" : `Rs ${Math.round(value).toLocaleString("en-IN")}`);
+const inr =(value) => (value === null ? "not available" : `Rs ${Math.round(value).toLocaleString("en-IN")}`);
 const years = (value) => (value === null ? "no payback" : `${value} years`);
 const breakEven = (figure) =>
   figure.breakEvenPrice === null ? "not available" : `Rs ${figure.breakEvenPrice} ${figure.product === "eggs" ? "per egg" : "per kg"}`;
@@ -329,4 +354,4 @@ function scenarioBlock(plan) {
 const UNAVAILABLE_BLOCK =
   "PLANNER WHAT-IF: this is a what-if question, but the planner could not calculate the change just now. Do not calculate or estimate figures for the change yourself. Say the planner could not work it out at the moment, give the project's current figures only if they help, and suggest changing the value in the planner to see the new cost and profit, or asking again in a minute.";
 
-module.exports = { ASSUMPTION_FIELDS, EXTRACTION_SYSTEM, UNAVAILABLE_BLOCK, WHAT_IF_SCHEMA, applyChanges, groundExtraction, looksLikeWhatIf, planScenario, scenarioBlock };
+module.exports = { ASSUMPTION_FIELDS, COMPARE_FIELDS, EXTRACTION_SYSTEM, UNAVAILABLE_BLOCK, WHAT_IF_SCHEMA, applyChanges, compareDesign, groundExtraction, looksLikeWhatIf, planScenario, scenarioBlock };

@@ -100,3 +100,39 @@ describe('farm API integration', () => {
     expect((await request(app).post('/api/farm/calculate-area').send({ length: 0, width: 5 })).status).toBe(400);
   });
 });
+
+describe('comparing two designs', () => {
+  const compare = (change: Record<string, unknown>, extra: Record<string, unknown> = {}) =>
+    request(app).post('/api/farm/compare').send({ config: shed, change, ...extra });
+
+  it('builds a bigger shed for more birds and works out its figures', async () => {
+    const response = await compare({ birds: 5000 });
+    expect(response.status).toBe(200);
+    const { config, result, changes } = response.body.data;
+    expect(result.flock.birds).toBeGreaterThanOrEqual(5000);
+    expect(config.width).toBe(shed.width);
+    expect(config.length).toBeGreaterThan(shed.length);
+    expect(config.state).toBe('Maharashtra');
+    expect(config.stateName).toBeUndefined();
+    expect(changes).toEqual([expect.objectContaining({ field: 'size' })]);
+  });
+
+  it('starts contract farming from its own prices', async () => {
+    const response = await compare({ farmingModel: 'contract' });
+    expect(response.status).toBe(200);
+    expect(response.body.data.assumptions.farmingModel).toBe('contract');
+    expect(response.body.data.assumptions.growingChargeInrPerKg).toBeGreaterThan(0);
+  });
+
+  it('keeps a changed shed valid: an environment-controlled shed gets tunnel walls', async () => {
+    const response = await compare({ housingSystem: 'environment-controlled' });
+    expect(response.status).toBe(200);
+    expect(response.body.data.config.sideWalls).toBe('closed-tunnel');
+  });
+
+  it('refuses a comparison that changes nothing, or an impossible flock', async () => {
+    expect((await compare({})).status).toBe(400);
+    expect((await compare({ housingSystem: 'open-sided' })).status).toBe(400);
+    expect((await compare({ birds: 5 })).status).toBe(400);
+  });
+});
