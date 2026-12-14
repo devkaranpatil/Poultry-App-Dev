@@ -30,7 +30,7 @@ export default function FarmLayout({ base = '/farm' }: { base?: FarmBase }) {
 
 function FarmChrome({ base }: { base: FarmBase }) {
   const demo = base === '/demo';
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const { token } = useAuth();
   const farm = useFarm();
   const { pathname } = useLocation();
@@ -49,8 +49,14 @@ function FarmChrome({ base }: { base: FarmBase }) {
             </Link>
             {farm.isVisualizerReady ? (
               <span role="status" data-testid="calc-status" className="hidden shrink-0 items-center gap-1.5 text-xs text-muted-foreground min-[400px]:inline-flex">
-                <span className={cn('h-2 w-2 rounded-full', farm.busy ? 'bg-warning' : 'bg-success')} aria-hidden="true" />
-                {farm.busy ? t('app.statusUpdating') : t('right.statusUpToDate')}
+                <span className={cn('h-2 w-2 rounded-full', farm.busy || farm.offlineFiguresFrom !== null ? 'bg-warning' : 'bg-success')} aria-hidden="true" />
+                {farm.busy
+                  ? t('app.statusUpdating')
+                  : farm.offlineFiguresFrom !== null
+                    ? t('app.statusOffline', {
+                        time: new Date(farm.offlineFiguresFrom).toLocaleString(`${language}-IN`, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }),
+                      })
+                    : t('right.statusUpToDate')}
               </span>
             ) : null}
           </div>

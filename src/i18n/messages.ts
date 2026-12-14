@@ -912,6 +912,7 @@ export const messages: Record<Locale, Record<string, string>> = {
     "setup.keepRecent": "Keep as recent",
     "setup.notSet": "Not set",
     "right.statusUpToDate": "Up to date",
+    "app.statusOffline": "Offline: figures saved {time}",
     "returns.cashflowHint": "Red bars: you have not yet earned back what you put in. Green bars: the money is back and the rest is profit.",
     "ws.stepsNav": "Planning steps",
     "ws.steps.design": "Design",

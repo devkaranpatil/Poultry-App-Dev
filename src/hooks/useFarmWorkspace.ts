@@ -96,6 +96,8 @@ export interface FarmWorkspace {
   busy: boolean;
   calculationError: string | null;
   retry: () => void;
+  /** When the figures shown were saved, if they come from this browser because there is no connection; else null. */
+  offlineFiguresFrom: number | null;
   ai: AiAssistant;
   share: () => Promise<void>;
   savedOpen: boolean;
@@ -148,12 +150,14 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
     })
   );
 
-  const { calculate, isLoading, result, error: calculationError, lastCalculatedKey } = useFarmCalculations();
+  const { calculate, isLoading, result, error: calculationError, lastCalculatedKey, savedAt } = useFarmCalculations();
   // A result belongs to a setup and the assumptions it was worked out with: editing a price recalculates too.
   const currentConfigKey = calculationKey(config, assumptions);
   const hasFreshResult = lastCalculatedKey === currentConfigKey;
   const activeResult = hasFreshResult ? result : null;
   const activeCalculationError = hasFreshResult ? calculationError : null;
+  // Figures from this browser's store because there was no connection (item 18): when they were saved.
+  const offlineFiguresFrom = hasFreshResult ? savedAt : null;
 
   // The page showing now: a child page may move on before the share link is cleared.
   const pathRef = useRef(location.pathname);
@@ -303,6 +307,14 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
     void calculate(config, assumptions);
   }, [config, assumptions, calculate]);
 
+  // Back online with saved figures on screen: work them out again.
+  useEffect(() => {
+    if (offlineFiguresFrom === null) return;
+    const onOnline = () => retry();
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+  }, [offlineFiguresFrom, retry]);
+
   // Keep insights in step with the configuration once it is complete and valid.
   useEffect(() => {
     if (!isVisualizerReady || hasFreshResult) return;
@@ -378,6 +390,7 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
     busy: isLoading || isRefreshing,
     // What the page showed: only an error that belongs to the current setup.
     calculationError: activeCalculationError,
+    offlineFiguresFrom,
     retry,
     ai,
     share,
