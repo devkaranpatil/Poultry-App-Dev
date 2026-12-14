@@ -1,6 +1,6 @@
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
-import { AdaptiveDpr } from '@react-three/drei';
+import { AdaptiveDpr, PerformanceMonitor } from '@react-three/drei';
 import * as THREE from 'three';
 import { optionKey, type FarmConfig, type SetupSectionProgress } from '@/types/farm';
 import { useI18n } from '@/context/I18nContext';
@@ -82,6 +82,14 @@ interface MiddlePanelProps {
 }
 
 type QualityMode = 'auto' | RenderQuality;
+
+/** Lowest to highest: Auto moves along this as the frame rate changes. */
+const QUALITY_LADDER: RenderQuality[] = ['lite', 'balanced', 'high'];
+
+// Development only: `?perf` on any farm page shows r3f-perf's frame time, draw calls and GPU memory over the model.
+// The import sits behind import.meta.env.DEV, so production builds leave it out.
+const DevPerf = import.meta.env.DEV ? lazy(async () => ({ default: (await import('r3f-perf')).Perf })) : () => null;
+const showPerf = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('perf');
 
 
 const VIEW_PRESET: Record<ViewName, CameraPreset> = {
@@ -178,7 +186,13 @@ export function MiddlePanel({
     if (area > 320 || lowEndDevice) return 'balanced';
     return 'high';
   })();
-  const quality: RenderQuality = qualityMode === 'auto' ? autoQuality : qualityMode;
+  // Item 21 of docs/next-steps.md: on Auto, the guess above is only the start. drei's PerformanceMonitor lowers the
+  // quality a step when the frame rate falls and raises it again (never above the guess) when it recovers; after
+  // three swings it settles on Lite.
+  const [autoDrop, setAutoDrop] = useState(0);
+  const autoStart = QUALITY_LADDER.indexOf(autoQuality);
+  const measuredQuality = QUALITY_LADDER[Math.max(0, autoStart - autoDrop)];
+  const quality: RenderQuality = qualityMode === 'auto' ? measuredQuality : qualityMode;
   const qualityLabel: Record<QualityMode, string> = {
     auto: t('middle.qualityAuto'),
     high: t('middle.qualityHigh'),
@@ -559,6 +573,19 @@ export function MiddlePanel({
               }}
             >
               <AdaptiveDpr pixelated />
+              {qualityMode === 'auto' && !softwareWebGL ? (
+                <PerformanceMonitor
+                  flipflops={3}
+                  onDecline={() => setAutoDrop((drop) => Math.min(autoStart, drop + 1))}
+                  onIncline={() => setAutoDrop((drop) => Math.max(0, drop - 1))}
+                  onFallback={() => setAutoDrop(autoStart)}
+                />
+              ) : null}
+              {import.meta.env.DEV && showPerf ? (
+                <Suspense fallback={null}>
+                  <DevPerf position="bottom-right" minimal />
+                </Suspense>
+              ) : null}
               {softwareWebGL && <FrameRateCap fps={6} />}
               <SnapshotRegistrar />
               <ModalProjectorRegistrar projector={projectorRef} />
