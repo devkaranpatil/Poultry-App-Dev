@@ -10,6 +10,7 @@ import { formatINR, formatINRCompact, formatNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { optionKey } from '@/types/farm';
 import { ReturnsPanel } from '@/components/farm/ReturnsPanel';
+import { PriceSensitivity } from '@/components/farm/PriceSensitivity';
 import { LoanPanel } from '@/components/farm/LoanPanel';
 import { RiskPanel } from '@/components/farm/RiskPanel';
 import { paybackChance, useRiskSimulation } from '@/hooks/useRiskSimulation';
@@ -301,6 +302,7 @@ function EarningsPage({ step, onNavigate, config, result, financials, assumption
           },
         ]}
       />
+      <PriceSensitivity returns={financials} resultAssumptions={result.assumptions} assumptions={assumptions} onAssumptionsChange={onAssumptionsChange} />
       <ReturnsPanel
         birdType={config.birdType}
         farmingModel={config.farmingModel}
