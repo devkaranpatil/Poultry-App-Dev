@@ -4,6 +4,33 @@ What to do next, in order, built from the research in `docs/research/2026-12-13-
 and from what the 2026-12-13 evaluation showed. Each item says why it matters, how big it is, and the first step.
 Sizes: **S** is under a day, **M** a few days, **L** a week or more.
 
+## Status (2026-12-14, end of day)
+
+Built and open as stacked PRs against `main`; merge them in this order, each after the one before:
+
+| PR | Items | What |
+|---|---|---|
+| #18 | 5 | Assistant eval in CI: 20 checks on PRs that touch the assistant (floor 19), 49 document-free questions weekly (floor 46). Needs the `NVIDIA_API_KEY` secret |
+| #19 | (5) | Fix found by the eval: `project-capital` quoted the building alone (Rs 3,36,501) as the build-and-equip cost |
+| #20 | 6, 7, 8 | PR previews at `pr-<n>.kukkut.pages.dev` (working), Dependabot grouped weekly, PR template. Server needs `CORS_PREVIEW_SUFFIX=kukkut.pages.dev` |
+| #21 | 10 | Sentry source maps from the production deploy; also clears new audit advisories (cross-spawn, DOMPurify, unzipper) that fail CI's audit on `main`. Needs `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT` |
+| #22 | 14, 15 | One-page bank summary (fits one A4 page); in Hindi and Marathi the PDF button gives the report in that language |
+| #23 | 12 | Feed price on the price slider (checked against the server) |
+| #24 | 13 | Compare with another design, `POST /api/farm/compare` |
+| #25 | 21, 22, 23 | Auto quality follows the frame rate; r3f-perf with `?perf`; the three unused `.glb` files (7.6 MB) removed; `npm run models:optimize`. Item 23 has nothing to convert while no model is loaded |
+| #26 | 20 | The first year month by month, with TNAU vaccination schedules (broiler, layer; none sourced for desi) |
+| #27 | 18 | With no signal the farm shows its saved figures, marked as saved. Not done: queuing AI questions |
+| #28 | 19 | Plan against actual: log batches and compare. **Apply migration `batch_logs` in production before merging** (SQL in the PR) |
+
+Not built, and why:
+
+- **9, screenshot tests.** The scene animates (flock, weather, clouds), so stable screenshots need a freeze switch in the scene first, and the baselines must be made on the Linux runner, not this Windows laptop. Next step: a `?still` test hook that stops the animation, then `toHaveScreenshot` in `scene-e2e.yml` with baselines committed from a CI run.
+- **11, staging database.** A cost and account decision: check whether Supabase branching needs the Pro plan, or make a second free project.
+- **16, dated prices.** The official mandi dataset on data.gov.in (resource 9ef84268…) has no poultry: Egg, Poultry Fowl, Chicken and Broiler all return 0 records (checked 2026-12-14). Egg prices would come from NECC and broiler rates from trade sites; choosing those sources and their terms is the owner's call.
+- **17, voice.** Already in the app: the chat's microphone uses the browser's speech recognition in the app's language (`useSpeechInput`). Bhashini needs registration reviewed by its division before keys are issued, forbids commercial use without written approval, and publishes no quota (search 2026-12-14); a decision for the owner.
+- **24, three.js / R3F 9 / React 19 upgrade.** Needs its own branch and the full 3D sweep (`scene-e2e.yml`, about 90 minutes on CPU WebGL); not started.
+- **25, WebGPU.** Waiting, as planned.
+
 ## Now: before more people use it
 
 | # | Step | Why | Size | First step |
@@ -31,7 +58,7 @@ Ranked by value to a farmer deciding whether to build.
 
 | # | Feature | Why | Size |
 |---|---|---|---|
-| 12 | **Price sensitivity on the Money section:** a slider for the sale price (and feed price) that moves profit and payback live, with the break-even price marked. **Done 2026-12-14 for the sale price** (the growing charge under contract, the egg price for layers): the "If the price changes" card on the Earnings page, `src/components/farm/PriceSensitivity.tsx`. Feed price is not on the slider yet | At the default broiler price the plan makes almost no profit. The decision depends on the price, so the farmer should see how much | S–M |
+| 12 | **Price sensitivity on the Money section:** a slider for the sale price (and feed price) that moves profit and payback live, with the break-even price marked. **Done 2026-12-14 for the sale price** (the growing charge under contract, the egg price for layers): the "If the price changes" card on the Earnings page, `src/components/farm/PriceSensitivity.tsx`. Feed price added the same day (#23) | At the default broiler price the plan makes almost no profit. The decision depends on the price, so the farmer should see how much | S–M |
 | 13 | **Compare two designs side by side** (for example 1,000 vs 5,000 birds, or open vs controlled shed): cost, profit, payback and loan | The what-if chat already computes both sets of figures. A table is faster than asking | M |
 | 14 | **One-page bank summary** (cost, loan, scheme, profit, payback, risk), printable | Bank officers read one page first | S |
 | 15 | **Hindi and Marathi PDF download.** The printable report already comes in all three languages, but the PDF download is English only, because jsPDF cannot shape Devanagari. For Hindi and Marathi, make the download button open the printable report and the browser's "Save as PDF" | Farmers share the PDF file, and most of them do not read English | S |
