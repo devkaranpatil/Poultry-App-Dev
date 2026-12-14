@@ -41,6 +41,9 @@ at `~/.ssh/kukkut_oracle` (public key `~/.ssh/kukkut_oracle.pub`, comment `kukku
       this laptop's `.env` and `VITE_API_BASE_URL` set to the DuckDNS address (step 5)
 - [x] `CORS_ORIGINS` on the server set to the `pages.dev` address once Cloudflare gives it; restart the service
 - [x] Supabase sign-in URLs for the `pages.dev` address (step 6)
+- [ ] PR previews (`.github/workflows/preview-frontend.yml`): `CORS_PREVIEW_SUFFIX=kukkut.pages.dev` in the server's
+      `backend/.env` and restart the service; optionally add `https://*.kukkut.pages.dev/**` to Supabase's redirect URLs
+      so email-link sign-in works on previews
 - [x] The launch checks (step 7; `deploy/smoke.sh` passed 7 of 7 on 2026-11-28)
 - [x] `harden.sh` on the server, the deploy key and the deploy workflow's secret and variables (step 8, 2026-11-28;
       the first automatic deploy and its smoke tests passed)
