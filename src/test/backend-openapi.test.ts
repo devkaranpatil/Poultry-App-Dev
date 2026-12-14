@@ -13,6 +13,7 @@ const MOUNTS: Record<string, string> = {
   '/api/farm': '../../backend/routes/farm',
   '/api/auth': '../../backend/routes/auth',
   '/api/configurations': '../../backend/routes/configurations',
+  '/api/batches': '../../backend/routes/batches',
   '/api/ai': '../../backend/routes/ai',
   '/api/risk': '../../backend/routes/risk',
   '/api/admin': '../../backend/routes/admin',
