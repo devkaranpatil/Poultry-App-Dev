@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { PriceSensitivity } from '@/components/farm/PriceSensitivity';
 import { I18nProvider } from '@/context/I18nContext';
 import { computePoultryReturns, defaultPoultryAssumptions, type PoultryAssumptions } from '@/lib/poultryFinance';
-import { paybackAt, priceFieldOf, priceRange, profitAt } from '@/lib/priceSensitivity';
+import { breakEvenAt, feedLeverAvailable, paybackAt, priceFieldOf, priceRange, profitAt } from '@/lib/priceSensitivity';
 
 const withPrice = (a: PoultryAssumptions, field: string, value: number) => ({ ...a, [field]: value }) as PoultryAssumptions;
 
@@ -64,5 +64,57 @@ describe('the price card', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /in my plan/ }));
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ [field]: base + 1 }));
+  });
+});
+
+describe('profit at another feed price', () => {
+  it.each([
+    ['broiler', 38],
+    ['layer-cage', 30],
+  ] as const)('matches the full calculation for %s', (birdType, otherFeed) => {
+    const assumptions = defaultPoultryAssumptions(birdType, 'independent', 'Maharashtra');
+    const input = { birdType, flockSize: 2000, projectCost: 2_500_000 };
+    const base = computePoultryReturns({ ...input, assumptions });
+    const there = computePoultryReturns({ ...input, assumptions: withPrice(assumptions, 'feedInrPerKg', otherFeed) });
+
+    expect(feedLeverAvailable(base, assumptions)).toBe(true);
+    expect(profitAt(base, assumptions.feedInrPerKg, otherFeed, 'feedInrPerKg')).toBeCloseTo(there.annualProfit, 4);
+    expect(profitAt(base, assumptions.feedInrPerKg, breakEvenAt(base, 'feedInrPerKg', assumptions.feedInrPerKg)!, 'feedInrPerKg')).toBeCloseTo(0, 4);
+  });
+
+  it('is not offered under contract, where the integrator brings the feed', () => {
+    const assumptions = defaultPoultryAssumptions('broiler', 'contract', 'Maharashtra');
+    const returns = computePoultryReturns({ birdType: 'broiler', flockSize: 2000, projectCost: 2_500_000, assumptions });
+    expect(feedLeverAvailable(returns, assumptions)).toBe(false);
+  });
+
+  it('counts a dearer first batch in the payback', () => {
+    const assumptions = defaultPoultryAssumptions('broiler', 'independent');
+    const returns = computePoultryReturns({ birdType: 'broiler', flockSize: 2000, projectCost: 2_500_000, assumptions });
+    const profit = 500_000;
+    expect(paybackAt(returns, profit, 20_000)).toBeCloseTo((returns.netInvestment + 20_000) / profit, 9);
+  });
+});
+
+describe('the price card with feed', () => {
+  const assumptions = defaultPoultryAssumptions('broiler', 'independent');
+  const returns = computePoultryReturns({ birdType: 'broiler', flockSize: 2000, projectCost: 2_500_000, assumptions });
+
+  it('switches to the feed price and puts the chosen feed price in the plan', () => {
+    const onChange = vi.fn();
+    render(
+      <I18nProvider>
+        <PriceSensitivity returns={returns} resultAssumptions={assumptions} assumptions={assumptions} onAssumptionsChange={onChange} firstBatchFeedCost={150_000} />
+      </I18nProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Feed price' }));
+    expect(screen.getByRole('button', { name: 'Feed price' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('price-value')).toHaveTextContent(String(assumptions.feedInrPerKg));
+
+    const before = screen.getByTestId('price-profit').textContent;
+    fireEvent.keyDown(screen.getByRole('slider'), { key: 'ArrowRight' });
+    expect(screen.getByTestId('price-profit').textContent).not.toBe(before);
+    fireEvent.click(screen.getByRole('button', { name: /in my plan/ }));
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ feedInrPerKg: assumptions.feedInrPerKg + 0.5 }));
   });
 });

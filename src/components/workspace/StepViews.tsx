@@ -302,7 +302,13 @@ function EarningsPage({ step, onNavigate, config, result, financials, assumption
           },
         ]}
       />
-      <PriceSensitivity returns={financials} resultAssumptions={result.assumptions} assumptions={assumptions} onAssumptionsChange={onAssumptionsChange} />
+      <PriceSensitivity
+        returns={financials}
+        resultAssumptions={result.assumptions}
+        assumptions={assumptions}
+        onAssumptionsChange={onAssumptionsChange}
+        firstBatchFeedCost={result.cost.workingCapital.feedCost}
+      />
       <ReturnsPanel
         birdType={config.birdType}
         farmingModel={config.farmingModel}
