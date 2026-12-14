@@ -4,6 +4,8 @@
 //   cd backend && npm run eval:assistant                       the whole chain, as configured in backend/.env
 //   cd backend && npm run eval:assistant -- --provider=nvidia  one provider alone (primary, nvidia or local)
 //   cd backend && npm run eval:assistant -- --only=id1,id2     some questions
+//   cd backend && npm run eval:assistant -- --set=pr           a named set from datasets/eval/ci-sets.json; exits 1
+//                                                               below the set's floor (.github/workflows/assistant-eval.yml)
 //
 // The answer cache is off, so every question reaches the model. Each answer is checked with the question's regular
 // expressions; the full answers go to backend/.data/eval-*.txt. Development only: it signs every request in as a
@@ -30,8 +32,20 @@ const knowledge = require("../services/rag");
 const EVAL_FILE = path.resolve(__dirname, "../../datasets/eval/assistant-questions.json");
 const REPORT_DIR = path.resolve(__dirname, "../.data");
 
+const SETS_FILE = path.resolve(__dirname, "../../datasets/eval/ci-sets.json");
+
 const onlyArg = process.argv.find((arg) => arg.startsWith("--only="));
-const only = onlyArg ? new Set(onlyArg.slice("--only=".length).split(",")) : null;
+// --set=pr or --set=weekly: a named list of questions from datasets/eval/ci-sets.json, with the lowest score it may
+// reach. Below that score the script exits with 1, so CI fails the job.
+const setArg = process.argv.find((arg) => arg.startsWith("--set="));
+const namedSet = setArg ? loadSet(setArg.slice("--set=".length)) : null;
+const only = namedSet ? new Set(namedSet.ids) : onlyArg ? new Set(onlyArg.slice("--only=".length).split(",")) : null;
+
+function loadSet(name) {
+  const sets = JSON.parse(fs.readFileSync(SETS_FILE, "utf8")).sets;
+  if (!sets[name]) throw new Error(`No set "${name}" in ${SETS_FILE}; known: ${Object.keys(sets).join(", ")}`);
+  return { name, ...sets[name] };
+}
 // --delay-ms=25000: wait between questions. Groq's free tier allows about 7,000 input tokens a minute and a question
 // sends about 2,700, so without a pause most questions fall through to the next provider and the run measures that
 // one instead of the one asked for.
@@ -42,6 +56,8 @@ const pause = () => (delayMs ? new Promise((resolve) => setTimeout(resolve, dela
 async function main() {
   const evalSet = JSON.parse(fs.readFileSync(EVAL_FILE, "utf8"));
   const cases = evalSet.questions.filter((question) => !only || only.has(question.id));
+  const unknown = only ? [...only].filter((id) => !evalSet.questions.some((question) => question.id === id)) : [];
+  if (unknown.length) throw new Error(`Unknown question ids: ${unknown.join(", ")}`);
 
   const server = await startAiServer();
   const base = server.base;
@@ -60,6 +76,7 @@ async function main() {
   log(`# status ${await (await fetch(`${base}/status`)).text()}`);
 
   const byKind = {};
+  const failed = [];
   let passed = 0;
   for (const question of cases) {
     const body =
@@ -103,6 +120,8 @@ async function main() {
     if (ok) {
       passed += 1;
       byKind[question.kind].passed += 1;
+    } else {
+      failed.push({ id: question.id, detail: detail.trim() });
     }
     log(`\n## ${ok ? "PASS" : "FAIL"} [${question.id}] (${question.kind}) ${seconds}s${detail}\n${text.trim()}`);
   }
@@ -111,10 +130,35 @@ async function main() {
   log(`\n# score ${passed}/${cases.length} (${kinds})`);
   log(`# report: ${reportFile}`);
   await server.close();
+
+  const minPassed = namedSet?.minPassed;
+  const belowFloor = typeof minPassed === "number" && passed < minPassed;
+  if (typeof minPassed === "number") log(`# floor ${minPassed}/${cases.length}: ${belowFloor ? "FAILED" : "met"}`);
+  writeJobSummary({ setName: namedSet?.name, passed, total: cases.length, kinds, minPassed, belowFloor, failed });
+  return belowFloor ? 1 : 0;
+}
+
+/** On GitHub Actions, a short table on the job's page: the score, the floor and the questions that failed. */
+function writeJobSummary({ setName, passed, total, kinds, minPassed, belowFloor, failed }) {
+  const file = process.env.GITHUB_STEP_SUMMARY;
+  if (!file) return;
+  const lines = [
+    `### Assistant evaluation${setName ? ` (${setName} set)` : ""}: ${passed}/${total}`,
+    "",
+    `Provider chain: \`${process.env.LLM_CHAIN || "default"}\`. By kind: ${kinds}.`,
+  ];
+  if (typeof minPassed === "number") {
+    lines.push("", belowFloor ? `**Below the floor of ${minPassed}.** Read the failed answers in the report artifact.` : `Floor of ${minPassed} met.`);
+  }
+  if (failed.length) {
+    lines.push("", "| Failed question | Why |", "|---|---|");
+    for (const { id, detail } of failed) lines.push(`| \`${id}\` | ${detail.replace(/\|/g, "\\|") || "no answer"} |`);
+  }
+  fs.appendFileSync(file, `${lines.join("\n")}\n`);
 }
 
 main()
-  .then(() => process.exit(0))
+  .then((code) => process.exit(code))
   .catch((err) => {
     console.error(err);
     process.exit(1);
