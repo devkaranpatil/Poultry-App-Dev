@@ -39,6 +39,7 @@ export default function FarmStep() {
         onShare={() => void farm.share()}
         onOpenSaved={token && base !== '/start/farm' ? () => farm.setSavedOpen(true) : undefined}
         onUseDesign={farm.patchConfig}
+        authToken={token}
       />
     </div>
   );

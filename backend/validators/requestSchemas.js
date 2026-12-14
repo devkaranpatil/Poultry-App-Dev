@@ -138,6 +138,23 @@ const farmCompareRequest = z.object({
   }),
 });
 
+// Item 19: one batch as the farmer logs it after building. Amounts are optional: a batch can be logged while it runs.
+const amount = z.number().finite().min(0).max(1e12).optional();
+const batchLogBody = z
+  .object({
+    placedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Placement date must be YYYY-MM-DD"),
+    birdsPlaced: z.number().int().min(1).max(1000000),
+    deaths: z.number().int().min(0).max(1000000).default(0),
+    feedKg: amount,
+    soldKg: amount,
+    eggs: z.number().int().min(0).max(1e9).optional(),
+    moneyInInr: amount,
+    costsInr: amount,
+    notes: z.string().trim().max(500).optional(),
+  })
+  .refine((batch) => batch.deaths <= batch.birdsPlaced, { message: "Deaths cannot be more than the birds placed", path: ["deaths"] })
+  .refine((batch) => !Number.isNaN(Date.parse(batch.placedOn)), { message: "Placement date is not a real date", path: ["placedOn"] });
+
 const poultryRiskRequest = z.object({
   config: z.record(z.string(), z.unknown(), { error: "A shed configuration is required" }),
   assumptions: poultryAssumptions,
@@ -197,5 +214,6 @@ module.exports = {
   poultryRiskRequest,
   farmPlanRequest,
   farmCompareRequest,
+  batchLogBody,
   saveConfigurationBody,
 };

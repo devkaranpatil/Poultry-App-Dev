@@ -13,6 +13,7 @@ import { ReturnsPanel } from '@/components/farm/ReturnsPanel';
 import { PriceSensitivity } from '@/components/farm/PriceSensitivity';
 import { DesignCompare } from '@/components/farm/DesignCompare';
 import { YearPlan } from '@/components/farm/YearPlan';
+import { BatchLog } from '@/components/farm/BatchLog';
 import { LoanPanel } from '@/components/farm/LoanPanel';
 import { RiskPanel } from '@/components/farm/RiskPanel';
 import { paybackChance, useRiskSimulation } from '@/hooks/useRiskSimulation';
@@ -55,6 +56,8 @@ export interface StepViewsProps {
   onOpenSaved?: () => void;
   /** Takes another design from the comparison into the farm (item 13); the comparison offers no button without it. */
   onUseDesign?: (patch: Partial<FarmConfig>) => void;
+  /** The signed-in farmer's token, for the batches they log after building (item 19). */
+  authToken?: string | null;
 }
 
 /** Picks the step's page; every money step waits for a complete design. */
@@ -263,7 +266,7 @@ function CostPage({ step, onNavigate, result, financials, isLoading }: ReadyProp
   );
 }
 
-function EarningsPage({ step, onNavigate, config, result, financials, assumptions, onAssumptionsChange, loanTerms, onUseDesign, isLoading }: ReadyProps) {
+function EarningsPage({ step, onNavigate, config, result, financials, assumptions, onAssumptionsChange, loanTerms, onUseDesign, authToken, isLoading }: ReadyProps) {
   const { t } = useI18n();
   const birdLabel = t(optionKey('bird', config.birdType));
   const profitable = financials.annualProfit > 0;
@@ -324,6 +327,7 @@ function EarningsPage({ step, onNavigate, config, result, financials, assumption
         calendar={result.calendar}
       />
       <YearPlan calendar={result.calendar} returns={financials} birdType={config.birdType} />
+      <BatchLog assumptions={result.assumptions} returns={financials} plannedBirds={result.flock.birds} token={authToken ?? null} />
     </StepPage>
   );
 }

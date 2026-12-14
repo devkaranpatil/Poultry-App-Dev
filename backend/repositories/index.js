@@ -156,6 +156,50 @@ const feedback = {
   },
 };
 
+/* ===================== batches logged after building (item 19) ===================== */
+
+const num = (value) => (value === null || value === undefined ? null : Number(value));
+
+function batchFromRow(row) {
+  return {
+    id: row.id,
+    placedOn: row.placed_on instanceof Date ? row.placed_on.toISOString().slice(0, 10) : String(row.placed_on).slice(0, 10),
+    birdsPlaced: Number(row.birds_placed),
+    deaths: Number(row.deaths),
+    feedKg: num(row.feed_kg),
+    soldKg: num(row.sold_kg),
+    eggs: num(row.eggs),
+    moneyInInr: num(row.money_in_inr),
+    costsInr: num(row.costs_inr),
+    notes: row.notes,
+    createdAt: iso(row.created_at),
+  };
+}
+
+const BATCH_COLUMNS = "id, placed_on, birds_placed, deaths, feed_kg, sold_kg, eggs, money_in_inr, costs_inr, notes, created_at";
+
+const batches = {
+  async listByUser(userId) {
+    const { rows } = await query(`select ${BATCH_COLUMNS} from batch_logs where user_id = $1 order by placed_on desc, created_at desc`, [userId]);
+    return rows.map(batchFromRow);
+  },
+
+  async insert(userId, batch) {
+    const { rows } = await query(
+      `insert into batch_logs (user_id, placed_on, birds_placed, deaths, feed_kg, sold_kg, eggs, money_in_inr, costs_inr, notes)
+       values ($1, $2::date, $3, $4, $5, $6, $7, $8, $9, $10) returning ${BATCH_COLUMNS}`,
+      [userId, batch.placedOn, batch.birdsPlaced, batch.deaths ?? 0, batch.feedKg ?? null, batch.soldKg ?? null, batch.eggs ?? null, batch.moneyInInr ?? null, batch.costsInr ?? null, batch.notes ?? null]
+    );
+    return batchFromRow(rows[0]);
+  },
+
+  async deleteForUser(id, userId) {
+    if (!isUuid(id)) return false;
+    const result = await query("delete from batch_logs where id = $1 and user_id = $2", [id, userId]);
+    return result.rowCount > 0;
+  },
+};
+
 /* ===================== the user's own data (DPDP: download and delete) ===================== */
 
 const account = {
@@ -163,6 +207,7 @@ const account = {
   async exportFor(user) {
     const savedFarms = await configurations.listByUser(user.id);
     const sentFeedback = await feedback.listByUser(user.id);
+    const loggedBatches = await batches.listByUser(user.id);
     const { rows } = await query("select period, count from ai_usage where subject = $1 order by period", [`user:${user.id}`]);
     return {
       profile: {
@@ -176,11 +221,12 @@ const account = {
       savedFarms,
       aiUsage: rows.map((row) => ({ period: row.period, count: Number(row.count) })),
       feedback: sentFeedback,
+      batches: loggedBatches,
     };
   },
 
   /**
-   * "Delete my account". Kukkut's own data always goes: its saved farms, AI usage counters and sent feedback. The profile and the
+   * "Delete my account". Kukkut's own data always goes: its saved farms, AI usage counters, sent feedback and logged batches. The profile and the
    * Supabase sign-in user are shared with the polyhouse planner (same database), so they go only when no other app's
    * setups remain. The sign-in user is removed directly in auth.users, which the API's connection may change in
    * Supabase; a development database has no auth schema, so there it is reported as not removed.
@@ -189,6 +235,7 @@ const account = {
     await query("delete from saved_configurations where user_id = $1 and config_type = $2", [user.id, CONFIG_TYPE]);
     await query("delete from ai_usage where subject = $1", [`user:${user.id}`]);
     await query("delete from app_feedback where user_id = $1", [user.id]);
+    await query("delete from batch_logs where user_id = $1", [user.id]);
     const others = await query("select count(*)::int as n from saved_configurations where user_id = $1", [user.id]);
     if (others.rows[0].n > 0) return { profileDeleted: false, signInDeleted: false };
 
@@ -205,4 +252,4 @@ const account = {
   },
 };
 
-module.exports = { CONFIG_TYPE, users, configurations, feedback, account, isUuid };
+module.exports = { CONFIG_TYPE, users, configurations, feedback, batches, account, isUuid };
