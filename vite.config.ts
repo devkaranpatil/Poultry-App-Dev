@@ -1,7 +1,13 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
+import { sentryVitePlugin } from "@sentry/vite-plugin";
 import app from "./shared/app.json";
+
+const sentryUpload =
+  process.env.SENTRY_AUTH_TOKEN && process.env.SENTRY_ORG && process.env.SENTRY_PROJECT
+    ? { authToken: process.env.SENTRY_AUTH_TOKEN, org: process.env.SENTRY_ORG, project: process.env.SENTRY_PROJECT }
+    : null;
 
 // https://vitejs.dev/config/
 export default defineConfig({
@@ -29,6 +35,20 @@ export default defineConfig({
     react(),
     // The page title comes from shared/app.json, like every other place the app name appears.
     { name: "app-name", transformIndexHtml: (html) => html.replaceAll("%APP_NAME%", app.name) },
+    // Last, as Sentry asks. Only in the production deploy, which sets all three (deploy-frontend.yml): the plugin turns
+    // on hidden source maps, uploads them under this commit's release (VITE_RELEASE, also what src/lib/monitoring.ts
+    // reports) and deletes them from dist, so the site never serves them. Elsewhere the build is unchanged.
+    ...(sentryUpload
+      ? [
+          sentryVitePlugin({
+            org: sentryUpload.org,
+            project: sentryUpload.project,
+            authToken: sentryUpload.authToken,
+            release: { name: process.env.VITE_RELEASE || undefined },
+            telemetry: false,
+          }),
+        ]
+      : []),
   ],
   resolve: {
     alias: {
