@@ -11,6 +11,13 @@ if (typeof window !== "undefined") {
   }
   window.scrollTo = (() => {}) as typeof window.scrollTo;
 
+  // Radix sliders measure their thumb; jsdom has no ResizeObserver.
+  window.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver;
+
   Object.defineProperty(window, "matchMedia", {
     writable: true,
     value: (query: string) => ({

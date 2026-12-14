@@ -31,7 +31,7 @@ Ranked by value to a farmer deciding whether to build.
 
 | # | Feature | Why | Size |
 |---|---|---|---|
-| 12 | **Price sensitivity on the Money section:** a slider for the sale price (and feed price) that moves profit and payback live, with the break-even price marked | At the default broiler price the plan makes almost no profit. The decision depends on the price, so the farmer should see how much | S–M |
+| 12 | **Price sensitivity on the Money section:** a slider for the sale price (and feed price) that moves profit and payback live, with the break-even price marked. **Done 2026-12-14 for the sale price** (the growing charge under contract, the egg price for layers): the "If the price changes" card on the Earnings page, `src/components/farm/PriceSensitivity.tsx`. Feed price is not on the slider yet | At the default broiler price the plan makes almost no profit. The decision depends on the price, so the farmer should see how much | S–M |
 | 13 | **Compare two designs side by side** (for example 1,000 vs 5,000 birds, or open vs controlled shed): cost, profit, payback and loan | The what-if chat already computes both sets of figures. A table is faster than asking | M |
 | 14 | **One-page bank summary** (cost, loan, scheme, profit, payback, risk), printable | Bank officers read one page first | S |
 | 15 | **Hindi and Marathi PDF download.** The printable report already comes in all three languages, but the PDF download is English only, because jsPDF cannot shape Devanagari. For Hindi and Marathi, make the download button open the printable report and the browser's "Save as PDF" | Farmers share the PDF file, and most of them do not read English | S |
