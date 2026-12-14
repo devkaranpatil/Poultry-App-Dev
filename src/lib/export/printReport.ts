@@ -1,6 +1,7 @@
 import type { Locale } from '@/i18n/messages';
 import { formatINR } from '@/lib/format';
 import { PROJECTION_YEARS } from '@/lib/poultryFinance';
+import { priceFieldOf, type PriceField } from '@/lib/priceSensitivity';
 import type { ReportData, ReportTranslate } from './reportData';
 
 /**
@@ -138,6 +139,118 @@ ${siting ? `<h2>${esc(t('report.print.siting'))}</h2>${siting}` : ''}
 <h2>${esc(t('report.print.biosecurity'))}</h2>
 <ul>${data.biosecurity.map((item) => `<li>${esc(item)}</li>`).join('')}</ul>
 ${advisor}
+<footer>${esc(t('report.print.disclaimer'))}</footer>
+</body>
+</html>`;
+}
+
+const PRICE_KEY: Record<PriceField, string> = { saleInrPerKg: 'returns.perKg', growingChargeInrPerKg: 'returns.perKgCharge', eggInr: 'returns.perEgg' };
+
+/** Fits the summary on one A4 page: smaller type and spacing than the full report. */
+const ONE_PAGE_STYLE = `
+  @page { size: A4; margin: 12mm; }
+  body { font-size: 10pt; line-height: 1.35; }
+  h1 { font-size: 16pt; }
+  h2 { font-size: 11pt; margin: 4mm 0 1mm; }
+  .keys { margin-top: 3mm; }
+  th, td { padding: 1mm 2mm; }
+  ul { margin: 0; }
+  footer { margin-top: 4mm; }
+`;
+
+/**
+ * Item 14 of docs/next-steps.md: the one page a bank officer reads first. Cost, own share and loan, the scheme,
+ * the year's earnings, repayment and debt cover, and the risks that can be stated without a simulation: how far the
+ * price may fall before a loss, the siting rules not yet confirmed and the heat-stress months.
+ */
+export function renderBankSummaryHtml(data: ReportData, { t, locale }: { t: ReportTranslate; locale: Locale }): string {
+  const { config, result, financials, loan, labels, assumptions } = data;
+  const date = data.generatedAt.toLocaleDateString(`${locale}-IN`, { day: 'numeric', month: 'long', year: 'numeric' });
+  const payback = financials.paybackYears === null ? t('report.print.noPayback') : t('report.print.years', { n: num(financials.paybackYears) });
+
+  const keys = [
+    [t('bank.projectCost'), rupees(result.cost.projectCost)],
+    [t('report.print.loanAmount'), rupees(loan.loanAmount)],
+    [t('report.print.profitYear'), rupees(financials.annualProfit)],
+    [t('report.print.payback'), payback],
+  ]
+    .map(([label, value]) => `<div class="key"><span>${esc(label)}</span><b>${esc(value)}</b></div>`)
+    .join('');
+
+  const best = result.schemes.noneApplies
+    ? null
+    : [...result.schemes.schemes].filter((scheme) => scheme.status !== 'not-eligible').sort((a, b) => b.amountInr - a.amountInr)[0] ?? null;
+  const scheme = best
+    ? t(best.status === 'eligible' ? 'bank.schemeEligible' : 'bank.schemeCheck', { name: best.name, amount: rupees(best.amountInr) })
+    : t('bank.noScheme');
+
+  const finance = table([
+    [t('report.print.capitalCost'), rupees(result.cost.capitalCost)],
+    [t('report.print.workingTotal'), rupees(result.cost.workingCapital.total)],
+    [t('bank.projectCost'), rupees(result.cost.projectCost)],
+    [t('bank.ownShare'), rupees(loan.margin)],
+    [t('report.print.loanAmount'), rupees(loan.loanAmount)],
+  ]);
+  // Its own line, not a table cell: a scheme's full name is long, and the figures' column does not wrap.
+  const schemeLine = `<p><b>${esc(t('bank.scheme'))}:</b> ${esc(scheme)}</p>`;
+
+  const field = priceFieldOf(financials, assumptions);
+  const planPrice = Number((assumptions as unknown as Record<string, number>)[field]);
+  const priceText = (value: number) => t(PRICE_KEY[field], { price: num(value, 2) });
+  const breakEven = financials.breakEvenPrice;
+  const earnings = table([
+    [t('report.print.revenueYear'), rupees(financials.annualRevenue)],
+    [t('report.print.runningYear'), rupees(financials.annualOperatingCost)],
+    [t('report.print.profitYear'), rupees(financials.annualProfit)],
+    [t('bank.planPrice'), Number.isFinite(planPrice) ? priceText(planPrice) : '–'],
+    [t('bank.breakEven'), breakEven === null ? '–' : priceText(breakEven)],
+    [t('report.print.payback'), payback],
+  ]);
+
+  const repayment = table([
+    [t('report.print.instalment'), rupees(loan.installment)],
+    [t('report.print.totalInterest'), rupees(loan.totalInterest)],
+    [t('report.print.dscr'), loan.minDscr === null ? '–' : `${num(loan.minDscr, 2)} / ${num(loan.avgDscr ?? 0, 2)}`],
+  ]);
+
+  const risks: string[] = [];
+  if (breakEven !== null && Number.isFinite(planPrice) && planPrice > 0) {
+    risks.push(
+      breakEven < planPrice
+        ? t('bank.headroom', { pct: num(((planPrice - breakEven) / planPrice) * 100, 0) })
+        : t('bank.lossAtPrice', { price: priceText(breakEven) })
+    );
+  }
+  const open = data.siting.filter((rule) => !rule.ticked).length;
+  if (data.siting.length) risks.push(open ? t('bank.sitingOpen', { n: open }) : t('bank.sitingDone'));
+  const heat = result.climate.heatStress?.severeMonths ?? [];
+  risks.push(heat.length ? t('bank.heat', { months: heat.join(', ') }) : t('bank.noHeat'));
+
+  const review = locale === 'en' ? '' : `<p class="note">${esc(t('report.print.reviewPending'))}</p>`;
+
+  return `<!doctype html>
+<html lang="${esc(locale)}">
+<head>
+<meta charset="utf-8">
+<title>${esc(t('bank.title'))}${data.location ? ` – ${esc(data.location)}` : ''}</title>
+<style>${STYLE}${ONE_PAGE_STYLE}</style>
+</head>
+<body>
+<h1>${esc(t('bank.title'))}</h1>
+<p class="meta">${esc(data.title)} · ${esc(data.location || t('report.print.noLocation'))} · ${esc(date)}</p>
+<p class="meta">${esc(`${labels.bird}: ${num(result.flock.birds, 0)} · ${labels.housing} · ${num(config.length)} m × ${num(config.width)} m · ${labels.farmingModel}`)}</p>
+${review}
+<div class="keys">${keys}</div>
+<h2>${esc(t('bank.finance'))}</h2>
+${finance}
+${schemeLine}
+<h2>${esc(t('bank.earnings'))}</h2>
+<p class="meta">${esc(t('report.print.estimateNote', { years: PROJECTION_YEARS }))}</p>
+${earnings}
+<h2>${esc(t('report.print.loan'))}</h2>
+${repayment}
+<h2>${esc(t('bank.risk'))}</h2>
+<ul>${risks.map((item) => `<li>${esc(item)}</li>`).join('')}</ul>
 <footer>${esc(t('report.print.disclaimer'))}</footer>
 </body>
 </html>`;

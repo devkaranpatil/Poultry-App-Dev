@@ -27,6 +27,11 @@ const exportExcelReport = vi.fn();
 vi.mock('@/lib/export/pdfReport', () => ({ exportPdfReport: (...args: unknown[]) => exportPdfReport(...args) }));
 vi.mock('@/lib/export/excelReport', () => ({ exportExcelReport: (...args: unknown[]) => exportExcelReport(...args) }));
 vi.mock('@/lib/modelSnapshot', () => ({ captureModelSnapshot: () => 'data:image/jpeg;base64,AAAA' }));
+const printReport = vi.fn();
+vi.mock('@/lib/export/printReport', () => ({
+  printReport: (...args: unknown[]) => printReport(...args),
+  renderReportHtml: () => '<html></html>',
+}));
 
 const mocked = vi.mocked(aiService);
 const config: FarmConfig = SAMPLE_CONFIG;
@@ -231,6 +236,30 @@ describe('Export panel', () => {
     });
     await waitFor(() => expect(exportExcelReport).toHaveBeenCalledTimes(1));
     expect(exportExcelReport.mock.calls[0][0]).toMatchObject({ snapshot: null });
+  });
+
+  it('in Hindi, makes the PDF button open the Hindi report for Save as PDF and keeps the English file', async () => {
+    window.localStorage.setItem('farm.locale', 'hi');
+    render(
+      <MemoryRouter>
+        <I18nProvider>
+          <ExportPanel config={config} result={result} assumptions={defaultPoultryAssumptions('broiler')} />
+        </I18nProvider>
+      </MemoryRouter>
+    );
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'PDF डाउनलोड करें' }));
+    });
+    await waitFor(() => expect(printReport).toHaveBeenCalledTimes(1));
+    expect(exportPdfReport).not.toHaveBeenCalled();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'अंग्रेज़ी PDF डाउनलोड करें' }));
+    });
+    await waitFor(() => expect(exportPdfReport).toHaveBeenCalledTimes(1));
+    // One way to the Hindi PDF, not two buttons that do the same.
+    expect(screen.queryByRole('button', { name: 'प्रिंट करें या PDF सहेजें' })).not.toBeInTheDocument();
   });
 
   it('disables AI sections until they have been generated', () => {

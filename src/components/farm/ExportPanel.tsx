@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, Download, FileSpreadsheet, FileText, Loader2, Printer } from 'lucide-react';
+import { Check, Download, FileSpreadsheet, FileText, Landmark, Loader2, Printer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { toast } from '@/components/ui/sonner';
@@ -35,6 +35,7 @@ export function ExportPanel({ config, result, assumptions, loanTerms, sitingTick
   const setIncludeAdvisor = onIncludeAdvisorChange ?? setOwnIncludeAdvisor;
 
   const hasAdvisor = Boolean(ai?.advisor && !ai.advisorStale);
+  const english = language === 'en';
 
   const run = async (format: Format) => {
     if (!result) return;
@@ -62,6 +63,19 @@ export function ExportPanel({ config, result, assumptions, loanTerms, sitingTick
       toast.error(t('export.failed'));
     } finally {
       setBusy(null);
+    }
+  };
+
+  /** The one page a bank officer reads first, in the app's language, printed by the browser like the report. */
+  const printBankSummary = async () => {
+    if (!result) return;
+    try {
+      const data = buildReportData({ config, result, assumptions, loanTerms, sitingTicks, translate: t });
+      const { printReport, renderBankSummaryHtml } = await import('@/lib/export/printReport');
+      printReport(renderBankSummaryHtml(data, { t, locale: language }));
+    } catch (error) {
+      console.error('Print failed:', error);
+      toast.error(t('export.failed'));
     }
   };
 
@@ -138,11 +152,27 @@ export function ExportPanel({ config, result, assumptions, loanTerms, sitingTick
               </li>
             ))}
           </ul>
-          <Button className="mt-4 w-full" onClick={() => void run(format)} disabled={busy !== null}>
-            {busy === format ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
-            {busy === format ? t('export.preparing') : t(format === 'pdf' ? 'export.downloadPdf' : 'export.downloadXlsx')}
-          </Button>
-          {format === 'pdf' ? (
+          {format === 'pdf' && !english ? (
+            // jsPDF cannot shape Devanagari, so in Hindi and Marathi the PDF comes from the browser's own "Save as
+            // PDF" on the report in this language (item 15 of docs/next-steps.md); the English file stays below it.
+            <>
+              <Button className="mt-4 w-full" onClick={() => void printInLanguage()} disabled={busy !== null}>
+                <Download className="mr-2 h-4 w-4" />
+                {t('export.downloadPdf')}
+              </Button>
+              <p className="mt-1.5 text-[12px] leading-snug text-muted-foreground">{t('report.print.printHint')}</p>
+              <Button variant="outline" className="mt-2 w-full" onClick={() => void run('pdf')} disabled={busy !== null}>
+                {busy === 'pdf' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileText className="mr-2 h-4 w-4" />}
+                {busy === 'pdf' ? t('export.preparing') : t('export.downloadPdfEnglish')}
+              </Button>
+            </>
+          ) : (
+            <Button className="mt-4 w-full" onClick={() => void run(format)} disabled={busy !== null}>
+              {busy === format ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
+              {busy === format ? t('export.preparing') : t(format === 'pdf' ? 'export.downloadPdf' : 'export.downloadXlsx')}
+            </Button>
+          )}
+          {format === 'pdf' && english ? (
             <>
               <Button variant="outline" className="mt-2 w-full" onClick={() => void printInLanguage()} disabled={busy !== null}>
                 <Printer className="mr-2 h-4 w-4" />
@@ -153,6 +183,22 @@ export function ExportPanel({ config, result, assumptions, loanTerms, sitingTick
           ) : null}
         </div>
       ))}
+
+      <div className="rounded-xl border border-border bg-card p-4">
+        <div className="flex items-start gap-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground">
+            <Landmark className="h-4 w-4" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold text-foreground">{t('bank.button')}</p>
+            <p className="text-xs text-muted-foreground">{t('bank.buttonHint')}</p>
+          </div>
+        </div>
+        <Button variant="outline" className="mt-4 w-full" onClick={() => void printBankSummary()} disabled={busy !== null}>
+          <Printer className="mr-2 h-4 w-4" />
+          {t('bank.button')}
+        </Button>
+      </div>
 
       <div className="space-y-3 rounded-xl border border-border bg-background p-4">
         <p className="eyebrow">{t('export.include')}</p>

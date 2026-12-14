@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { translate } from '@/context/I18nContext';
 import { buildReportData } from '@/lib/export/reportData';
-import { renderReportHtml } from '@/lib/export/printReport';
+import { formatINR } from '@/lib/format';
+import { renderBankSummaryHtml, renderReportHtml } from '@/lib/export/printReport';
 import type { Locale } from '@/i18n/messages';
 import { SAMPLE_CONFIG, sampleResult } from './helpers/poultryResult';
 
@@ -55,5 +56,44 @@ describe('printable report', () => {
     for (const locale of ['en', 'hi', 'mr'] as Locale[]) {
       expect(html(locale)).not.toMatch(/report\.print\.[a-zA-Z]+/);
     }
+  });
+});
+
+describe('one-page bank summary', () => {
+  function summary(locale: Locale, saleInrPerKg = 110, config = SAMPLE_CONFIG) {
+    const r = sampleResult(SAMPLE_CONFIG, { saleInrPerKg });
+    const t = (key: string, vars?: Record<string, string | number>) => translate(locale, key, vars);
+    const data = buildReportData({ config, result: r, translate: t, generatedAt: new Date('2026-12-14T10:00:00Z') });
+    return { r, data, page: renderBankSummaryHtml(data, { t, locale }) };
+  }
+
+  it('gives the project cost, the loan, the own share and the year’s profit', () => {
+    const { r, data, page } = summary('en');
+    expect(page).toContain(translate('en', 'bank.title'));
+    for (const amount of [r.cost.projectCost, data.loan.loanAmount, data.loan.margin, r.returns.annualProfit]) {
+      expect(page).toContain(formatINR(amount));
+    }
+  });
+
+  it('states how far the price may fall before a loss, or that the plan’s price already loses', () => {
+    const { r, page } = summary('en', 130);
+    const pct = Math.round(((130 - (r.returns.breakEvenPrice as number)) / 130) * 100);
+    expect(page).toContain(translate('en', 'bank.headroom', { pct }));
+    const losing = summary('en', 60).page;
+    expect(losing).toContain('makes a loss; it needs');
+  });
+
+  it('names the scheme or says the bank loan carries the project', () => {
+    const { r, page } = summary('en');
+    if (r.schemes.noneApplies) expect(page).toContain(translate('en', 'bank.noScheme'));
+    else expect(page).toContain(translate('en', 'bank.scheme'));
+  });
+
+  it('has every label in all three languages and escapes user text', () => {
+    for (const locale of ['en', 'hi', 'mr'] as Locale[]) {
+      expect(summary(locale).page).not.toMatch(/(bank|report\.print|returns)\.[a-zA-Z]+/);
+    }
+    const page = summary('en', 110, { ...SAMPLE_CONFIG, district: '<b>x</b>' }).page;
+    expect(page).not.toContain('<b>x</b>');
   });
 });
