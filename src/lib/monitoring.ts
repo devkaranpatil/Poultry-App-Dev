@@ -3,6 +3,8 @@
  * without a DSN (development, tests, forks) ship none of it. No personal data is sent: no IP address, no cookies, no
  * request bodies, and user emails are never attached.
  */
+import { isReloadingForStaleChunk } from "./staleChunks";
+
 type Reporter = (error: unknown, context?: Record<string, unknown>) => void;
 
 let reporter: Reporter | null = null;
@@ -20,6 +22,8 @@ export function initMonitoring(): void {
         tracesSampleRate: 0,
         // Browser extensions and third-party scripts are not ours to fix.
         allowUrls: [window.location.origin],
+        // The page is reloading onto a new deploy; the old build's errors are expected (staleChunks.ts).
+        beforeSend: (event) => (isReloadingForStaleChunk() ? null : event),
       });
       reporter = (error, context) => Sentry.captureException(error, context ? { extra: context } : undefined);
     })
@@ -30,5 +34,6 @@ export function initMonitoring(): void {
 
 /** Sends an error to Sentry when monitoring is on; does nothing otherwise. */
 export function reportError(error: unknown, context?: Record<string, unknown>): void {
+  if (isReloadingForStaleChunk()) return;
   reporter?.(error, context);
 }
