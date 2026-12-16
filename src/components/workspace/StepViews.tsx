@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils';
 import { optionKey } from '@/types/farm';
 import { ReturnsPanel } from '@/components/farm/ReturnsPanel';
 import { PriceSensitivity } from '@/components/farm/PriceSensitivity';
+import { DesignCompare } from '@/components/farm/DesignCompare';
 import { LoanPanel } from '@/components/farm/LoanPanel';
 import { RiskPanel } from '@/components/farm/RiskPanel';
 import { paybackChance, useRiskSimulation } from '@/hooks/useRiskSimulation';
@@ -51,6 +52,8 @@ export interface StepViewsProps {
   onIncludeAiSummaryChange: (next: boolean) => void;
   onShare: () => void;
   onOpenSaved?: () => void;
+  /** Takes another design from the comparison into the farm (item 13); the comparison offers no button without it. */
+  onUseDesign?: (patch: Partial<FarmConfig>) => void;
 }
 
 /** Picks the step's page; every money step waits for a complete design. */
@@ -259,7 +262,7 @@ function CostPage({ step, onNavigate, result, financials, isLoading }: ReadyProp
   );
 }
 
-function EarningsPage({ step, onNavigate, config, result, financials, assumptions, onAssumptionsChange, isLoading }: ReadyProps) {
+function EarningsPage({ step, onNavigate, config, result, financials, assumptions, onAssumptionsChange, loanTerms, onUseDesign, isLoading }: ReadyProps) {
   const { t } = useI18n();
   const birdLabel = t(optionKey('bird', config.birdType));
   const profitable = financials.annualProfit > 0;
@@ -309,6 +312,7 @@ function EarningsPage({ step, onNavigate, config, result, financials, assumption
         onAssumptionsChange={onAssumptionsChange}
         firstBatchFeedCost={result.cost.workingCapital.feedCost}
       />
+      <DesignCompare config={config} assumptions={assumptions} result={result} loanTerms={loanTerms} onUseDesign={onUseDesign} />
       <ReturnsPanel
         birdType={config.birdType}
         farmingModel={config.farmingModel}

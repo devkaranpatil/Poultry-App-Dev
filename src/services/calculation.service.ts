@@ -80,3 +80,36 @@ export async function fetchBackendHealth(): Promise<BackendHealth> {
 
   return payload as BackendHealth;
 }
+
+/** One change to compare the farm with (item 13): more birds, or another bird, shed, farming model, feeding or roof. */
+export interface DesignChange {
+  birds?: number;
+  birdType?: string;
+  housingSystem?: string;
+  farmingModel?: string;
+  feedingSystem?: string;
+  roofSheet?: string;
+}
+
+export interface DesignComparison {
+  changes: Array<{ field: string; from: unknown; to: unknown }>;
+  /** The other design's setup, ready to take. */
+  config: FarmConfig;
+  assumptions: PoultryAssumptions;
+  result: FarmCalculationResult;
+}
+
+/** The farm's other design, built by the server with the same rules as a what-if question. */
+export async function compareDesign(
+  config: FarmConfig,
+  assumptions: Partial<PoultryAssumptions>,
+  change: DesignChange,
+  signal?: AbortSignal
+): Promise<DesignComparison> {
+  const response = await postJson<{ success: true; data: DesignComparison }>(
+    '/api/farm/compare',
+    { config: toFarmPayload(config), assumptions, change },
+    signal
+  );
+  return response.data;
+}

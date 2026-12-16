@@ -38,6 +38,7 @@ export default function FarmStep() {
         onIncludeAiSummaryChange={farm.setIncludeAiSummary}
         onShare={() => void farm.share()}
         onOpenSaved={token && base !== '/start/farm' ? () => farm.setSavedOpen(true) : undefined}
+        onUseDesign={farm.patchConfig}
       />
     </div>
   );
