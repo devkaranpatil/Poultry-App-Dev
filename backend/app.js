@@ -16,6 +16,7 @@ const { requestMeta } = require("./middleware/requestMeta");
 const { createRateLimiter } = require("./middleware/rateLimit");
 const { success, failure } = require("./utils/response");
 const { isSupabaseAuthConfigured } = require("./services/supabaseAuth");
+const { createOriginCheck } = require("./utils/corsOrigin");
 
 const app = express();
 const pkg = require("./package.json");
@@ -24,12 +25,13 @@ const isProduction = String(process.env.NODE_ENV || "development").toLowerCase()
 app.set("trust proxy", 1);
 app.disable("x-powered-by");
 
-const allowedOrigins = String(process.env.CORS_ORIGINS || "")
-  .split(",")
-  .map((origin) => origin.trim())
-  .filter(Boolean);
+const originCheck = createOriginCheck({
+  origins: process.env.CORS_ORIGINS,
+  previewSuffix: process.env.CORS_PREVIEW_SUFFIX,
+  isProduction,
+});
 
-if (isProduction && allowedOrigins.length === 0) {
+if (isProduction && originCheck.allowed.length === 0) {
   throw new Error("CORS_ORIGINS must be configured in production");
 }
 
@@ -56,13 +58,7 @@ app.use("/studio", express.static(path.join(__dirname, "studio")));
 app.use(
   cors({
     origin(origin, callback) {
-      if (!origin) {
-        return callback(null, true);
-      }
-      if (!isProduction && allowedOrigins.length === 0) {
-        return callback(null, true);
-      }
-      if (allowedOrigins.includes(origin)) {
+      if (originCheck.isAllowed(origin)) {
         return callback(null, true);
       }
       const error = new Error("Not allowed by CORS");

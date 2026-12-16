@@ -1,0 +1,53 @@
+# Item 7 of docs/next-steps.md: four of the PRs before #14 were audit-advisory fixes made by hand. Dependabot opens
+# them itself: one grouped PR a week for minor and patch updates per folder, and one PR per major update. Security
+# advisories still open their own PRs at once (Settings > Code security > Dependabot security updates).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "04:00"
+      timezone: Asia/Kolkata
+    open-pull-requests-limit: 5
+    groups:
+      web-minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # The React 19 / R3F 9 / three.js upgrade is its own planned branch (item 24), with a 3D sweep.
+      - dependency-name: react
+        update-types: [version-update:semver-major]
+      - dependency-name: react-dom
+        update-types: [version-update:semver-major]
+      - dependency-name: "@types/react*"
+        update-types: [version-update:semver-major]
+      - dependency-name: "@react-three/*"
+        update-types: [version-update:semver-major]
+      - dependency-name: three
+        update-types: [version-update:semver-minor, version-update:semver-major]
+      - dependency-name: "@types/three"
+        update-types: [version-update:semver-minor, version-update:semver-major]
+
+  - package-ecosystem: npm
+    directory: /backend
+    schedule:
+      interval: weekly
+      day: monday
+      time: "04:00"
+      timezone: Asia/Kolkata
+    open-pull-requests-limit: 5
+    groups:
+      api-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "04:00"
+      timezone: Asia/Kolkata
+    groups:
+      actions:
+        patterns: ["*"]
