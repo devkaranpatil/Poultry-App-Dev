@@ -7,7 +7,7 @@ import { DEFAULT_CONFIG } from '@/types/farm';
 // A phone, and no WebGL in the test: the canvas draws nothing, the panels over it are what is checked.
 vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => true }));
 vi.mock('@react-three/fiber', () => ({ Canvas: () => null }));
-vi.mock('@react-three/drei', () => ({ AdaptiveDpr: () => null }));
+vi.mock('@react-three/drei', () => ({ AdaptiveDpr: () => null, PerformanceMonitor: () => null }));
 
 function renderPanel(partSheet?: boolean) {
   return render(
