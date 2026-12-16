@@ -91,7 +91,8 @@ export default function SignupPage() {
 
         <p className="text-sm text-muted-foreground">
           {t("auth.already")}{" "}
-          <Link to="/login" state={location.state} className="text-primary hover:underline">
+          {/* Underlined at rest: inside a sentence, colour alone does not mark a link (WCAG 1.4.1). */}
+          <Link to="/login" state={location.state} className="font-semibold text-primary underline underline-offset-2 hover:decoration-2">
             {t("auth.login")}
           </Link>
         </p>
