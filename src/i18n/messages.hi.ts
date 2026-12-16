@@ -869,7 +869,7 @@ export const hi: Record<string, string> = {
   "app.share": "साझा करें",
   "app.shareHint": "इसी सेटअप को खोलने वाला लिंक कॉपी करें",
   "app.savedButton": "सहेजे गए सेटअप",
-  "app.goHome": "मुखपृष्ठ पर जाएं",
+  "app.goHome": "{app}, मुखपृष्ठ",
   "app.tab3d": "3D दृश्य",
   "nav.dashboard": "डैशबोर्ड",
   "dashboard.title": "डैशबोर्ड",

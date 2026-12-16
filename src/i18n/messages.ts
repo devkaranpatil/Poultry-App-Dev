@@ -879,7 +879,7 @@ export const messages: Record<Locale, Record<string, string>> = {
     "app.share": "Share",
     "app.shareHint": "Copy a link that opens this exact setup",
     "app.savedButton": "Saved setups",
-    "app.goHome": "Go to home page",
+    "app.goHome": "{app}, home page",
     "app.tab3d": "3D view",
     "nav.dashboard": "Dashboard",
     "dashboard.title": "Dashboard",

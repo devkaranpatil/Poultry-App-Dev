@@ -1,3 +1,4 @@
+import { APP_NAME } from '@/config/app';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -218,7 +219,7 @@ export default function Dashboard() {
     <div className="min-h-screen bg-background text-foreground">
       <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-border bg-card px-3 shadow-soft sm:px-6">
         <div className="flex items-center gap-3">
-          <Link to="/" aria-label={t('app.goHome')}>
+          <Link to="/" aria-label={t('app.goHome', { app: APP_NAME })}>
             <Logo compact />
           </Link>
           <nav className="flex items-center gap-1" aria-label={t('app.primaryNav')}>

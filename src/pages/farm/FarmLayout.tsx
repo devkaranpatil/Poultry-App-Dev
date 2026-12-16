@@ -1,3 +1,4 @@
+import { APP_NAME } from '@/config/app';
 import { Link, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { FolderOpen, Share2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -41,7 +42,7 @@ function FarmChrome({ base }: { base: FarmBase }) {
       <header className={cn('z-30 border-b border-border bg-card', fullScreen ? 'shrink-0' : 'sticky top-0')}>
         <div className="flex h-14 items-center justify-between gap-3 px-3 sm:px-4">
           <div className="flex min-w-0 items-center gap-3">
-            <Link to="/" className="inline-flex min-h-11 shrink-0 items-center" aria-label={t('app.goHome')}>
+            <Link to="/" className="inline-flex min-h-11 shrink-0 items-center" aria-label={t('app.goHome', { app: APP_NAME })}>
               <Logo compact />
             </Link>
             <Link to={base} className="inline-flex min-h-11 min-w-0 items-center truncate text-sm font-semibold hover:underline">
