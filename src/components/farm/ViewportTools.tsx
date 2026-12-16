@@ -31,6 +31,8 @@ export function ModeSwitch({ editMode, onChange }: { editMode: boolean; onChange
             type="button"
             role="radio"
             aria-checked={active}
+            // The word is hidden on phones (icon only), so the button carries its name itself.
+            aria-label={label}
             onClick={() => onChange(edit)}
             className={cn(
               'flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium transition-all duration-200',
