@@ -131,6 +131,11 @@ Workers & Pages > Create > Pages > Connect to Git > `devkaranpatil/Poultry-App-D
 `public/_redirects` sends every path to `index.html`, so links such as `/estimate` and `/visualizer?step=cost` open
 directly. Each push to `main` redeploys the frontend once the project is connected to Git.
 
+That fallback must not reach `/assets/*`: a missing build file would come back as `index.html` with the year-long
+immutable header, and the browser and service worker would keep that HTML as the script or stylesheet. The Pages
+Function `functions/assets/[[path]].js` returns a `404` (`no-store`) for those instead; it runs only on `/assets/*`, so
+pages and images stay free static requests. `wrangler pages deploy` uploads the `functions/` folder from the repo root.
+
 The `kukkut` project was created on 2026-11-28 by direct upload (`npx wrangler pages deploy dist --project-name=kukkut --branch=main`,
 built with `VITE_API_BASE_URL=https://kukkut-api.duckdns.org`). Cloudflare cannot switch a direct-upload project to
 its own Git builds, so `.github/workflows/deploy-frontend.yml` builds and uploads it on every push to `main` that
