@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useFarm, useFarmBase } from '@/context/FarmWorkspaceContext';
 import { useI18n } from '@/context/I18nContext';
 import { formatINRCompact } from '@/lib/format';
@@ -97,7 +98,33 @@ export function FarmTabBar() {
             </div>
           ) : null}
         </dl>
+      ) : farm.isVisualizerReady ? (
+        // Figures are on their way: hold their place, so the page below does not jump when they arrive (audit F10).
+        <dl data-testid="top-figures-pending" aria-busy="true" className="flex shrink-0 gap-4 text-sm sm:ml-auto">
+          <div>
+            <dt className="text-xs text-muted-foreground">{t('start.result.projectCost')}</dt>
+            <dd className="relative font-semibold tabular-nums">
+              {farm.calculationError ? '—' : <PendingFigure />}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted-foreground">{t('start.result.monthlyProfit')}</dt>
+            <dd className="relative font-semibold tabular-nums">
+              {farm.calculationError ? '—' : <PendingFigure />}
+            </dd>
+          </div>
+        </dl>
       ) : null}
     </div>
+  );
+}
+
+/** A placeholder exactly as tall as a figure: an invisible sample value with the skeleton laid over it. */
+function PendingFigure() {
+  return (
+    <>
+      <span className="invisible">₹0.00 L</span>
+      <Skeleton className="absolute inset-y-0.5 left-0 w-14" />
+    </>
   );
 }

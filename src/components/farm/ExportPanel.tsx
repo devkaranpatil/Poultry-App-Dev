@@ -22,11 +22,13 @@ interface ExportPanelProps {
   /** Whether the AI summary goes in. Pass both to share the setting with the summary step; otherwise the panel keeps its own. */
   includeAdvisor?: boolean;
   onIncludeAdvisorChange?: (next: boolean) => void;
+  /** The figures are on their way: show the full panel with its buttons disabled, so nothing jumps when they land. */
+  pending?: boolean;
 }
 
 type Format = 'pdf' | 'xlsx';
 
-export function ExportPanel({ config, result, assumptions, loanTerms, sitingTicks, ai, includeAdvisor: includeAdvisorProp, onIncludeAdvisorChange }: ExportPanelProps) {
+export function ExportPanel({ config, result, assumptions, loanTerms, sitingTicks, ai, includeAdvisor: includeAdvisorProp, onIncludeAdvisorChange, pending = false }: ExportPanelProps) {
   const { t, language } = useI18n();
   const [busy, setBusy] = useState<Format | null>(null);
   const [includeSnapshot, setIncludeSnapshot] = useState(true);
@@ -100,9 +102,11 @@ export function ExportPanel({ config, result, assumptions, loanTerms, sitingTick
     }
   };
 
-  if (!result) {
+  if (!result && !pending) {
     return <p className="py-8 text-center text-sm text-muted-foreground">{t('export.needResult')}</p>;
   }
+  // No figures yet: every action waits (each handler also returns early without a result).
+  const waiting = !result;
 
   const option = (id: string, checked: boolean, onChange: (value: boolean) => void, label: string, hint?: string, disabled?: boolean) => (
     <label htmlFor={id} className={`flex items-start gap-3 ${disabled ? 'opacity-50' : 'cursor-pointer'}`}>
@@ -156,25 +160,25 @@ export function ExportPanel({ config, result, assumptions, loanTerms, sitingTick
             // jsPDF cannot shape Devanagari, so in Hindi and Marathi the PDF comes from the browser's own "Save as
             // PDF" on the report in this language (item 15 of docs/next-steps.md); the English file stays below it.
             <>
-              <Button className="mt-4 w-full" onClick={() => void printInLanguage()} disabled={busy !== null}>
+              <Button className="mt-4 w-full" onClick={() => void printInLanguage()} disabled={busy !== null || waiting}>
                 <Download className="mr-2 h-4 w-4" />
                 {t('export.downloadPdf')}
               </Button>
               <p className="mt-1.5 text-[12px] leading-snug text-muted-foreground">{t('report.print.printHint')}</p>
-              <Button variant="outline" className="mt-2 w-full" onClick={() => void run('pdf')} disabled={busy !== null}>
+              <Button variant="outline" className="mt-2 w-full" onClick={() => void run('pdf')} disabled={busy !== null || waiting}>
                 {busy === 'pdf' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileText className="mr-2 h-4 w-4" />}
                 {busy === 'pdf' ? t('export.preparing') : t('export.downloadPdfEnglish')}
               </Button>
             </>
           ) : (
-            <Button className="mt-4 w-full" onClick={() => void run(format)} disabled={busy !== null}>
+            <Button className="mt-4 w-full" onClick={() => void run(format)} disabled={busy !== null || waiting}>
               {busy === format ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
               {busy === format ? t('export.preparing') : t(format === 'pdf' ? 'export.downloadPdf' : 'export.downloadXlsx')}
             </Button>
           )}
           {format === 'pdf' && english ? (
             <>
-              <Button variant="outline" className="mt-2 w-full" onClick={() => void printInLanguage()} disabled={busy !== null}>
+              <Button variant="outline" className="mt-2 w-full" onClick={() => void printInLanguage()} disabled={busy !== null || waiting}>
                 <Printer className="mr-2 h-4 w-4" />
                 {t('report.print.print')}
               </Button>
@@ -194,7 +198,7 @@ export function ExportPanel({ config, result, assumptions, loanTerms, sitingTick
             <p className="text-xs text-muted-foreground">{t('bank.buttonHint')}</p>
           </div>
         </div>
-        <Button variant="outline" className="mt-4 w-full" onClick={() => void printBankSummary()} disabled={busy !== null}>
+        <Button variant="outline" className="mt-4 w-full" onClick={() => void printBankSummary()} disabled={busy !== null || waiting}>
           <Printer className="mr-2 h-4 w-4" />
           {t('bank.button')}
         </Button>
