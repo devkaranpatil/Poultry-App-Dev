@@ -1,0 +1,16 @@
+# Heavy or regenerable audit output: kept on disk for review, out of git (about 180 MB).
+.dist/
+scripts/node_modules/
+scripts/package-lock.json
+screenshots/
+screenshots-dark/
+after/
+raw/axe/
+raw/dark/axe/
+raw/dark/playwright-output/
+raw/playwright-output/
+raw/screenshots-first-pass/
+raw/unlighthouse-*/reports/
+raw/lighthouse-home/
+raw/*.log
+raw/check-report-bottom-390.png

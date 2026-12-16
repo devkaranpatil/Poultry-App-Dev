@@ -1,0 +1,137 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:55:25). Use `import.meta.dirname` instead
+  - JSON import "./shared/app.json" without import attributes (vite.config.ts:5:17). Add `with { type: 'json' }`
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+vite v8.4.2 building client environment for production...
+transforming...
+✓ 3190 modules transformed.
+rendering chunks...
+computing gzip size...
+audit/.dist/index.html                                            6.20 kB │ gzip:   2.37 kB
+audit/.dist/assets/martel-latin-ext-400-normal-DmMT5vTX.woff      8.05 kB
+audit/.dist/assets/martel-latin-ext-700-normal-BSrrBxYe.woff      8.06 kB
+audit/.dist/assets/martel-latin-ext-800-normal-BhWn1urj.woff      8.09 kB
+audit/.dist/assets/mukta-latin-ext-400-normal-DBvoNXLH.woff      11.01 kB
+audit/.dist/assets/mukta-latin-ext-600-normal-Ct69NIxf.woff      11.22 kB
+audit/.dist/assets/mukta-latin-ext-700-normal-CAeWTKjH.woff      11.30 kB
+audit/.dist/assets/mukta-latin-ext-500-normal-DN5wU0dv.woff      11.42 kB
+audit/.dist/assets/martel-latin-ext-700-normal-ujOHhP_O.woff2    11.83 kB
+audit/.dist/assets/martel-latin-ext-800-normal-C5XaUndD.woff2    11.84 kB
+audit/.dist/assets/martel-latin-ext-400-normal-Bdgamhtd.woff2    11.88 kB
+audit/.dist/assets/mukta-latin-ext-400-normal-CoeaTj-I.woff2     14.67 kB
+audit/.dist/assets/martel-latin-400-normal-CcL8cFxG.woff         14.79 kB
+audit/.dist/assets/mukta-latin-ext-500-normal-BdtQ7PHb.woff2     14.87 kB
+audit/.dist/assets/martel-latin-700-normal-BqPlZvGL.woff         14.94 kB
+audit/.dist/assets/mukta-latin-ext-600-normal-Ct5yuVjv.woff2     14.97 kB
+audit/.dist/assets/martel-latin-800-normal-CVq6Okd8.woff         15.15 kB
+audit/.dist/assets/mukta-latin-ext-700-normal-Cf5rBHCJ.woff2     15.42 kB
+audit/.dist/assets/mukta-latin-400-normal-DWf8bB-R.woff          17.37 kB
+audit/.dist/assets/mukta-latin-500-normal-BAENrU04.woff          17.74 kB
+audit/.dist/assets/mukta-latin-600-normal-DDl5VSnm.woff          17.80 kB
+audit/.dist/assets/mukta-latin-700-normal-B651Istf.woff          17.92 kB
+audit/.dist/assets/martel-latin-400-normal-DDPgKPhy.woff2        18.86 kB
+audit/.dist/assets/martel-latin-700-normal-C_R4wONz.woff2        19.01 kB
+audit/.dist/assets/martel-latin-800-normal-CEDkxWdO.woff2        19.27 kB
+audit/.dist/assets/mukta-latin-400-normal-DXND9OdD.woff2         20.48 kB
+audit/.dist/assets/mukta-latin-600-normal-5TtPlXMC.woff2         21.17 kB
+audit/.dist/assets/mukta-latin-500-normal-9gFvN3k4.woff2         21.23 kB
+audit/.dist/assets/mukta-latin-700-normal-CI4CvK0O.woff2         21.60 kB
+audit/.dist/assets/martel-devanagari-400-normal-BnxEO7Wp.woff    38.43 kB
+audit/.dist/assets/martel-devanagari-700-normal-DarWAaWr.woff    38.82 kB
+audit/.dist/assets/martel-devanagari-800-normal-c_NTUoU1.woff    39.40 kB
+audit/.dist/assets/martel-devanagari-400-normal-s83TFzt_.woff2   45.39 kB
+audit/.dist/assets/martel-devanagari-700-normal-CN95mX6g.woff2   46.14 kB
+audit/.dist/assets/martel-devanagari-800-normal-Aoj8mpMQ.woff2   46.55 kB
+audit/.dist/assets/mukta-devanagari-400-normal-GTtcXJDg.woff     84.10 kB
+audit/.dist/assets/mukta-devanagari-600-normal-BiAhF3pR.woff     88.80 kB
+audit/.dist/assets/mukta-devanagari-700-normal-CWkH65WJ.woff     89.98 kB
+audit/.dist/assets/mukta-devanagari-500-normal-DAZGhl_i.woff     90.97 kB
+audit/.dist/assets/mukta-devanagari-400-normal-DFIcfn-0.woff2    99.35 kB
+audit/.dist/assets/mukta-devanagari-600-normal-ZwIvxXFD.woff2   102.62 kB
+audit/.dist/assets/mukta-devanagari-700-normal-D240QxyY.woff2   105.04 kB
+audit/.dist/assets/mukta-devanagari-500-normal-Q2XMlft4.woff2   106.12 kB
+audit/.dist/assets/index-CISyukUR.css                            94.52 kB │ gzip:  16.81 kB
+audit/.dist/assets/skeleton-DrgVAmyv.js                           0.22 kB │ gzip:   0.18 kB
+audit/.dist/assets/TermsOfServicePage-D74C-Zgj.js                 0.53 kB │ gzip:   0.35 kB
+audit/.dist/assets/PrivacyPolicyPage-CRf3Ekvj.js                  0.54 kB │ gzip:   0.35 kB
+audit/.dist/assets/format-C9FcZxu8.js                             0.56 kB │ gzip:   0.31 kB
+audit/.dist/assets/textarea-DebU52Sw.js                           0.59 kB │ gzip:   0.38 kB
+audit/.dist/assets/flock-BXeN_cb3.js                              0.59 kB │ gzip:   0.33 kB
+audit/.dist/assets/label-D1vyuFBv.js                              0.73 kB │ gzip:   0.48 kB
+audit/.dist/assets/calculation.service-CcfowAl-.js                0.74 kB │ gzip:   0.44 kB
+audit/.dist/assets/tslib.es6-mxNY9jJC.js                          0.76 kB │ gzip:   0.39 kB
+audit/.dist/assets/input-D04xDU1e.js                              0.77 kB │ gzip:   0.47 kB
+audit/.dist/assets/FarmAsk-C8J9yRCT.js                            0.78 kB │ gzip:   0.50 kB
+audit/.dist/assets/GoogleCallbackPage-BA2t3b35.js                 0.80 kB │ gzip:   0.51 kB
+audit/.dist/assets/CookiePolicyPage-C2yyWJ4e.js                   1.03 kB │ gzip:   0.42 kB
+audit/.dist/assets/configPersistence-D2cWD_y-.js                  1.04 kB │ gzip:   0.53 kB
+audit/.dist/assets/card-DHFVCG5l.js                               1.09 kB │ gzip:   0.42 kB
+audit/.dist/assets/configuration.service-BeTUR-27.js              1.10 kB │ gzip:   0.56 kB
+audit/.dist/assets/rolldown-runtime-9C0vUP4u.js                   1.16 kB │ gzip:   0.64 kB
+audit/.dist/assets/ForgotPasswordPage-BZ3WbGqd.js                 1.23 kB │ gzip:   0.64 kB
+audit/.dist/assets/NotFound-COcel0B1.js                           1.24 kB │ gzip:   0.64 kB
+audit/.dist/assets/FarmOpen-CmNS_tcL.js                           1.64 kB │ gzip:   0.82 kB
+audit/.dist/assets/LimitList-BCV_TH7m.js                          1.92 kB │ gzip:   0.82 kB
+audit/.dist/assets/LoginPage-CUkP3JfA.js                          1.95 kB │ gzip:   0.88 kB
+audit/.dist/assets/CameraController-AdnDYq3n.js                   2.08 kB │ gzip:   1.04 kB
+audit/.dist/assets/dialog-DFikkNwH.js                             2.35 kB │ gzip:   0.94 kB
+audit/.dist/assets/SignupPage-CpxIkg4_.js                         2.36 kB │ gzip:   0.99 kB
+audit/.dist/assets/ResetPasswordPage-qzP2angW.js                  2.37 kB │ gzip:   0.94 kB
+audit/.dist/assets/AuthLayout-DNFqixeY.js                         2.47 kB │ gzip:   0.99 kB
+audit/.dist/assets/startAnswers-DYGHVwLn.js                       3.31 kB │ gzip:   1.38 kB
+audit/.dist/assets/AdvisorReview-BhLw5c90.js                      3.42 kB │ gzip:   1.02 kB
+audit/.dist/assets/alert-dialog-BMyrqIad.js                       3.85 kB │ gzip:   1.30 kB
+audit/.dist/assets/dist-Bv0zP8r-.js                               3.95 kB │ gzip:   1.76 kB
+audit/.dist/assets/SiteChrome-_UFrL2_u.js                         4.64 kB │ gzip:   1.52 kB
+audit/.dist/assets/checkbox-DU4vpH6p.js                           4.69 kB │ gzip:   2.00 kB
+audit/.dist/assets/SupportPage-DbwsxKnq.js                        5.12 kB │ gzip:   1.88 kB
+audit/.dist/assets/TopRightMenu-BnDhu74r.js                       5.33 kB │ gzip:   1.91 kB
+audit/.dist/assets/dist-Dcax4Ju8.js                               5.69 kB │ gzip:   2.16 kB
+audit/.dist/assets/modelSnapshot-BfGaQIzJ.js                      5.91 kB │ gzip:   2.31 kB
+audit/.dist/assets/shedLayout-BNPPR0ZP.js                         6.05 kB │ gzip:   2.70 kB
+audit/.dist/assets/AuthModal-6RHKXJZb.js                          7.70 kB │ gzip:   2.65 kB
+audit/.dist/assets/StartResult-DfuWoPLs.js                        8.03 kB │ gzip:   2.77 kB
+audit/.dist/assets/guestFarm-C76XU4VU.js                          8.58 kB │ gzip:   3.55 kB
+audit/.dist/assets/AdminPage-BytCTOjF.js                          8.72 kB │ gzip:   2.90 kB
+audit/.dist/assets/printReport--aSurG5U.js                        9.38 kB │ gzip:   3.33 kB
+audit/.dist/assets/Start-wrutJu9Z.js                             10.11 kB │ gzip:   3.23 kB
+audit/.dist/assets/AccountPage-5LX_xn_6.js                       10.24 kB │ gzip:   3.14 kB
+audit/.dist/assets/Dashboard-BGYAFvTO.js                         11.01 kB │ gzip:   3.43 kB
+audit/.dist/assets/AdvisorChat-ui1BU2uV.js                       12.93 kB │ gzip:   4.18 kB
+audit/.dist/assets/FarmLayout-jzkymvqV.js                        13.96 kB │ gzip:   4.68 kB
+audit/.dist/assets/CommandPaletteDialog-CJNf4nsI.js              15.38 kB │ gzip:   5.68 kB
+audit/.dist/assets/pdfReport-DzfrOHIb.js                         16.07 kB │ gzip:   6.48 kB
+audit/.dist/assets/dropdown-menu-9kF5cTk4.js                     20.62 kB │ gzip:   6.00 kB
+audit/.dist/assets/excelReport-CDTGsf_0.js                       21.04 kB │ gzip:   6.94 kB
+audit/.dist/assets/Landing-DyHoeDH1.js                           22.48 kB │ gzip:   6.36 kB
+audit/.dist/assets/icons-B7zdoPva.js                             26.41 kB │ gzip:   8.77 kB
+audit/.dist/assets/jspdf.plugin.autotable-DcgAsE-b.js            30.25 kB │ gzip:   9.65 kB
+audit/.dist/assets/purify.es-BE41VYJF.js                         30.46 kB │ gzip:  12.16 kB
+audit/.dist/assets/farm-BGpyeMAt.js                              30.76 kB │ gzip:  11.32 kB
+audit/.dist/assets/aria-hidden-LIKIQA1u.js                       32.29 kB │ gzip:  11.37 kB
+audit/.dist/assets/dist-B4Ofb8VK.js                              35.44 kB │ gzip:  13.01 kB
+audit/.dist/assets/ReferenceCards-CTIMe7Mw.js                    36.10 kB │ gzip:  11.68 kB
+audit/.dist/assets/FarmWorkspace-F8hjenoz.js                     41.78 kB │ gzip:  12.81 kB
+audit/.dist/assets/FarmModel-42ymvxon.js                         43.81 kB │ gzip:  15.00 kB
+audit/.dist/assets/motion-C3VVR8FE.js                            59.15 kB │ gzip:  20.85 kB
+audit/.dist/assets/app-framework-CukPqsLK.js                     75.18 kB │ gzip:  25.04 kB
+audit/.dist/assets/FarmStep-9EUTOAuA.js                          98.55 kB │ gzip:  26.20 kB
+audit/.dist/assets/supabase-B-Pjd4uk.js                          99.90 kB │ gzip:  23.27 kB
+audit/.dist/assets/FarmWorkspaceContext-C3zWuCTg.js             108.03 kB │ gzip:  32.36 kB
+audit/.dist/assets/MiddlePanel-oPvSNlDz.js                      108.68 kB │ gzip:  37.40 kB
+audit/.dist/assets/react-core-DHSTE6rm.js                       136.13 kB │ gzip:  44.41 kB
+audit/.dist/assets/index.es-B2wOQCai.js                         150.93 kB │ gzip:  48.73 kB
+audit/.dist/assets/messages.hi-Bz7NSPIv.js                      172.96 kB │ gzip:  37.44 kB
+audit/.dist/assets/messages.mr-BWdYI4sM.js                      176.14 kB │ gzip:  37.52 kB
+audit/.dist/assets/index-Bk8TvtVJ.js                            185.56 kB │ gzip:  60.52 kB
+audit/.dist/assets/html2canvas-Bdv7H6nd.js                      199.23 kB │ gzip:  46.48 kB
+audit/.dist/assets/jspdf.es.min-DV9qIs1G.js                     399.08 kB │ gzip: 129.61 kB
+audit/.dist/assets/three-core-DXgayOJz.js                       844.19 kB │ gzip: 225.86 kB
+audit/.dist/assets/exceljs.min-4QlNyzQR.js                      927.21 kB │ gzip: 255.94 kB
+
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 900 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 6.93s

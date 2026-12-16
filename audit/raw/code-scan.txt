@@ -1,0 +1,349 @@
+## 1a. Hex/rgb/hsl colour literals in TS/TSX (outside index.css / tailwind config)
+src/components/farm/EnvironmentPicker.tsx:20:  plains: { sky: '#bcd9ef', horizon: '#7fa35a', ground: '#6f9a45' },
+src/components/farm/EnvironmentPicker.tsx:21:  deccan: { sky: '#c9dcea', horizon: '#9a7b52', ground: '#a0583a' },
+src/components/farm/EnvironmentPicker.tsx:22:  coastal: { sky: '#a9d4ec', horizon: '#2f7d4a', ground: '#4f8f3a' },
+src/components/farm/EnvironmentPicker.tsx:23:  arid: { sky: '#e3e0cf', horizon: '#d8b878', ground: '#e0c48c' },
+src/components/farm/EnvironmentPicker.tsx:24:  hills: { sky: '#c6d7d2', horizon: '#3f7a4c', ground: '#4c8a43' },
+src/components/farm/EnvironmentPicker.tsx:25:  mountains: { sky: '#b8cfe6', horizon: '#eef3f7', ground: '#5d7f4a' },
+src/components/farm/EnvironmentPicker.tsx:29:  day: { icon: Sun, from: '#8ec5ef', to: '#e6f2fb', ink: '#a16207' },
+src/components/farm/EnvironmentPicker.tsx:30:  golden: { icon: Sunset, from: '#f59e6b', to: '#fde4b8', ink: '#9a3412' },
+src/components/farm/EnvironmentPicker.tsx:31:  overcast: { icon: Cloud, from: '#94a3b8', to: '#d6dde5', ink: '#334155' },
+src/components/farm/EnvironmentPicker.tsx:32:  night: { icon: Moon, from: '#0f1d3a', to: '#2c3e66', ink: '#e2e8f0' },
+src/components/farm/FarmModel.tsx:40:function FocusMarker({ position, color = '#22c55e' }: { position: [number, number, number]; color?: string }) {
+src/components/farm/FarmModel.tsx:77:  color = '#22c55e',
+src/components/farm/FarmModel.tsx:206:            <DimensionLine start={[-halfWidth - 3, 0.5, -halfLength]} end={[-halfWidth - 3, 0.5, halfLength]} value={length} color="#22c55e" />
+src/components/farm/FarmModel.tsx:209:            <DimensionLine start={[-halfWidth, 0.5, entryZ + 3]} end={[halfWidth, 0.5, entryZ + 3]} value={width} color="#3b82f6" />
+src/components/farm/FarmModel.tsx:212:            <DimensionLine start={[halfWidth + 2, 0, halfLength + 2]} end={[halfWidth + 2, eavesHeight, halfLength + 2]} value={eavesHeight} color="#f59e0b" />
+src/components/farm/FarmModel.tsx:215:            <DimensionLine start={[halfWidth + 4, 0, halfLength + 2]} end={[halfWidth + 4, ridgeHeight, halfLength + 2]} value={ridgeHeight} color="#ef4444" />
+src/components/farm/FarmModel.tsx:220:      {showWalls && focusHighlight === 'entry' && <FocusMarker position={[0, Math.max(0.4, eavesHeight * 0.18), entryZ + 0.7]} color="#3b82f6" />}
+src/components/farm/FarmModel.tsx:222:        <FocusMarker position={[halfWidth + 0.65, Math.max(0.5, eavesHeight * 0.45), 0]} color="#f59e0b" />
+src/components/farm/FarmModel.tsx:224:      {showSystems && focusHighlight === 'feeding' && <FocusMarker position={[-halfWidth * 0.5, 0.6, -halfLength * 0.5]} color="#14b8a6" />}
+src/components/farm/FarmModel.tsx:225:      {showSystems && focusHighlight === 'fans' && closed && <FocusMarker position={[0, 1.2, -halfLength - 1.4]} color="#ef4444" />}
+src/components/farm/scene/EditHandles.tsx:54:const AXIS_COLOR: Record<Axis, string> = { x: '#ef4444', y: '#22c55e', z: '#3b82f6' };
+src/components/farm/scene/EditHandles.tsx:55:const ACTIVE_COLOR = '#ff8f1f';
+src/components/farm/scene/EditHandles.tsx:56:const CORNER_COLOR = '#f8fafc';
+src/components/farm/scene/EditHandles.tsx:96:        <meshBasicMaterial color="#ffffff" depthTest={false} transparent opacity={opacity} toneMapped={false} />
+src/components/farm/scene/EnvironmentBackdrop.tsx:31:  return new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, roughness: 0.95, flatShading: true, ...options });
+src/components/farm/scene/EnvironmentBackdrop.tsx:115:      ground: new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, roughness: 1 }),
+src/components/farm/scene/EnvironmentBackdrop.tsx:140:      trees: plan.trees.map(({ kind, items }) => ({ kind, set: toSet(items), wood: toSet(items, '#ffffff') })),
+src/components/farm/scene/environmentGeometry.ts:59:const WHITE = '#ffffff';
+src/components/farm/scene/environmentGeometry.ts:119:        wood: trunk(0.05, 0.035, 0.45, '#5e4634'),
+src/components/farm/scene/environmentGeometry.ts:125:      const wood = paint(new THREE.TubeGeometry(curve, 8, 0.018, 5, false), '#8a7b66');
+src/components/farm/scene/environmentGeometry.ts:135:      fronds.push(paint(new THREE.IcosahedronGeometry(0.035, 0).translate(crown.x, crown.y - 0.03, crown.z), '#7a6a3a'));
+src/components/farm/scene/environmentGeometry.ts:146:      return { wood: trunk(0.035, 0.025, 0.3, '#5a4231'), leaves: merge(tiers) };
+src/components/farm/scene/environmentGeometry.ts:151:        wood: trunk(0.05, 0.03, 0.62, '#6e5a46', 0.08),
+src/components/farm/scene/environmentGeometry.ts:177:        crowns.push(paint(crown, (_x, y) => c('#ffffff').multiplyScalar(0.75 + 0.25 * y)));
+src/components/farm/scene/environmentGeometry.ts:186:      return paint(dome, (_x, y) => c('#ffffff').multiplyScalar(0.78 + 0.22 * y));
+src/components/farm/scene/environmentGeometry.ts:195:      const bands = [c('#7c5a44'), c('#8e6c50'), c('#6c4c3a'), c('#93735a')];
+src/components/farm/scene/environmentGeometry.ts:196:      const color = (_x: number, y: number, _z: number, ny: number) => (ny > 0.8 ? c('#a99e60') : bands[Math.min(3, Math.floor(y * 4))].clone());
+src/components/farm/scene/environmentGeometry.ts:214:        if (y > line) return c('#f4f7fb');
+src/components/farm/scene/environmentGeometry.ts:215:        if (y > 0.22) return c('#79818c');
+src/components/farm/scene/environmentGeometry.ts:216:        return c('#3f573f');
+src/components/farm/scene/environmentGeometry.ts:239:  return paint(step, (_x, _y, _z, ny) => (ny > 0.5 ? c('#8fb25a') : c('#8a7656')));
+src/components/farm/scene/environmentLooks.ts:74:    ground: '#86ad58',
+src/components/farm/scene/environmentLooks.ts:75:    groundAlt: '#97ab5e',
+src/components/farm/scene/environmentLooks.ts:76:    groundPatch: '#b59a6a',
+src/components/farm/scene/environmentLooks.ts:78:    grass: ['#6f9e47', '#7fae52', '#5f8f3d', '#9aa860', '#86a24c'],
+src/components/farm/scene/environmentLooks.ts:80:    grid: { cell: '#6f8a4a', section: '#5a7240' },
+src/components/farm/scene/environmentLooks.ts:81:    haze: '#d8d2bd',
+src/components/farm/scene/environmentLooks.ts:85:    fields: { colors: ['#c9b25a', '#d6bf63', '#6f9a3c', '#7fa645', '#d9c23c', '#5e8a35', '#b9a16a'], share: 0.85, size: [16, 26] },
+src/components/farm/scene/environmentLooks.ts:88:    trees: [{ kind: 'broadleaf', count: 70, colors: ['#3f6b2c', '#4a7a33', '#36602a', '#557f38'], height: [6, 10] }],
+src/components/farm/scene/environmentLooks.ts:89:    far: [{ kind: 'treeline', count: 34, ring: [0.5, 0.8], radius: [14, 26], height: [8, 12], colors: ['#3a5a30', '#425f34', '#4b6a38'] }],
+src/components/farm/scene/environmentLooks.ts:93:    ground: '#a9805a',
+src/components/farm/scene/environmentLooks.ts:94:    groundAlt: '#b8a06a',
+src/components/farm/scene/environmentLooks.ts:95:    groundPatch: '#9a6446',
+src/components/farm/scene/environmentLooks.ts:97:    grass: ['#a8a25a', '#b9aa62', '#8f9a4c', '#c4b06c', '#9c8f52'],
+src/components/farm/scene/environmentLooks.ts:99:    grid: { cell: '#8a6648', section: '#76543a' },
+src/components/farm/scene/environmentLooks.ts:100:    haze: '#e2d2b8',
+src/components/farm/scene/environmentLooks.ts:104:    fields: { colors: ['#9a5f3e', '#b98c5a', '#c3ad6b', '#6f8f3a', '#a5703f'], share: 0.35, size: [18, 30] },
+src/components/farm/scene/environmentLooks.ts:108:      { kind: 'broadleaf', count: 30, colors: ['#5a7232', '#647a38', '#4d6a2e'], height: [5, 8] },
+src/components/farm/scene/environmentLooks.ts:109:      { kind: 'scrub', count: 60, colors: ['#7f8a3e', '#8f9446', '#71823a'], height: [1, 2.2] },
+src/components/farm/scene/environmentLooks.ts:111:    far: [{ kind: 'mesa', count: 14, ring: [0.62, 0.92], radius: [40, 75], height: [11, 19], colors: ['#ffffff', '#f3e9e0', '#e8ddd2'] }],
+src/components/farm/scene/environmentLooks.ts:115:    ground: '#6f9e45',
+src/components/farm/scene/environmentLooks.ts:116:    groundAlt: '#5f9140',
+src/components/farm/scene/environmentLooks.ts:117:    groundPatch: '#a3654a',
+src/components/farm/scene/environmentLooks.ts:119:    grass: ['#4f9a3a', '#5ea842', '#3f8a32', '#6fb04a', '#58983c'],
+src/components/farm/scene/environmentLooks.ts:121:    grid: { cell: '#557f38', section: '#466c2e' },
+src/components/farm/scene/environmentLooks.ts:122:    haze: '#eef2ee',
+src/components/farm/scene/environmentLooks.ts:126:    fields: { colors: ['#6aa83e', '#77b347', '#5f9a3a'], share: 0.2, size: [14, 22] },
+src/components/farm/scene/environmentLooks.ts:130:      { kind: 'palm', count: 130, colors: ['#4f8a2f', '#5a9634', '#447a2a', '#62a03a'], height: [8, 14] },
+src/components/farm/scene/environmentLooks.ts:131:      { kind: 'broadleaf', count: 25, colors: ['#2f6a2a', '#38752f', '#2a5f26'], height: [6, 10] },
+src/components/farm/scene/environmentLooks.ts:133:    far: [{ kind: 'hill', count: 11, ring: [0.72, 0.92], radius: [50, 90], height: [14, 24], colors: ['#3f7a35', '#46833a', '#3a6f31'] }],
+src/components/farm/scene/environmentLooks.ts:137:    ground: '#d8bf8c',
+src/components/farm/scene/environmentLooks.ts:138:    groundAlt: '#e3cc98',
+src/components/farm/scene/environmentLooks.ts:139:    groundPatch: '#c9a774',
+src/components/farm/scene/environmentLooks.ts:141:    grass: ['#b9a86a', '#a89a5c', '#c4b27a', '#9c9a5a'],
+src/components/farm/scene/environmentLooks.ts:143:    grid: { cell: '#b89e6e', section: '#a08660' },
+src/components/farm/scene/environmentLooks.ts:144:    haze: '#f0e2c4',
+src/components/farm/scene/environmentLooks.ts:152:      { kind: 'khejri', count: 26, colors: ['#7a8a48', '#86914e', '#6f7f42'], height: [4, 6.5] },
+src/components/farm/scene/environmentLooks.ts:153:      { kind: 'scrub', count: 55, colors: ['#8a8a4e', '#9a9456', '#7c8448'], height: [0.8, 1.8] },
+src/components/farm/scene/environmentLooks.ts:155:    far: [{ kind: 'dune', count: 16, ring: [0.45, 0.85], radius: [40, 80], height: [8, 16], colors: ['#e2c896', '#dbbd88', '#e8d2a2'] }],
+src/components/farm/scene/environmentLooks.ts:159:    ground: '#5f9142',
+src/components/farm/scene/environmentLooks.ts:160:    groundAlt: '#6e9c48',
+src/components/farm/scene/environmentLooks.ts:161:    groundPatch: '#4f7f3a',
+src/components/farm/scene/environmentLooks.ts:163:    grass: ['#4f8f38', '#5c9a40', '#447e32', '#68a446'],
+src/components/farm/scene/environmentLooks.ts:165:    grid: { cell: '#4e7a36', section: '#40682e' },
+src/components/farm/scene/environmentLooks.ts:166:    haze: '#eef3f2',
+src/components/farm/scene/environmentLooks.ts:173:    trees: [{ kind: 'broadleaf', count: 170, colors: ['#2f5f2a', '#356a2e', '#2a5426', '#3e7232', '#2c4f2a'], height: [7, 12] }],
+src/components/farm/scene/environmentLooks.ts:174:    far: [{ kind: 'hill', count: 18, ring: [0.5, 0.9], radius: [50, 90], height: [18, 32], colors: ['#3d7034', '#447a38', '#356630', '#4a7f3a'] }],
+src/components/farm/scene/environmentLooks.ts:178:    ground: '#6f9152',
+src/components/farm/scene/environmentLooks.ts:179:    groundAlt: '#7c9a58',
+src/components/farm/scene/environmentLooks.ts:180:    groundPatch: '#8a7e5c',
+src/components/farm/scene/environmentLooks.ts:182:    grass: ['#5f8f42', '#6c9a48', '#53803a', '#7a9e50'],
+src/components/farm/scene/environmentLooks.ts:184:    grid: { cell: '#5a7a42', section: '#4a6838' },
+src/components/farm/scene/environmentLooks.ts:185:    haze: '#e8eef4',
+src/components/farm/scene/environmentLooks.ts:192:    trees: [{ kind: 'conifer', count: 120, colors: ['#2a4a30', '#2f5434', '#24402a', '#355a38'], height: [8, 15] }],
+src/components/farm/scene/environmentLooks.ts:194:      { kind: 'ridge', count: 12, ring: [0.55, 0.72], radius: [50, 80], height: [12, 22], colors: ['#3a5c3e', '#406442', '#34553a'] },
+src/components/farm/scene/environmentLooks.ts:195:      { kind: 'peak', count: 9, ring: [0.88, 1], radius: [80, 130], height: [110, 170], colors: ['#ffffff', '#eef2f8', '#f4f6fa'] },
+src/components/farm/scene/environmentLooks.ts:227:    sun: { direction: [0.58, 0.74, 0.35], color: '#fff6e6', intensity: 1.2 },
+src/components/farm/scene/environmentLooks.ts:228:    fill: { color: '#f9efe1', intensity: 0.42 },
+src/components/farm/scene/environmentLooks.ts:229:    rim: { color: '#d7e8ff', intensity: 0.26 },
+src/components/farm/scene/environmentLooks.ts:230:    hemisphere: { sky: '#fff6dc', ground: '#6f7d6d', intensity: 0.4 },
+src/components/farm/scene/environmentLooks.ts:232:    fog: '#dfe7ea',
+src/components/farm/scene/environmentLooks.ts:239:    clouds: { color: '#ffffff', opacity: 0.82, count: 1 },
+src/components/farm/scene/environmentLooks.ts:244:    sun: { direction: [-0.86, 0.2, 0.46], color: '#ffad66', intensity: 1.55 },
+src/components/farm/scene/environmentLooks.ts:245:    fill: { color: '#a8b6e0', intensity: 0.3 },
+src/components/farm/scene/environmentLooks.ts:246:    rim: { color: '#ffc9a0', intensity: 0.3 },
+src/components/farm/scene/environmentLooks.ts:247:    hemisphere: { sky: '#ffd2a6', ground: '#5d4a3c', intensity: 0.45 },
+src/components/farm/scene/environmentLooks.ts:249:    fog: '#eac4a4',
+src/components/farm/scene/environmentLooks.ts:256:    clouds: { color: '#ffc4a0', opacity: 0.85, count: 1 },
+src/components/farm/scene/environmentLooks.ts:261:    sun: { direction: [0.3, 0.9, 0.3], color: '#e6ecf2', intensity: 0.38 },
+src/components/farm/scene/environmentLooks.ts:262:    fill: { color: '#dfe6ec', intensity: 0.22 },
+src/components/farm/scene/environmentLooks.ts:263:    rim: { color: '#d0dae4', intensity: 0.18 },
+src/components/farm/scene/environmentLooks.ts:264:    hemisphere: { sky: '#e2e8ec', ground: '#596258', intensity: 1.05 },
+src/components/farm/scene/environmentLooks.ts:266:    fog: '#b9c1c6',
+src/components/farm/scene/environmentLooks.ts:273:    clouds: { color: '#9aa3ab', opacity: 0.9, count: 2.2 },
+src/components/farm/scene/environmentLooks.ts:278:    sun: { direction: [-0.35, 0.82, -0.45], color: '#a8bcff', intensity: 0.55 },
+src/components/farm/scene/environmentLooks.ts:279:    fill: { color: '#6a7fb8', intensity: 0.22 },
+src/components/farm/scene/environmentLooks.ts:280:    rim: { color: '#8fa6e6', intensity: 0.2 },
+src/components/farm/scene/environmentLooks.ts:281:    hemisphere: { sky: '#4a5f9a', ground: '#1a2030', intensity: 0.9 },
+src/components/farm/scene/environmentLooks.ts:283:    fog: '#0d1528',
+src/components/farm/scene/environmentLooks.ts:290:    clouds: { color: '#2b3650', opacity: 0.55, count: 0.6 },
+src/components/farm/scene/environmentLooks.ts:458:        terraces.push({ x, y: y0 + s * 1.7, z, scale: [r * 1.6, 1.7, r], yaw, color: rand() > 0.5 ? '#ffffff' : '#eef2e2', footprint: r * 1.6 });
+src/components/farm/scene/environmentLooks.ts:481:        teaRows.push({ x, y: height(x, z), z, scale: [0.95, 0.85, rowLength], yaw, color: rand() > 0.5 ? '#3c6a2e' : '#467634', footprint: rowLength / 2 });
+src/components/farm/scene/fittingGeometry.ts:49:const RED = '#c8322a';
+src/components/farm/scene/fittingGeometry.ts:50:const ORANGE = '#e0672c';
+src/components/farm/scene/fittingGeometry.ts:51:const FEED = '#c9a35a';
+src/components/farm/scene/fittingGeometry.ts:52:const WATER = '#8fc3dc';
+src/components/farm/scene/fittingGeometry.ts:53:const STEEL = '#b9c0c6';
+src/components/farm/scene/fittingGeometry.ts:54:const GALV = '#c4cad0';
+src/components/farm/scene/fittingGeometry.ts:55:const ANGLE = '#7c8790';
+src/components/farm/scene/fittingGeometry.ts:153:        '#e9e4da',
+src/components/farm/scene/fittingGeometry.ts:172:        '#8d969c'
+src/components/farm/scene/fittingGeometry.ts:204:        '#8d969c',
+src/components/farm/scene/fittingGeometry.ts:207:      paint(new THREE.TorusGeometry(0.16, 0.005, 4, 28).rotateX(Math.PI / 2).translate(0, 0.08, 0), '#8d969c'),
+src/components/farm/scene/fittingGeometry.ts:240:        '#ffb35c',
+src/components/farm/scene/fittingGeometry.ts:257:    const legs = corners.map((a) => paint(new THREE.BoxGeometry(0.08, 2.0, 0.08).translate(Math.cos(a) * 0.8, 1.0, Math.sin(a) * 0.8), '#9ea6ad'));
+src/components/farm/scene/fittingGeometry.ts:264:        '#9ea6ad'
+src/components/farm/scene/fittingGeometry.ts:267:    const rungs = Array.from({ length: 12 }, (_, k) => paint(new THREE.BoxGeometry(0.34, 0.025, 0.025).translate(0, 1.9 + k * 0.28, r + 0.18), '#8b949b'));
+src/components/farm/scene/fittingGeometry.ts:284:      paint(new THREE.BoxGeometry(0.03, 3.4, 0.03).translate(-0.16, 3.5, r + 0.18), '#8b949b'),
+src/components/farm/scene/fittingGeometry.ts:285:      paint(new THREE.BoxGeometry(0.03, 3.4, 0.03).translate(0.16, 3.5, r + 0.18), '#8b949b'),
+src/components/farm/scene/fittingGeometry.ts:287:      paint(new THREE.CylinderGeometry(0.14, 0.12, 0.3, 12).translate(0, 1.0, 0), '#8b949b'),
+src/components/farm/scene/fittingGeometry.ts:298:    const ribs = Array.from({ length: 4 }, (_, k) => paint(new THREE.TorusGeometry(0.585, 0.02, 5, 32).rotateX(Math.PI / 2).translate(0, 2.68 + k * 0.22, 0), '#2a2a2a'));
+src/components/farm/scene/fittingGeometry.ts:318:        '#262626',
+src/components/farm/scene/fittingGeometry.ts:347:      paint(new THREE.CylinderGeometry(0.07, 0.07, 0.12, 10).translate(0, 0.02, 0), '#8b949b'),
+src/components/farm/scene/fittingGeometry.ts:348:      paint(new THREE.BoxGeometry(0.16, 0.14, 0.12).translate(0, 0.25, 0.3), '#3d6db5'),
+src/components/farm/scene/instanceSet.ts:20:    color: string | number = '#ffffff',
+src/components/farm/scene/instanceSet.ts:48:  color: string | number = '#ffffff'
+src/components/farm/scene/SceneEnvironment.tsx:34:  rain: { light: 0.8, ambient: 0.9, fog: 0.55, tint: '#8f99a3' },
+src/components/farm/scene/SceneEnvironment.tsx:35:  fog: { light: 0.7, ambient: 1.15, fog: 0.2, tint: '#d9dee2' },
+src/components/farm/scene/SceneEnvironment.tsx:36:  snow: { light: 0.9, ambient: 1.25, fog: 0.5, tint: '#e6ecf1' },
+src/components/farm/scene/SceneEnvironment.tsx:131:            <meshBasicMaterial color="#f3f4ff" fog={false} />
+src/components/farm/scene/SceneEnvironment.tsx:163:          clouds={weather === 'rain' ? { ...look.clouds, color: '#7f8891', count: look.clouds.count * 1.4 } : look.clouds}
+src/components/farm/scene/SelectionOutline.tsx:9:export const SELECT_COLOR = '#ff8f1f';
+src/components/farm/scene/SelectionOutline.tsx:10:export const HOVER_COLOR = '#ffd0a1';
+src/components/farm/scene/SelectionOutline.tsx:105:            <meshBasicMaterial color="#ffffff" transparent opacity={0.85} depthTest={false} depthWrite={false} toneMapped={false} />
+src/components/farm/scene/ShedInterior.tsx:35:      manure: new THREE.MeshStandardMaterial({ color: '#5a4630', roughness: 1 }),
+src/components/farm/scene/ShedInterior.tsx:122:  const wing = '#e2dccf';
+src/components/farm/scene/ShedInterior.tsx:123:  const tailShade = '#ece7dd';
+src/components/farm/scene/ShedInterior.tsx:124:  const red = '#c8261e';
+src/components/farm/scene/ShedInterior.tsx:125:  const yellow = '#e3a32c';
+src/components/farm/scene/ShedInterior.tsx:137:      painted(henBody(d), '#ffffff'),
+src/components/farm/scene/ShedInterior.tsx:139:      painted(new THREE.CylinderGeometry(0.03, 0.05, 0.1, Math.max(6, Math.round(10 * d)), 1, true).rotateX(0.6).translate(0, 0.245, 0.095), '#f6f3ee'),
+src/components/farm/scene/ShedInterior.tsx:140:      painted(ellipsoid(0.036, 0.04, 0.047, d).translate(0, 0.29, 0.13), '#ffffff'),
+src/components/farm/scene/ShedInterior.tsx:142:      ...[-1, 1].map((side) => painted(ellipsoid(0.034, 0.045, 0.045, d, 10, 6).translate(side * 0.045, 0.11, -0.005), '#f4f0e8')),
+src/components/farm/scene/ShedInterior.tsx:167:      ...[-1, 1].map((side) => painted(new THREE.SphereGeometry(0.0065, 6, 4).translate(side * 0.029, 0.298, 0.152), '#1b1714')),
+src/components/farm/scene/ShedInterior.tsx:373:      cage: new THREE.MeshStandardMaterial({ color: '#b7bec4', metalness: 0.4, roughness: 0.5, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }),
+src/components/farm/scene/ShedInterior.tsx:374:      wire: new THREE.MeshStandardMaterial({ color: '#a7afb6', metalness: 0.45, roughness: 0.45, transparent: true, opacity: 0.7 }),
+src/components/farm/scene/ShedInterior.tsx:375:      leg: new THREE.MeshStandardMaterial({ color: '#8b949c', metalness: 0.45, roughness: 0.45 }),
+src/components/farm/scene/ShedInterior.tsx:412:      feeders.add([x, ground, z], 1, '#ffffff', turn(x, z));
+src/components/farm/scene/ShedInterior.tsx:416:      drinkers.add([x, ground, z], 1, '#ffffff', turn(x, z));
+src/components/farm/scene/ShedInterior.tsx:427:      panSet.add([x, ground, z], 1, '#ffffff', turn(x, z));
+src/components/farm/scene/ShedInterior.tsx:464:      red: new THREE.MeshStandardMaterial({ color: '#c0392b', roughness: 0.5 }),
+src/components/farm/scene/ShedInterior.tsx:465:      steel: new THREE.MeshStandardMaterial({ color: '#b3bac0', metalness: 0.45, roughness: 0.4 }),
+src/components/farm/scene/ShedInterior.tsx:466:      pipe: new THREE.MeshStandardMaterial({ color: '#9aa3a8', metalness: 0.4, roughness: 0.5 }),
+src/components/farm/scene/ShedInterior.tsx:467:      feed: new THREE.MeshStandardMaterial({ color: '#c9a35a', roughness: 1 }),
+src/components/farm/scene/shedLayout.ts:288:  broiler: ['#f6f3ec', '#efe9dd', '#faf8f2', '#ebe4d4'],
+src/components/farm/scene/shedLayout.ts:289:  'layer-cage': ['#f4f1e8', '#ece6d8', '#f8f5ee'],
+src/components/farm/scene/shedLayout.ts:290:  'layer-floor': ['#9a5a2e', '#a8643a', '#8b4a24', '#b5733f'],
+src/components/farm/scene/shedLayout.ts:291:  desi: ['#7a4a26', '#2f2a26', '#b07a3a', '#5b3a22', '#d9c7a5', '#8f2f1f', '#c8913f'],
+src/components/farm/scene/shedMaterials.ts:31:    post: { color: '#7d8790', size: 0.05, round: false, metalness: 0.45, roughness: 0.45 },
+src/components/farm/scene/shedMaterials.ts:32:    member: { color: '#86909a', size: 0.022, round: false, metalness: 0.45, roughness: 0.45 },
+src/components/farm/scene/shedMaterials.ts:36:    post: { color: '#b9b4aa', size: 0.115, round: false, metalness: 0, roughness: 0.92 },
+src/components/farm/scene/shedMaterials.ts:37:    member: { color: '#5d646b', size: 0.024, round: false, metalness: 0.4, roughness: 0.5 },
+src/components/farm/scene/shedMaterials.ts:41:    post: { color: '#a8834c', size: 0.055, round: true, metalness: 0, roughness: 0.85 },
+src/components/farm/scene/shedMaterials.ts:42:    member: { color: '#b8915a', size: 0.035, round: true, metalness: 0, roughness: 0.85 },
+src/components/farm/scene/shedMaterials.ts:63:  'gi-sheet': { color: '#c9cfd4', metalness: 0.3, roughness: 0.45, thickness: 0.012, pitch: 0.076, profile: 'wave' },
+src/components/farm/scene/shedMaterials.ts:64:  galvalume: { color: '#dde2e6', metalness: 0.35, roughness: 0.35, thickness: 0.012, pitch: 0.2, profile: 'trapezoid' },
+src/components/farm/scene/shedMaterials.ts:65:  'fibre-cement': { color: '#a9a59c', metalness: 0, roughness: 0.9, thickness: 0.02, pitch: 0.146, profile: 'wave' },
+src/components/farm/scene/shedMaterials.ts:66:  'puf-panel': { color: '#eef0ef', metalness: 0.15, roughness: 0.5, thickness: 0.06, pitch: 0.25, profile: 'trapezoid' },
+src/components/farm/scene/shedMaterials.ts:67:  thatch: { color: '#c6a15b', metalness: 0, roughness: 1, thickness: 0.2, pitch: 0.5, profile: 'straw' },
+src/components/farm/scene/shedMaterials.ts:94:  return `rgb(${v},${v},${v})`;
+src/components/farm/scene/shedMaterials.ts:113:      context.fillStyle = '#bf9a55';
+src/components/farm/scene/shedMaterials.ts:120:        context.strokeStyle = `rgba(${Math.round(150 * tone + 60)},${Math.round(115 * tone + 40)},${Math.round(55 * tone + 20)},0.9)`;
+src/components/farm/scene/shedMaterials.ts:189:    color: '#9aa3a8',
+src/components/farm/scene/shedMaterials.ts:202:  return new THREE.MeshStandardMaterial({ color: '#d9b440', roughness: 0.75, side: THREE.DoubleSide });
+src/components/farm/scene/shedMaterials.ts:211:          context.fillStyle = '#ebe6da';
+src/components/farm/scene/shedMaterials.ts:215:            context.fillStyle = `rgba(120,110,95,${0.04 + random() * 0.07})`;
+src/components/farm/scene/shedMaterials.ts:220:  return new THREE.MeshStandardMaterial({ color: texture ? '#ffffff' : '#e4ddcf', roughness: 0.95, map: texture, side: THREE.DoubleSide });
+src/components/farm/scene/shedMaterials.ts:225:  return new THREE.MeshStandardMaterial({ color: '#b8b3a8', roughness: 0.95 });
+src/components/farm/scene/shedMaterials.ts:234:          context.fillStyle = '#c9a66b';
+src/components/farm/scene/shedMaterials.ts:238:            context.fillStyle = random() < 0.33 ? 'rgba(120,88,45,0.55)' : 'rgba(230,205,150,0.6)';
+src/components/farm/scene/shedMaterials.ts:243:  return new THREE.MeshStandardMaterial({ color: texture ? '#ffffff' : '#c9a66b', roughness: 1, map: texture });
+src/components/farm/scene/shedMaterials.ts:249:    context.fillStyle = '#a8743c';
+src/components/farm/scene/shedMaterials.ts:251:    context.strokeStyle = '#6f4a22';
+src/components/farm/scene/ShedStructure.tsx:295:      steel: new THREE.MeshStandardMaterial({ color: '#6f7a83', metalness: 0.4, roughness: 0.5 }),
+src/components/farm/scene/ShedStructure.tsx:465:      frame: new THREE.MeshStandardMaterial({ color: '#5f6b73', metalness: 0.4, roughness: 0.5 }),
+src/components/farm/scene/ShedStructure.tsx:467:      solid: new THREE.MeshStandardMaterial({ color: '#8a9399', metalness: 0.35, roughness: 0.5 }),
+src/components/farm/scene/ShedStructure.tsx:469:      roof: new THREE.MeshStandardMaterial({ color: '#b9c0c6', metalness: 0.45, roughness: 0.45 }),
+src/components/farm/scene/ShedStructure.tsx:471:      liquid: new THREE.MeshStandardMaterial({ color: '#a24c8f', roughness: 0.15, transparent: true, opacity: 0.85 }),
+src/components/farm/scene/ShedStructure.tsx:554:      pad: new THREE.MeshStandardMaterial({ color: texture ? '#ffffff' : '#a8743c', roughness: 0.95, map: texture, side: THREE.DoubleSide }),
+src/components/farm/scene/ShedStructure.tsx:555:      housing: new THREE.MeshStandardMaterial({ color: '#c5cbd0', metalness: 0.45, roughness: 0.4 }),
+src/components/farm/scene/ShedStructure.tsx:556:      blade: new THREE.MeshStandardMaterial({ color: '#d7dde1', metalness: 0.5, roughness: 0.35 }),
+src/components/farm/scene/ShedStructure.tsx:558:      pipe: new THREE.MeshStandardMaterial({ color: '#3b6ea8', roughness: 0.5 }),
+src/components/farm/scene/ShedStructure.tsx:559:      generator: new THREE.MeshStandardMaterial({ color: '#2f6b3f', roughness: 0.6, metalness: 0.2 }),
+src/components/farm/scene/WeatherEffects.tsx:176:          uColor: { value: new THREE.Color('#c9d4de') },
+src/components/farm/scene/WeatherEffects.tsx:209:          uColor: { value: new THREE.Color('#ffffff') },
+src/components/farm/scene/WeatherEffects.tsx:222:      const coverMaterial = new THREE.MeshStandardMaterial({ color: '#f3f6f9', roughness: 0.95, transparent: true, opacity: 0.9, alphaMap: radialFade(), depthWrite: false });
+src/components/farm/SceneAmbience.tsx:95:    () => createMotionMaterial('sway', { color: '#ffffff', vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }, { amp: 0.25, base: 0 }),
+src/components/farm/ShedControls.tsx:92:const FRAME_SWATCH: Record<string, string> = { 'steel-truss': '#94a3b8', 'rcc-pillars': '#a8a29e', 'bamboo-wood': '#c8a46a' };
+src/components/farm/ShedControls.tsx:94:  'gi-sheet': { fill: '#cbd5e1', ribs: true },
+src/components/farm/ShedControls.tsx:95:  galvalume: { fill: '#e2e8f0', ribs: true },
+src/components/farm/ShedControls.tsx:96:  'fibre-cement': { fill: '#a8a29e', ribs: true },
+src/components/farm/ShedControls.tsx:97:  'puf-panel': { fill: '#f8fafc', ribs: false },
+src/components/farm/ShedControls.tsx:98:  thatch: { fill: '#d6b46a', ribs: false },
+src/components/farm/ShedControls.tsx:115:      <rect x={2} y={4} width={24} height={20} rx={3} fill={fill} stroke="rgba(15,23,42,0.3)" />
+src/components/farm/ShedControls.tsx:116:      {ribs ? <path d="M7 4 V24 M12 4 V24 M17 4 V24 M22 4 V24" stroke="rgba(15,23,42,0.25)" strokeWidth={1.2} /> : null}
+src/components/farm/ShedControls.tsx:117:      {!ribs && fill === '#d6b46a' ? <path d="M4 9 L10 7 M8 14 L16 11 M12 20 L22 16" stroke="#8a6d2a" strokeWidth={1} /> : null}
+src/components/farm/ShedControls.tsx:125:  if (group === 'frame') return <FrameSwatch fill={FRAME_SWATCH[value] ?? '#94a3b8'} />;
+src/components/farm/ViewGizmo.tsx:18:  x: { color: '#ef4444', label: 'X' },
+src/components/farm/ViewGizmo.tsx:19:  y: { color: '#22c55e', label: 'Y' },
+src/components/farm/ViewGizmo.tsx:20:  z: { color: '#3b82f6', label: 'Z' },
+src/components/farm/ViewGizmo.tsx:106:                  <text textAnchor="middle" dominantBaseline="central" fontSize={10} fontWeight={700} fill="#fff" pointerEvents="none">
+src/components/ui/alert-dialog.tsx:19:      "fixed inset-0 z-50 bg-[hsl(160_30%_5%/0.55)] backdrop-blur-[2px] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
+src/components/ui/chart.tsx:48:          "flex aspect-video justify-center text-xs [&_.recharts-cartesian-axis-tick_text]:fill-muted-foreground [&_.recharts-cartesian-grid_line[stroke='#ccc']]:stroke-border/50 [&_.recharts-curve.recharts-tooltip-cursor]:stroke-border [&_.recharts-dot[stroke='#fff']]:stroke-transparent [&_.recharts-layer]:outline-none [&_.recharts-polar-grid_[stroke='#ccc']]:stroke-border [&_.recharts-radial-bar-background-sector]:fill-muted [&_.recharts-rectangle.recharts-tooltip-cursor]:fill-muted [&_.recharts-reference-line_[stroke='#ccc']]:stroke-border [&_.recharts-sector[stroke='#fff']]:stroke-transparent [&_.recharts-sector]:outline-none [&_.recharts-surface]:outline-none",
+src/components/ui/dialog.tsx:22:      "fixed inset-0 z-50 bg-[hsl(160_30%_5%/0.55)] backdrop-blur-[2px] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
+src/components/ui/sheet.tsx:22:      "fixed inset-0 z-50 bg-[hsl(160_30%_5%/0.55)] backdrop-blur-[2px] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
+src/pages/auth/AuthLayout.tsx:32:        <div className="absolute inset-0 bg-gradient-to-t from-[hsl(160_45%_8%/0.92)] via-[hsl(160_45%_8%/0.45)] to-[hsl(160_45%_8%/0.15)]" aria-hidden="true" />
+
+## 1b. Tailwind arbitrary colour values (bg-[#..], text-[rgb..] etc.)
+src/components/ui/alert-dialog.tsx:19:bg-[hsl(160_30%_5%/0.55)]
+src/components/ui/dialog.tsx:22:bg-[hsl(160_30%_5%/0.55)]
+src/components/ui/sheet.tsx:22:bg-[hsl(160_30%_5%/0.55)]
+src/pages/auth/AuthLayout.tsx:32:from-[hsl(160_45%_8%/0.92)]
+src/pages/auth/AuthLayout.tsx:32:via-[hsl(160_45%_8%/0.45)]
+src/pages/auth/AuthLayout.tsx:32:to-[hsl(160_45%_8%/0.15)]
+
+## 1c. Raw Tailwind palette colours that bypass the theme tokens (red-500, amber-100, ...)
+      4 src/components/farm/PropertiesPanel.tsx
+      2 src/components/farm/scene/EditHandles.tsx
+      2 src/components/farm/MiddlePanel.tsx
+
+## 2. Arbitrary pixel/rem sizes in classes (w-[123px], text-[13px], ...)
+     65 text-[12px]
+     39 text-[15px]
+     29 text-[13px]
+     25 text-[14px]
+     10 text-[17px]
+      9 text-[16px]
+      6 text-[2.5rem]
+      5 min-w-[8rem]
+      3 backdrop-blur-[2px]
+      2 text-[9px]
+      2 text-[2rem]
+      2 text-[1.75rem]
+      2 rounded-[2px]
+      2 p-[1px]
+      1 w-[2px]
+      1 w-[1px]
+      1 w-[19rem]
+      1 w-[15rem]
+      1 w-[11px]
+      1 top-[5px]
+      1 top-[1px]
+      1 text-[3.05rem]
+      1 text-[2.8rem]
+      1 text-[2.6rem]
+      1 text-[2.2rem]
+      1 min-w-[9rem]
+      1 min-w-[28rem]
+      1 min-w-[14rem]
+      1 min-w-[12rem]
+      1 min-h-[80px]
+      1 min-h-[72px]
+      1 min-h-[56px]
+      1 min-h-[220px]
+      1 min-[420px]
+      1 min-[400px]
+      1 max-w-[9rem]
+      1 max-w-[34rem]
+      1 max-w-[19rem]
+      1 max-h-[300px]
+      1 h-[1px]
+
+## 3. Spacing scale in use (p/m/gap/space), count per value
+     23 0
+     54 0.5
+    177 1
+    170 1.5
+    312 2
+     34 2.5
+    208 3
+      6 3.5
+    193 4
+     33 5
+     83 6
+      3 7
+     55 8
+      1 9
+     16 10
+      9 12
+      6 14
+      7 16
+     18 20
+      5 24
+      8 28
+      1 44
+
+## 4. <img> without alt
+src/pages/auth/AuthLayout.tsx:24:        <img
+src/pages/Landing.tsx:35:    <img
+
+## 5. Clickable non-buttons (div/span/li/td with onClick)
+
+## 6. Inputs/selects/textareas: count, and those with neither id nor aria-label on the same line (manual check needed)
+src/components/account/FeedbackForm.tsx:84:              <input
+src/components/farm/MiddlePanel.tsx:661:                <select
+src/components/farm/ShedControls.tsx:259:        <input
+src/components/start/ChoiceCards.tsx:35:          <input
+src/components/start/steps.tsx:54:      <input
+src/components/start/steps.tsx:180:        <select
+src/components/start/steps.tsx:210:      <input
+src/components/ui/input.tsx:8:      <input
+src/components/ui/textarea.tsx:9:    <textarea
+
+## 7. useQuery/useMutation call sites vs isError/isPending handling per file
+src/pages/Dashboard.tsx queries=6 errorRefs=4 loadingRefs=6
+
+## 8. console.* left in app code
+src/components/ErrorBoundary.tsx:27:    console.error('Render error caught by ErrorBoundary:', error, info.componentStack);
+src/components/farm/ExportPanel.tsx:62:      console.error('Export failed:', error);
+src/components/farm/ExportPanel.tsx:77:      console.error('Print failed:', error);
+src/components/farm/ExportPanel.tsx:98:      console.error('Print failed:', error);
+src/pages/NotFound.tsx:13:    console.error("404 Error: User attempted to access non-existent route:", location.pathname);
+
+## 9. Promises with .then( and no .catch( in the same file
+src/App.tsx then=1 catch=0
+src/hooks/useAiAssistant.ts then=1 catch=0
+src/lib/export/printReport.ts then=1 catch=0
+src/main.tsx then=1 catch=0

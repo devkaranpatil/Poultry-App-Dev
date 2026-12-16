@@ -1,0 +1,1 @@
+/,/start,/start/result,/demo,/demo/water,/demo/feed,/demo/chickens,/demo/manure,/demo/climate,/demo/money/cost,/demo/money/earnings,/demo/money/loan,/demo/money/risk,/demo/money/report,/demo/ask,/login,/signup,/forgot-password,/privacy,/terms,/cookies,/support

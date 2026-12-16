@@ -1,0 +1,15 @@
+/: 24 files, 794 kB raw JS+CSS; over 250 kB: none
+/start: 18 files, 767 kB raw JS+CSS; over 250 kB: none
+/login: 17 files, 723 kB raw JS+CSS; over 250 kB: none
+/demo: 42 files, 2016 kB raw JS+CSS; over 250 kB: three-core-DXgayOJz.js 844kB
+/demo/money/cost: 33 files, 1052 kB raw JS+CSS; over 250 kB: none
+186kB index-Bk8TvtVJ.js
+136kB react-core-DHSTE6rm.js
+100kB supabase-B-Pjd4uk.js
+95kB index-CISyukUR.css
+75kB app-framework-CukPqsLK.js
+35kB dist-B4Ofb8VK.js
+32kB aria-hidden-LIKIQA1u.js
+31kB farm-BGpyeMAt.js
+26kB icons-B7zdoPva.js
+22kB Landing-DyHoeDH1.js

@@ -1,0 +1,9 @@
+{
+  "name": "kukkut-frontend-audit",
+  "private": true,
+  "type": "module",
+  "description": "Throwaway audit tooling (axe, screenshots). Not part of the app.",
+  "devDependencies": {
+    "@axe-core/playwright": "^4.10.2"
+  }
+}
