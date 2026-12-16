@@ -64,23 +64,25 @@ function buildProjectFacts(config, result) {
       forFarmsAbove5000Birds: CPCB_LARGE_FARM_DISTANCES,
     },
     // Each name says what the figure covers: with a short name ("project") the model quoted NABARD's unit cost as
-    // the project's total.
+    // the project's total. Named "civilWorks", the building alone was quoted as the cost to "build and equip" the
+    // shed (CI eval, 2026-12-14: Rs 3,36,501 instead of Rs 3,97,116), so the parts say they are parts.
     costInr: {
       buildAndEquipShed: result.cost.capitalCost,
       firstBatchWorkingCapital: result.cost.workingCapital.total,
       totalWithFirstBatch: result.cost.projectCost,
       financedByFarmer: result.financedCost,
-      civilWorks: result.cost.civilCost,
-      equipment: result.cost.equipmentCost,
+      partBuildingOnly: result.cost.civilCost,
+      partEquipmentOnly: result.cost.equipmentCost,
       nabardUnitCostForThisFlock: result.nabard?.normCostInr ?? null,
     },
     // The comparison in words: with only the number, the model quoted another state's unit from the SOURCES.
     // The rate the planner builds with, and whose it is: asked for "NABARD's rate per sq ft", the model quoted
     // another state's row from the SOURCES (eval, 2026-12-13).
     shedRate: result.diagnostics?.shedInrPerSqft
-      ? `The planner prices this shed at ${inr(result.diagnostics.shedInrPerSqft)} per sq ft of floor` +
+      ? `The planner prices this shed's building at ${inr(result.diagnostics.shedInrPerSqft)} per sq ft of floor` +
         (result.diagnostics.shedRateSource ? `, from ${result.diagnostics.shedRateSource}` : "") +
-        ". Other NABARD regional offices publish other rates for their states."
+        `. That is the building alone: with the equipment the shed costs ${inr(result.cost.capitalCost)} (buildAndEquipShed).` +
+        " Other NABARD regional offices publish other rates for their states."
       : null,
     nabardComparison: result.nabard
       ? `NABARD's unit cost for this flock is ${inr(result.nabard.normCostInr)} (${result.nabard.state} ${result.nabard.year}, ` +
