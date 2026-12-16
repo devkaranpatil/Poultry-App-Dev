@@ -101,7 +101,9 @@
     --straw-foreground: 35 60% 10%;
     --soil: 30 12% 64%;
 
-    --destructive: 6 68% 60%;
+    /* 65% lightness: loss figures sit on a 10% tint of this red over cards and muted panels; at 60% that was
+       4.42:1 (audit F05), now 5.07:1 on the card tint and 4.63:1 on the muted tint. */
+    --destructive: 6 68% 65%;
     --destructive-foreground: 160 30% 7%;
 
     --border: 160 10% 18%;
