@@ -13,7 +13,7 @@ import { useI18n } from '@/context/I18nContext';
 import { SHORTCUTS, type ViewName } from '@/lib/viewportKeys';
 import { cn } from '@/lib/utils';
 
-const toolButton = 'h-9 w-9 rounded-lg shadow-soft';
+const toolButton = 'h-9 w-9 coarse:h-11 coarse:w-11 rounded-lg shadow-soft';
 
 /** View / Edit, as Blender's mode switch. */
 export function ModeSwitch({ editMode, onChange }: { editMode: boolean; onChange: (edit: boolean) => void }) {
@@ -35,7 +35,7 @@ export function ModeSwitch({ editMode, onChange }: { editMode: boolean; onChange
             aria-label={label}
             onClick={() => onChange(edit)}
             className={cn(
-              'flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium transition-all duration-200',
+              'flex h-7 items-center gap-1 rounded-md px-2 text-xs coarse:h-11 coarse:min-w-11 coarse:justify-center coarse:px-3 font-medium transition-all duration-200',
               active ? 'bg-card text-foreground shadow-soft' : 'text-muted-foreground hover:text-foreground'
             )}
             data-testid={edit ? 'mode-edit' : 'mode-view'}
@@ -53,10 +53,10 @@ export function UndoRedo({ canUndo, canRedo, onUndo, onRedo }: { canUndo: boolea
   const { t } = useI18n();
   return (
     <div className="flex items-center">
-      <Button type="button" variant="ghost" size="icon" className="h-7 w-7" disabled={!canUndo} onClick={onUndo} aria-label={t('viewport.undo')} title={`${t('viewport.undo')} (Ctrl+Z)`} data-testid="viewport-undo">
+      <Button type="button" variant="ghost" size="icon" className="h-7 w-7 coarse:h-11 coarse:w-11" disabled={!canUndo} onClick={onUndo} aria-label={t('viewport.undo')} title={`${t('viewport.undo')} (Ctrl+Z)`} data-testid="viewport-undo">
         <Undo2 className="h-3.5 w-3.5" />
       </Button>
-      <Button type="button" variant="ghost" size="icon" className="h-7 w-7" disabled={!canRedo} onClick={onRedo} aria-label={t('viewport.redo')} title={`${t('viewport.redo')} (Ctrl+Shift+Z)`} data-testid="viewport-redo">
+      <Button type="button" variant="ghost" size="icon" className="h-7 w-7 coarse:h-11 coarse:w-11" disabled={!canRedo} onClick={onRedo} aria-label={t('viewport.redo')} title={`${t('viewport.redo')} (Ctrl+Shift+Z)`} data-testid="viewport-redo">
         <Redo2 className="h-3.5 w-3.5" />
       </Button>
     </div>
@@ -93,7 +93,7 @@ export function NavigationTools({ onZoom, onFrame, onReset, onView, hasWalls, ha
     { view: 'focus-fans', label: t('middle.view.fans'), keys: '9', show: hasFans },
   ];
   return (
-    <div className="pointer-events-auto flex flex-col items-center gap-1.5" role="toolbar" aria-orientation="vertical" aria-label={t('viewport.navigation')}>
+    <div className="pointer-events-auto flex flex-col items-center gap-1.5 coarse:grid coarse:grid-cols-2" role="toolbar" aria-orientation="vertical" aria-label={t('viewport.navigation')}>
       <Button type="button" variant="secondary" size="icon" className={toolButton} onClick={() => onZoom(1)} aria-label={t('viewport.zoomIn')} title={`${t('viewport.zoomIn')} (+)`}>
         <ZoomIn className="h-4 w-4" />
       </Button>

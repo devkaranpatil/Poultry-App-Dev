@@ -132,5 +132,10 @@ export default {
       },
     },
   },
-  plugins: [tailwindcssAnimate],
+  plugins: [
+    tailwindcssAnimate,
+    // `coarse:` styles apply on touch screens only, so controls can grow to a 44 px finger target there without
+    // changing the compact desktop layout (audit F11).
+    ({ addVariant }: { addVariant: (name: string, definition: string) => void }) => addVariant("coarse", "@media (pointer: coarse)"),
+  ],
 } satisfies Config;

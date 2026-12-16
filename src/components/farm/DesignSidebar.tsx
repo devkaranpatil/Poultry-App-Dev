@@ -477,7 +477,7 @@ export function DesignSidebar({
               size="icon"
               variant="ghost"
               onClick={saveCurrentSetup}
-              className="h-7 w-7 shrink-0 text-muted-foreground"
+              className="h-7 w-7 shrink-0 text-muted-foreground coarse:h-11 coarse:w-11"
               aria-label={t('setup.keepRecent')}
               title={t('setup.keepRecent')}
             >
@@ -488,11 +488,11 @@ export function DesignSidebar({
             <div className="h-full rounded-full bg-primary transition-[width] duration-500" style={{ width: `${(completed / SECTIONS.length) * 100}%` }} />
           </div>
           <div className="flex gap-2">
-            <Button type="button" size="sm" onClick={applyRecommended} className="h-8 flex-1">
+            <Button type="button" size="sm" onClick={applyRecommended} className="h-8 flex-1 coarse:h-11">
               <Wand2 className="mr-1.5 h-3.5 w-3.5" />
               {t('setup.recommended')}
             </Button>
-            <Button type="button" size="sm" variant="outline" onClick={clearAll} className="h-8">
+            <Button type="button" size="sm" variant="outline" onClick={clearAll} className="h-8 coarse:h-11">
               {t('setup.blank')}
             </Button>
           </div>

@@ -7,7 +7,7 @@ import type { HeatStress, NabardComparison, ReferenceContext, SchemesResult, Sch
 
 const SourceLink = ({ url, children }: { url: string | null; children: string }) =>
   url ? (
-    <a href={url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">
+    <a href={url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline coarse:min-h-11">
       {children}
       <ExternalLink className="h-3 w-3" />
     </a>

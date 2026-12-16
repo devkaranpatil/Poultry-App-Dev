@@ -66,10 +66,10 @@ export default function LoginPage() {
         </Button>
 
         <div className="flex items-center justify-between text-sm">
-          <Link to="/forgot-password" className="text-primary hover:underline">
+          <Link to="/forgot-password" className="text-primary hover:underline coarse:inline-flex coarse:min-h-11 coarse:items-center">
             {t("auth.forgot")}
           </Link>
-          <Link to="/signup" state={location.state} className="text-primary hover:underline">
+          <Link to="/signup" state={location.state} className="text-primary hover:underline coarse:inline-flex coarse:min-h-11 coarse:items-center">
             {t("auth.createAccount")}
           </Link>
         </div>

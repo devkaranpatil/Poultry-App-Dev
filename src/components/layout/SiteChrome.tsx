@@ -46,7 +46,7 @@ export function SiteHeader({
   return (
     <header className="sticky top-0 z-40 border-b border-border/70 bg-background/85 backdrop-blur-md supports-[backdrop-filter]:bg-background/70">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-        <Link to="/" aria-label={t('app.goHome', { app: APP_NAME })}>
+        <Link to="/" aria-label={t('app.goHome', { app: APP_NAME })} className="coarse:inline-flex coarse:min-h-11 coarse:items-center">
           <Logo />
         </Link>
 
@@ -121,23 +121,23 @@ export function SiteFooter() {
           <p className="max-w-sm text-[15px] leading-relaxed text-muted-foreground">{t('site.tagline')}</p>
         </div>
         <nav aria-label={t('site.footerNav')} className="flex flex-wrap gap-x-6 gap-y-2 text-[15px] text-muted-foreground md:justify-end">
-          <Link to="/start" className="hover:text-foreground">
+          <Link to="/start" className="hover:text-foreground coarse:inline-flex coarse:min-h-11 coarse:items-center">
             {t('landing.tryEstimate')}
           </Link>
           {/* Static pages built by scripts/statePages.mjs, outside the app: a full page load, not a router link. */}
-          <a href="/poultry-farm-cost/" className="hover:text-foreground">
+          <a href="/poultry-farm-cost/" className="hover:text-foreground coarse:inline-flex coarse:min-h-11 coarse:items-center">
             {t('site.costByState')}
           </a>
-          <Link to="/support" className="hover:text-foreground">
+          <Link to="/support" className="hover:text-foreground coarse:inline-flex coarse:min-h-11 coarse:items-center">
             {t('landing.contact')}
           </Link>
-          <Link to="/privacy" className="hover:text-foreground">
+          <Link to="/privacy" className="hover:text-foreground coarse:inline-flex coarse:min-h-11 coarse:items-center">
             {t('landing.privacy')}
           </Link>
-          <Link to="/terms" className="hover:text-foreground">
+          <Link to="/terms" className="hover:text-foreground coarse:inline-flex coarse:min-h-11 coarse:items-center">
             {t('landing.terms')}
           </Link>
-          <Link to="/cookies" className="hover:text-foreground">
+          <Link to="/cookies" className="hover:text-foreground coarse:inline-flex coarse:min-h-11 coarse:items-center">
             {t('landing.cookies')}
           </Link>
         </nav>

@@ -76,7 +76,7 @@ export function TopRightMenu() {
         <Button
           variant="ghost"
           size="icon"
-          className="h-9 w-9 rounded-full border border-border bg-card"
+          className="h-9 w-9 rounded-full border border-border bg-card coarse:h-11 coarse:w-11"
           aria-label={displayName}
           title={displayName}
         >
