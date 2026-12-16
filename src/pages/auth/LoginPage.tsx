@@ -1,8 +1,8 @@
 import { FormEvent, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { AuthField } from "@/components/auth/AuthField";
+import { AUTH_FIELD_ORDER, validateAuthFields, type AuthFieldErrors } from "@/lib/authValidation";
 import { AuthLayout } from "./AuthLayout";
 import { useAuth } from "@/context/AuthContext";
 import { rememberPostAuthRedirect, signInWithGoogle } from "@/services/auth.service";
@@ -17,12 +17,20 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<AuthFieldErrors>({});
   const [loading, setLoading] = useState(false);
   const redirectTo = safeRedirectPath((location.state as { from?: string } | null)?.from);
 
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setError(null);
+    const found = validateAuthFields({ email, password }, { email: true, password: 'existing' });
+    setFieldErrors(found);
+    const firstInvalid = AUTH_FIELD_ORDER.find((field) => found[field]);
+    if (firstInvalid) {
+      document.getElementById(firstInvalid)?.focus();
+      return;
+    }
     setLoading(true);
     try {
       await login(email, password);
@@ -46,17 +54,11 @@ export default function LoginPage() {
 
   return (
     <AuthLayout title={t("auth.login")} subtitle={t("auth.accessSaved")}>
-      <form onSubmit={onSubmit} className="space-y-4">
-        <div className="space-y-2">
-          <Label htmlFor="email">{t("auth.email")}</Label>
-          <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="password">{t("auth.password")}</Label>
-          <Input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-        </div>
+      <form onSubmit={onSubmit} noValidate className="space-y-4">
+        <AuthField id="email" label={t("auth.email")} type="email" autoComplete="email" value={email} onChange={(e) => { setEmail(e.target.value); setFieldErrors((prev) => ({ ...prev, email: undefined })); }} error={fieldErrors.email ? t(fieldErrors.email) : null} />
+        <AuthField id="password" label={t("auth.password")} type="password" autoComplete="current-password" value={password} onChange={(e) => { setPassword(e.target.value); setFieldErrors((prev) => ({ ...prev, password: undefined })); }} error={fieldErrors.password ? t(fieldErrors.password) : null} />
 
-        {error ? <p className="text-sm text-destructive">{error}</p> : null}
+        {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
 
         <Button type="submit" className="w-full" disabled={loading}>
           {loading ? t("auth.signingIn") : t("auth.signIn")}

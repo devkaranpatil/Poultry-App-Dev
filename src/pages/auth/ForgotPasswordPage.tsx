@@ -1,7 +1,7 @@
 import { FormEvent, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { AuthField } from "@/components/auth/AuthField";
+import { AUTH_FIELD_ORDER, validateAuthFields, type AuthFieldErrors } from "@/lib/authValidation";
 import { AuthLayout } from "./AuthLayout";
 import { requestPasswordReset } from "@/services/auth.service";
 import { useI18n } from "@/context/I18nContext";
@@ -11,12 +11,20 @@ export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<AuthFieldErrors>({});
   const [loading, setLoading] = useState(false);
 
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setError(null);
     setMessage(null);
+    const found = validateAuthFields({ email }, { email: true });
+    setFieldErrors(found);
+    const firstInvalid = AUTH_FIELD_ORDER.find((field) => found[field]);
+    if (firstInvalid) {
+      document.getElementById(firstInvalid)?.focus();
+      return;
+    }
     setLoading(true);
 
     try {
@@ -32,14 +40,11 @@ export default function ForgotPasswordPage() {
 
   return (
     <AuthLayout title={t("auth.resetTitle")} subtitle={t("auth.resetSubtitle")}>
-      <form onSubmit={onSubmit} className="space-y-4">
-        <div className="space-y-2">
-          <Label htmlFor="email">{t("auth.email")}</Label>
-          <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-        </div>
+      <form onSubmit={onSubmit} noValidate className="space-y-4">
+        <AuthField id="email" label={t("auth.email")} type="email" autoComplete="email" value={email} onChange={(e) => { setEmail(e.target.value); setFieldErrors((prev) => ({ ...prev, email: undefined })); }} error={fieldErrors.email ? t(fieldErrors.email) : null} />
 
         {message ? <p role="status" className="text-sm text-success">{message}</p> : null}
-        {error ? <p className="text-sm text-destructive">{error}</p> : null}
+        {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
 
         <Button type="submit" className="w-full" disabled={loading}>
           {loading ? t("auth.sending") : t("auth.sendReset")}
