@@ -64,6 +64,7 @@ describe('database module', () => {
       'ai_usage',
       'app_feedback',
       'app_users',
+      'batch_logs',
       'cost_norms',
       'district_climate_monthly',
       'district_climate_unresolved',
