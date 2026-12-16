@@ -26,6 +26,8 @@ test.describe("authentication", () => {
 
     await page.goto("/account");
     await page.getByRole("button", { name: "Logout" }).first().click();
+    // signOut is async; navigating before it clears the stored session keeps the user signed in.
+    await expect.poll(() => page.evaluate((key) => window.localStorage.getItem(key), SESSION_KEY)).toBeNull();
     await page.goto("/farm/sheds");
     await expect(page).toHaveURL(/\/login/);
   });
