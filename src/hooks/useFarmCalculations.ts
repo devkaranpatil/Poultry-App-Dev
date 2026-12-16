@@ -1,10 +1,28 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { FarmConfig, CalculationResult } from '@/types/farm';
 import type { PoultryAssumptions } from '@/lib/poultryFinance';
-import { calculateFarm } from '@/services/calculation.service';
+import { calculateFarm, RequestError } from '@/services/calculation.service';
 import { isOfflineFailure, loadResult, saveResult } from '@/lib/savedResults';
+import { reportError } from '@/lib/monitoring';
 
 const MAX_CACHED_RESULTS = 50;
+
+/** Message keys for failures that are not the farmer's input; the page translates them (audit F07). */
+export const CALC_ERROR = { offline: 'calc.error.offline', server: 'calc.error.server' } as const;
+
+/**
+ * What the page should say about a failed calculation. The browser's own text ("Failed to fetch") and server
+ * internals never reach the farmer: no connection and server faults become message keys; only a rejected input
+ * (4xx) keeps the server's explanation, which is about the farmer's figures.
+ */
+export function calculationErrorMessage(err: unknown): string {
+  if (err instanceof RequestError) {
+    return err.status >= 400 && err.status < 500 && err.message ? err.message : CALC_ERROR.server;
+  }
+  return isOfflineFailure(err) ? CALC_ERROR.offline : CALC_ERROR.server;
+}
+
+export const isCalculationErrorKey = (message: string) => message === CALC_ERROR.offline || message === CALC_ERROR.server;
 
 export const calculationKey = (config: FarmConfig, assumptions: Partial<PoultryAssumptions>) => JSON.stringify({ config, assumptions });
 
@@ -62,7 +80,8 @@ export function useFarmCalculations() {
         setLastCalculatedKey(cacheKey);
         return saved.result;
       }
-      const message = err instanceof Error ? err.message : 'Calculation failed';
+      const message = calculationErrorMessage(err);
+      if (message === CALC_ERROR.server) reportError(err, { where: 'calculate' });
       // Tie the error to this config so the page shows it, and drop the previous
       // result so it is never presented as the outcome for this config.
       setResult(null);
