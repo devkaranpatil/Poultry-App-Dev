@@ -1,0 +1,95 @@
+name: Assistant eval
+
+# Item 5 of docs/next-steps.md: scores the AI assistant on PRs that change it, and weekly, so a worse answer is caught
+# in the PR rather than by a manual run a day later. Runs backend/scripts/evalAssistant.js against NVIDIA's API.
+#
+# The questions come from datasets/eval/ci-sets.json:
+#   pr       15 model questions and the 5 request checks, on PRs that touch the paths below
+#   weekly   every question that does not need the official documents, on Mondays
+# The job fails when the score drops below the set's floor (minPassed). Raise the floor when a fix lifts the score.
+#
+# The official documents' text (datasets/knowledge/text) is not in git, because some of it is copyrighted, so this
+# runner answers from the planner's own figures, the CSV tables and docs/ only. Questions about the documents stay in
+# the manual full run (cd backend && npm run eval:assistant). Search here is keyword-only: no embedding model.
+#
+# Repository settings:
+#   secret    NVIDIA_API_KEY   a build.nvidia.com key. Without it the job says so and passes (forks, first set-up).
+#   variable  NVIDIA_MODEL     optional; defaults to the model the API server falls back to.
+
+on:
+  pull_request:
+    paths:
+      - backend/routes/ai.js
+      - backend/services/ai.js
+      - backend/services/assistant/**
+      - backend/services/whatIf.js
+      - backend/services/llm/**
+      - backend/services/rag/**
+      - backend/scripts/evalAssistant.js
+      - datasets/knowledge/**
+      - datasets/eval/**
+      - .github/workflows/assistant-eval.yml
+  schedule:
+    - cron: "30 3 * * 1" # Mondays 03:30 UTC (09:00 IST)
+  workflow_dispatch:
+    inputs:
+      set:
+        description: Question set from datasets/eval/ci-sets.json
+        type: choice
+        options: [pr, weekly]
+        default: pr
+
+concurrency:
+  group: assistant-eval-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  eval:
+    name: Assistant eval (${{ github.event_name == 'schedule' && 'weekly' || inputs.set || 'pr' }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      EVAL_SET: ${{ github.event_name == 'schedule' && 'weekly' || inputs.set || 'pr' }}
+      NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+      NVIDIA_MODEL: ${{ vars.NVIDIA_MODEL || 'nvidia/nemotron-3.5-lightning-30b-a3b' }}
+      RERANK: "off"
+    steps:
+      - name: Check the API key
+        id: key
+        run: |
+          if [ -z "$NVIDIA_API_KEY" ]; then
+            echo "::notice::NVIDIA_API_KEY is not set (or this PR comes from a fork), so the assistant eval was skipped."
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v7
+        if: steps.key.outputs.present == 'true'
+
+      - uses: actions/setup-node@v7
+        if: steps.key.outputs.present == 'true'
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install backend dependencies
+        if: steps.key.outputs.present == 'true'
+        run: npm ci --prefix backend
+
+      - name: Run the ${{ env.EVAL_SET }} set
+        if: steps.key.outputs.present == 'true'
+        working-directory: backend
+        run: node scripts/evalAssistant.js --provider=nvidia --set="$EVAL_SET"
+
+      - name: Upload the answers
+        if: always() && steps.key.outputs.present == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: assistant-eval-${{ env.EVAL_SET }}
+          path: backend/.data/eval-*.txt
+          retention-days: 14
