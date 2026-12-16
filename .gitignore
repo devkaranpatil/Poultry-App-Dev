@@ -88,3 +88,6 @@ tmp_landing_builder_*
 
 # Knowledge graph output (graphify)
 graphify-out/
+
+# Local Cloudflare Pages runtime (wrangler pages dev)
+.wrangler/

@@ -4,7 +4,8 @@
 // - Hashed build files (/assets/*): cache first; their names change with every build, so they never go stale.
 // - Images, icons, fonts and 3D models: cache first once seen.
 // It handles same-origin GET requests only: API calls (another origin, and signed in) are never cached here.
-const VERSION = 'kukkut-v1';
+// Bump to drop every cache an older worker filled (v1 could hold HTML stored under /assets/ URLs).
+const VERSION = 'kukkut-v2';
 const SHELL = `${VERSION}-shell`;
 const STATIC = `${VERSION}-static`;
 const STATIC_LIMIT = 150;
@@ -46,11 +47,20 @@ async function networkFirstPage(request) {
   }
 }
 
+// Cloudflare answers a missing file with the app's index.html (status 200, text/html), so `ok` alone does not mean
+// the file arrived. Storing that page under a script or stylesheet URL breaks the app until the cache is cleared.
+function isHtml(response) {
+  return (response.headers.get('Content-Type') || '').includes('text/html');
+}
+
 async function cacheFirst(request) {
   const hit = await caches.match(request);
-  if (hit) return hit;
-  const response = await fetch(request);
-  if (response.ok && response.type === 'basic') {
+  if (hit && !isHtml(hit)) return hit;
+  if (hit) await (await caches.open(STATIC)).delete(request);
+  let response = await fetch(request);
+  // A bad copy may also sit in the browser's HTTP cache (assets are sent as immutable), so retry past it once.
+  if (isHtml(response)) response = await fetch(request, { cache: 'reload' });
+  if (response.ok && response.type === 'basic' && !isHtml(response)) {
     const cache = await caches.open(STATIC);
     await cache.put(request, response.clone());
     void trim(STATIC, STATIC_LIMIT);
