@@ -75,7 +75,7 @@ export default function AccountPage() {
 
   if (!user) {
     return (
-      <div className="min-h-screen bg-background px-4 py-10">
+      <main className="min-h-screen bg-background px-4 py-10">
         <div className="mx-auto max-w-lg">
           <Card className="rounded-card p-6">
             <p className="text-sm text-muted-foreground">{t("auth.pleaseLoginSettings")}</p>
@@ -84,7 +84,7 @@ export default function AccountPage() {
             </Link>
           </Card>
         </div>
-      </div>
+      </main>
     );
   }
 
@@ -99,7 +99,7 @@ export default function AccountPage() {
         </div>
       </header>
 
-      <div className="px-4 py-10 lg:py-14">
+      <main className="px-4 py-10 lg:py-14">
         <div className="mx-auto max-w-4xl space-y-5">
 
           <Card className="overflow-hidden p-0">
@@ -226,7 +226,7 @@ export default function AccountPage() {
             </div>
           </Card>
         </div>
-      </div>
+      </main>
     </div>
   );
 }
