@@ -67,6 +67,8 @@ export default {
         straw: {
           DEFAULT: "hsl(var(--straw))",
           foreground: "hsl(var(--straw-foreground))",
+          // The gold dark enough for text on the page background (3:1 or more for large text).
+          ink: "hsl(var(--straw-ink))",
         },
         soil: "hsl(var(--soil))",
         success: "hsl(var(--success))",
