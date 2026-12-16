@@ -12,6 +12,7 @@ import { optionKey } from '@/types/farm';
 import { ReturnsPanel } from '@/components/farm/ReturnsPanel';
 import { PriceSensitivity } from '@/components/farm/PriceSensitivity';
 import { DesignCompare } from '@/components/farm/DesignCompare';
+import { YearPlan } from '@/components/farm/YearPlan';
 import { LoanPanel } from '@/components/farm/LoanPanel';
 import { RiskPanel } from '@/components/farm/RiskPanel';
 import { paybackChance, useRiskSimulation } from '@/hooks/useRiskSimulation';
@@ -322,6 +323,7 @@ function EarningsPage({ step, onNavigate, config, result, financials, assumption
         summary={financials}
         calendar={result.calendar}
       />
+      <YearPlan calendar={result.calendar} returns={financials} birdType={config.birdType} />
     </StepPage>
   );
 }

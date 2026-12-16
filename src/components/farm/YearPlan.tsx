@@ -1,0 +1,124 @@
+import { useMemo, useState } from 'react';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useI18n } from '@/context/I18nContext';
+import { formatINRCompact } from '@/lib/format';
+import type { BatchDates, PoultryReturns } from '@/lib/poultryFinance';
+import { sourceById } from '@/lib/poultrySources';
+import { cn } from '@/lib/utils';
+import { VACCINATION_NOTE, buildYearPlan, lowestBalance, vaccinationScheduleFor } from '@/lib/yearPlan';
+import type { BirdType } from '@/types/farm';
+
+interface YearPlanProps {
+  calendar: BatchDates[];
+  returns: PoultryReturns;
+  birdType: BirdType;
+}
+
+/** Item 20 of docs/next-steps.md: placements, vaccinations, sales and money, month by month for the first year. */
+export function YearPlan({ calendar, returns, birdType }: YearPlanProps) {
+  const { t, language } = useI18n();
+  const [startMonth, setStartMonth] = useState(() => new Date().getMonth());
+  const months = useMemo(() => buildYearPlan(calendar, returns, birdType), [calendar, returns, birdType]);
+  const schedule = vaccinationScheduleFor(birdType);
+  const source = schedule ? sourceById(schedule.source) : null;
+  const lowest = lowestBalance(months);
+  const yearEnd = months.reduce((sum, month) => sum + month.cashIn - month.cashOut, 0);
+  const monthFormat = new Intl.DateTimeFormat(`${language}-IN`, { month: 'long' });
+  const monthName = (index: number) => monthFormat.format(new Date(2026, (startMonth + index) % 12, 1));
+
+  let balance = 0;
+  return (
+    <section className="space-y-4 rounded-card border border-border bg-card p-4 shadow-soft" data-testid="year-plan">
+      <div>
+        <h2 className="font-display text-lg font-extrabold leading-snug text-foreground">{t('yearPlan.title')}</h2>
+        <p className="mt-1 text-[15px] leading-relaxed text-muted-foreground">{t('yearPlan.hint')}</p>
+      </div>
+
+      <div className="max-w-xs space-y-1.5 text-[14px] font-medium text-foreground">
+        <span id="year-plan-start">{t('yearPlan.start')}</span>
+        <Select value={String(startMonth)} onValueChange={(value) => setStartMonth(Number(value))}>
+          <SelectTrigger aria-labelledby="year-plan-start">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {Array.from({ length: 12 }, (_, month) => (
+              <SelectItem key={month} value={String(month)}>
+                {monthFormat.format(new Date(2026, month, 1))}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      <p className="rounded-card bg-muted px-3 py-2 text-[14px] text-foreground" data-testid="year-plan-lowest">
+        {returns.annualProfit <= 0
+          ? t('yearPlan.lowestLoss', { amount: formatINRCompact(-yearEnd) })
+          : lowest < 0
+            ? t('yearPlan.lowest', { amount: formatINRCompact(-lowest) })
+            : t('yearPlan.neverShort')}
+      </p>
+
+      <ol className="divide-y divide-border rounded-card border border-border">
+        {months.map((month) => {
+          balance += month.cashIn - month.cashOut;
+          const events = [
+            ...month.placed.map((n) => t('yearPlan.placed', { n })),
+            ...month.sold.map((n) => t(returns.product === 'eggs' ? 'yearPlan.culled' : 'yearPlan.sold', { n })),
+          ];
+          return (
+            <li key={month.index} className="space-y-1 px-3 py-2.5" data-testid="year-plan-month">
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="font-semibold text-foreground">{monthName(month.index)}</span>
+                <span className={cn('kpi-value text-[14px]', balance < 0 ? 'text-destructive' : 'text-primary')}>
+                  {t('yearPlan.balance', { amount: `${balance < 0 ? '-' : ''}${formatINRCompact(Math.abs(balance))}` })}
+                </span>
+              </div>
+              {events.length ? <p className="text-[14px] text-foreground">{events.join(' · ')}</p> : null}
+              {month.vaccinations.length ? (
+                <p className="text-[13px] text-muted-foreground">
+                  {t('yearPlan.vaccines')}: {month.vaccinations.map((dose) => t('yearPlan.dose', { vaccine: dose.vaccine, n: dose.batch })).join('; ')}
+                </p>
+              ) : null}
+              <p className="text-[13px] tabular-nums text-muted-foreground">
+                {t('yearPlan.inOut', { cashIn: formatINRCompact(month.cashIn), cashOut: formatINRCompact(month.cashOut) })}
+              </p>
+            </li>
+          );
+        })}
+      </ol>
+      <p className="text-[13px] text-muted-foreground">{t('yearPlan.estimate')}</p>
+
+      <div className="space-y-2">
+        <h3 className="text-[15px] font-bold text-foreground">{t('yearPlan.scheduleTitle')}</h3>
+        {schedule ? (
+          <>
+            <ul className="space-y-1 text-[14px]" data-testid="vaccination-schedule">
+              {schedule.schedule.map((dose) => (
+                <li key={`${dose.fromDay}-${dose.vaccine}`} className="flex gap-3">
+                  <span className="w-24 shrink-0 tabular-nums text-muted-foreground">
+                    {dose.fromDay === dose.toDay ? t('yearPlan.day', { day: dose.fromDay }) : t('yearPlan.days', { from: dose.fromDay, to: dose.toDay })}
+                  </span>
+                  <span className="text-foreground">
+                    {dose.vaccine} <span className="text-muted-foreground">({dose.route})</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <p className="text-[12px] leading-snug text-muted-foreground">
+              {VACCINATION_NOTE}{' '}
+              {source?.url ? (
+                <a href={source.url} target="_blank" rel="noreferrer" className="underline">
+                  {source.document}
+                </a>
+              ) : (
+                source?.document
+              )}
+            </p>
+          </>
+        ) : (
+          <p className="text-[14px] text-muted-foreground">{t('yearPlan.noSchedule')}</p>
+        )}
+      </div>
+    </section>
+  );
+}
