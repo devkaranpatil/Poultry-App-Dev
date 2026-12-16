@@ -197,6 +197,8 @@ export default function Dashboard() {
     const latest = items.reduce<string | null>((best, item) => (!best || item.updatedAt > best ? item.updatedAt : best), null);
     return { area, latest };
   }, [items]);
+  // A stat while loading is "…"; if loading failed it is unknown ("—"), never a made-up 0 (audit F09).
+  const figure = (value: () => string) => (saved.isPending ? '…' : saved.isError ? '—' : value());
 
   const openSetup = (item: SavedConfiguration) => {
     navigate(`/farm/open/${item.id}`);
@@ -284,15 +286,15 @@ export default function Dashboard() {
 
         <section className="flex flex-wrap gap-x-8 gap-y-2" aria-label={t('dashboard.title')}>
           {[
-            { label: t('dashboard.statSetups'), value: saved.isPending ? '…' : String(items.length) },
-            { label: t('dashboard.statArea'), value: saved.isPending ? '…' : `${Math.round(stats.area).toLocaleString(language)} m²` },
+            { label: t('dashboard.statSetups'), value: figure(() => String(items.length)) },
+            { label: t('dashboard.statArea'), value: figure(() => `${Math.round(stats.area).toLocaleString(language)} m²`) },
             {
               label: t('dashboard.statLatest'),
-              value: saved.isPending
-                ? '…'
-                : stats.latest
+              value: figure(() =>
+                stats.latest
                   ? new Date(stats.latest).toLocaleDateString(language, { day: 'numeric', month: 'short' })
-                  : t('dashboard.statNone'),
+                  : t('dashboard.statNone')
+              ),
             },
           ].map((stat) => (
             <p key={stat.label} className="flex items-baseline gap-2 text-[14px]">
