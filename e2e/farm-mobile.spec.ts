@@ -72,3 +72,16 @@ test("Ask AI on the guest farm asks the visitor to sign in", async ({ page }) =>
   await expect(page).toHaveURL(/\/start\/farm\/ask$/);
   await expect(page.getByRole("link", { name: SIGN_IN_LABEL })).toBeVisible();
 });
+
+test("the current tab is scrolled into view in the phone's tab bar (audit F12)", async ({ page }) => {
+  await page.goto("/demo/ask");
+  const nav = page.getByRole("navigation", { name: "Farm tabs" });
+  const current = nav.locator('[aria-current="page"]');
+  await expect(current).toHaveText("Ask AI");
+  await expect
+    .poll(async () => {
+      const [bar, tab] = await Promise.all([nav.boundingBox(), current.boundingBox()]);
+      return Boolean(bar && tab && tab.x >= bar.x - 1 && tab.x + tab.width <= bar.x + bar.width + 1);
+    })
+    .toBe(true);
+});
