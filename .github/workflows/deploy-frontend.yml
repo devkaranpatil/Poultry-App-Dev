@@ -10,6 +10,7 @@ name: Deploy frontend
 #   variable  VITE_API_BASE_URL              https://kukkut-api.duckdns.org
 #   variable  VITE_SUPABASE_URL
 #   variable  VITE_SUPABASE_PUBLISHABLE_KEY  the publishable key; it ships in the browser bundle anyway
+#   optional  secret SENTRY_AUTH_TOKEN, variables SENTRY_ORG, SENTRY_PROJECT: source maps for Sentry (vite.config.ts)
 
 on:
   push:
@@ -54,6 +55,18 @@ jobs:
           # Optional: error reporting (src/lib/monitoring.ts) is off when this variable is empty.
           VITE_SENTRY_DSN: ${{ vars.VITE_SENTRY_DSN }}
           VITE_RELEASE: ${{ github.sha }}
+          # Optional: with all three set, vite.config.ts uploads hidden source maps to Sentry under this release
+          # and removes them from dist. A token with the project:releases and org:read scopes.
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
+
+      - name: Refuse a build that serves source maps
+        run: |
+          if find dist -name "*.map" | grep -q .; then
+            echo "dist contains source maps: they must be uploaded to Sentry and removed, never served" >&2
+            exit 1
+          fi
 
       - name: Refuse a build that points at localhost
         run: |
