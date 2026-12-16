@@ -86,10 +86,10 @@ export function LoanPanel({ summary, birdType, terms, onTermsChange }: LoanPanel
   return (
     <section className="space-y-5" aria-label={t('loan.title')} data-testid="loan-panel">
       <div>
-        <h3 className="flex items-center gap-2 text-base font-semibold text-foreground">
+        <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
           <Landmark className="h-4 w-4 text-primary" />
           {t('loan.title')}
-        </h3>
+        </h2>
         <p className="mt-0.5 text-sm text-muted-foreground">{t('loan.hint')}</p>
       </div>
 
@@ -119,7 +119,7 @@ export function LoanPanel({ summary, birdType, terms, onTermsChange }: LoanPanel
 
       <div className="space-y-4 rounded-card border border-border bg-card p-4">
         <div className="flex items-start justify-between gap-2">
-          <h4 className="text-sm font-semibold text-foreground">{t('ws.loanTerms')}</h4>
+          <h3 className="text-sm font-semibold text-foreground">{t('ws.loanTerms')}</h3>
           <Button type="button" size="sm" variant="ghost" className="h-8 shrink-0 px-2 text-xs" onClick={() => onTermsChange(poultryLoanTerms(birdType))}>
             <RotateCcw className="mr-1 h-3 w-3" />
             {t('returns.reset')}
