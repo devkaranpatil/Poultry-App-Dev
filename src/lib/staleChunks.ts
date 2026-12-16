@@ -7,6 +7,17 @@
 const KEY = 'farm.chunkReloadAt';
 const WINDOW_MS = 60_000;
 
+/*
+ * preventDefault() makes the failed import resolve to undefined, so React.lazy throws "Cannot read properties of
+ * undefined (reading 'default')" before the reload lands (Sentry KUKKUT-WEB-3). While the reload is on its way, that
+ * error is expected: the error boundary shows nothing and monitoring drops it.
+ */
+let reloading = false;
+
+export function isReloadingForStaleChunk(): boolean {
+  return reloading;
+}
+
 export function shouldReloadForStaleChunk(now: number, lastReloadAt: number | null, online: boolean): boolean {
   if (!online) return false;
   return lastReloadAt === null || now - lastReloadAt > WINDOW_MS;
@@ -31,6 +42,7 @@ export function handleStaleChunks(): void {
       // Storage blocked: without the guard a reload could repeat, so let the error show instead.
       return;
     }
+    reloading = true;
     event.preventDefault();
     window.location.reload();
   });

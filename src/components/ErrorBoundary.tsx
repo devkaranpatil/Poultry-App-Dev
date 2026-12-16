@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { reportError } from '@/lib/monitoring';
+import { isReloadingForStaleChunk } from '@/lib/staleChunks';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -33,6 +34,8 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
   render() {
     if (this.state.hasError) {
+      // The page is about to reload onto a new deploy: no error screen for that instant.
+      if (isReloadingForStaleChunk()) return null;
       return this.props.fallback(this.reset);
     }
     return this.props.children;
