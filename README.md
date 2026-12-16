@@ -26,7 +26,7 @@ as a loss, and the AI advisor answers only from official documents and the proje
 | Lighthouse mobile, accessibility / best practices / SEO | 100 / 100 / 100 on the home, estimate and state pages |
 | OWASP ZAP baseline of the API | 0 failures |
 | Lighthouse mobile, performance | state pages 100, estimate 84, home 60 (JavaScript cut from 3.0 MB to 0.7 MB since; to be remeasured) |
-| Tests | about 650 unit and integration tests, Playwright journeys at 360 px and desktop |
+| Tests | 1,078 unit and integration tests in 113 files, Playwright journeys at 360 px and desktop |
 | Running cost | ₹0: free tiers only |
 
 Measured 2026-11-28 and 29; how each was measured is in the [case study](docs/case-study.md). Lighthouse, OWASP ZAP and k6
@@ -120,26 +120,37 @@ the evaluation set scores 78 of 85 (`cd backend && npm run eval:assistant`).
 
 - **Design** the shed in 3D: size and heights, shed type (open-sided, environment-controlled with tunnel fans and
   cooling pads, backyard), roof, frame, sheets, side walls and curtains, entry, birds (broilers, layers in cages or on
-  litter, improved desi) and feeding. The flock follows from the floor area and the stocking density, and the birds
-  peck and wander in the model.
+  litter, improved desi) and feeding. The flock follows from the floor area and the stocking density. The birds peck,
+  walk to the feeders and drinkers, steer round each other and scatter from a close camera; the weather and landscape
+  follow the farm's district. The 3D quality adjusts to the phone's frame rate.
+- **Land** in acres, guntha, hectares or square feet.
 - **Cost** from NABARD's 2023-24 unit costs, with the first batch's working capital, compared with NABARD's own unit
   cost for the same flock.
 - **Earnings:** batches a year or the layer cycle, feed, running costs, profit, payback and the break-even price,
   independent or on contract, from editable prices that each show their source.
+- **What if the price changes:** a slider for the sale price (or growing charge, or egg price) and the feed price
+  shows the year's profit and payback live, with the break-even price marked.
+- **Compare with another design:** change one thing (birds, shed type, farming model, bird, feeding, roof) and see
+  both farms side by side.
+- **The first year month by month:** batches placed and sold, each batch's vaccinations (TNAU schedules), money in
+  and out, and how much cash to keep in hand.
+- **Plan against actual:** after building, log each batch (chicks, deaths, feed, sales, costs) and see it beside the
+  plan.
 - **Schemes and loan:** NLM-EDP, AHIDF and state schemes, each with why it does or does not apply; the bank loan with
   margin, instalments and the yearly debt cover.
 - **Site and rules:** CPCB consent and siting distances above 5,000 birds, and the district's heat-stress months
   (NASA POWER climate).
 - **Risk:** a Monte Carlo simulation of mortality, feed conversion, prices, build cost and outbreaks.
-- **Report:** a PDF in the order of a bank DPR, in English, Hindi or Marathi, and Excel with live formulas that match
-  the app's figures.
+- **Report:** a PDF in the order of a bank DPR, in English, Hindi or Marathi, a one-page summary for the bank
+  (cost, loan, instalment, debt cover, the price drop it can take), and Excel with live formulas that match the
+  app's figures.
 - **Save, compare and share** setups, including a WhatsApp share with the farm's key figures.
 - **Account:** download my data and delete my account (India's DPDP Act); an in-app feedback form; the owner's admin
   page (people, AI use, cache hit rate, most-asked questions, 👎 answers, feedback).
 - **Privacy by default:** no cookies, no ads or cross-site tracking, cookie-free visit counts; privacy, terms and cookie
   policies in all three languages, with India's DPDP rights.
-- **Works on a phone:** installable, saved farms open offline, voice questions to the advisor, static cost pages for
-  28 states.
+- **Works on a phone:** installable, saved farms open offline and show their last worked-out figures with no signal,
+  voice questions to the advisor, static cost pages for 28 states.
 
 The workspace is a guided journey in three phases: **Plan the shed** (Design, Site & rules), **Check the money**
 (Cost, Earnings, Loan, Risk) and **Share it** (AI summary, Report). Each step answers one question and opens with an
@@ -169,8 +180,10 @@ npm run test:e2e:scene    # the long 3D sweep: every setup option in the viewer
 npm run ci                # lint, types, tests with coverage and the build, as CI runs them
 ```
 
-Run `npm run test:e2e:install` once on a new machine to get the test browser. GitHub Actions runs the checks and the
-browser tests on every push (`.github/workflows`).
+Run `npm run test:e2e:install` once on a new machine to get the test browser. GitHub Actions (`.github/workflows`)
+runs the checks and the browser tests on every push. On pull requests it also builds a preview site
+(`pr-<n>.kukkut.pages.dev`) and, when the advisor's code changes, runs its evaluation set and fails below the floor.
+Dependabot proposes dependency updates weekly, and the database is backed up, encrypted, every night.
 
 ## Deploying
 
