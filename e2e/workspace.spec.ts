@@ -145,3 +145,12 @@ test.describe("workspace", () => {
     await other.close();
   });
 });
+
+test("a failed calculation is said at the top of the Farm tab, and the header does not claim up to date (audit F08)", async ({ page }) => {
+  await page.route("**/api/farm/calculate", (route) => route.abort("connectionrefused"));
+  await page.goto("/demo");
+  const alert = page.getByRole("alert").filter({ hasText: "Can't reach the server" });
+  await expect(alert).toBeVisible({ timeout: 30_000 });
+  await expect(alert).toBeInViewport();
+  await expect(page.getByTestId("calc-status")).toHaveText("Couldn't update");
+});

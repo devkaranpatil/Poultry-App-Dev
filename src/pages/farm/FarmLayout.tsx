@@ -50,10 +50,18 @@ function FarmChrome({ base }: { base: FarmBase }) {
             </Link>
             {farm.isVisualizerReady ? (
               <span role="status" data-testid="calc-status" className="hidden shrink-0 items-center gap-1.5 text-xs text-muted-foreground min-[400px]:inline-flex">
-                <span className={cn('h-2 w-2 rounded-full', farm.busy || farm.offlineFiguresFrom !== null ? 'bg-warning' : 'bg-success')} aria-hidden="true" />
+                <span
+                  className={cn(
+                    'h-2 w-2 rounded-full',
+                    farm.busy || farm.offlineFiguresFrom !== null ? 'bg-warning' : farm.calculationError ? 'bg-destructive' : 'bg-success'
+                  )}
+                  aria-hidden="true"
+                />
                 {farm.busy
                   ? t('app.statusUpdating')
-                  : farm.offlineFiguresFrom !== null
+                  : farm.calculationError
+                    ? t('app.statusFailed') // never "Up to date" over figures that did not arrive (audit F08)
+                    : farm.offlineFiguresFrom !== null
                     ? t('app.statusOffline', {
                         time: new Date(farm.offlineFiguresFrom).toLocaleString(`${language}-IN`, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }),
                       })

@@ -5,6 +5,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { SECTION_ORDER } from '@/components/farm/sections/sectionContent';
 import { useFarm } from '@/context/FarmWorkspaceContext';
 import { useI18n } from '@/context/I18nContext';
+import { isCalculationErrorKey } from '@/hooks/useFarmCalculations';
 import { ownMoneyAfterLoan } from '@/lib/loan';
 import { calcToFacts, type FarmFacts } from '@/lib/planConfig';
 
@@ -22,7 +23,10 @@ export function FarmStatus({ children }: { children: (facts: FarmFacts | null, f
   if (farm.isVisualizerReady && farm.calculationError) {
     fallback = (
       <div role="alert" className="rounded-card border border-destructive/30 bg-destructive/[0.07] p-5">
-        <p className="font-semibold text-destructive">{t('farm.calcError')}</p>
+        {/* No connection or a server fault: say which (audit F07/F08); anything else keeps the general line. */}
+        <p className="font-semibold text-destructive">
+          {isCalculationErrorKey(farm.calculationError) ? t(farm.calculationError) : t('farm.calcError')}
+        </p>
         <Button type="button" className="mt-3" onClick={farm.retry}>
           <RotateCcw />
           {t('start.result.retry')}
