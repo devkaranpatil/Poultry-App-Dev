@@ -885,6 +885,7 @@ export const mr: Record<string, string> = {
   "setup.keepRecent": "अलीकडील म्हणून ठेवा",
   "setup.notSet": "सेट नाही",
   "right.statusUpToDate": "अद्ययावत",
+  "app.statusOffline": "ऑफलाइन: {time} चे जतन केलेले आकडे",
   "returns.cashflowHint": "लाल पट्ट्या: गुंतवलेले पैसे अजून परत आलेले नाहीत. हिरव्या पट्ट्या: पैसे परत आले आणि उरलेला नफा आहे.",
   "right.climateZone": "हवामान विभाग",
   "right.avgTemp": "सरासरी तापमान",

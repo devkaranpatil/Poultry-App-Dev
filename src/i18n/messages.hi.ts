@@ -902,6 +902,7 @@ export const hi: Record<string, string> = {
   "setup.keepRecent": "हाल में रखें",
   "setup.notSet": "सेट नहीं",
   "right.statusUpToDate": "अद्यतन",
+  "app.statusOffline": "ऑफ़लाइन: {time} के सहेजे आंकड़े",
   "returns.cashflowHint": "लाल पट्टियां: लगाया पैसा अभी वापस नहीं आया। हरी पट्टियां: पैसा वापस आ गया और बाकी मुनाफा है।",
   "ws.stepsNav": "योजना के चरण",
   "ws.steps.design": "डिज़ाइन",
