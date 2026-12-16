@@ -1467,6 +1467,7 @@ export const mr: Record<string, string> = {
   "start.chip.lakh": "₹{n} लाख",
   "start.chip.thousand": "₹{n} हजार",
   "farm.finishFirst": "आधी तुमचा शेड पूर्ण करा: {items}.",
+  "farm.startPrompt": "“{recommended}” ने सुचवलेल्या शेडपासून सुरुवात करा, किंवा तुमचे माप, राज्य आणि जिल्हा निवडा.",
   "farm.openDesigner": "शेड डिझायनर उघडा",
   "farm.designDone": "झाले, माझ्या फार्मवर परत",
   "farm.calcError": "तुमचा फार्म काढता आला नाही, पुन्हा प्रयत्न करा.",

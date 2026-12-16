@@ -29,6 +29,7 @@ import {
   type SavedConfiguration,
 } from '@/services/configuration.service';
 import { clearDraft, loadDraft, saveDraft } from '@/lib/configPersistence';
+import { isBlankConfig } from '@/hooks/useFarmWorkspace';
 import { formatINRCompact, formatNumber } from '@/lib/format';
 import { flockSize } from '@/lib/flock';
 import { DEFAULT_CONFIG, normalizeFarmConfig, optionKey, type FarmConfig } from '@/types/farm';
@@ -162,7 +163,8 @@ export default function Dashboard() {
   });
 
   const draft = useMemo(() => loadDraft(), []);
-  const draftWorthResuming = draft !== null && draft.length > 0 && draft.width > 0;
+  // An untouched new shed is not a draft (audit F13): it was saved as one before, so ignore it if it is still there.
+  const draftWorthResuming = draft !== null && !isBlankConfig(draft) && draft.length > 0 && draft.width > 0;
 
   const duplicate = useMutation({
     mutationFn: (item: SavedConfiguration) =>

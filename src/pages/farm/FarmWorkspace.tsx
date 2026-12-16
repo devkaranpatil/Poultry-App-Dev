@@ -117,7 +117,10 @@ function FarmTab({ sectionId }: { sectionId: SectionId }) {
           lead={
             !farm.isVisualizerReady ? (
               <p role="status" className="surface p-4">
-                {t('farm.finishFirst', { items: farm.missingItems.join(', ') })}
+                {/* A brand-new shed is an invitation to start, not a list of faults (audit F13). */}
+                {farm.isBlankSetup
+                  ? t('farm.startPrompt', { recommended: t('setup.recommended') })
+                  : t('farm.finishFirst', { items: farm.missingItems.join(', ') })}
               </p>
             ) : farm.calculationError ? (
               // A failed calculation is said at the top, where "In short" would be, not below the controls where

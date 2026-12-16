@@ -1475,6 +1475,7 @@ export const messages: Record<Locale, Record<string, string>> = {
     "start.replace.keep": "Keep my farm",
     "start.replace.replace": "Replace",
     "farm.finishFirst": "Finish your shed first: {items}.",
+    "farm.startPrompt": "Start from the recommended shed with “{recommended}”, or set your own size, state and district.",
     "farm.openDesigner": "Open the shed designer",
     "farm.designDone": "Done, back to my farm",
     "farm.calcError": "Could not work out your farm, try again.",
