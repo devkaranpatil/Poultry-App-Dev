@@ -1,0 +1,8 @@
+url http://localhost:5390/demo/money/report
+/demo/money/report: total 0.000 from 0 shifts
+url http://localhost:5390/demo/chickens
+/demo/chickens: total 0.157 from 1 shifts
+  t=5663ms +0.1571
+    main.min-h-0.flex-1 "Loading 3D Model...ViewEdit14 × 7 × 3.5 " y 181→225 h 642→598
+    aside.flex.flex-col.bg-card "BirdsWhich birds and how the farm is run" y 683→0 h 140→0
+    div.flex.flex-wrap.items-center "Demo farm near Nagpur. Change anything; " y 117→161 h 63→63
