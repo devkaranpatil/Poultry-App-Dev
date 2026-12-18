@@ -102,7 +102,7 @@ export default function Landing() {
             <div>
               {/* The heading is shown at once: on a phone it is the largest paint, and a fade held it back. */}
               <h1
-                className="font-display text-[2.2rem] font-extrabold leading-[1.16] text-foreground sm:text-[2.8rem] xl:text-[3.05rem]"
+                className="font-display text-heading-35 font-extrabold leading-[1.16] text-foreground sm:text-heading-45 xl:text-heading-49"
               >
                 {t("landing.heroTitle")}
               </h1>
@@ -148,14 +148,14 @@ export default function Landing() {
         <section id="questions" className="scroll-mt-20 border-t border-border/70 bg-card">
           <div className="mx-auto grid max-w-7xl gap-10 px-4 py-20 sm:px-6 lg:grid-cols-[0.9fr_1.1fr] lg:gap-20 lg:px-8 lg:py-28">
             <div className="lg:sticky lg:top-28 lg:self-start">
-              <h2 className="font-display text-3xl font-extrabold leading-tight sm:text-[2.5rem]">{t("home.questionsTitle")}</h2>
-              <p className="mt-4 max-w-md text-[17px] leading-relaxed text-muted-foreground">{t("home.questionsDesc")}</p>
+              <h2 className="font-display text-3xl font-extrabold leading-tight sm:text-heading-40">{t("home.questionsTitle")}</h2>
+              <p className="mt-4 max-w-md text-copy-17 leading-relaxed text-muted-foreground">{t("home.questionsDesc")}</p>
             </div>
             <dl className="space-y-10">
               {questions.map(({ q, a }) => (
                 <Reveal key={q} className="border-l-2 border-straw pl-6">
                   <dt className="font-display text-xl font-bold leading-snug text-foreground sm:text-2xl">{q}</dt>
-                  <dd className="mt-2 max-w-[56ch] text-[16px] leading-relaxed text-muted-foreground">{a}</dd>
+                  <dd className="mt-2 max-w-[56ch] text-copy-16 leading-relaxed text-muted-foreground">{a}</dd>
                 </Reveal>
               ))}
             </dl>
@@ -165,7 +165,7 @@ export default function Landing() {
         {/* How it works: a wide photo, then the three stages on one line. */}
         <section id="how-it-works" className="scroll-mt-20">
           <div className="mx-auto max-w-7xl px-4 pt-20 sm:px-6 lg:px-8 lg:pt-28">
-            <h2 className="max-w-2xl font-display text-3xl font-extrabold leading-tight sm:text-[2.5rem]">{t("home.flowTitle")}</h2>
+            <h2 className="max-w-2xl font-display text-3xl font-extrabold leading-tight sm:text-heading-40">{t("home.flowTitle")}</h2>
           </div>
           <Reveal className="mx-auto mt-10 max-w-7xl px-4 sm:px-6 lg:px-8">
             <Photo
@@ -186,7 +186,7 @@ export default function Landing() {
                   className={`absolute -top-[5px] left-0 hidden h-[11px] w-[11px] rounded-full md:block ${index === 0 ? "bg-straw" : "bg-primary"}`}
                 />
                 <h3 className="font-display text-2xl font-extrabold text-foreground">{stage.title}</h3>
-                <p className="mt-2 max-w-[38ch] text-[16px] leading-relaxed text-muted-foreground">{stage.desc}</p>
+                <p className="mt-2 max-w-[38ch] text-copy-16 leading-relaxed text-muted-foreground">{stage.desc}</p>
               </Reveal>
             ))}
           </ol>
@@ -206,8 +206,8 @@ export default function Landing() {
               />
             </Reveal>
             <div>
-              <h2 className="font-display text-3xl font-extrabold leading-tight sm:text-[2.5rem]">{t("home.bankTitle")}</h2>
-              <p className="mt-4 max-w-[52ch] text-[17px] leading-relaxed text-muted-foreground">{t("home.bankDesc")}</p>
+              <h2 className="font-display text-3xl font-extrabold leading-tight sm:text-heading-40">{t("home.bankTitle")}</h2>
+              <p className="mt-4 max-w-[52ch] text-copy-17 leading-relaxed text-muted-foreground">{t("home.bankDesc")}</p>
               <ul className="mt-10 space-y-7">
                 {[
                   { icon: FileText, title: t("landing.exportPdfTitle"), desc: t("landing.exportPdfDesc") },
@@ -220,7 +220,7 @@ export default function Landing() {
                     </span>
                     <div>
                       <h3 className="text-lg font-bold leading-snug text-foreground">{title}</h3>
-                      <p className="mt-1 text-[15px] leading-relaxed text-muted-foreground">{desc}</p>
+                      <p className="mt-1 text-copy-15 leading-relaxed text-muted-foreground">{desc}</p>
                     </div>
                   </Reveal>
                 ))}
@@ -232,8 +232,8 @@ export default function Landing() {
         {/* Bird types: four tiles, two with photos, one with the coverage figure. */}
         <section id="birds" className="scroll-mt-20">
           <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8 lg:py-28">
-            <h2 className="max-w-2xl font-display text-3xl font-extrabold leading-tight sm:text-[2.5rem]">{t("home.birdsTitle")}</h2>
-            <p className="mt-4 max-w-xl text-[17px] leading-relaxed text-muted-foreground">{t("home.birdsDesc")}</p>
+            <h2 className="max-w-2xl font-display text-3xl font-extrabold leading-tight sm:text-heading-40">{t("home.birdsTitle")}</h2>
+            <p className="mt-4 max-w-xl text-copy-17 leading-relaxed text-muted-foreground">{t("home.birdsDesc")}</p>
             <div className="mt-12 grid gap-5 md:grid-cols-6">
               <Reveal className="surface overflow-hidden md:col-span-4">
                 <div className="grid h-full sm:grid-cols-[1.1fr_1fr]">
@@ -247,7 +247,7 @@ export default function Landing() {
                   />
                   <div className="flex flex-col justify-end p-6">
                     <h3 className="font-display text-2xl font-extrabold">{t(optionKey("bird", "broiler"))}</h3>
-                    <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">{t("home.birdBroiler")}</p>
+                    <p className="mt-2 text-copy-15 leading-relaxed text-muted-foreground">{t("home.birdBroiler")}</p>
                   </div>
                 </div>
               </Reveal>
@@ -262,7 +262,7 @@ export default function Landing() {
                 />
                 <div className="p-6">
                   <h3 className="font-display text-2xl font-extrabold">{t(optionKey("bird", "layer-cage"))}</h3>
-                  <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">{t("home.birdLayer")}</p>
+                  <p className="mt-2 text-copy-15 leading-relaxed text-muted-foreground">{t("home.birdLayer")}</p>
                 </div>
               </Reveal>
               <Reveal className="surface overflow-hidden md:col-span-2">
@@ -276,12 +276,12 @@ export default function Landing() {
                 />
                 <div className="p-6">
                   <h3 className="font-display text-2xl font-extrabold">{t(optionKey("bird", "desi"))}</h3>
-                  <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">{t("home.birdDesi")}</p>
+                  <p className="mt-2 text-copy-15 leading-relaxed text-muted-foreground">{t("home.birdDesi")}</p>
                 </div>
               </Reveal>
               <Reveal className="flex flex-col justify-between rounded-card bg-primary p-8 text-primary-foreground md:col-span-4">
                 <p className="font-display text-4xl font-extrabold leading-tight sm:text-5xl">{t("landing.trust1")}</p>
-                <p className="mt-6 max-w-md text-[16px] leading-relaxed text-primary-foreground/85">{t("home.coverageDesc")}</p>
+                <p className="mt-6 max-w-md text-copy-16 leading-relaxed text-primary-foreground/85">{t("home.coverageDesc")}</p>
               </Reveal>
             </div>
           </div>
@@ -294,8 +294,8 @@ export default function Landing() {
               <span className="flex h-12 w-12 items-center justify-center rounded-card bg-primary text-primary-foreground">
                 <Sparkles className="h-6 w-6" strokeWidth={1.75} />
               </span>
-              <h2 className="mt-6 font-display text-3xl font-extrabold leading-tight sm:text-[2.5rem]">{t("landing.aiTitle")}</h2>
-              <p className="mt-4 max-w-[48ch] text-[17px] leading-relaxed text-muted-foreground">{t("landing.aiDesc")}</p>
+              <h2 className="mt-6 font-display text-3xl font-extrabold leading-tight sm:text-heading-40">{t("landing.aiTitle")}</h2>
+              <p className="mt-4 max-w-[48ch] text-copy-17 leading-relaxed text-muted-foreground">{t("landing.aiDesc")}</p>
             </div>
             <div className="divide-y divide-border/80 rounded-card border border-border bg-card">
               {[
@@ -307,8 +307,8 @@ export default function Landing() {
                 <div key={title} className="flex gap-4 p-6">
                   <Icon className="mt-0.5 h-5 w-5 shrink-0 text-primary" strokeWidth={1.75} />
                   <div>
-                    <h3 className="text-[17px] font-bold leading-snug">{title}</h3>
-                    <p className="mt-1 text-[15px] leading-relaxed text-muted-foreground">{desc}</p>
+                    <h3 className="text-copy-17 font-bold leading-snug">{title}</h3>
+                    <p className="mt-1 text-copy-15 leading-relaxed text-muted-foreground">{desc}</p>
                   </div>
                 </div>
               ))}
@@ -319,12 +319,12 @@ export default function Landing() {
         {/* Questions people ask. */}
         <section id="faq" className="scroll-mt-20">
           <div className="mx-auto max-w-3xl px-4 py-20 sm:px-6 lg:py-28">
-            <h2 className="font-display text-3xl font-extrabold leading-tight sm:text-[2.5rem]">{t("landing.commonQuestions")}</h2>
+            <h2 className="font-display text-3xl font-extrabold leading-tight sm:text-heading-40">{t("landing.commonQuestions")}</h2>
             <Accordion type="single" collapsible className="mt-8 w-full">
               {[1, 2, 3].map((index) => (
                 <AccordionItem key={index} value={`faq-${index}`}>
-                  <AccordionTrigger className="text-[17px]">{t(`landing.faq${index}Q`)}</AccordionTrigger>
-                  <AccordionContent className="text-[16px] leading-relaxed text-muted-foreground">{t(`landing.faq${index}A`)}</AccordionContent>
+                  <AccordionTrigger className="text-copy-17">{t(`landing.faq${index}Q`)}</AccordionTrigger>
+                  <AccordionContent className="text-copy-16 leading-relaxed text-muted-foreground">{t(`landing.faq${index}A`)}</AccordionContent>
                 </AccordionItem>
               ))}
             </Accordion>
@@ -336,7 +336,7 @@ export default function Landing() {
           <Reveal className="mx-auto flex max-w-7xl flex-col items-start gap-8 rounded-card bg-primary px-8 py-12 text-primary-foreground sm:px-12 md:flex-row md:items-center md:justify-between">
             <div>
               <h2 className="font-display text-3xl font-extrabold leading-tight">{t("home.ctaTitle")}</h2>
-              <p className="mt-3 text-[17px] text-primary-foreground/85">{t("home.ctaDesc")}</p>
+              <p className="mt-3 text-copy-17 text-primary-foreground/85">{t("home.ctaDesc")}</p>
             </div>
             <Button asChild size="lg" className="bg-card text-primary shadow-none hover:bg-card/90">
               <Link to="/start">

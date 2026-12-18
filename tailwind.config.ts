@@ -20,6 +20,26 @@ export default {
         display: ['Martel', 'Georgia', 'serif'],
         mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
       },
+      // The named type scale (audit F14): use these instead of one-off text-[NNpx] sizes; a test fails on new ones.
+      // Each sets the font size only, as the one-off classes did, so line height still comes from `leading-*`.
+      // Names follow Geist's role-and-size style. Keep TYPE_SCALE in src/lib/utils.ts in step for class merging.
+      fontSize: {
+        "label-11": "11px",
+        "label-12": "12px",
+        "label-13": "13px",
+        "copy-14": "14px",
+        "copy-15": "15px",
+        body: "15.5px",
+        "copy-16": "16px",
+        "copy-17": "17px",
+        "heading-28": "1.75rem",
+        "heading-32": "2rem",
+        "heading-35": "2.2rem",
+        "heading-40": "2.5rem",
+        "heading-42": "2.6rem",
+        "heading-45": "2.8rem",
+        "heading-49": "3.05rem",
+      },
       colors: {
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",

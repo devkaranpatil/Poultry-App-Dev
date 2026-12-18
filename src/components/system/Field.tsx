@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 
 /** Native select and number inputs styled like the Input primitive (used where Radix Select would be overkill). */
 export const fieldControlClass =
-  "h-11 w-full rounded-lg border border-input bg-card px-3 text-[15px] text-foreground transition-colors hover:border-primary/40 focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50";
+  "h-11 w-full rounded-lg border border-input bg-card px-3 text-copy-15 text-foreground transition-colors hover:border-primary/40 focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50";
 
 /** A form field: label above the control, help text and the error below it. */
 export function Field({
@@ -28,11 +28,11 @@ export function Field({
       </label>
       {children}
       {error ? (
-        <p role="alert" className="text-[13px] leading-snug text-destructive">
+        <p role="alert" className="text-label-13 leading-snug text-destructive">
           {error}
         </p>
       ) : help ? (
-        <p className="text-[13px] leading-snug text-muted-foreground">{help}</p>
+        <p className="text-label-13 leading-snug text-muted-foreground">{help}</p>
       ) : null}
     </div>
   );

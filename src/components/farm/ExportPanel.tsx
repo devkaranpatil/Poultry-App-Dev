@@ -164,7 +164,7 @@ export function ExportPanel({ config, result, assumptions, loanTerms, sitingTick
                 <Download className="mr-2 h-4 w-4" />
                 {t('export.downloadPdf')}
               </Button>
-              <p className="mt-1.5 text-[12px] leading-snug text-muted-foreground">{t('report.print.printHint')}</p>
+              <p className="mt-1.5 text-label-12 leading-snug text-muted-foreground">{t('report.print.printHint')}</p>
               <Button variant="outline" className="mt-2 w-full" onClick={() => void run('pdf')} disabled={busy !== null || waiting}>
                 {busy === 'pdf' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileText className="mr-2 h-4 w-4" />}
                 {busy === 'pdf' ? t('export.preparing') : t('export.downloadPdfEnglish')}
@@ -182,7 +182,7 @@ export function ExportPanel({ config, result, assumptions, loanTerms, sitingTick
                 <Printer className="mr-2 h-4 w-4" />
                 {t('report.print.print')}
               </Button>
-              <p className="mt-1.5 text-[12px] leading-snug text-muted-foreground">{t('report.print.printHint')}</p>
+              <p className="mt-1.5 text-label-12 leading-snug text-muted-foreground">{t('report.print.printHint')}</p>
             </>
           ) : null}
         </div>
@@ -216,7 +216,7 @@ export function ExportPanel({ config, result, assumptions, loanTerms, sitingTick
           !hasAdvisor
         )}
       </div>
-      <p className="text-[12px] leading-snug text-muted-foreground">{t('export.languageNote')}</p>
+      <p className="text-label-12 leading-snug text-muted-foreground">{t('export.languageNote')}</p>
     </div>
   );
 }

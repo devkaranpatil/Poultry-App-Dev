@@ -134,10 +134,10 @@ export function SummaryStep({ step, onNavigate, ai, includeAiSummary, onIncludeA
         >
           <div className="mb-4 flex items-center justify-between gap-2">
             <h2 className="text-base font-semibold text-foreground">{t('ws.steps.summary')}</h2>
-            <span className="rounded-full bg-accent px-2 py-0.5 text-[12px] font-semibold text-accent-foreground">{t('summary.aiLabel')}</span>
+            <span className="rounded-full bg-accent px-2 py-0.5 text-label-12 font-semibold text-accent-foreground">{t('summary.aiLabel')}</span>
           </div>
           <AdvisorReview report={ai.advisor} />
-          <p className="mt-4 text-[12px] leading-snug text-muted-foreground">{t('ai.disclaimer')}</p>
+          <p className="mt-4 text-label-12 leading-snug text-muted-foreground">{t('ai.disclaimer')}</p>
         </section>
       ) : null}
 

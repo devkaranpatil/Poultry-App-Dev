@@ -31,10 +31,10 @@ export function YearPlan({ calendar, returns, birdType }: YearPlanProps) {
     <section className="space-y-4 rounded-card border border-border bg-card p-4 shadow-soft" data-testid="year-plan">
       <div>
         <h2 className="font-display text-lg font-extrabold leading-snug text-foreground">{t('yearPlan.title')}</h2>
-        <p className="mt-1 text-[15px] leading-relaxed text-muted-foreground">{t('yearPlan.hint')}</p>
+        <p className="mt-1 text-copy-15 leading-relaxed text-muted-foreground">{t('yearPlan.hint')}</p>
       </div>
 
-      <div className="max-w-xs space-y-1.5 text-[14px] font-medium text-foreground">
+      <div className="max-w-xs space-y-1.5 text-copy-14 font-medium text-foreground">
         <span id="year-plan-start">{t('yearPlan.start')}</span>
         <Select value={String(startMonth)} onValueChange={(value) => setStartMonth(Number(value))}>
           <SelectTrigger aria-labelledby="year-plan-start">
@@ -50,7 +50,7 @@ export function YearPlan({ calendar, returns, birdType }: YearPlanProps) {
         </Select>
       </div>
 
-      <p className="rounded-card bg-muted px-3 py-2 text-[14px] text-foreground" data-testid="year-plan-lowest">
+      <p className="rounded-card bg-muted px-3 py-2 text-copy-14 text-foreground" data-testid="year-plan-lowest">
         {returns.annualProfit <= 0
           ? t('yearPlan.lowestLoss', { amount: formatINRCompact(-yearEnd) })
           : lowest < 0
@@ -69,30 +69,30 @@ export function YearPlan({ calendar, returns, birdType }: YearPlanProps) {
             <li key={month.index} className="space-y-1 px-3 py-2.5" data-testid="year-plan-month">
               <div className="flex items-baseline justify-between gap-3">
                 <span className="font-semibold text-foreground">{monthName(month.index)}</span>
-                <span className={cn('kpi-value text-[14px]', balance < 0 ? 'text-destructive' : 'text-primary')}>
+                <span className={cn('kpi-value text-copy-14', balance < 0 ? 'text-destructive' : 'text-primary')}>
                   {t('yearPlan.balance', { amount: `${balance < 0 ? '-' : ''}${formatINRCompact(Math.abs(balance))}` })}
                 </span>
               </div>
-              {events.length ? <p className="text-[14px] text-foreground">{events.join(' · ')}</p> : null}
+              {events.length ? <p className="text-copy-14 text-foreground">{events.join(' · ')}</p> : null}
               {month.vaccinations.length ? (
-                <p className="text-[13px] text-muted-foreground">
+                <p className="text-label-13 text-muted-foreground">
                   {t('yearPlan.vaccines')}: {month.vaccinations.map((dose) => t('yearPlan.dose', { vaccine: dose.vaccine, n: dose.batch })).join('; ')}
                 </p>
               ) : null}
-              <p className="text-[13px] tabular-nums text-muted-foreground">
+              <p className="text-label-13 tabular-nums text-muted-foreground">
                 {t('yearPlan.inOut', { cashIn: formatINRCompact(month.cashIn), cashOut: formatINRCompact(month.cashOut) })}
               </p>
             </li>
           );
         })}
       </ol>
-      <p className="text-[13px] text-muted-foreground">{t('yearPlan.estimate')}</p>
+      <p className="text-label-13 text-muted-foreground">{t('yearPlan.estimate')}</p>
 
       <div className="space-y-2">
-        <h3 className="text-[15px] font-bold text-foreground">{t('yearPlan.scheduleTitle')}</h3>
+        <h3 className="text-copy-15 font-bold text-foreground">{t('yearPlan.scheduleTitle')}</h3>
         {schedule ? (
           <>
-            <ul className="space-y-1 text-[14px]" data-testid="vaccination-schedule">
+            <ul className="space-y-1 text-copy-14" data-testid="vaccination-schedule">
               {schedule.schedule.map((dose) => (
                 <li key={`${dose.fromDay}-${dose.vaccine}`} className="flex gap-3">
                   <span className="w-24 shrink-0 tabular-nums text-muted-foreground">
@@ -104,7 +104,7 @@ export function YearPlan({ calendar, returns, birdType }: YearPlanProps) {
                 </li>
               ))}
             </ul>
-            <p className="text-[12px] leading-snug text-muted-foreground">
+            <p className="text-label-12 leading-snug text-muted-foreground">
               {VACCINATION_NOTE}{' '}
               {source?.url ? (
                 <a href={source.url} target="_blank" rel="noreferrer" className="underline">
@@ -116,7 +116,7 @@ export function YearPlan({ calendar, returns, birdType }: YearPlanProps) {
             </p>
           </>
         ) : (
-          <p className="text-[14px] text-muted-foreground">{t('yearPlan.noSchedule')}</p>
+          <p className="text-copy-14 text-muted-foreground">{t('yearPlan.noSchedule')}</p>
         )}
       </div>
     </section>

@@ -16,7 +16,7 @@ function Mini({ plan }: { plan: PlanSummary }) {
     </div>
   );
   return (
-    <dl className="space-y-1.5 text-[15px]">
+    <dl className="space-y-1.5 text-copy-15">
       {row(t('start.result.birdsTotal'), formatNumber(plan.birds))}
       {row(t('start.result.shedCount'), formatNumber(plan.shedCount))}
       {row(t('start.result.ownMoney'), <Money value={plan.ownMoneyInr} />)}
@@ -54,7 +54,7 @@ export function CompareView({ withLoan, withoutLoan, onUse }: { withLoan: PlanRe
       <h3 className="font-display text-lg font-extrabold">{title}</h3>
       {result.kind === 'plan' && <Mini plan={result.plan} />}
       {result.kind === 'plan' &&
-        (result.goal.limits.length === 0 ? <p className="text-[14px]">{t('start.result.goalReached')}</p> : <LimitList limits={result.goal.limits.slice(0, 1)} />)}
+        (result.goal.limits.length === 0 ? <p className="text-copy-14">{t('start.result.goalReached')}</p> : <LimitList limits={result.goal.limits.slice(0, 1)} />)}
       {result.kind === 'none' && <LimitList limits={result.limits} />}
       {result.kind === 'plan' && (
         <Button type="button" className="mt-auto" onClick={() => onUse(loan)}>

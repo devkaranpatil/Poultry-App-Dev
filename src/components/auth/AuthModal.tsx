@@ -94,7 +94,7 @@ export function AuthModal({ open, mode, onOpenChange, onModeChange, redirectTo =
         <div className="border-b border-border bg-accent/50 p-6 pb-5">
           <DialogHeader>
             <DialogTitle className="font-display text-2xl font-extrabold">{title}</DialogTitle>
-            <DialogDescription className="text-[15px]">{t("auth.accessSaved")}</DialogDescription>
+            <DialogDescription className="text-copy-15">{t("auth.accessSaved")}</DialogDescription>
           </DialogHeader>
         </div>
 

@@ -100,7 +100,7 @@ export function EnvironmentPicker({ choice, environment, sky, weather, state, di
           <Swatch id={environment} className="h-5 w-7" />
           <span className="hidden max-w-[9rem] truncate sm:inline">{t(`scene.env.${environment}`)}</span>
           {choice === 'auto' ? (
-            <span className="hidden rounded bg-muted px-1 py-px text-[12px] font-semibold uppercase tracking-wide text-muted-foreground sm:inline">
+            <span className="hidden rounded bg-muted px-1 py-px text-label-12 font-semibold uppercase tracking-wide text-muted-foreground sm:inline">
               {t('scene.auto')}
             </span>
           ) : null}
@@ -110,7 +110,7 @@ export function EnvironmentPicker({ choice, environment, sky, weather, state, di
       </PopoverTrigger>
       <PopoverContent align="start" sideOffset={8} className="w-[19rem] space-y-3 p-3" data-testid="environment-panel">
         <section>
-          <h3 className="mb-1.5 flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <h3 className="mb-1.5 flex items-center gap-1.5 text-label-12 font-semibold uppercase tracking-wide text-muted-foreground">
             <Mountain className="h-3.5 w-3.5" />
             {t('scene.landscape')}
           </h3>
@@ -119,7 +119,7 @@ export function EnvironmentPicker({ choice, environment, sky, weather, state, di
               <MapPin className="ml-1 h-4 w-4 shrink-0 text-primary" />
               <span className="min-w-0 flex-1">
                 <span className="block font-medium text-foreground">{t('scene.auto')}</span>
-                <span className="block truncate text-[12px]">
+                <span className="block truncate text-label-12">
                   {place ? t('scene.autoFor', { environment: t(`scene.env.${local}`), place }) : t('scene.autoNoPlace')}
                 </span>
               </span>
@@ -147,16 +147,16 @@ export function EnvironmentPicker({ choice, environment, sky, weather, state, di
               })}
             </div>
           </div>
-          <p className="mt-1.5 text-[12px] leading-snug text-muted-foreground">{t(`scene.envDesc.${environment}`)}</p>
+          <p className="mt-1.5 text-label-12 leading-snug text-muted-foreground">{t(`scene.envDesc.${environment}`)}</p>
           {place && allowedLand.length < ENVIRONMENTS.length ? (
-            <p className="mt-1 text-[12px] leading-snug text-muted-foreground" data-testid="landscape-limited">
+            <p className="mt-1 text-label-12 leading-snug text-muted-foreground" data-testid="landscape-limited">
               {t('scene.limited', { place, environment: t(`scene.env.${local}`) })}
             </p>
           ) : null}
         </section>
 
         <section>
-          <h3 className="mb-1.5 flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <h3 className="mb-1.5 flex items-center gap-1.5 text-label-12 font-semibold uppercase tracking-wide text-muted-foreground">
             <Sun className="h-3.5 w-3.5" />
             {t('scene.skyTitle')}
           </h3>
@@ -181,7 +181,7 @@ export function EnvironmentPicker({ choice, environment, sky, weather, state, di
                   >
                     <Icon className="h-4 w-4" />
                   </span>
-                  <span className="w-full truncate text-[12px] leading-tight">{t(`scene.sky.${id}`)}</span>
+                  <span className="w-full truncate text-label-12 leading-tight">{t(`scene.sky.${id}`)}</span>
                 </button>
               );
             })}
@@ -189,7 +189,7 @@ export function EnvironmentPicker({ choice, environment, sky, weather, state, di
         </section>
 
         <section>
-          <h3 className="mb-1.5 flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <h3 className="mb-1.5 flex items-center gap-1.5 text-label-12 font-semibold uppercase tracking-wide text-muted-foreground">
             <CloudRain className="h-3.5 w-3.5" />
             {t('scene.weatherTitle')}
           </h3>
@@ -211,13 +211,13 @@ export function EnvironmentPicker({ choice, environment, sky, weather, state, di
                   className={cn(tile(weather === id, off), 'flex-col gap-1 px-1 py-2 text-center')}
                 >
                   <Icon className="h-4 w-4" />
-                  <span className="w-full truncate text-[12px] leading-tight">{t(`scene.weather.${id}`)}</span>
+                  <span className="w-full truncate text-label-12 leading-tight">{t(`scene.weather.${id}`)}</span>
                 </button>
               );
             })}
           </div>
           {place && !allowedWeather.includes('snow') ? (
-            <p className="mt-1.5 text-[12px] leading-snug text-muted-foreground" data-testid="weather-limited">
+            <p className="mt-1.5 text-label-12 leading-snug text-muted-foreground" data-testid="weather-limited">
               {t('scene.noWeather', { weather: t('scene.weather.snow'), place })}
             </p>
           ) : null}

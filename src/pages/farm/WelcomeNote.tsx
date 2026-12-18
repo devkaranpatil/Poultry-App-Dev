@@ -19,7 +19,7 @@ export function WelcomeNote() {
   return (
     <section
       aria-labelledby={id}
-      className="absolute inset-x-3 top-3 z-40 mx-auto flex max-h-[calc(100%-1.5rem)] max-w-md flex-col rounded-card border border-border bg-card/95 p-4 text-[15px] shadow-lg"
+      className="absolute inset-x-3 top-3 z-40 mx-auto flex max-h-[calc(100%-1.5rem)] max-w-md flex-col rounded-card border border-border bg-card/95 p-4 text-copy-15 shadow-lg"
     >
       <div className="flex shrink-0 items-start justify-between gap-2">
         <h2 id={id} className="font-display text-lg font-extrabold">
@@ -67,7 +67,7 @@ export function WelcomeNote() {
             </p>
           </div>
         )}
-        {notes.lengthDefault && <p className="mt-3 text-[13px] text-muted-foreground">{t('start.result.lengthDefault', { max: poultryLimits.plannerMaxShedLength })}</p>}
+        {notes.lengthDefault && <p className="mt-3 text-label-13 text-muted-foreground">{t('start.result.lengthDefault', { max: poultryLimits.plannerMaxShedLength })}</p>}
         {notes.consent && <p className="mt-3">{t('start.result.consent')}</p>}
         {notes.backyard && <p className="mt-3">{t('start.result.backyard')}</p>}
       </div>

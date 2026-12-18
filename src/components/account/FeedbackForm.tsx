@@ -68,7 +68,7 @@ export function FeedbackForm() {
           <MessageSquare className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
           {t('feedback.title')}
         </h2>
-        <p className="mt-1 text-[15px] text-muted-foreground">{t('feedback.intro')}</p>
+        <p className="mt-1 text-copy-15 text-muted-foreground">{t('feedback.intro')}</p>
       </div>
 
       <fieldset>

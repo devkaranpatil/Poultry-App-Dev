@@ -41,12 +41,12 @@ export function AskAiSection({ plan, sectionId, assumptions = {} }: { plan: Farm
             <MessageCircle />
             {t('farm.ask.button')}
           </Button>
-          <p className="text-[14px] text-muted-foreground">{t('farm.ask.time')}</p>
+          <p className="text-copy-14 text-muted-foreground">{t('farm.ask.time')}</p>
         </div>
       ) : (
         <section aria-label={title} className="space-y-3">
           <h2 className="font-display text-lg font-extrabold">{title}</h2>
-          <p className="text-[14px] text-muted-foreground">{t('farm.ask.time')}</p>
+          <p className="text-copy-14 text-muted-foreground">{t('farm.ask.time')}</p>
           <div className="h-[min(28rem,70dvh)]">
             <AdvisorChat ai={ai} ready suggestions={suggestions} draft={draft} onDraftChange={setDraft} inputRef={inputRef} wide />
           </div>

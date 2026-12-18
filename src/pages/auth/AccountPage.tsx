@@ -112,8 +112,8 @@ export default function AccountPage() {
                   </div>
                   <div>
                     <h1 className="font-display text-3xl font-extrabold leading-tight">{t("auth.account")}</h1>
-                    <p className="mt-1 text-[15px] text-muted-foreground">{user.name}</p>
-                    <div className="mt-2 inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1 text-[13px] text-muted-foreground">
+                    <p className="mt-1 text-copy-15 text-muted-foreground">{user.name}</p>
+                    <div className="mt-2 inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1 text-label-13 text-muted-foreground">
                       <Mail className="h-3.5 w-3.5" />
                       {user.email}
                     </div>

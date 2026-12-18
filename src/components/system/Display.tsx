@@ -40,7 +40,7 @@ export function Stat({
 }) {
   return (
     <div className={cn("min-w-0", className)} data-testid={testId}>
-      <p className="text-[13px] font-medium leading-snug text-muted-foreground">{label}</p>
+      <p className="text-label-13 font-medium leading-snug text-muted-foreground">{label}</p>
       <p
         className={cn(
           "mt-1 font-display font-extrabold leading-tight tabular-nums",
@@ -55,7 +55,7 @@ export function Stat({
       >
         {value}
       </p>
-      {note ? <p className="mt-1 text-[13px] leading-snug text-muted-foreground">{note}</p> : null}
+      {note ? <p className="mt-1 text-label-13 leading-snug text-muted-foreground">{note}</p> : null}
     </div>
   );
 }
@@ -78,7 +78,7 @@ export function PageHeader({
     <div className={cn("flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between", className)}>
       <div className="min-w-0 max-w-2xl">
         <Heading className="font-display text-2xl font-extrabold leading-tight text-foreground sm:text-3xl">{title}</Heading>
-        {description ? <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">{description}</p> : null}
+        {description ? <p className="mt-2 text-copy-15 leading-relaxed text-muted-foreground">{description}</p> : null}
       </div>
       {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
     </div>

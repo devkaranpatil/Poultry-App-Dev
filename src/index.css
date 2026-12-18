@@ -147,7 +147,7 @@
   }
 
   body {
-    @apply bg-background font-sans text-[15.5px] leading-relaxed text-foreground antialiased;
+    @apply bg-background font-sans text-body leading-relaxed text-foreground antialiased;
     font-feature-settings: "kern";
   }
 
