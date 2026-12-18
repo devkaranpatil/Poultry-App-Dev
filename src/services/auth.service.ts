@@ -1,4 +1,5 @@
 import type { User } from "@supabase/auth-js";
+import { AuthFailure, toAuthFailure } from "@/lib/authErrors";
 
 export interface AuthUser {
   id: string;
@@ -56,16 +57,16 @@ export async function signup(input: { name: string; email: string; password: str
       emailRedirectTo: `${window.location.origin}/login`,
     },
   });
-  if (error) throw new Error(error.message);
+  if (error) throw toAuthFailure(error);
   // Supabase hides whether an address is already registered by returning a user with no identities.
-  if (data.user && (data.user.identities ?? []).length === 0) throw new Error("Email already registered");
+  if (data.user && (data.user.identities ?? []).length === 0) throw new AuthFailure("Email already registered", "auth.error.emailTaken", "user_already_exists");
   return { session: data.session, needsConfirmation: !data.session };
 }
 
 export async function login(input: { email: string; password: string }) {
   const client = await configuredAuthClient();
   const { data, error } = await client.signInWithPassword({ email: input.email.trim(), password: input.password });
-  if (error) throw new Error(error.message);
+  if (error) throw toAuthFailure(error);
   return data.session;
 }
 
@@ -80,13 +81,13 @@ export async function requestPasswordReset(email: string) {
   const { error } = await client.resetPasswordForEmail(email.trim(), {
     redirectTo: `${window.location.origin}/reset-password`,
   });
-  if (error) throw new Error(error.message);
+  if (error) throw toAuthFailure(error);
 }
 
 export async function updatePassword(password: string) {
   const client = await authClient();
   const { error } = await client.updateUser({ password });
-  if (error) throw new Error(error.message);
+  if (error) throw toAuthFailure(error);
 }
 
 /** Redirect targets are remembered across the round trip to Google. */
@@ -114,7 +115,7 @@ export async function signInWithGoogle() {
     provider: "google",
     options: { redirectTo: `${window.location.origin}${GOOGLE_CALLBACK_PATH}` },
   });
-  if (error) throw new Error(error.message);
+  if (error) throw toAuthFailure(error);
 }
 
 export async function linkGoogleAccount() {
@@ -123,15 +124,15 @@ export async function linkGoogleAccount() {
     provider: "google",
     options: { redirectTo: `${window.location.origin}${GOOGLE_CALLBACK_PATH}` },
   });
-  if (error) throw new Error(error.message);
+  if (error) throw toAuthFailure(error);
 }
 
 export async function unlinkGoogleAccount() {
   const client = await authClient();
   const { data, error } = await client.getUserIdentities();
-  if (error) throw new Error(error.message);
+  if (error) throw toAuthFailure(error);
   const google = data.identities.find((identity) => identity.provider === "google");
   if (!google) return;
   const result = await client.unlinkIdentity(google);
-  if (result.error) throw new Error(result.error.message);
+  if (result.error) throw toAuthFailure(result.error);
 }

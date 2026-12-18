@@ -1,4 +1,5 @@
 import { FormEvent, useState } from "react";
+import { authErrorKey } from '@/lib/authErrors';
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { AuthField } from "@/components/auth/AuthField";
@@ -36,7 +37,7 @@ export default function LoginPage() {
       await login(email, password);
       navigate(redirectTo, { replace: true });
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("errors.unableLogin"));
+      setError(t(authErrorKey(err, "errors.unableLogin")));
     } finally {
       setLoading(false);
     }
@@ -48,7 +49,7 @@ export default function LoginPage() {
       rememberPostAuthRedirect(redirectTo);
       await signInWithGoogle();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("errors.googleUnavailable"));
+      setError(t(authErrorKey(err, "errors.googleUnavailable")));
     }
   };
 

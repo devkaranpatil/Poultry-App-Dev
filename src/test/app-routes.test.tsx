@@ -106,14 +106,14 @@ describe('App routing', () => {
 });
 
 describe('SignupPage', () => {
-  it('shows validation feedback from the server', async () => {
-    supa.signUp.mockResolvedValue({ data: { user: null, session: null }, error: { message: 'Email already registered' } } as never);
+  it('says plainly when the email already has an account', async () => {
+    supa.signUp.mockResolvedValue({ data: { user: null, session: null }, error: { message: 'User already registered', code: 'user_already_exists', status: 422 } } as never);
     wrap(<SignupPage />);
     fireEvent.change(await screen.findByLabelText('Name'), { target: { value: 'Asha' } });
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'asha@example.test' } });
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'long-enough-1' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
-    expect(await screen.findByText('Email already registered')).toBeInTheDocument();
+    expect(await screen.findByText('An account with this email already exists. Log in instead.')).toBeInTheDocument();
   });
 });
 

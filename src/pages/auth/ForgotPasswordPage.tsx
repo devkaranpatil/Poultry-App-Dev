@@ -1,4 +1,5 @@
 import { FormEvent, useState } from "react";
+import { authErrorKey } from '@/lib/authErrors';
 import { Button } from "@/components/ui/button";
 import { AuthField } from "@/components/auth/AuthField";
 import { AUTH_FIELD_ORDER, validateAuthFields, type AuthFieldErrors } from "@/lib/authValidation";
@@ -32,7 +33,7 @@ export default function ForgotPasswordPage() {
       // Same answer whether or not the address has an account, so the form cannot be used to probe.
       setMessage(t("auth.resetSent"));
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("errors.sendReset"));
+      setError(t(authErrorKey(err, "errors.sendReset")));
     } finally {
       setLoading(false);
     }

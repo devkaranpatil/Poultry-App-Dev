@@ -1,4 +1,5 @@
 import { FormEvent, useState } from "react";
+import { authErrorKey } from '@/lib/authErrors';
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -35,7 +36,7 @@ export default function AccountPage() {
       rememberPostAuthRedirect("/account");
       await linkGoogleAccount();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("errors.unableStartLink"));
+      setError(t(authErrorKey(err, "errors.unableStartLink")));
     }
   };
 
@@ -46,7 +47,7 @@ export default function AccountPage() {
       await unlinkGoogleAccount();
       await refreshUser();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("errors.unableUnlink"));
+      setError(t(authErrorKey(err, "errors.unableUnlink")));
     } finally {
       setLoading(false);
     }
@@ -67,7 +68,7 @@ export default function AccountPage() {
       setNewPassword("");
       setNotice(t("auth.passwordUpdated"));
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("errors.resetFailed"));
+      setError(t(authErrorKey(err, "errors.resetFailed")));
     } finally {
       setLoading(false);
     }
