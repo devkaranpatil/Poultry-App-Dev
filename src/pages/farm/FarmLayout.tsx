@@ -84,7 +84,7 @@ function FarmChrome({ base }: { base: FarmBase }) {
         </div>
         <FarmTabBar />
         {demo ? (
-          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-t border-border bg-accent/60 px-3 py-2 text-center text-[13px] text-accent-foreground">
+          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-t border-border bg-accent/60 px-3 py-2 text-center text-label-13 text-accent-foreground">
             <span>{t('demo.banner')}</span>
             <Link to="/signup" className="font-semibold text-primary underline-offset-2 hover:underline coarse:inline-flex coarse:min-h-11 coarse:items-center">
               {t('demo.signup')}

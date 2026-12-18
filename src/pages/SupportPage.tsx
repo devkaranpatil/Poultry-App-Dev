@@ -16,7 +16,7 @@ export default function SupportPage() {
           </span>
           <span>
             <span className="block font-bold">{t("support.email")}</span>
-            <span className="mt-1 block text-[15px] text-primary group-hover:underline">{SUPPORT_EMAIL}</span>
+            <span className="mt-1 block text-copy-15 text-primary group-hover:underline">{SUPPORT_EMAIL}</span>
           </span>
         </a>
         <div className="surface flex gap-4 p-6">
@@ -25,7 +25,7 @@ export default function SupportPage() {
           </span>
           <span>
             <span className="block font-bold">{t("support.responseTime")}</span>
-            <span className="mt-1 block text-[15px] text-muted-foreground">{t("support.responseTimeValue")}</span>
+            <span className="mt-1 block text-copy-15 text-muted-foreground">{t("support.responseTimeValue")}</span>
           </span>
         </div>
       </div>

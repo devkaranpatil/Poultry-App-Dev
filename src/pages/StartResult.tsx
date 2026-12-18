@@ -66,11 +66,11 @@ export default function StartResult() {
   } else if (status.kind === 'error') {
     body = status.invalid ? (
       <div role="alert" className="rounded-card border border-destructive/30 bg-destructive/[0.07] p-5">
-        <p className="text-[15px] font-semibold text-destructive">{t('start.result.invalid')}</p>
+        <p className="text-copy-15 font-semibold text-destructive">{t('start.result.invalid')}</p>
       </div>
     ) : (
       <div role="alert" className="rounded-card border border-destructive/30 bg-destructive/[0.07] p-5">
-        <p className="text-[15px] font-semibold text-destructive">{t('start.result.error')}</p>
+        <p className="text-copy-15 font-semibold text-destructive">{t('start.result.error')}</p>
         <Button type="button" className="mt-3" onClick={retry}>
           <RotateCcw />
           {t('start.result.retry')}

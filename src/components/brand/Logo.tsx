@@ -35,7 +35,7 @@ export function Logo({ className, compact = false }: { className?: string; compa
   return (
     <span className={cn('inline-flex items-center gap-2.5', className)}>
       <LogoMark className={compact ? 'h-7 w-7' : undefined} />
-      <span className="whitespace-nowrap pt-1 font-display text-[17px] font-extrabold leading-none text-foreground">
+      <span className="whitespace-nowrap pt-1 font-display text-copy-17 font-extrabold leading-none text-foreground">
         {APP_NAME}
       </span>
     </span>

@@ -39,7 +39,7 @@ export function WizardFrame({
   const progress = t('start.progress', { n: index + 1, total });
   return (
     <section className="mx-auto w-full max-w-2xl" aria-labelledby="start-question">
-      <p className="text-[13px] font-semibold text-muted-foreground">{progress}</p>
+      <p className="text-label-13 font-semibold text-muted-foreground">{progress}</p>
       <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuemin={1} aria-valuemax={total} aria-valuenow={index + 1} aria-label={progress}>
         <span className="block h-full bg-primary transition-[width] duration-300" style={{ width: `${((index + 1) / total) * 100}%` }} />
       </div>
@@ -48,7 +48,7 @@ export function WizardFrame({
       </h1>
       <div className="mt-6">{children}</div>
       {message && (
-        <p role="alert" className="mt-4 text-[15px] font-semibold text-destructive">
+        <p role="alert" className="mt-4 text-copy-15 font-semibold text-destructive">
           {message}
         </p>
       )}

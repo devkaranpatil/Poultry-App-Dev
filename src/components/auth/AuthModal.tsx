@@ -1,4 +1,5 @@
 import { FormEvent, useMemo, useState } from "react";
+import { authErrorKey } from '@/lib/authErrors';
 import { Link, useNavigate } from "react-router-dom";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -52,7 +53,7 @@ export function AuthModal({ open, mode, onOpenChange, onModeChange, redirectTo =
       onOpenChange(false);
       navigate(redirectTo);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("errors.unableLogin"));
+      setError(t(authErrorKey(err, "errors.unableLogin")));
     } finally {
       setLoading(false);
     }
@@ -71,7 +72,7 @@ export function AuthModal({ open, mode, onOpenChange, onModeChange, redirectTo =
       onOpenChange(false);
       navigate(redirectTo);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("errors.unableCreate"));
+      setError(t(authErrorKey(err, "errors.unableCreate")));
     } finally {
       setLoading(false);
     }
@@ -83,7 +84,7 @@ export function AuthModal({ open, mode, onOpenChange, onModeChange, redirectTo =
       rememberPostAuthRedirect(redirectTo);
       await signInWithGoogle();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("errors.googleUnavailable"));
+      setError(t(authErrorKey(err, "errors.googleUnavailable")));
     }
   };
 
@@ -93,7 +94,7 @@ export function AuthModal({ open, mode, onOpenChange, onModeChange, redirectTo =
         <div className="border-b border-border bg-accent/50 p-6 pb-5">
           <DialogHeader>
             <DialogTitle className="font-display text-2xl font-extrabold">{title}</DialogTitle>
-            <DialogDescription className="text-[15px]">{t("auth.accessSaved")}</DialogDescription>
+            <DialogDescription className="text-copy-15">{t("auth.accessSaved")}</DialogDescription>
           </DialogHeader>
         </div>
 

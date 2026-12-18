@@ -70,7 +70,7 @@ export function LimitedNumberInput({ id, value, range, step, onCommit, className
         }}
         className={cn('h-9', className)}
       />
-      <p id={`${id}-range`} className={cn('mt-1 text-[12px] leading-snug', kept !== null ? 'text-warning' : 'sr-only')} role={kept !== null ? 'status' : undefined}>
+      <p id={`${id}-range`} className={cn('mt-1 text-label-12 leading-snug', kept !== null ? 'text-warning' : 'sr-only')} role={kept !== null ? 'status' : undefined}>
         {kept !== null
           ? t('input.kept', { value: show(kept), min: show(range.min), max: show(range.max) })
           : t('input.range', { min: show(range.min), max: show(range.max) })}

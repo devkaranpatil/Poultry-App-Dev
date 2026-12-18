@@ -125,10 +125,10 @@ function AnswerFooter({ message, onVote }: { message: ChatMessage; onVote?: (vot
         </p>
       ) : null}
       <div className="flex items-center justify-between gap-2">
-        {labelKey ? <span className="text-[12px] text-muted-foreground">{t('ai.answeredBy', { name: t(labelKey) })}</span> : <span />}
+        {labelKey ? <span className="text-label-12 text-muted-foreground">{t('ai.answeredBy', { name: t(labelKey) })}</span> : <span />}
         {message.cacheId ? (
           <span className="flex items-center">
-            {message.vote ? <span className="mr-1 text-[12px] text-muted-foreground">{t('ai.feedbackThanks')}</span> : null}
+            {message.vote ? <span className="mr-1 text-label-12 text-muted-foreground">{t('ai.feedbackThanks')}</span> : null}
             {voteButton('up', t('ai.helpful'), ThumbsUp)}
             {voteButton('down', t('ai.notHelpful'), ThumbsDown)}
           </span>
@@ -395,15 +395,15 @@ export function AdvisorChat({ ai, ready, suggestions, draft, onDraftChange, inpu
             )}
           </form>
           {speech.listening ? (
-            <p className="mt-2 text-[12px] font-medium text-primary" role="status">
+            <p className="mt-2 text-label-12 font-medium text-primary" role="status">
               {t('ai.listening')}
             </p>
           ) : speech.error ? (
-            <p className="mt-2 text-[12px] text-destructive" role="alert">
+            <p className="mt-2 text-label-12 text-destructive" role="alert">
               {t(speech.error === 'denied' ? 'ai.voiceDenied' : speech.error === 'no-speech' ? 'ai.voiceNoSpeech' : 'ai.voiceFailed')}
             </p>
           ) : null}
-          <p className="mt-2 text-[12px] leading-snug text-muted-foreground">{t('ai.disclaimer')}</p>
+          <p className="mt-2 text-label-12 leading-snug text-muted-foreground">{t('ai.disclaimer')}</p>
         </div>
       </div>
     </div>

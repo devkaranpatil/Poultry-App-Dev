@@ -37,7 +37,7 @@ export function DistrictClimateCard({ reference }: { reference: ReferenceContext
       <p className="text-xs text-muted-foreground">
         {t('right.districtClimateRange', { mean: climate.hottestMonthMeanC.toFixed(1), max: climate.hottestMonthMaxTempC.toFixed(1), min: climate.coldestMonthMinTempC.toFixed(1) })}
       </p>
-      <p className="text-[12px] text-muted-foreground">{t('right.districtClimateNote')}</p>
+      <p className="text-label-12 text-muted-foreground">{t('right.districtClimateNote')}</p>
     </section>
   );
 }
@@ -67,11 +67,11 @@ export function HeatStressCard({ heatStress }: { heatStress: HeatStress }) {
               style={{ height: `${Math.max(4, ((thi - bottom) / (top - bottom)) * 80)}px` }}
               title={`${t(`month.${month}`)}: THI ${thi}`}
             />
-            <span className="text-[9px] text-muted-foreground">{t(`month.${month}`).slice(0, 1)}</span>
+            <span className="text-label-11 text-muted-foreground">{t(`month.${month}`).slice(0, 1)}</span>
           </div>
         ))}
       </div>
-      <p className="text-[12px] text-muted-foreground">{t(heatStress.basis === 'district' ? 'heat.noteDistrict' : 'heat.noteState', { threshold: heatStress.threshold })}</p>
+      <p className="text-label-12 text-muted-foreground">{t(heatStress.basis === 'district' ? 'heat.noteDistrict' : 'heat.noteState', { threshold: heatStress.threshold })}</p>
     </section>
   );
 }
@@ -104,7 +104,7 @@ export function NabardCard({ nabard }: { nabard: NabardComparison }) {
       {nabard.note ? <p className="text-xs text-muted-foreground">{t('nabard.controlledNote')}</p> : null}
       {nabard.capitalOnly ? <p className="text-xs text-muted-foreground">{t('nabard.capitalOnly')}</p> : null}
       {nabard.otherState ? <p className="text-xs text-muted-foreground">{t('nabard.otherState', { state: nabard.state })}</p> : null}
-      <p className="text-[12px] text-muted-foreground">
+      <p className="text-label-12 text-muted-foreground">
         <SourceLink url={nabard.source.url}>{`${nabard.source.document} (${nabard.state}, ${nabard.year}): ${nabard.system}`}</SourceLink>
       </p>
     </section>
@@ -159,7 +159,7 @@ export function SchemesCard({ schemes }: { schemes: SchemesResult }) {
                       ))}
                     </ul>
                   ) : null}
-                  <p className="text-[12px] text-muted-foreground">
+                  <p className="text-label-12 text-muted-foreground">
                     <SourceLink url={scheme.source.url}>{scheme.source.document}</SourceLink>
                   </p>
                 </div>
@@ -168,7 +168,7 @@ export function SchemesCard({ schemes }: { schemes: SchemesResult }) {
           );
         })}
       </ul>
-      <p className="text-[12px] text-muted-foreground">{t('schemes.disclaimer')}</p>
+      <p className="text-label-12 text-muted-foreground">{t('schemes.disclaimer')}</p>
     </section>
   );
 }
@@ -203,13 +203,13 @@ export function SitingChecklist({
               <span className="flex flex-wrap items-center gap-x-2 text-sm text-foreground">
                 {rule.description}
                 {rule.distanceM !== null ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[12px] font-medium tabular-nums text-muted-foreground">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-label-12 font-medium tabular-nums text-muted-foreground">
                     <Ruler className="h-3 w-3" />
                     {t('siting.distance', { m: formatNumber(rule.distanceM) })}
                   </span>
                 ) : null}
               </span>
-              <span className="block text-[12px] text-muted-foreground">
+              <span className="block text-label-12 text-muted-foreground">
                 {t(`siting.appliesTo.${rule.appliesTo.replace(/\s+/g, '-')}`)} · <SourceLink url={rule.source.url}>{rule.source.document}</SourceLink>
               </span>
             </label>

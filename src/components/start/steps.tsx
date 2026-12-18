@@ -41,7 +41,7 @@ function AmountField({
 }) {
   return (
     <div className="grid content-start gap-2">
-      <label htmlFor={id} className="text-[15px] font-semibold">
+      <label htmlFor={id} className="text-copy-15 font-semibold">
         {label}
       </label>
       <div className="flex flex-wrap gap-2">
@@ -62,12 +62,12 @@ function AmountField({
         onChange={(e) => onChange(e.target.value)}
       />
       {error ? (
-        <p id={`${id}-error`} className="text-[14px] font-semibold text-destructive">
+        <p id={`${id}-error`} className="text-copy-14 font-semibold text-destructive">
           {error}
         </p>
       ) : (
         note && (
-          <p id={`${id}-note`} className="text-[13px] text-muted-foreground">
+          <p id={`${id}-note`} className="text-label-13 text-muted-foreground">
             {note}
           </p>
         )
@@ -93,7 +93,7 @@ export function BirdStep({ answers, onChange }: { answers: StartAnswers; onChang
       />
       {answers.goal === 'eggs' && (
         <div className="grid gap-3">
-          <p className="text-[17px] font-semibold">{t('start.bird.housingQuestion')}</p>
+          <p className="text-copy-17 font-semibold">{t('start.bird.housingQuestion')}</p>
           <ChoiceCards
             name="start-layer-housing"
             legend={t('start.bird.housingQuestion')}
@@ -119,7 +119,7 @@ export function GoalsStep({ answers, onChange }: { answers: StartAnswers; onChan
   const errors = goalErrors(answers);
   return (
     <div className="grid gap-6">
-      <p className="text-[15px] text-muted-foreground">{t('start.goals.hint')}</p>
+      <p className="text-copy-15 text-muted-foreground">{t('start.goals.hint')}</p>
       <div className="grid gap-6 lg:grid-cols-3">
         <AmountField id="start-birds" label={t('start.goals.birds')} value={answers.birds} chips={BIRD_CHIPS} chipLabel={formatNumber} error={errorText(errors.birds, START_LIMITS.birds)} onChange={(birds) => onChange({ birds, birdsFromExample: false })} />
         <AmountField id="start-budget" label={t('start.goals.budget')} value={answers.budget} chips={BUDGET_CHIPS} chipLabel={moneyChip} error={errorText(errors.budget, START_LIMITS.budget)} onChange={(budget) => onChange({ budget })} />
@@ -161,7 +161,7 @@ export function PlaceStep({ answers, onChange }: { answers: StartAnswers; onChan
   return (
     <div className="grid gap-5 sm:grid-cols-2">
       <div className="grid gap-2">
-        <label htmlFor="start-state" className="text-[15px] font-semibold">
+        <label htmlFor="start-state" className="text-copy-15 font-semibold">
           {t('start.place.state')}
         </label>
         <select id="start-state" className={cn(fieldControlClass, 'h-12 text-lg')} value={answers.state} onChange={(e) => onChange({ state: e.target.value, district: '' })}>
@@ -174,7 +174,7 @@ export function PlaceStep({ answers, onChange }: { answers: StartAnswers; onChan
         </select>
       </div>
       <div className="grid gap-2">
-        <label htmlFor="start-district" className="text-[15px] font-semibold">
+        <label htmlFor="start-district" className="text-copy-15 font-semibold">
           {t('start.place.district')}
         </label>
         <select
@@ -204,7 +204,7 @@ export function LandStep({ answers, onChange }: { answers: StartAnswers; onChang
   const errors = landErrors(answers);
   const box = (id: string, label: string, value: string, key: keyof typeof LAND_LIMIT, error?: AmountError) => (
     <div className="grid content-start gap-2">
-      <label htmlFor={id} className="text-[15px] font-semibold">
+      <label htmlFor={id} className="text-copy-15 font-semibold">
         {label}
       </label>
       <input
@@ -216,12 +216,12 @@ export function LandStep({ answers, onChange }: { answers: StartAnswers; onChang
         aria-invalid={error ? true : undefined}
         onChange={(e) => onChange({ [key]: e.target.value, landSkipped: false })}
       />
-      {error && <p className="text-[14px] font-semibold text-destructive">{errorText(error, LAND_LIMIT[key])}</p>}
+      {error && <p className="text-copy-14 font-semibold text-destructive">{errorText(error, LAND_LIMIT[key])}</p>}
     </div>
   );
   return (
     <div className="grid gap-5">
-      <p className="text-[15px] text-muted-foreground">{t('start.land.optional')}</p>
+      <p className="text-copy-15 text-muted-foreground">{t('start.land.optional')}</p>
       <ChoiceCards
         name="start-land-unit"
         legend={t('start.land.question')}

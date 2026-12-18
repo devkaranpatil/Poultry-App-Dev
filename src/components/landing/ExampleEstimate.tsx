@@ -38,7 +38,7 @@ export function ExampleEstimate({ className }: { className?: string }) {
   return (
     <div className={cn("surface w-full max-w-[19rem] p-4 shadow-elevated", className)} data-testid="example-estimate" aria-busy={state.status === "loading"}>
       <div className="flex items-center justify-between gap-3">
-        <p className="text-[13px] font-semibold text-foreground">{t("landing.previewLabel")}</p>
+        <p className="text-label-13 font-semibold text-foreground">{t("landing.previewLabel")}</p>
         <span className="flex items-center gap-1 text-xs text-muted-foreground">
           <MapPin className="h-3.5 w-3.5" />
           Pune
@@ -56,9 +56,9 @@ export function ExampleEstimate({ className }: { className?: string }) {
         </div>
       ) : result && a ? (
         <>
-          <p className="mt-2 font-display text-[1.75rem] font-extrabold leading-tight tabular-nums text-foreground">{formatINRCompact(result.cost.projectCost)}</p>
-          <p className="text-[13px] text-muted-foreground">{t("landing.exampleSub", { birds: formatNumber(result.flock.birds) })}</p>
-          <div className="mt-3 grid grid-cols-2 gap-2 text-[13px]">
+          <p className="mt-2 font-display text-heading-28 font-extrabold leading-tight tabular-nums text-foreground">{formatINRCompact(result.cost.projectCost)}</p>
+          <p className="text-label-13 text-muted-foreground">{t("landing.exampleSub", { birds: formatNumber(result.flock.birds) })}</p>
+          <div className="mt-3 grid grid-cols-2 gap-2 text-label-13">
             <div className={cn("rounded-lg px-2.5 py-2", profit >= 0 ? "bg-accent" : "bg-destructive/10")}>
               <p className="text-muted-foreground">{t("landing.exampleProfit")}</p>
               <p className={cn("font-bold tabular-nums", profit >= 0 ? "text-accent-foreground" : "text-destructive")}>{formatINRCompact(profit)}</p>
@@ -75,10 +75,10 @@ export function ExampleEstimate({ className }: { className?: string }) {
           </p>
         </>
       ) : (
-        <p className="mt-2 text-[13px] text-muted-foreground">{t("landing.exampleUnavailable")}</p>
+        <p className="mt-2 text-label-13 text-muted-foreground">{t("landing.exampleUnavailable")}</p>
       )}
 
-      <Link to="/start" className="group mt-3 inline-flex items-center gap-1 coarse:min-h-11 text-[13px] font-semibold text-primary hover:underline">
+      <Link to="/start" className="group mt-3 inline-flex items-center gap-1 coarse:min-h-11 text-label-13 font-semibold text-primary hover:underline">
         {t("landing.exampleTry").replace(/\s*→$/, "")}
         <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
       </Link>

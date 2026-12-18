@@ -1,4 +1,5 @@
 import { FormEvent, useState } from "react";
+import { authErrorKey } from '@/lib/authErrors';
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -44,7 +45,7 @@ export default function ResetPasswordPage() {
       setConfirmPassword("");
       finishRecovery();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("errors.resetFailed"));
+      setError(t(authErrorKey(err, "errors.resetFailed")));
     } finally {
       setLoading(false);
     }

@@ -128,7 +128,7 @@ function CashflowChart({ values, yearLabel }: { values: number[]; yearLabel: (ye
             <rect x={x} y={y} width={barWidth} height={barHeight} rx={3} className={value >= 0 ? 'fill-primary' : 'fill-destructive/70'}>
               <title>{`${yearLabel(year)}: ${formatINRCompact(value)}`}</title>
             </rect>
-            <text x={x + barWidth / 2} y={height - 4} textAnchor="middle" className="fill-muted-foreground text-[9px]">
+            <text x={x + barWidth / 2} y={height - 4} textAnchor="middle" className="fill-muted-foreground text-label-11">
               {yearLabel(year)}
             </text>
           </g>
@@ -160,7 +160,7 @@ function BatchCalendar({ calendar, layer }: { calendar: BatchDates[]; layer: boo
         ))}
         <div className="absolute inset-y-0 border-l-2 border-dashed border-foreground/40" style={{ left: `${(365 / span) * 100}%` }} aria-hidden />
       </div>
-      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-muted-foreground">
+      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-label-12 text-muted-foreground">
         {layer ? (
           <li className="inline-flex items-center gap-1">
             <span className="h-2 w-3 rounded-sm bg-primary/40" /> {t('returns.calendarGrowing')}

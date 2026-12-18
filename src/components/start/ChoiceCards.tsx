@@ -42,7 +42,7 @@ export function ChoiceCards<T extends string>({
             aria-label={choice.hint ? `${choice.label}, ${choice.hint}` : choice.label}
           />
           <span className="font-display text-lg font-extrabold">{choice.label}</span>
-          {choice.hint && <span className="text-[14px] text-muted-foreground">{choice.hint}</span>}
+          {choice.hint && <span className="text-copy-14 text-muted-foreground">{choice.hint}</span>}
         </label>
       ))}
     </fieldset>

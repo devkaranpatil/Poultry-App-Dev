@@ -36,8 +36,8 @@ export function AuthLayout({
             <span className="pt-1 font-display text-lg font-extrabold">{APP_NAME}</span>
           </Link>
           <div className="max-w-md">
-            <h2 className="font-display text-[2rem] font-extrabold leading-tight">{t("auth.panelTitle")}</h2>
-            <ul className="mt-6 space-y-3 text-[16px]">
+            <h2 className="font-display text-heading-32 font-extrabold leading-tight">{t("auth.panelTitle")}</h2>
+            <ul className="mt-6 space-y-3 text-copy-16">
               {benefits.map((benefit) => (
                 <li key={benefit} className="flex gap-3 text-white/90">
                   <span className="mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-straw text-straw-foreground">
@@ -61,7 +61,7 @@ export function AuthLayout({
         <main className="flex flex-1 items-center justify-center px-4 pb-16 pt-4 sm:px-8">
           <div className="w-full max-w-sm">
             <h1 className="font-display text-3xl font-extrabold leading-tight text-foreground">{title}</h1>
-            {subtitle ? <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">{subtitle}</p> : null}
+            {subtitle ? <p className="mt-3 text-copy-15 leading-relaxed text-muted-foreground">{subtitle}</p> : null}
             <div className="mt-8">{children}</div>
           </div>
         </main>

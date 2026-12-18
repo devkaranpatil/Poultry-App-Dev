@@ -93,18 +93,18 @@ function SetupCard({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="truncate font-display text-lg font-extrabold text-foreground">{item.name}</h3>
-          <p className="mt-0.5 flex items-center gap-1 text-[13px] text-muted-foreground">
+          <p className="mt-0.5 flex items-center gap-1 text-label-13 text-muted-foreground">
             <MapPin className="h-3 w-3 shrink-0" />
             <span className="truncate">{place}</span>
           </p>
         </div>
         <div className="shrink-0 text-right">
-          <p className="text-[12px] text-muted-foreground">{t('dashboard.cost')}</p>
+          <p className="text-label-12 text-muted-foreground">{t('dashboard.cost')}</p>
           <SetupCost config={config} />
         </div>
       </div>
 
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-[13px]">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-label-13">
         <div className="flex items-center gap-1.5 text-muted-foreground">
           <Ruler className="h-3.5 w-3.5" />
           <dd className="text-foreground">
@@ -250,7 +250,7 @@ export default function Dashboard() {
         <section className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h1 className="font-display text-3xl font-extrabold leading-tight sm:text-4xl">{t('dashboard.welcome', { name: firstName })}</h1>
-            <p className="mt-2 text-[16px] text-muted-foreground">{t('dashboard.subtitle')}</p>
+            <p className="mt-2 text-copy-16 text-muted-foreground">{t('dashboard.subtitle')}</p>
           </div>
           <Button size="lg" onClick={startNew} className="gap-2 self-start sm:self-auto">
             <Plus className="h-5 w-5" />
@@ -299,7 +299,7 @@ export default function Dashboard() {
               ),
             },
           ].map((stat) => (
-            <p key={stat.label} className="flex items-baseline gap-2 text-[14px]">
+            <p key={stat.label} className="flex items-baseline gap-2 text-copy-14">
               <span className="text-muted-foreground">{stat.label}</span>
               <span className="font-display text-lg font-extrabold">{stat.value}</span>
             </p>
@@ -332,7 +332,7 @@ export default function Dashboard() {
                 <Bird className="h-7 w-7" strokeWidth={1.75} />
               </span>
               <h3 className="font-display text-xl font-extrabold">{t('dashboard.emptyTitle')}</h3>
-              <p className="max-w-md text-[15px] text-muted-foreground">{t('dashboard.emptyDesc')}</p>
+              <p className="max-w-md text-copy-15 text-muted-foreground">{t('dashboard.emptyDesc')}</p>
               <div className="flex flex-wrap justify-center gap-2">
                 <Button onClick={startNew} className="gap-2">
                   <Plus className="h-4 w-4" />

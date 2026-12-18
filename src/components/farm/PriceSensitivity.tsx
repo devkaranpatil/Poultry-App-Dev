@@ -63,7 +63,7 @@ export function PriceSensitivity(props: PriceSensitivityProps) {
             aria-pressed={item === lever}
             onClick={() => setChosen(item)}
             className={cn(
-              'min-h-9 rounded-full px-3.5 text-[14px] font-semibold transition-colors',
+              'min-h-9 rounded-full px-3.5 text-copy-14 font-semibold transition-colors',
               item === lever ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
             )}
           >
@@ -108,7 +108,7 @@ function PriceSlider({
     <section className="space-y-4 rounded-card border border-border bg-card p-4 shadow-soft" data-testid="price-sensitivity">
       <div>
         <h2 className="font-display text-lg font-extrabold leading-snug text-foreground">{t('price.title')}</h2>
-        <p className="mt-1 text-[15px] leading-relaxed text-muted-foreground">
+        <p className="mt-1 text-copy-15 leading-relaxed text-muted-foreground">
           {t(feed ? 'price.hintFeed' : 'price.hint', { price: priceText(base) })}
         </p>
       </div>
@@ -130,7 +130,7 @@ function PriceSlider({
           aria-label={`${t('price.title')}: ${t(`assumption.${lever}`)}`}
           className="py-2"
         />
-        <div className="relative h-10 text-[12px] text-muted-foreground" aria-hidden="true">
+        <div className="relative h-10 text-label-12 text-muted-foreground" aria-hidden="true">
           {showBreakEven ? (
             <span className="absolute top-0 -translate-x-1/2 whitespace-nowrap font-semibold text-destructive" style={{ left: at(breakEven) }}>
               ▲ {t('price.breakEvenMark')}
@@ -144,20 +144,20 @@ function PriceSlider({
 
       <dl className="grid grid-cols-2 gap-3">
         <div className="rounded-card border border-border px-4 py-3">
-          <dt className="text-[13px] font-medium text-muted-foreground">{profit < 0 ? t('price.lossYear') : t('ws.profitYear')}</dt>
+          <dt className="text-label-13 font-medium text-muted-foreground">{profit < 0 ? t('price.lossYear') : t('ws.profitYear')}</dt>
           <dd className={cn('kpi-value mt-1 text-lg', profit < 0 ? 'text-destructive' : 'text-primary')} data-testid="price-profit">
             {formatINRCompact(Math.abs(profit))}
           </dd>
         </div>
         <div className="rounded-card border border-border px-4 py-3">
-          <dt className="text-[13px] font-medium text-muted-foreground">{t('returns.payback')}</dt>
+          <dt className="text-label-13 font-medium text-muted-foreground">{t('returns.payback')}</dt>
           <dd className="kpi-value mt-1 text-lg text-foreground" data-testid="price-payback">
             {payback === null ? t('returns.noPayback') : t('returns.paybackYears', { years: formatNumber(payback) })}
           </dd>
         </div>
       </dl>
 
-      <ul className="space-y-1 text-[14px] text-muted-foreground">
+      <ul className="space-y-1 text-copy-14 text-muted-foreground">
         {breakEven !== null && breakEven > 0 ? (
           <li>{t(feed ? 'price.breakEvenFeedLine' : 'price.breakEvenLine', { price: priceText(breakEven) })}</li>
         ) : null}

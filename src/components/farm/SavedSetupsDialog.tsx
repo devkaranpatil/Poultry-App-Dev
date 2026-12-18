@@ -211,7 +211,7 @@ export function SavedSetupsDialog({
                       >
                         {metric.render(row)}
                         {best ? (
-                          <span className="ml-1.5 rounded-full bg-primary/10 px-1.5 py-0.5 text-[12px] font-medium">
+                          <span className="ml-1.5 rounded-full bg-primary/10 px-1.5 py-0.5 text-label-12 font-medium">
                             {t('compare.best')}
                           </span>
                         ) : null}
@@ -223,7 +223,7 @@ export function SavedSetupsDialog({
             </tbody>
           </table>
         </div>
-        <p className="text-[12px] text-muted-foreground">
+        <p className="text-label-12 text-muted-foreground">
           {t('compare.note', { subsidy: formatINRCompact(financeAssumptions.subsidyInr) })}
         </p>
       </div>

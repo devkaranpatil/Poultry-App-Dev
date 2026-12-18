@@ -13,7 +13,7 @@ function Part({ id, title, children }: { id: string; title: string; children: Re
       <h2 id={id} className="font-display text-lg font-extrabold">
         {title}
       </h2>
-      <div className="mt-3 space-y-2 text-[15px]">{children}</div>
+      <div className="mt-3 space-y-2 text-copy-15">{children}</div>
     </section>
   );
 }
@@ -31,7 +31,7 @@ export function SectionPage({ plan, sectionId, basePath, askSlot, extra, variant
   return (
     <article className="space-y-5">
       {!panel && (
-        <Link to={basePath} className="inline-flex min-h-11 items-center gap-1.5 text-[15px] font-semibold text-primary hover:underline">
+        <Link to={basePath} className="inline-flex min-h-11 items-center gap-1.5 text-copy-15 font-semibold text-primary hover:underline">
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           {t('farm.back')}
         </Link>
@@ -88,7 +88,7 @@ function SectionFigures({ plan, section, sectionId, extra, askSlot }: { plan: Fa
                 </div>
               ))}
             </dl>
-            {!isMoney && <p className="text-[13px] text-muted-foreground">{t('farm.costShare', { amount: formatINRCompact(section.totalInr), total: formatINRCompact(total) })}</p>}
+            {!isMoney && <p className="text-label-13 text-muted-foreground">{t('farm.costShare', { amount: formatINRCompact(section.totalInr), total: formatINRCompact(total) })}</p>}
           </>
         )}
       </Part>
@@ -108,8 +108,8 @@ function SectionFigures({ plan, section, sectionId, extra, askSlot }: { plan: Fa
       {sources.length > 0 && (
         <details className="surface p-5">
           <summary className="min-h-11 cursor-pointer font-semibold">{t('farm.part.details')}</summary>
-          <h2 className="mt-3 text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">{t('farm.part.sources')}</h2>
-          <ul className="mt-2 space-y-1.5 text-[14px]">
+          <h2 className="mt-3 text-label-13 font-semibold uppercase tracking-wide text-muted-foreground">{t('farm.part.sources')}</h2>
+          <ul className="mt-2 space-y-1.5 text-copy-14">
             {sources.map((s) => (
               <li key={s.document}>
                 {s.url ? (

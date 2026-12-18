@@ -16,7 +16,7 @@ test.describe("authentication", () => {
     const email = await signUp(page, uniqueEmail("wrongpw"));
     await signOutLocally(page);
     await logIn(page, email, "not-the-password");
-    await expect(page.getByText("Invalid login credentials")).toBeVisible();
+    await expect(page.getByText("Wrong email or password. Check both and try again.")).toBeVisible();
   });
 
   test("the session survives a reload and ends on sign out", async ({ page }) => {
@@ -61,7 +61,7 @@ test.describe("authentication", () => {
 
     await signOutLocally(page);
     await logIn(page, email, PASSWORD);
-    await expect(page.getByText("Invalid login credentials")).toBeVisible();
+    await expect(page.getByText("Wrong email or password. Check both and try again.")).toBeVisible();
     await logIn(page, email, "brand-new-pass-1");
     await expect(page).toHaveURL(/\/dashboard/);
   });

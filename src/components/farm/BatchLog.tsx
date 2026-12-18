@@ -63,7 +63,7 @@ export function BatchLog({ assumptions, returns, plannedBirds, token }: BatchLog
     return (
       <section className="space-y-2 rounded-card border border-border bg-card p-4 shadow-soft" data-testid="batch-log">
         <h2 className="font-display text-lg font-extrabold leading-snug text-foreground">{t('batchLog.title')}</h2>
-        <p className="text-[15px] leading-relaxed text-muted-foreground">{t('batchLog.signIn')}</p>
+        <p className="text-copy-15 leading-relaxed text-muted-foreground">{t('batchLog.signIn')}</p>
         <Link to="/login" className="inline-flex min-h-11 items-center font-semibold text-primary underline">
           {t('batchLog.signInLink')}
         </Link>
@@ -129,12 +129,12 @@ export function BatchLog({ assumptions, returns, plannedBirds, token }: BatchLog
     <section className="space-y-4 rounded-card border border-border bg-card p-4 shadow-soft" data-testid="batch-log">
       <div>
         <h2 className="font-display text-lg font-extrabold leading-snug text-foreground">{t('batchLog.title')}</h2>
-        <p className="mt-1 text-[15px] leading-relaxed text-muted-foreground">{t('batchLog.hint')}</p>
+        <p className="mt-1 text-copy-15 leading-relaxed text-muted-foreground">{t('batchLog.hint')}</p>
       </div>
 
       <form className="grid gap-3 sm:grid-cols-2" onSubmit={(event) => void submit(event)}>
         {fields.map(({ field, type, step }) => (
-          <label key={field} className="space-y-1.5 text-[14px] font-medium text-foreground">
+          <label key={field} className="space-y-1.5 text-copy-14 font-medium text-foreground">
             <span>{t(`batchLog.field.${field}`)}</span>
             <Input
               type={type}
@@ -147,7 +147,7 @@ export function BatchLog({ assumptions, returns, plannedBirds, token }: BatchLog
             />
           </label>
         ))}
-        <label className="space-y-1.5 text-[14px] font-medium text-foreground sm:col-span-2">
+        <label className="space-y-1.5 text-copy-14 font-medium text-foreground sm:col-span-2">
           <span>{t('batchLog.field.notes')}</span>
           <Input maxLength={500} value={form.notes} onChange={(event) => setForm((current) => ({ ...current, notes: event.target.value }))} />
         </label>
@@ -158,13 +158,13 @@ export function BatchLog({ assumptions, returns, plannedBirds, token }: BatchLog
       </form>
 
       {error ? (
-        <p role="alert" className="text-[14px] text-destructive">
+        <p role="alert" className="text-copy-14 text-destructive">
           {error}
         </p>
       ) : null}
 
       {batches === null ? null : batches.length === 0 ? (
-        <p className="text-[14px] text-muted-foreground">{t('batchLog.none')}</p>
+        <p className="text-copy-14 text-muted-foreground">{t('batchLog.none')}</p>
       ) : (
         <ul className="space-y-3">
           {batches.map((batch) => (
@@ -177,9 +177,9 @@ export function BatchLog({ assumptions, returns, plannedBirds, token }: BatchLog
                   <Trash2 className="h-4 w-4" />
                 </Button>
               </div>
-              <table className="mt-2 w-full text-[14px]">
+              <table className="mt-2 w-full text-copy-14">
                 <thead>
-                  <tr className="text-left text-[12px] text-muted-foreground">
+                  <tr className="text-left text-label-12 text-muted-foreground">
                     <td />
                     <th scope="col" className="pb-1 text-right font-medium">
                       {t('batchLog.plan')}
@@ -210,12 +210,12 @@ export function BatchLog({ assumptions, returns, plannedBirds, token }: BatchLog
                   })}
                 </tbody>
               </table>
-              {batch.notes ? <p className="mt-2 text-[13px] text-muted-foreground">{batch.notes}</p> : null}
+              {batch.notes ? <p className="mt-2 text-label-13 text-muted-foreground">{batch.notes}</p> : null}
             </li>
           ))}
         </ul>
       )}
-      <p className="text-[12px] text-muted-foreground">{t('batchLog.privacy')}</p>
+      <p className="text-label-12 text-muted-foreground">{t('batchLog.privacy')}</p>
     </section>
   );
 }

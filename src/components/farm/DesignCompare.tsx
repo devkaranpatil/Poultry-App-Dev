@@ -146,11 +146,11 @@ export function DesignCompare({ config, assumptions, result, loanTerms, onUseDes
     <section className="space-y-4 rounded-card border border-border bg-card p-4 shadow-soft" data-testid="design-compare">
       <div>
         <h2 className="font-display text-lg font-extrabold leading-snug text-foreground">{t('designCompare.title')}</h2>
-        <p className="mt-1 text-[15px] leading-relaxed text-muted-foreground">{t('designCompare.hint')}</p>
+        <p className="mt-1 text-copy-15 leading-relaxed text-muted-foreground">{t('designCompare.hint')}</p>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-        <div className="space-y-1.5 text-[14px] font-medium text-foreground">
+        <div className="space-y-1.5 text-copy-14 font-medium text-foreground">
           <span id="compare-what">{t('designCompare.what')}</span>
           <Select
             value={kind}
@@ -172,7 +172,7 @@ export function DesignCompare({ config, assumptions, result, loanTerms, onUseDes
             </SelectContent>
           </Select>
         </div>
-        <div className="space-y-1.5 text-[14px] font-medium text-foreground">
+        <div className="space-y-1.5 text-copy-14 font-medium text-foreground">
           <span id="compare-to">{t('designCompare.to')}</span>
           {kind === 'birds' ? (
             <Input
@@ -207,7 +207,7 @@ export function DesignCompare({ config, assumptions, result, loanTerms, onUseDes
       </div>
 
       {error ? (
-        <p role="alert" className="text-[14px] text-destructive">
+        <p role="alert" className="text-copy-14 text-destructive">
           {error}
         </p>
       ) : null}
@@ -215,9 +215,9 @@ export function DesignCompare({ config, assumptions, result, loanTerms, onUseDes
       {rows.length ? (
         <>
           <div className="overflow-x-auto">
-            <table className="w-full text-[14px]" data-testid="compare-table">
+            <table className="w-full text-copy-14" data-testid="compare-table">
               <thead>
-                <tr className="border-b border-border text-left text-[13px] text-muted-foreground">
+                <tr className="border-b border-border text-left text-label-13 text-muted-foreground">
                   <td className="py-2 pr-2" />
                   <th className="py-2 pr-2 text-right font-semibold" scope="col">
                     {t('designCompare.yours')}
@@ -240,7 +240,7 @@ export function DesignCompare({ config, assumptions, result, loanTerms, onUseDes
               </tbody>
             </table>
           </div>
-          {familyChanged ? <p className="text-[13px] text-muted-foreground">{t('designCompare.defaultsNote')}</p> : null}
+          {familyChanged ? <p className="text-label-13 text-muted-foreground">{t('designCompare.defaultsNote')}</p> : null}
           {onUseDesign ? (
             <Button type="button" variant="outline" onClick={take}>
               {t('designCompare.use')}

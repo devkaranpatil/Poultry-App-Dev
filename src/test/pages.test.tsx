@@ -90,13 +90,13 @@ describe('AuthContext', () => {
 });
 
 describe('LoginPage', () => {
-  it('shows the server error when login fails', async () => {
-    supa.signInWithPassword.mockResolvedValue({ data: { session: null }, error: { message: 'Invalid credentials' } } as never);
+  it('shows a plain, translated message when the password is wrong', async () => {
+    supa.signInWithPassword.mockResolvedValue({ data: { session: null }, error: { message: 'Invalid login credentials', code: 'invalid_credentials', status: 400 } } as never);
     wrap(<LoginPage />, '/login');
     fireEvent.change(await screen.findByLabelText('Email'), { target: { value: 'asha@example.test' } });
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'wrong-pass' } });
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
-    expect(await screen.findByText('Invalid credentials')).toBeInTheDocument();
+    expect(await screen.findByText('Wrong email or password. Check both and try again.')).toBeInTheDocument();
   });
 
   it('goes to the workspace after a successful login', async () => {

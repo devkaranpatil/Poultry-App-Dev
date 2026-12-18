@@ -51,7 +51,7 @@ export function SiteHeader({
         </Link>
 
         {links.length > 0 ? (
-          <nav aria-label={t('site.primaryNav')} className="hidden items-center gap-8 text-[15px] font-medium text-muted-foreground md:flex">
+          <nav aria-label={t('site.primaryNav')} className="hidden items-center gap-8 text-copy-15 font-medium text-muted-foreground md:flex">
             {links.map((link) => (
               <a key={link.href} href={link.href} className="transition-colors hover:text-foreground">
                 {link.label}
@@ -118,9 +118,9 @@ export function SiteFooter() {
       <div className="mx-auto grid max-w-7xl gap-8 px-4 py-12 sm:px-6 md:grid-cols-[1.4fr_1fr] md:items-end lg:px-8">
         <div className="space-y-3">
           <Logo />
-          <p className="max-w-sm text-[15px] leading-relaxed text-muted-foreground">{t('site.tagline')}</p>
+          <p className="max-w-sm text-copy-15 leading-relaxed text-muted-foreground">{t('site.tagline')}</p>
         </div>
-        <nav aria-label={t('site.footerNav')} className="flex flex-wrap gap-x-6 gap-y-2 text-[15px] text-muted-foreground md:justify-end">
+        <nav aria-label={t('site.footerNav')} className="flex flex-wrap gap-x-6 gap-y-2 text-copy-15 text-muted-foreground md:justify-end">
           <Link to="/start" className="hover:text-foreground coarse:inline-flex coarse:min-h-11 coarse:items-center">
             {t('landing.tryEstimate')}
           </Link>
@@ -143,7 +143,7 @@ export function SiteFooter() {
         </nav>
       </div>
       <div className="border-t border-border">
-        <p className="mx-auto max-w-7xl px-4 py-4 text-[13px] text-muted-foreground sm:px-6 lg:px-8">
+        <p className="mx-auto max-w-7xl px-4 py-4 text-label-13 text-muted-foreground sm:px-6 lg:px-8">
           {t('landing.copyright', { year: new Date().getFullYear() })}
         </p>
       </div>
@@ -157,9 +157,9 @@ export function ContentPage({ title, intro, children }: { title: string; intro?:
     <div className="flex min-h-screen flex-col bg-background">
       <SiteHeader />
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-12 sm:px-6 sm:py-20">
-        <h1 className="font-display text-3xl font-extrabold leading-tight text-foreground sm:text-[2.6rem]">{title}</h1>
-        {intro ? <p className="mt-4 max-w-[62ch] text-[17px] leading-relaxed text-muted-foreground">{intro}</p> : null}
-        <div className="mt-10 space-y-6 text-[16px] leading-relaxed text-foreground [&_h2]:mt-10 [&_h2]:font-display [&_h2]:text-xl [&_h2]:font-bold">{children}</div>
+        <h1 className="font-display text-3xl font-extrabold leading-tight text-foreground sm:text-heading-42">{title}</h1>
+        {intro ? <p className="mt-4 max-w-[62ch] text-copy-17 leading-relaxed text-muted-foreground">{intro}</p> : null}
+        <div className="mt-10 space-y-6 text-copy-16 leading-relaxed text-foreground [&_h2]:mt-10 [&_h2]:font-display [&_h2]:text-xl [&_h2]:font-bold">{children}</div>
       </main>
       <SiteFooter />
     </div>

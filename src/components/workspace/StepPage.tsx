@@ -33,14 +33,14 @@ export function StepPage({ step, onNavigate, inShort, refreshing = false, childr
           </span>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 id="step-heading" tabIndex={-1} className="font-display text-[1.75rem] font-extrabold leading-tight text-foreground outline-none sm:text-[2rem]">
+              <h1 id="step-heading" tabIndex={-1} className="font-display text-heading-28 font-extrabold leading-tight text-foreground outline-none sm:text-heading-32">
                 {t(`ws.steps.${step}`)}
               </h1>
               {OPTIONAL_STEPS.has(step) ? (
-                <span className="rounded-full bg-secondary px-2.5 py-0.5 text-[12px] font-semibold text-muted-foreground">{t('ws.optional')}</span>
+                <span className="rounded-full bg-secondary px-2.5 py-0.5 text-label-12 font-semibold text-muted-foreground">{t('ws.optional')}</span>
               ) : null}
             </div>
-            <p className="mt-1.5 max-w-[60ch] text-[16px] leading-relaxed text-muted-foreground">{t(`ws.question.${step}`)}</p>
+            <p className="mt-1.5 max-w-[60ch] text-copy-16 leading-relaxed text-muted-foreground">{t(`ws.question.${step}`)}</p>
           </div>
         </header>
 
@@ -50,11 +50,11 @@ export function StepPage({ step, onNavigate, inShort, refreshing = false, childr
             className={cn('rounded-card border border-primary/20 bg-accent/60 p-5 transition-opacity', refreshing && 'opacity-60')}
             data-testid="in-short"
           >
-            <p className="mb-2 flex items-center gap-1.5 text-[13px] font-bold text-accent-foreground">
+            <p className="mb-2 flex items-center gap-1.5 text-label-13 font-bold text-accent-foreground">
               {refreshing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lightbulb className="h-4 w-4" />}
               {t('ws.inShort')}
             </p>
-            <div className="space-y-1.5 text-[16px] leading-relaxed text-foreground">{inShort}</div>
+            <div className="space-y-1.5 text-copy-16 leading-relaxed text-foreground">{inShort}</div>
           </section>
         ) : null}
 
@@ -130,7 +130,7 @@ export function Figures({ items }: { items: Array<{ label: ReactNode; value: str
           key={item.key}
           className={cn('rounded-card border px-4 py-3.5', item.tone === 'primary' ? 'border-primary/25 bg-accent' : 'border-border bg-card shadow-soft')}
         >
-          <dt className="text-[13px] font-medium leading-snug text-muted-foreground">{item.label}</dt>
+          <dt className="text-label-13 font-medium leading-snug text-muted-foreground">{item.label}</dt>
           <dd
             className={cn(
               'kpi-value mt-1 text-lg leading-tight sm:text-xl',
@@ -154,7 +154,7 @@ export function Block({ title, description, action, children }: { title: ReactNo
       <div className="flex items-end justify-between gap-3">
         <div>
           <h2 className="font-display text-lg font-extrabold leading-snug text-foreground">{title}</h2>
-          {description ? <p className="mt-1 text-[15px] leading-relaxed text-muted-foreground">{description}</p> : null}
+          {description ? <p className="mt-1 text-copy-15 leading-relaxed text-muted-foreground">{description}</p> : null}
         </div>
         {action}
       </div>
