@@ -11,3 +11,12 @@ dd0ab411abdd2b89c3bb6d6d1892224456fcc7b9:src/lib/guestFarm.ts:generic-api-key:11
 # Reviewed 2026-12-14: not a secret.
 # The saved-figures localStorage key name ('farm.savedResults.v1').
 9a2eca3678e28ac0649d0a935e9310363c12cd36:src/lib/savedResults.ts:generic-api-key:10
+
+# Reviewed 2026-12-18: not secrets.
+# The fake e2e-publishable-key the audit stack gives the local mock auth server.
+0bef57d6b8b033dc7a66aaf74b8b1cd004b4e40b:audit/scripts/stack.sh:generic-api-key:6
+0bef57d6b8b033dc7a66aaf74b8b1cd004b4e40b:audit/scripts/stack.sh:generic-api-key:8
+0bef57d6b8b033dc7a66aaf74b8b1cd004b4e40b:audit/scripts/stack.sh:generic-api-key:9
+9dd59c79bdb13ea95bd09520c856a028f23f9b26:audit/README.md:generic-api-key:13
+9dd59c79bdb13ea95bd09520c856a028f23f9b26:audit/README.md:generic-api-key:15
+9dd59c79bdb13ea95bd09520c856a028f23f9b26:audit/README.md:generic-api-key:17
