@@ -1,3 +1,4 @@
+import { APP_NAME } from '@/config/app';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -28,6 +29,7 @@ import {
   type SavedConfiguration,
 } from '@/services/configuration.service';
 import { clearDraft, loadDraft, saveDraft } from '@/lib/configPersistence';
+import { isBlankConfig } from '@/hooks/useFarmWorkspace';
 import { formatINRCompact, formatNumber } from '@/lib/format';
 import { flockSize } from '@/lib/flock';
 import { DEFAULT_CONFIG, normalizeFarmConfig, optionKey, type FarmConfig } from '@/types/farm';
@@ -161,7 +163,8 @@ export default function Dashboard() {
   });
 
   const draft = useMemo(() => loadDraft(), []);
-  const draftWorthResuming = draft !== null && draft.length > 0 && draft.width > 0;
+  // An untouched new shed is not a draft (audit F13): it was saved as one before, so ignore it if it is still there.
+  const draftWorthResuming = draft !== null && !isBlankConfig(draft) && draft.length > 0 && draft.width > 0;
 
   const duplicate = useMutation({
     mutationFn: (item: SavedConfiguration) =>
@@ -196,6 +199,8 @@ export default function Dashboard() {
     const latest = items.reduce<string | null>((best, item) => (!best || item.updatedAt > best ? item.updatedAt : best), null);
     return { area, latest };
   }, [items]);
+  // A stat while loading is "…"; if loading failed it is unknown ("—"), never a made-up 0 (audit F09).
+  const figure = (value: () => string) => (saved.isPending ? '…' : saved.isError ? '—' : value());
 
   const openSetup = (item: SavedConfiguration) => {
     navigate(`/farm/open/${item.id}`);
@@ -218,7 +223,7 @@ export default function Dashboard() {
     <div className="min-h-screen bg-background text-foreground">
       <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-border bg-card px-3 shadow-soft sm:px-6">
         <div className="flex items-center gap-3">
-          <Link to="/" aria-label={t('app.goHome')}>
+          <Link to="/" aria-label={t('app.goHome', { app: APP_NAME })}>
             <Logo compact />
           </Link>
           <nav className="flex items-center gap-1" aria-label={t('app.primaryNav')}>
@@ -283,15 +288,15 @@ export default function Dashboard() {
 
         <section className="flex flex-wrap gap-x-8 gap-y-2" aria-label={t('dashboard.title')}>
           {[
-            { label: t('dashboard.statSetups'), value: saved.isPending ? '…' : String(items.length) },
-            { label: t('dashboard.statArea'), value: saved.isPending ? '…' : `${Math.round(stats.area).toLocaleString(language)} m²` },
+            { label: t('dashboard.statSetups'), value: figure(() => String(items.length)) },
+            { label: t('dashboard.statArea'), value: figure(() => `${Math.round(stats.area).toLocaleString(language)} m²`) },
             {
               label: t('dashboard.statLatest'),
-              value: saved.isPending
-                ? '…'
-                : stats.latest
+              value: figure(() =>
+                stats.latest
                   ? new Date(stats.latest).toLocaleDateString(language, { day: 'numeric', month: 'short' })
-                  : t('dashboard.statNone'),
+                  : t('dashboard.statNone')
+              ),
             },
           ].map((stat) => (
             <p key={stat.label} className="flex items-baseline gap-2 text-[14px]">

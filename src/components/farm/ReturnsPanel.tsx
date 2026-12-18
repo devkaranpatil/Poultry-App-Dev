@@ -304,7 +304,7 @@ export function ReturnsPanel({ birdType, farmingModel, state, assumptions, onAss
                 <Info className="mt-0.5 h-3 w-3 shrink-0" />
                 <span>
                   {t(`assumption.${field}`)}: {source.url ? (
-                    <a href={source.url} target="_blank" rel="noreferrer" className="text-primary hover:underline">
+                    <a href={source.url} target="_blank" rel="noreferrer" className="text-primary hover:underline coarse:inline-flex coarse:min-h-11 coarse:items-center">
                       {source.document}
                     </a>
                   ) : (

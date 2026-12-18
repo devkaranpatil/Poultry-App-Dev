@@ -54,6 +54,12 @@ describe('the price card', () => {
     expect(screen.queryByRole('button', { name: /in my plan/ })).toBeNull();
   });
 
+  it('gives the slider itself a name, so a screen reader says what it changes (audit F02)', () => {
+    renderCard();
+    // role="slider" sits on the thumb; a name left on the root would not reach it.
+    expect(screen.getByRole('slider').getAttribute('aria-label')).toMatch(/\S/);
+  });
+
   it('moves profit with the slider and puts the chosen price in the plan', () => {
     const onChange = renderCard();
     const slider = screen.getByRole('slider');

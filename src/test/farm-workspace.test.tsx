@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { buildShareUrl, saveDraft } from '@/lib/configPersistence';
+import { buildShareUrl, loadDraft, saveDraft } from '@/lib/configPersistence';
 import { legacyVisualizerTarget, pathForStep } from '@/lib/farmPaths';
 import { sampleResult } from './helpers/poultryResult';
 import { farmSummary } from './helpers/farmSummary';
@@ -86,7 +86,18 @@ describe('/farm', () => {
     expect(screen.getByRole('combobox', { name: 'State' })).toBeInTheDocument();
   });
 
+  it('invites a start on a brand-new farm instead of listing faults, and saves no draft (audit F13)', async () => {
+    renderFarm('/farm');
+    expect(await screen.findByText(/Start from the recommended shed/, {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.queryByText(/outside the allowed range/)).toBeNull();
+    expect(screen.getByTestId('properties-panel')).toBeInTheDocument();
+    expect(calc).not.toHaveBeenCalled();
+    await new Promise((resolve) => setTimeout(resolve, 400)); // past the draft save's debounce
+    expect(loadDraft()).toBeNull();
+  });
+
   it('keeps the controls on an unfinished farm and says what is missing', async () => {
+    saveDraft({ ...PUNE, district: '' });
     renderFarm('/farm');
     expect(await screen.findByText(/Finish your shed first/, {}, { timeout: 3000 })).toBeInTheDocument();
     expect(screen.getByTestId('properties-panel')).toBeInTheDocument();

@@ -130,3 +130,15 @@ test.describe("landing page", () => {
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 });
+
+test("sign-up checks its own fields inline, in the app's words, and focuses the first to fix (audit F15)", async ({ page }) => {
+  await page.goto("/signup");
+  await page.getByRole("button", { name: "Create account" }).click();
+  const name = page.getByLabel("Name");
+  await expect(name).toBeFocused();
+  await expect(name).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByText("Please fill this in.").first()).toBeVisible();
+  await page.getByLabel("Email").fill("farmer@");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page.getByText("Enter an email address like name@example.com.")).toBeVisible();
+});

@@ -90,7 +90,7 @@ export function EnvironmentPicker({ choice, environment, sky, weather, state, di
       <PopoverTrigger asChild>
         <button
           type="button"
-          className="glass pointer-events-auto flex h-9 items-center gap-2 rounded-xl px-2 text-xs font-medium text-foreground shadow-soft transition-colors hover:bg-muted/60"
+          className="glass pointer-events-auto flex h-9 items-center gap-2 rounded-xl coarse:h-11 px-2 text-xs font-medium text-foreground shadow-soft transition-colors hover:bg-muted/60"
           aria-label={t('scene.picker', { environment: t(`scene.env.${environment}`), sky: t(`scene.sky.${sky}`) })}
           data-testid="environment-picker"
           data-environment={environment}

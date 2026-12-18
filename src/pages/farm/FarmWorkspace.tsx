@@ -115,14 +115,21 @@ function FarmTab({ sectionId }: { sectionId: SectionId }) {
           basePath={base}
           variant="panel"
           lead={
-            farm.isVisualizerReady ? null : (
+            !farm.isVisualizerReady ? (
               <p role="status" className="surface p-4">
-                {t('farm.finishFirst', { items: farm.missingItems.join(', ') })}
+                {/* A brand-new shed is an invitation to start, not a list of faults (audit F13). */}
+                {farm.isBlankSetup
+                  ? t('farm.startPrompt', { recommended: t('setup.recommended') })
+                  : t('farm.finishFirst', { items: farm.missingItems.join(', ') })}
               </p>
-            )
+            ) : farm.calculationError ? (
+              // A failed calculation is said at the top, where "In short" would be, not below the controls where
+              // nobody scrolls to it (audit F08).
+              fallback
+            ) : null
           }
           controls={controls}
-          fallback={fallback}
+          fallback={farm.calculationError ? null : fallback}
           extra={extra}
           askSlot={f ? <AskAiSection plan={f} sectionId={sectionId} assumptions={farm.assumptions} /> : null}
         />

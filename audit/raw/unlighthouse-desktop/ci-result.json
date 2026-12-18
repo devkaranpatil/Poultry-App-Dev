@@ -1,0 +1,1269 @@
+{
+  "summary": {
+    "score": 0.84,
+    "categories": {
+      "performance": {
+        "score": 0.71,
+        "scores": [
+          0.7,
+          0.57,
+          0.65,
+          0.62,
+          0.62,
+          0.62,
+          0.61,
+          0.63,
+          0.65,
+          0.65,
+          0.52,
+          0.6,
+          0.6,
+          0.7,
+          0.72,
+          0.7,
+          0.72,
+          0.71,
+          0.67,
+          0.7,
+          0.71
+        ],
+        "averageScore": 0.65
+      },
+      "accessibility": {
+        "score": 1,
+        "scores": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          0.97,
+          0.98,
+          1,
+          0.94,
+          1,
+          1,
+          1,
+          1,
+          0.96,
+          1,
+          1,
+          1,
+          1
+        ],
+        "averageScore": 0.99
+      },
+      "best-practices": {
+        "score": 1,
+        "scores": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "averageScore": 1
+      },
+      "seo": {
+        "score": 0.92,
+        "scores": [
+          0.92,
+          0.92,
+          0.58,
+          0.58,
+          0.58,
+          0.58,
+          0.58,
+          0.58,
+          0.58,
+          0.58,
+          0.58,
+          0.58,
+          0.58,
+          0.61,
+          0.61,
+          0.92,
+          0.61,
+          0.92,
+          0.92,
+          0.92,
+          0.92
+        ],
+        "averageScore": 0.7
+      }
+    },
+    "metrics": {
+      "largest-contentful-paint": {
+        "numericValue": 2915.2408,
+        "displayValue": "2.9 s",
+        "numericValues": [
+          2900.6456,
+          4149.0351,
+          3968.4969,
+          4161.630149999999,
+          4269.505249999997,
+          4306.221200000001,
+          4170.1927000000005,
+          4129.504750000002,
+          4158.145499999999,
+          3996.9582499999988,
+          3971.1126000000004,
+          4285.559200000001,
+          4337.675125,
+          3029.6948249999996,
+          2894.6036,
+          2892.3964,
+          2900.196899999999,
+          2906.4305999999997,
+          3246.0242000000007,
+          2906.216200000001,
+          2915.2408
+        ],
+        "averageNumericValue": 3642.64
+      },
+      "cumulative-layout-shift": {
+        "numericValue": 0.001465382482561363,
+        "displayValue": "0.001",
+        "numericValues": [
+          0.001197013688235122,
+          0.025277078408195437,
+          0.0006597320724980299,
+          0.023549679318798703,
+          0.01984511294982927,
+          0.01707102946326942,
+          0.003028941204798179,
+          0.0007110112949829262,
+          0.0003511875054723755,
+          0.0003244456848495462,
+          0.24271851881037856,
+          0.10658567186177509,
+          0.003029393223010245,
+          0.000374394536380352,
+          0.000374394536380352,
+          0.00117798207979453,
+          0.000374394536380352,
+          0.0004080903598634095,
+          0,
+          0.0005020517759682456,
+          0.001465382482561363
+        ],
+        "averageNumericValue": 0.02
+      },
+      "first-contentful-paint": {
+        "numericValue": 2305.4306,
+        "displayValue": "2.3 s",
+        "numericValues": [
+          2432.2342,
+          2679.8019,
+          2455.7292749999997,
+          2683.5463499999996,
+          2541.4217499999995,
+          2533.7623000000003,
+          2561.0891,
+          2754.6787500000005,
+          2462.26875,
+          2455.471875,
+          2670.7654,
+          2754.62145,
+          2312.384375,
+          2250.497125,
+          2210.5029999999997,
+          2438.0473,
+          2141.83075,
+          2298.57295,
+          2545.59745,
+          2449.66215,
+          2305.4306
+        ],
+        "averageNumericValue": 2473.23
+      },
+      "total-blocking-time": {
+        "numericValue": 0,
+        "displayValue": "0 ms",
+        "numericValues": [
+          0,
+          188,
+          0,
+          39,
+          98,
+          88,
+          97,
+          0,
+          25,
+          0,
+          0,
+          0,
+          130.00000000000045,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "averageNumericValue": 31.67
+      },
+      "max-potential-fid": {
+        "numericValue": 21,
+        "displayValue": "20 ms",
+        "numericValues": [
+          19.5,
+          152,
+          22,
+          85,
+          119,
+          111,
+          111,
+          23,
+          75,
+          22.5,
+          19,
+          21.5,
+          130.00000000000045,
+          27.5,
+          28.5,
+          20.5,
+          26,
+          20.5,
+          25.5,
+          23,
+          21
+        ],
+        "averageNumericValue": 52.52
+      },
+      "interactive": {
+        "numericValue": 2915.2408,
+        "displayValue": "2.9 s",
+        "numericValues": [
+          2900.6456,
+          4149.0351,
+          3968.4969,
+          4161.630149999999,
+          4269.505249999997,
+          4306.221200000002,
+          4170.192700000001,
+          4129.504750000002,
+          4158.145499999999,
+          3996.9582499999988,
+          3971.1126000000004,
+          4285.5592000000015,
+          4337.675125,
+          3037.9247674999997,
+          2894.6036,
+          2892.3964000000005,
+          2900.196899999999,
+          2906.4305999999997,
+          3246.0242000000007,
+          2906.2162000000017,
+          2915.2408
+        ],
+        "averageNumericValue": 3643.03
+      }
+    }
+  },
+  "routes": [
+    {
+      "path": "/cookies",
+      "score": 0.91,
+      "categories": {
+        "performance": {
+          "score": 0.7
+        },
+        "accessibility": {
+          "score": 1
+        },
+        "best-practices": {
+          "score": 1
+        },
+        "seo": {
+          "score": 0.92
+        }
+      },
+      "metrics": {
+        "largest-contentful-paint": {
+          "numericValue": 2900.6456,
+          "displayValue": "2.9 s"
+        },
+        "cumulative-layout-shift": {
+          "numericValue": 0.001197013688235122,
+          "displayValue": "0.001"
+        },
+        "first-contentful-paint": {
+          "numericValue": 2432.2342,
+          "displayValue": "2.4 s"
+        },
+        "total-blocking-time": {
+          "numericValue": 0,
+          "displayValue": "0 ms"
+        },
+        "max-potential-fid": {
+          "numericValue": 19.5,
+          "displayValue": "20 ms"
+        },
+        "interactive": {
+          "numericValue": 2900.6456,
+          "displayValue": "2.9 s"
+        }
+      }
+    },
+    {
+      "path": "/demo",
+      "score": 0.87,
+      "categories": {
+        "performance": {
+          "score": 0.57
+        },
+        "accessibility": {
+          "score": 1
+        },
+        "best-practices": {
+          "score": 1
+        },
+        "seo": {
+          "score": 0.92
+        }
+      },
+      "metrics": {
+        "largest-contentful-paint": {
+          "numericValue": 4149.0351,
+          "displayValue": "4.1 s"
+        },
+        "cumulative-layout-shift": {
+          "numericValue": 0.025277078408195437,
+          "displayValue": "0.025"
+        },
+        "first-contentful-paint": {
+          "numericValue": 2679.8019,
+          "displayValue": "2.7 s"
+        },
+        "total-blocking-time": {
+          "numericValue": 188,
+          "displayValue": "190 ms"
+        },
+        "max-potential-fid": {
+          "numericValue": 152,
+          "displayValue": "150 ms"
+        },
+        "interactive": {
+          "numericValue": 4149.0351,
+          "displayValue": "4.1 s"
+        }
+      }
+    },
+    {
+      "path": "/demo/ask",
+      "score": 0.81,
+      "categories": {
+        "performance": {
+          "score": 0.65
+        },
+        "accessibility": {
+          "score": 1
+        },
+        "best-practices": {
+          "score": 1
+        },
+        "seo": {
+          "score": 0.58
+        }
+      },
+      "metrics": {
+        "largest-contentful-paint": {
+          "numericValue": 3968.4969,
+          "displayValue": "4.0 s"
+        },
+        "cumulative-layout-shift": {
+          "numericValue": 0.0006597320724980299,
+          "displayValue": "0.001"
+        },
+        "first-contentful-paint": {
+          "numericValue": 2455.7292749999997,
+          "displayValue": "2.5 s"
+        },
+        "total-blocking-time": {
+          "numericValue": 0,
+          "displayValue": "0 ms"
+        },
+        "max-potential-fid": {
+          "numericValue": 22,
+          "displayValue": "20 ms"
+        },
+        "interactive": {
+          "numericValue": 3968.4969,
+          "displayValue": "4.0 s"
+        }
+      }
+    },
+    {
+      "path": "/demo/chickens",
+      "score": 0.8,
+      "categories": {
+        "performance": {
+          "score": 0.62
+        },
+        "accessibility": {
+          "score": 1
+        },
+        "best-practices": {
+          "score": 1
+        },
+        "seo": {
+          "score": 0.58
+        }
+      },
+      "metrics": {
+        "largest-contentful-paint": {
+          "numericValue": 4161.630149999999,
+          "displayValue": "4.2 s"
+        },
+        "cumulative-layout-shift": {
+          "numericValue": 0.023549679318798703,
+          "displayValue": "0.024"
+        },
+        "first-contentful-paint": {
+          "numericValue": 2683.5463499999996,
+          "displayValue": "2.7 s"
+        },
+        "total-blocking-time": {
+          "numericValue": 39,
+          "displayValue": "40 ms"
+        },
+        "max-potential-fid": {
+          "numericValue": 85,
+          "displayValue": "90 ms"
+        },
+        "interactive": {
+          "numericValue": 4161.630149999999,
+          "displayValue": "4.2 s"
+        }
+      }
+    },
+    {
+      "path": "/demo/climate",
+      "score": 0.8,
+      "categories": {
+        "performance": {
+          "score": 0.62
+        },
+        "accessibility": {
+          "score": 1
+        },
+        "best-practices": {
+          "score": 1
+        },
+        "seo": {
+          "score": 0.58
+        }
+      },
+      "metrics": {
+        "largest-contentful-paint": {
+          "numericValue": 4269.505249999997,
+          "displayValue": "4.3 s"
+        },
+        "cumulative-layout-shift": {
+          "numericValue": 0.01984511294982927,
+          "displayValue": "0.02"
+        },
+        "first-contentful-paint": {
+          "numericValue": 2541.4217499999995,
+          "displayValue": "2.5 s"
+        },
+        "total-blocking-time": {
+          "numericValue": 98,
+          "displayValue": "100 ms"
+        },
+        "max-potential-fid": {
+          "numericValue": 119,
+          "displayValue": "120 ms"
+        },
+        "interactive": {
+          "numericValue": 4269.505249999997,
+          "displayValue": "4.3 s"
+        }
+      }
+    },
+    {
+      "path": "/demo/feed",
+      "score": 0.8,
+      "categories": {
+        "performance": {
+          "score": 0.62
+        },
+        "accessibility": {
+          "score": 1
+        },
+        "best-practices": {
+          "score": 1
+        },
+        "seo": {
+          "score": 0.58
+        }
+      },
+      "metrics": {
+        "largest-contentful-paint": {
+          "numericValue": 4306.221200000001,
+          "displayValue": "4.3 s"
+        },
+        "cumulative-layout-shift": {
+          "numericValue": 0.01707102946326942,
+          "displayValue": "0.017"
+        },
+        "first-contentful-paint": {
+          "numericValue": 2533.7623000000003,
+          "displayValue": "2.5 s"
+        },
+        "total-blocking-time": {
+          "numericValue": 88,
+          "displayValue": "90 ms"
+        },
+        "max-potential-fid": {
+          "numericValue": 111,
+          "displayValue": "110 ms"
+        },
+        "interactive": {
+          "numericValue": 4306.221200000002,
+          "displayValue": "4.3 s"
+        }
+      }
+    },
+    {
+      "path": "/demo/manure",
+      "score": 0.8,
+      "categories": {
+        "performance": {
+          "score": 0.61
+        },
+        "accessibility": {
+          "score": 1
+        },
+        "best-practices": {
+          "score": 1
+        },
+        "seo": {
+          "score": 0.58
+        }
+      },
+      "metrics": {
+        "largest-contentful-paint": {
+          "numericValue": 4170.1927000000005,
+          "displayValue": "4.2 s"
+        },
+        "cumulative-layout-shift": {
+          "numericValue": 0.003028941204798179,
+          "displayValue": "0.003"
+        },
+        "first-contentful-paint": {
+          "numericValue": 2561.0891,
+          "displayValue": "2.6 s"
+        },
+        "total-blocking-time": {
+          "numericValue": 97,
+          "displayValue": "100 ms"
+        },
+        "max-potential-fid": {
+          "numericValue": 111,
+          "displayValue": "110 ms"
+        },
+        "interactive": {
+          "numericValue": 4170.192700000001,
+          "displayValue": "4.2 s"
+        }
+      }
+    },
+    {
+      "path": "/demo/money/cost",
+      "score": 0.8,
+      "categories": {
+        "performance": {
+          "score": 0.63
+        },
+        "accessibility": {
+          "score": 1
+        },
+        "best-practices": {
+          "score": 1
+        },
+        "seo": {
+          "score": 0.58
+        }
+      },
+      "metrics": {
+        "largest-contentful-paint": {
+          "numericValue": 4129.504750000002,
+          "displayValue": "4.1 s"
+        },
+        "cumulative-layout-shift": {
+          "numericValue": 0.0007110112949829262,
+          "displayValue": "0.001"
+        },
+        "first-contentful-paint": {
+          "numericValue": 2754.6787500000005,
+          "displayValue": "2.8 s"
+        },
+        "total-blocking-time": {
+          "numericValue": 0,
+          "displayValue": "0 ms"
+        },
+        "max-potential-fid": {
+          "numericValue": 23,
+          "displayValue": "20 ms"
+        },
+        "interactive": {
+          "numericValue": 4129.504750000002,
+          "displayValue": "4.1 s"
+        }
+      }
+    },
+    {
+      "path": "/demo/money/earnings",
+      "score": 0.8,
+      "categories": {
+        "performance": {
+          "score": 0.65
+        },
+        "accessibility": {
+          "score": 0.97
+        },
+        "best-practices": {
+          "score": 1
+        },
+        "seo": {
+          "score": 0.58
+        }
+      },
+      "metrics": {
+        "largest-contentful-paint": {
+          "numericValue": 4158.145499999999,
+          "displayValue": "4.2 s"
+        },
+        "cumulative-layout-shift": {
+          "numericValue": 0.0003511875054723755,
+          "displayValue": "0"
+        },
+        "first-contentful-paint": {
+          "numericValue": 2462.26875,
+          "displayValue": "2.5 s"
+        },
+        "total-blocking-time": {
+          "numericValue": 25,
+          "displayValue": "30 ms"
+        },
+        "max-potential-fid": {
+          "numericValue": 75,
+          "displayValue": "80 ms"
+        },
+        "interactive": {
+          "numericValue": 4158.145499999999,
+          "displayValue": "4.2 s"
+        }
+      }
+    },
+    {
+      "path": "/demo/money/loan",
+      "score": 0.8,
+      "categories": {
+        "performance": {
+          "score": 0.65
+        },
+        "accessibility": {
+          "score": 0.98
+        },
+        "best-practices": {
+          "score": 1
+        },
+        "seo": {
+          "score": 0.58
+        }
+      },
+      "metrics": {
+        "largest-contentful-paint": {
+          "numericValue": 3996.9582499999988,
+          "displayValue": "4.0 s"
+        },
+        "cumulative-layout-shift": {
+          "numericValue": 0.0003244456848495462,
+          "displayValue": "0"
+        },
+        "first-contentful-paint": {
+          "numericValue": 2455.471875,
+          "displayValue": "2.5 s"
+        },
+        "total-blocking-time": {
+          "numericValue": 0,
+          "displayValue": "0 ms"
+        },
+        "max-potential-fid": {
+          "numericValue": 22.5,
+          "displayValue": "20 ms"
+        },
+        "interactive": {
+          "numericValue": 3996.9582499999988,
+          "displayValue": "4.0 s"
+        }
+      }
+    },
+    {
+      "path": "/demo/money/report",
+      "score": 0.78,
+      "categories": {
+        "performance": {
+          "score": 0.52
+        },
+        "accessibility": {
+          "score": 1
+        },
+        "best-practices": {
+          "score": 1
+        },
+        "seo": {
+          "score": 0.58
+        }
+      },
+      "metrics": {
+        "largest-contentful-paint": {
+          "numericValue": 3971.1126000000004,
+          "displayValue": "4.0 s"
+        },
+        "cumulative-layout-shift": {
+          "numericValue": 0.24271851881037856,
+          "displayValue": "0.243"
+        },
+        "first-contentful-paint": {
+          "numericValue": 2670.7654,
+          "displayValue": "2.7 s"
+        },
+        "total-blocking-time": {
+          "numericValue": 0,
+          "displayValue": "0 ms"
+        },
+        "max-potential-fid": {
+          "numericValue": 19,
+          "displayValue": "20 ms"
+        },
+        "interactive": {
+          "numericValue": 3971.1126000000004,
+          "displayValue": "4.0 s"
+        }
+      }
+    },
+    {
+      "path": "/demo/money/risk",
+      "score": 0.78,
+      "categories": {
+        "performance": {
+          "score": 0.6
+        },
+        "accessibility": {
+          "score": 0.94
+        },
+        "best-practices": {
+          "score": 1
+        },
+        "seo": {
+          "score": 0.58
+        }
+      },
+      "metrics": {
+        "largest-contentful-paint": {
+          "numericValue": 4285.559200000001,
+          "displayValue": "4.3 s"
+        },
+        "cumulative-layout-shift": {
+          "numericValue": 0.10658567186177509,
+          "displayValue": "0.107"
+        },
+        "first-contentful-paint": {
+          "numericValue": 2754.62145,
+          "displayValue": "2.8 s"
+        },
+        "total-blocking-time": {
+          "numericValue": 0,
+          "displayValue": "0 ms"
+        },
+        "max-potential-fid": {
+          "numericValue": 21.5,
+          "displayValue": "20 ms"
+        },
+        "interactive": {
+          "numericValue": 4285.5592000000015,
+          "displayValue": "4.3 s"
+        }
+      }
+    },
+    {
+      "path": "/demo/water",
+      "score": 0.8,
+      "categories": {
+        "performance": {
+          "score": 0.6
+        },
+        "accessibility": {
+          "score": 1
+        },
+        "best-practices": {
+          "score": 1
+        },
+        "seo": {
+          "score": 0.58
+        }
+      },
+      "metrics": {
+        "largest-contentful-paint": {
+          "numericValue": 4337.675125,
+          "displayValue": "4.3 s"
+        },
+        "cumulative-layout-shift": {
+          "numericValue": 0.003029393223010245,
+          "displayValue": "0.003"
+        },
+        "first-contentful-paint": {
+          "numericValue": 2312.384375,
+          "displayValue": "2.3 s"
+        },
+        "total-blocking-time": {
+          "numericValue": 130.00000000000045,
+          "displayValue": "130 ms"
+        },
+        "max-potential-fid": {
+          "numericValue": 130.00000000000045,
+          "displayValue": "130 ms"
+        },
+        "interactive": {
+          "numericValue": 4337.675125,
+          "displayValue": "4.3 s"
+        }
+      }
+    },
+    {
+      "path": "/forgot-password",
+      "score": 0.83,
+      "categories": {
+        "performance": {
+          "score": 0.7
+        },
+        "accessibility": {
+          "score": 1
+        },
+        "best-practices": {
+          "score": 1
+        },
+        "seo": {
+          "score": 0.61
+        }
+      },
+      "metrics": {
+        "largest-contentful-paint": {
+          "numericValue": 3029.6948249999996,
+          "displayValue": "3.0 s"
+        },
+        "cumulative-layout-shift": {
+          "numericValue": 0.000374394536380352,
+          "displayValue": "0"
+        },
+        "first-contentful-paint": {
+          "numericValue": 2250.497125,
+          "displayValue": "2.3 s"
+        },
+        "total-blocking-time": {
+          "numericValue": 0,
+          "displayValue": "0 ms"
+        },
+        "max-potential-fid": {
+          "numericValue": 27.5,
+          "displayValue": "30 ms"
+        },
+        "interactive": {
+          "numericValue": 3037.9247674999997,
+          "displayValue": "3.0 s"
+        }
+      }
+    },
+    {
+      "path": "/login",
+      "score": 0.83,
+      "categories": {
+        "performance": {
+          "score": 0.72
+        },
+        "accessibility": {
+          "score": 1
+        },
+        "best-practices": {
+          "score": 1
+        },
+        "seo": {
+          "score": 0.61
+        }
+      },
+      "metrics": {
+        "largest-contentful-paint": {
+          "numericValue": 2894.6036,
+          "displayValue": "2.9 s"
+        },
+        "cumulative-layout-shift": {
+          "numericValue": 0.000374394536380352,
+          "displayValue": "0"
+        },
+        "first-contentful-paint": {
+          "numericValue": 2210.5029999999997,
+          "displayValue": "2.2 s"
+        },
+        "total-blocking-time": {
+          "numericValue": 0,
+          "displayValue": "0 ms"
+        },
+        "max-potential-fid": {
+          "numericValue": 28.5,
+          "displayValue": "30 ms"
+        },
+        "interactive": {
+          "numericValue": 2894.6036,
+          "displayValue": "2.9 s"
+        }
+      }
+    },
+    {
+      "path": "/privacy",
+      "score": 0.91,
+      "categories": {
+        "performance": {
+          "score": 0.7
+        },
+        "accessibility": {
+          "score": 1
+        },
+        "best-practices": {
+          "score": 1
+        },
+        "seo": {
+          "score": 0.92
+        }
+      },
+      "metrics": {
+        "largest-contentful-paint": {
+          "numericValue": 2892.3964,
+          "displayValue": "2.9 s"
+        },
+        "cumulative-layout-shift": {
+          "numericValue": 0.00117798207979453,
+          "displayValue": "0.001"
+        },
+        "first-contentful-paint": {
+          "numericValue": 2438.0473,
+          "displayValue": "2.4 s"
+        },
+        "total-blocking-time": {
+          "numericValue": 0,
+          "displayValue": "0 ms"
+        },
+        "max-potential-fid": {
+          "numericValue": 20.5,
+          "displayValue": "20 ms"
+        },
+        "interactive": {
+          "numericValue": 2892.3964000000005,
+          "displayValue": "2.9 s"
+        }
+      }
+    },
+    {
+      "path": "/signup",
+      "score": 0.82,
+      "categories": {
+        "performance": {
+          "score": 0.72
+        },
+        "accessibility": {
+          "score": 0.96
+        },
+        "best-practices": {
+          "score": 1
+        },
+        "seo": {
+          "score": 0.61
+        }
+      },
+      "metrics": {
+        "largest-contentful-paint": {
+          "numericValue": 2900.196899999999,
+          "displayValue": "2.9 s"
+        },
+        "cumulative-layout-shift": {
+          "numericValue": 0.000374394536380352,
+          "displayValue": "0"
+        },
+        "first-contentful-paint": {
+          "numericValue": 2141.83075,
+          "displayValue": "2.1 s"
+        },
+        "total-blocking-time": {
+          "numericValue": 0,
+          "displayValue": "0 ms"
+        },
+        "max-potential-fid": {
+          "numericValue": 26,
+          "displayValue": "30 ms"
+        },
+        "interactive": {
+          "numericValue": 2900.196899999999,
+          "displayValue": "2.9 s"
+        }
+      }
+    },
+    {
+      "path": "/start",
+      "score": 0.91,
+      "categories": {
+        "performance": {
+          "score": 0.71
+        },
+        "accessibility": {
+          "score": 1
+        },
+        "best-practices": {
+          "score": 1
+        },
+        "seo": {
+          "score": 0.92
+        }
+      },
+      "metrics": {
+        "largest-contentful-paint": {
+          "numericValue": 2906.4305999999997,
+          "displayValue": "2.9 s"
+        },
+        "cumulative-layout-shift": {
+          "numericValue": 0.0004080903598634095,
+          "displayValue": "0"
+        },
+        "first-contentful-paint": {
+          "numericValue": 2298.57295,
+          "displayValue": "2.3 s"
+        },
+        "total-blocking-time": {
+          "numericValue": 0,
+          "displayValue": "0 ms"
+        },
+        "max-potential-fid": {
+          "numericValue": 20.5,
+          "displayValue": "20 ms"
+        },
+        "interactive": {
+          "numericValue": 2906.4305999999997,
+          "displayValue": "2.9 s"
+        }
+      }
+    },
+    {
+      "path": "/start/result",
+      "score": 0.9,
+      "categories": {
+        "performance": {
+          "score": 0.67
+        },
+        "accessibility": {
+          "score": 1
+        },
+        "best-practices": {
+          "score": 1
+        },
+        "seo": {
+          "score": 0.92
+        }
+      },
+      "metrics": {
+        "largest-contentful-paint": {
+          "numericValue": 3246.0242000000007,
+          "displayValue": "3.2 s"
+        },
+        "cumulative-layout-shift": {
+          "numericValue": 0,
+          "displayValue": "0"
+        },
+        "first-contentful-paint": {
+          "numericValue": 2545.59745,
+          "displayValue": "2.5 s"
+        },
+        "total-blocking-time": {
+          "numericValue": 0,
+          "displayValue": "0 ms"
+        },
+        "max-potential-fid": {
+          "numericValue": 25.5,
+          "displayValue": "30 ms"
+        },
+        "interactive": {
+          "numericValue": 3246.0242000000007,
+          "displayValue": "3.2 s"
+        }
+      }
+    },
+    {
+      "path": "/support",
+      "score": 0.91,
+      "categories": {
+        "performance": {
+          "score": 0.7
+        },
+        "accessibility": {
+          "score": 1
+        },
+        "best-practices": {
+          "score": 1
+        },
+        "seo": {
+          "score": 0.92
+        }
+      },
+      "metrics": {
+        "largest-contentful-paint": {
+          "numericValue": 2906.216200000001,
+          "displayValue": "2.9 s"
+        },
+        "cumulative-layout-shift": {
+          "numericValue": 0.0005020517759682456,
+          "displayValue": "0.001"
+        },
+        "first-contentful-paint": {
+          "numericValue": 2449.66215,
+          "displayValue": "2.4 s"
+        },
+        "total-blocking-time": {
+          "numericValue": 0,
+          "displayValue": "0 ms"
+        },
+        "max-potential-fid": {
+          "numericValue": 23,
+          "displayValue": "20 ms"
+        },
+        "interactive": {
+          "numericValue": 2906.2162000000017,
+          "displayValue": "2.9 s"
+        }
+      }
+    },
+    {
+      "path": "/terms",
+      "score": 0.91,
+      "categories": {
+        "performance": {
+          "score": 0.71
+        },
+        "accessibility": {
+          "score": 1
+        },
+        "best-practices": {
+          "score": 1
+        },
+        "seo": {
+          "score": 0.92
+        }
+      },
+      "metrics": {
+        "largest-contentful-paint": {
+          "numericValue": 2915.2408,
+          "displayValue": "2.9 s"
+        },
+        "cumulative-layout-shift": {
+          "numericValue": 0.001465382482561363,
+          "displayValue": "0.001"
+        },
+        "first-contentful-paint": {
+          "numericValue": 2305.4306,
+          "displayValue": "2.3 s"
+        },
+        "total-blocking-time": {
+          "numericValue": 0,
+          "displayValue": "0 ms"
+        },
+        "max-potential-fid": {
+          "numericValue": 21,
+          "displayValue": "20 ms"
+        },
+        "interactive": {
+          "numericValue": 2915.2408,
+          "displayValue": "2.9 s"
+        }
+      }
+    }
+  ],
+  "metadata": {
+    "metrics": {
+      "largest-contentful-paint": {
+        "id": "largest-contentful-paint",
+        "title": "Largest Contentful Paint",
+        "description": "Largest Contentful Paint marks the time at which the largest text or image is painted. [Learn more about the Largest Contentful Paint metric](https://developer.chrome.com/docs/lighthouse/performance/lighthouse-largest-contentful-paint/)",
+        "numericUnit": "millisecond"
+      },
+      "cumulative-layout-shift": {
+        "id": "cumulative-layout-shift",
+        "title": "Cumulative Layout Shift",
+        "description": "Cumulative Layout Shift measures the movement of visible elements within the viewport. [Learn more about the Cumulative Layout Shift metric](https://web.dev/articles/cls).",
+        "numericUnit": "unitless"
+      },
+      "first-contentful-paint": {
+        "id": "first-contentful-paint",
+        "title": "First Contentful Paint",
+        "description": "First Contentful Paint marks the time at which the first text or image is painted. [Learn more about the First Contentful Paint metric](https://developer.chrome.com/docs/lighthouse/performance/first-contentful-paint/).",
+        "numericUnit": "millisecond"
+      },
+      "total-blocking-time": {
+        "id": "total-blocking-time",
+        "title": "Total Blocking Time",
+        "description": "Sum of all time periods between FCP and Time to Interactive, when task length exceeded 50ms, expressed in milliseconds. [Learn more about the Total Blocking Time metric](https://developer.chrome.com/docs/lighthouse/performance/lighthouse-total-blocking-time/).",
+        "numericUnit": "millisecond"
+      },
+      "max-potential-fid": {
+        "id": "max-potential-fid",
+        "title": "Max Potential First Input Delay",
+        "description": "The maximum potential First Input Delay that your users could experience is the duration of the longest task. [Learn more about the Maximum Potential First Input Delay metric](https://developer.chrome.com/docs/lighthouse/performance/lighthouse-max-potential-fid/).",
+        "numericUnit": "millisecond"
+      },
+      "interactive": {
+        "id": "interactive",
+        "title": "Time to Interactive",
+        "description": "Time to Interactive is the amount of time it takes for the page to become fully interactive. [Learn more about the Time to Interactive metric](https://developer.chrome.com/docs/lighthouse/performance/interactive/).",
+        "numericUnit": "millisecond"
+      }
+    },
+    "categories": {
+      "performance": {
+        "id": "performance",
+        "title": "Performance"
+      },
+      "accessibility": {
+        "id": "accessibility",
+        "title": "Accessibility"
+      },
+      "best-practices": {
+        "id": "best-practices",
+        "title": "Best Practices"
+      },
+      "seo": {
+        "id": "seo",
+        "title": "SEO"
+      }
+    }
+  }
+}

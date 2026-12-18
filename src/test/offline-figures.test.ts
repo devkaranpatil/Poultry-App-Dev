@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { useFarmCalculations } from '@/hooks/useFarmCalculations';
+import { CALC_ERROR, useFarmCalculations } from '@/hooks/useFarmCalculations';
 import { loadResult, saveResult } from '@/lib/savedResults';
 import * as calculation from '@/services/calculation.service';
 import { SAMPLE_CONFIG, sampleResult } from './helpers/poultryResult';
@@ -45,7 +45,8 @@ describe('figures with no signal', () => {
       await hook.result.current.calculate(SAMPLE_CONFIG, {});
     });
     expect(hook.result.current.result).toBeNull();
-    expect(hook.result.current.error).toBe('Failed to fetch');
+    // The farmer sees a translated "can't reach the server", never the browser's own text (audit F07).
+    expect(hook.result.current.error).toBe(CALC_ERROR.offline);
 
     const key = JSON.stringify({ config: SAMPLE_CONFIG, assumptions: {} });
     saveResult(key, result);

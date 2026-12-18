@@ -162,9 +162,9 @@ export function RiskPanel({ risk, years, onYearsChange, outbreakChancePct, onOut
           <ChanceCard chance={paybackChance(simulation)} years={simulation.years} />
 
           <div className="space-y-3">
-            <h3 className="text-base font-semibold text-foreground">
+            <h2 className="text-base font-semibold text-foreground">
               <Labelled term="worth" label={t('risk.outcomesTitle', { years: simulation.years })} />
-            </h3>
+            </h2>
             <div className="grid gap-3 sm:grid-cols-3">
               {(
                 [
@@ -189,7 +189,7 @@ export function RiskPanel({ risk, years, onYearsChange, outbreakChancePct, onOut
 
           {simulation.drivers.length > 0 ? (
             <div className="space-y-3">
-              <h3 className="text-base font-semibold text-foreground">{t('risk.driversTitle')}</h3>
+              <h2 className="text-base font-semibold text-foreground">{t('risk.driversTitle')}</h2>
               <p className="text-sm text-muted-foreground">{t(`risk.driverTip.${simulation.drivers[0].driver}`)}</p>
               <DriverBars drivers={simulation.drivers} nameOf={(driver) => t(`risk.driver.${driver}`)} />
             </div>

@@ -1,0 +1,1274 @@
+[
+  {
+    "route": "/",
+    "label": "home",
+    "width": 1440,
+    "finalUrl": "/",
+    "console": [],
+    "violations": [
+      {
+        "id": "color-contrast",
+        "impact": "serious",
+        "nodes": 1,
+        "help": "Elements must meet minimum color contrast ratio thresholds"
+      }
+    ],
+    "passes": 41
+  },
+  {
+    "route": "/",
+    "label": "home",
+    "width": 390,
+    "finalUrl": "/",
+    "console": [],
+    "smallTargets": [
+      "105x40 a \"Go to home page\"",
+      "36x36 button \"Guest\"",
+      "40x40 button \"Open menu\"",
+      "218x21 a \"Change the prices and try your own\"",
+      "118x24 a \"Try a free estimate\"",
+      "162x24 a \"Poultry farm cost by state\"",
+      "104x24 a \"Contact Support\"",
+      "85x24 a \"Privacy Policy\"",
+      "103x24 a \"Terms of Service\"",
+      "49x24 a \"Cookies\""
+    ],
+    "violations": [
+      {
+        "id": "color-contrast",
+        "impact": "serious",
+        "nodes": 1,
+        "help": "Elements must meet minimum color contrast ratio thresholds"
+      }
+    ],
+    "passes": 41
+  },
+  {
+    "route": "/start",
+    "label": "start",
+    "width": 1440,
+    "finalUrl": "/start",
+    "console": [],
+    "violations": [],
+    "passes": 41
+  },
+  {
+    "route": "/start",
+    "label": "start",
+    "width": 390,
+    "finalUrl": "/start",
+    "console": [],
+    "smallTargets": [
+      "105x40 a \"Go to home page\"",
+      "36x36 button \"Guest\"",
+      "1x1 input \"Eggs, Layer hens\"",
+      "1x1 input \"Meat, Broiler chickens\"",
+      "1x1 input \"Desi birds, Improved desi, backyard or s\"",
+      "118x24 a \"Try a free estimate\"",
+      "162x24 a \"Poultry farm cost by state\"",
+      "104x24 a \"Contact Support\"",
+      "85x24 a \"Privacy Policy\"",
+      "103x24 a \"Terms of Service\"",
+      "49x24 a \"Cookies\""
+    ],
+    "violations": [],
+    "passes": 41
+  },
+  {
+    "route": "/start/result",
+    "label": "start-result",
+    "width": 1440,
+    "finalUrl": "/start",
+    "console": [],
+    "violations": [],
+    "passes": 41
+  },
+  {
+    "route": "/start/result",
+    "label": "start-result",
+    "width": 390,
+    "finalUrl": "/start",
+    "console": [],
+    "smallTargets": [
+      "105x40 a \"Go to home page\"",
+      "36x36 button \"Guest\"",
+      "1x1 input \"Eggs, Layer hens\"",
+      "1x1 input \"Meat, Broiler chickens\"",
+      "1x1 input \"Desi birds, Improved desi, backyard or s\"",
+      "118x24 a \"Try a free estimate\"",
+      "162x24 a \"Poultry farm cost by state\"",
+      "104x24 a \"Contact Support\"",
+      "85x24 a \"Privacy Policy\"",
+      "103x24 a \"Terms of Service\"",
+      "49x24 a \"Cookies\""
+    ],
+    "violations": [],
+    "passes": 41
+  },
+  {
+    "route": "/start/farm",
+    "label": "start-farm",
+    "width": 1440,
+    "finalUrl": "/start",
+    "console": [],
+    "violations": [],
+    "passes": 41
+  },
+  {
+    "route": "/start/farm",
+    "label": "start-farm",
+    "width": 390,
+    "finalUrl": "/start",
+    "console": [],
+    "smallTargets": [
+      "105x40 a \"Go to home page\"",
+      "36x36 button \"Guest\"",
+      "1x1 input \"Eggs, Layer hens\"",
+      "1x1 input \"Meat, Broiler chickens\"",
+      "1x1 input \"Desi birds, Improved desi, backyard or s\"",
+      "118x24 a \"Try a free estimate\"",
+      "162x24 a \"Poultry farm cost by state\"",
+      "104x24 a \"Contact Support\"",
+      "85x24 a \"Privacy Policy\"",
+      "103x24 a \"Terms of Service\"",
+      "49x24 a \"Cookies\""
+    ],
+    "violations": [],
+    "passes": 41
+  },
+  {
+    "route": "/demo",
+    "label": "demo",
+    "width": 1440,
+    "finalUrl": "/demo",
+    "console": [
+      "warning: [.WebGL-0xe640163bc00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+      "warning: [.WebGL-0xe640163bc00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+      "warning: [.WebGL-0xe640163bc00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+      "warning: [.WebGL-0xe640163bc00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)"
+    ],
+    "violations": [],
+    "passes": 48
+  },
+  {
+    "route": "/demo",
+    "label": "demo",
+    "width": 390,
+    "finalUrl": "/demo",
+    "console": [],
+    "smallTargets": [
+      "36x36 button \"Guest\"",
+      "140x21 a \"Sign up to plan your own\"",
+      "30x28 button \"View\"",
+      "30x28 button \"Edit\"",
+      "28x28 button \"Undo\"",
+      "28x28 button \"Redo\"",
+      "68x36 button \"Surroundings: Deccan plateau, Clear day\"",
+      "14x14 g \"Back view\"",
+      "14x14 g \"Other side view\"",
+      "14x14 g \"Top view\"",
+      "19x19 g \"Top view\"",
+      "19x19 g \"Side view\"",
+      "19x19 g \"Front view\"",
+      "36x36 button \"Zoom in\"",
+      "36x36 button \"Zoom out\"",
+      "36x36 button \"Frame the whole house\"",
+      "36x36 button \"Reset view\"",
+      "36x36 button \"Camera views\"",
+      "28x28 button \"Keep as recent\"",
+      "225x32 button \"Use recommended\"",
+      "93x32 button \"Start blank\"",
+      "28x28 button \"Length (m) -\"",
+      "64x28 input \"INPUT\"",
+      "28x28 button \"Length (m) +\"",
+      "28x28 button \"Width (m) -\"",
+      "64x28 input \"INPUT\"",
+      "28x28 button \"Width (m) +\"",
+      "28x28 button \"Eaves (m) -\"",
+      "64x28 input \"INPUT\"",
+      "28x28 button \"Eaves (m) +\"",
+      "28x28 button \"Ridge (m) -\"",
+      "64x28 input \"INPUT\"",
+      "28x28 button \"Ridge (m) +\"",
+      "28x28 button \"Flock size -\"",
+      "64x28 input \"INPUT\"",
+      "28x28 button \"Flock size +\"",
+      "28x28 button \"Number of sheds -\"",
+      "64x28 input \"INPUT\"",
+      "28x28 button \"Number of sheds +\"",
+      "28x28 button \"Floor space a bird -\"",
+      "64x28 input \"INPUT\"",
+      "28x28 button \"Floor space a bird +\"",
+      "16x16 button \"BUTTON\"",
+      "306x39 a \"NABARD Unit Cost 2023-24 (terms and cond\"",
+      "16x16 button \"BUTTON\"",
+      "306x39 a \"DAHD directive, April 2025 (mandatory re\""
+    ],
+    "violations": [
+      {
+        "id": "button-name",
+        "impact": "critical",
+        "nodes": 2,
+        "help": "Buttons must have discernible text"
+      }
+    ],
+    "passes": 47
+  },
+  {
+    "route": "/demo/water",
+    "label": "demo-water",
+    "width": 1440,
+    "finalUrl": "/demo/water",
+    "console": [],
+    "violations": [],
+    "passes": 44
+  },
+  {
+    "route": "/demo/water",
+    "label": "demo-water",
+    "width": 390,
+    "finalUrl": "/demo/water",
+    "console": [],
+    "smallTargets": [
+      "36x36 button \"Guest\"",
+      "140x21 a \"Sign up to plan your own\"",
+      "30x28 button \"View\"",
+      "30x28 button \"Edit\"",
+      "28x28 button \"Undo\"",
+      "28x28 button \"Redo\"",
+      "68x36 button \"Surroundings: Deccan plateau, Clear day\"",
+      "14x14 g \"Back view\"",
+      "14x14 g \"Other side view\"",
+      "14x14 g \"Top view\"",
+      "19x19 g \"Top view\"",
+      "19x19 g \"Side view\"",
+      "19x19 g \"Front view\"",
+      "36x36 button \"Zoom in\"",
+      "36x36 button \"Zoom out\"",
+      "36x36 button \"Frame the whole house\"",
+      "36x36 button \"Reset view\"",
+      "36x36 button \"Camera views\""
+    ],
+    "violations": [
+      {
+        "id": "button-name",
+        "impact": "critical",
+        "nodes": 2,
+        "help": "Buttons must have discernible text"
+      }
+    ],
+    "passes": 41
+  },
+  {
+    "route": "/demo/feed",
+    "label": "demo-feed",
+    "width": 1440,
+    "finalUrl": "/demo/feed",
+    "console": [],
+    "violations": [],
+    "passes": 45
+  },
+  {
+    "route": "/demo/feed",
+    "label": "demo-feed",
+    "width": 390,
+    "finalUrl": "/demo/feed",
+    "console": [],
+    "smallTargets": [
+      "36x36 button \"Guest\"",
+      "140x21 a \"Sign up to plan your own\"",
+      "30x28 button \"View\"",
+      "30x28 button \"Edit\"",
+      "28x28 button \"Undo\"",
+      "28x28 button \"Redo\"",
+      "68x36 button \"Surroundings: Deccan plateau, Clear day\"",
+      "14x14 g \"Back view\"",
+      "14x14 g \"Other side view\"",
+      "14x14 g \"Top view\"",
+      "19x19 g \"Top view\"",
+      "19x19 g \"Side view\"",
+      "19x19 g \"Front view\"",
+      "36x36 button \"Zoom in\"",
+      "36x36 button \"Zoom out\"",
+      "36x36 button \"Frame the whole house\"",
+      "36x36 button \"Reset view\"",
+      "36x36 button \"Camera views\""
+    ],
+    "violations": [
+      {
+        "id": "button-name",
+        "impact": "critical",
+        "nodes": 2,
+        "help": "Buttons must have discernible text"
+      }
+    ],
+    "passes": 42
+  },
+  {
+    "route": "/demo/chickens",
+    "label": "demo-chickens",
+    "width": 1440,
+    "finalUrl": "/demo/chickens",
+    "console": [],
+    "violations": [],
+    "passes": 46
+  },
+  {
+    "route": "/demo/chickens",
+    "label": "demo-chickens",
+    "width": 390,
+    "finalUrl": "/demo/chickens",
+    "console": [],
+    "smallTargets": [
+      "36x36 button \"Guest\"",
+      "140x21 a \"Sign up to plan your own\"",
+      "30x28 button \"View\"",
+      "30x28 button \"Edit\"",
+      "28x28 button \"Undo\"",
+      "28x28 button \"Redo\"",
+      "68x36 button \"Surroundings: Deccan plateau, Clear day\"",
+      "14x14 g \"Back view\"",
+      "14x14 g \"Other side view\"",
+      "14x14 g \"Top view\"",
+      "19x19 g \"Top view\"",
+      "19x19 g \"Side view\"",
+      "19x19 g \"Front view\"",
+      "36x36 button \"Zoom in\"",
+      "36x36 button \"Zoom out\"",
+      "36x36 button \"Frame the whole house\"",
+      "36x36 button \"Reset view\"",
+      "36x36 button \"Camera views\""
+    ],
+    "violations": [
+      {
+        "id": "button-name",
+        "impact": "critical",
+        "nodes": 2,
+        "help": "Buttons must have discernible text"
+      }
+    ],
+    "passes": 43
+  },
+  {
+    "route": "/demo/manure",
+    "label": "demo-manure",
+    "width": 1440,
+    "finalUrl": "/demo/manure",
+    "console": [],
+    "violations": [],
+    "passes": 42
+  },
+  {
+    "route": "/demo/manure",
+    "label": "demo-manure",
+    "width": 390,
+    "finalUrl": "/demo/manure",
+    "console": [],
+    "smallTargets": [
+      "36x36 button \"Guest\"",
+      "140x21 a \"Sign up to plan your own\"",
+      "30x28 button \"View\"",
+      "30x28 button \"Edit\"",
+      "28x28 button \"Undo\"",
+      "28x28 button \"Redo\"",
+      "68x36 button \"Surroundings: Deccan plateau, Clear day\"",
+      "14x14 g \"Back view\"",
+      "14x14 g \"Other side view\"",
+      "14x14 g \"Top view\"",
+      "19x19 g \"Top view\"",
+      "19x19 g \"Side view\"",
+      "19x19 g \"Front view\"",
+      "36x36 button \"Zoom in\"",
+      "36x36 button \"Zoom out\"",
+      "36x36 button \"Frame the whole house\"",
+      "36x36 button \"Reset view\"",
+      "36x36 button \"Camera views\""
+    ],
+    "violations": [
+      {
+        "id": "button-name",
+        "impact": "critical",
+        "nodes": 2,
+        "help": "Buttons must have discernible text"
+      }
+    ],
+    "passes": 40
+  },
+  {
+    "route": "/demo/climate",
+    "label": "demo-climate",
+    "width": 1440,
+    "finalUrl": "/demo/climate",
+    "console": [],
+    "violations": [],
+    "passes": 47
+  },
+  {
+    "route": "/demo/climate",
+    "label": "demo-climate",
+    "width": 390,
+    "finalUrl": "/demo/climate",
+    "console": [],
+    "smallTargets": [
+      "36x36 button \"Guest\"",
+      "140x21 a \"Sign up to plan your own\"",
+      "30x28 button \"View\"",
+      "30x28 button \"Edit\"",
+      "28x28 button \"Undo\"",
+      "28x28 button \"Redo\"",
+      "68x36 button \"Surroundings: Deccan plateau, Clear day\"",
+      "14x14 g \"Back view\"",
+      "14x14 g \"Other side view\"",
+      "14x14 g \"Top view\"",
+      "19x19 g \"Top view\"",
+      "19x19 g \"Side view\"",
+      "19x19 g \"Front view\"",
+      "36x36 button \"Zoom in\"",
+      "36x36 button \"Zoom out\"",
+      "36x36 button \"Frame the whole house\"",
+      "36x36 button \"Reset view\"",
+      "36x36 button \"Camera views\"",
+      "326x40 button \"State\"",
+      "326x40 button \"District\""
+    ],
+    "violations": [
+      {
+        "id": "button-name",
+        "impact": "critical",
+        "nodes": 2,
+        "help": "Buttons must have discernible text"
+      }
+    ],
+    "passes": 44
+  },
+  {
+    "route": "/demo/money/cost",
+    "label": "demo-money-cost",
+    "width": 1440,
+    "finalUrl": "/demo/money/cost",
+    "console": [],
+    "violations": [],
+    "passes": 40
+  },
+  {
+    "route": "/demo/money/cost",
+    "label": "demo-money-cost",
+    "width": 390,
+    "finalUrl": "/demo/money/cost",
+    "console": [],
+    "smallTargets": [
+      "36x36 button \"Guest\"",
+      "140x21 a \"Sign up to plan your own\"",
+      "16x16 button \"What does “First batch” mean?\"",
+      "16x16 button \"What does “You pay” mean?\"",
+      "278x20 a \"NLM-EDP guideline 2021-26 (KLDB, revised\"",
+      "102x20 a \"AHIDF Guidelines\""
+    ],
+    "violations": [],
+    "passes": 40
+  },
+  {
+    "route": "/demo/money/earnings",
+    "label": "demo-money-earnings",
+    "width": 1440,
+    "finalUrl": "/demo/money/earnings",
+    "console": [],
+    "violations": [
+      {
+        "id": "aria-input-field-name",
+        "impact": "serious",
+        "nodes": 1,
+        "help": "ARIA input fields must have an accessible name"
+      }
+    ],
+    "passes": 47
+  },
+  {
+    "route": "/demo/money/earnings",
+    "label": "demo-money-earnings",
+    "width": 390,
+    "finalUrl": "/demo/money/earnings",
+    "console": [],
+    "smallTargets": [
+      "36x36 button \"Guest\"",
+      "140x21 a \"Sign up to plan your own\"",
+      "16x16 button \"What does “You pay” mean?\"",
+      "16x16 button \"What does “Payback period” mean?\"",
+      "86x36 button \"Sale price\"",
+      "90x36 button \"Feed price\"",
+      "20x20 span \"SPAN\"",
+      "324x40 button \"Number of birds\"",
+      "324x40 input \"INPUT\"",
+      "324x40 button \"Compare\"",
+      "16x16 button \"What does “Batches a year” mean?\"",
+      "16x16 button \"What does “Break-even price” mean?\"",
+      "73x32 button \"Reset\"",
+      "16x16 button \"What does “Live-bird price (₹/kg)” mean?\"",
+      "324x36 input \"INPUT\"",
+      "324x36 input \"INPUT\"",
+      "324x36 input \"INPUT\"",
+      "324x36 input \"INPUT\"",
+      "16x16 button \"What does “Mortality (%)” mean?\"",
+      "324x36 input \"INPUT\"",
+      "324x36 input \"INPUT\"",
+      "16x16 button \"What does “Feed conversion ratio” mean?\"",
+      "324x36 input \"INPUT\"",
+      "16x16 button \"What does “Rearing days” mean?\"",
+      "324x36 input \"INPUT\"",
+      "16x16 button \"What does “Subsidy counted (₹)” mean?\"",
+      "324x36 input \"INPUT\"",
+      "16x16 button \"What does “5-year ROI” mean?\"",
+      "320x40 button \"December\""
+    ],
+    "violations": [
+      {
+        "id": "aria-input-field-name",
+        "impact": "serious",
+        "nodes": 1,
+        "help": "ARIA input fields must have an accessible name"
+      }
+    ],
+    "passes": 47
+  },
+  {
+    "route": "/demo/money/loan",
+    "label": "demo-money-loan",
+    "width": 1440,
+    "finalUrl": "/demo/money/loan",
+    "console": [],
+    "violations": [
+      {
+        "id": "heading-order",
+        "impact": "moderate",
+        "nodes": 1,
+        "help": "Heading levels should only increase by one"
+      }
+    ],
+    "passes": 42
+  },
+  {
+    "route": "/demo/money/loan",
+    "label": "demo-money-loan",
+    "width": 390,
+    "finalUrl": "/demo/money/loan",
+    "console": [],
+    "smallTargets": [
+      "36x36 button \"Guest\"",
+      "140x21 a \"Sign up to plan your own\"",
+      "16x16 button \"What does “Your margin” mean?\"",
+      "16x16 button \"What does “Instalment after moratorium” \"",
+      "16x16 button \"What does “Lowest debt cover (DSCR)” mea\"",
+      "73x32 button \"Reset\"",
+      "324x36 input \"INPUT\"",
+      "324x36 input \"INPUT\"",
+      "324x36 input \"INPUT\"",
+      "16x16 button \"What does “Moratorium (months)” mean?\"",
+      "324x36 input \"INPUT\"",
+      "105x32 button \"Monthly\"",
+      "105x32 button \"Quarterly\"",
+      "105x32 button \"Half-yearly\""
+    ],
+    "violations": [
+      {
+        "id": "heading-order",
+        "impact": "moderate",
+        "nodes": 1,
+        "help": "Heading levels should only increase by one"
+      }
+    ],
+    "passes": 42
+  },
+  {
+    "route": "/demo/money/risk",
+    "label": "demo-money-risk",
+    "width": 1440,
+    "finalUrl": "/demo/money/risk",
+    "console": [],
+    "violations": [],
+    "passes": 37
+  },
+  {
+    "route": "/demo/money/risk",
+    "label": "demo-money-risk",
+    "width": 390,
+    "finalUrl": "/demo/money/risk",
+    "console": [],
+    "smallTargets": [
+      "36x36 button \"Guest\"",
+      "140x21 a \"Sign up to plan your own\"",
+      "52x28 button \"5 yrs\"",
+      "58x28 button \"10 yrs\"",
+      "58x28 button \"15 yrs\"",
+      "40x28 button \"0%\"",
+      "38x28 button \"2%\"",
+      "39x28 button \"5%\"",
+      "45x28 button \"10%\""
+    ],
+    "violations": [],
+    "passes": 37
+  },
+  {
+    "route": "/demo/money/report",
+    "label": "demo-money-report",
+    "width": 1440,
+    "finalUrl": "/demo/money/report",
+    "console": [],
+    "violations": [],
+    "passes": 40
+  },
+  {
+    "route": "/demo/money/report",
+    "label": "demo-money-report",
+    "width": 390,
+    "finalUrl": "/demo/money/report",
+    "console": [],
+    "smallTargets": [
+      "36x36 button \"Guest\"",
+      "140x21 a \"Sign up to plan your own\"",
+      "136x20 button \"Go to AI summary\"",
+      "324x40 button \"Download PDF\"",
+      "324x40 button \"Print or save as PDF\"",
+      "324x40 button \"Download Excel\"",
+      "324x40 button \"One-page bank summary\"",
+      "16x16 button \"BUTTON\"",
+      "16x16 button \"BUTTON\"",
+      "173x40 button \"Copy a share link\""
+    ],
+    "violations": [],
+    "passes": 40
+  },
+  {
+    "route": "/demo/ask",
+    "label": "demo-ask",
+    "width": 1440,
+    "finalUrl": "/demo/ask",
+    "console": [],
+    "violations": [],
+    "passes": 37
+  },
+  {
+    "route": "/demo/ask",
+    "label": "demo-ask",
+    "width": 390,
+    "finalUrl": "/demo/ask",
+    "console": [],
+    "smallTargets": [
+      "36x36 button \"Guest\"",
+      "140x21 a \"Sign up to plan your own\"",
+      "61x36 a \"Log in\""
+    ],
+    "violations": [],
+    "passes": 35
+  },
+  {
+    "route": "/login",
+    "label": "login",
+    "width": 1440,
+    "finalUrl": "/login",
+    "console": [],
+    "violations": [],
+    "passes": 40
+  },
+  {
+    "route": "/login",
+    "label": "login",
+    "width": 390,
+    "finalUrl": "/login",
+    "console": [],
+    "smallTargets": [
+      "101x36 a \"Go to home page\"",
+      "36x36 button \"Guest\"",
+      "358x40 input \"INPUT\"",
+      "358x40 input \"INPUT\"",
+      "358x40 button \"Sign in\"",
+      "358x40 button \"Continue with Google\"",
+      "104x20 a \"Forgot password?\"",
+      "88x20 a \"Create account\""
+    ],
+    "violations": [],
+    "passes": 34
+  },
+  {
+    "route": "/signup",
+    "label": "signup",
+    "width": 1440,
+    "finalUrl": "/signup",
+    "console": [],
+    "violations": [
+      {
+        "id": "link-in-text-block",
+        "impact": "serious",
+        "nodes": 1,
+        "help": "Links must be distinguishable without relying on color"
+      }
+    ],
+    "passes": 40
+  },
+  {
+    "route": "/signup",
+    "label": "signup",
+    "width": 390,
+    "finalUrl": "/signup",
+    "console": [],
+    "smallTargets": [
+      "101x36 a \"Go to home page\"",
+      "36x36 button \"Guest\"",
+      "358x40 input \"INPUT\"",
+      "358x40 input \"INPUT\"",
+      "358x40 input \"INPUT\"",
+      "358x40 button \"Create account\"",
+      "358x40 button \"Continue with Google\""
+    ],
+    "violations": [
+      {
+        "id": "link-in-text-block",
+        "impact": "serious",
+        "nodes": 1,
+        "help": "Links must be distinguishable without relying on color"
+      }
+    ],
+    "passes": 34
+  },
+  {
+    "route": "/forgot-password",
+    "label": "forgot-password",
+    "width": 1440,
+    "finalUrl": "/forgot-password",
+    "console": [],
+    "violations": [],
+    "passes": 40
+  },
+  {
+    "route": "/forgot-password",
+    "label": "forgot-password",
+    "width": 390,
+    "finalUrl": "/forgot-password",
+    "console": [],
+    "smallTargets": [
+      "101x36 a \"Go to home page\"",
+      "36x36 button \"Guest\"",
+      "358x40 input \"INPUT\"",
+      "358x40 button \"Send reset link\""
+    ],
+    "violations": [],
+    "passes": 34
+  },
+  {
+    "route": "/reset-password",
+    "label": "reset-password",
+    "width": 1440,
+    "finalUrl": "/reset-password",
+    "console": [],
+    "violations": [],
+    "passes": 41
+  },
+  {
+    "route": "/reset-password",
+    "label": "reset-password",
+    "width": 390,
+    "finalUrl": "/reset-password",
+    "console": [],
+    "smallTargets": [
+      "101x36 a \"Go to home page\"",
+      "36x36 button \"Guest\"",
+      "358x40 a \"Send reset link\""
+    ],
+    "violations": [],
+    "passes": 35
+  },
+  {
+    "route": "/privacy",
+    "label": "privacy",
+    "width": 1440,
+    "finalUrl": "/privacy",
+    "console": [],
+    "violations": [],
+    "passes": 32
+  },
+  {
+    "route": "/privacy",
+    "label": "privacy",
+    "width": 390,
+    "finalUrl": "/privacy",
+    "console": [],
+    "smallTargets": [
+      "105x40 a \"Go to home page\"",
+      "36x36 button \"Guest\"",
+      "118x24 a \"Try a free estimate\"",
+      "162x24 a \"Poultry farm cost by state\"",
+      "104x24 a \"Contact Support\"",
+      "85x24 a \"Privacy Policy\"",
+      "103x24 a \"Terms of Service\"",
+      "49x24 a \"Cookies\""
+    ],
+    "violations": [],
+    "passes": 32
+  },
+  {
+    "route": "/terms",
+    "label": "terms",
+    "width": 1440,
+    "finalUrl": "/terms",
+    "console": [],
+    "violations": [],
+    "passes": 32
+  },
+  {
+    "route": "/terms",
+    "label": "terms",
+    "width": 390,
+    "finalUrl": "/terms",
+    "console": [],
+    "smallTargets": [
+      "105x40 a \"Go to home page\"",
+      "36x36 button \"Guest\"",
+      "118x24 a \"Try a free estimate\"",
+      "162x24 a \"Poultry farm cost by state\"",
+      "104x24 a \"Contact Support\"",
+      "85x24 a \"Privacy Policy\"",
+      "103x24 a \"Terms of Service\"",
+      "49x24 a \"Cookies\""
+    ],
+    "violations": [],
+    "passes": 32
+  },
+  {
+    "route": "/cookies",
+    "label": "cookies",
+    "width": 1440,
+    "finalUrl": "/cookies",
+    "console": [],
+    "violations": [],
+    "passes": 34
+  },
+  {
+    "route": "/cookies",
+    "label": "cookies",
+    "width": 390,
+    "finalUrl": "/cookies",
+    "console": [],
+    "smallTargets": [
+      "105x40 a \"Go to home page\"",
+      "36x36 button \"Guest\"",
+      "118x24 a \"Try a free estimate\"",
+      "162x24 a \"Poultry farm cost by state\"",
+      "104x24 a \"Contact Support\"",
+      "85x24 a \"Privacy Policy\"",
+      "103x24 a \"Terms of Service\"",
+      "49x24 a \"Cookies\""
+    ],
+    "violations": [],
+    "passes": 34
+  },
+  {
+    "route": "/support",
+    "label": "support",
+    "width": 1440,
+    "finalUrl": "/support",
+    "console": [],
+    "violations": [],
+    "passes": 37
+  },
+  {
+    "route": "/support",
+    "label": "support",
+    "width": 390,
+    "finalUrl": "/support",
+    "console": [],
+    "smallTargets": [
+      "105x40 a \"Go to home page\"",
+      "36x36 button \"Guest\"",
+      "1x1 input \"INPUT\"",
+      "1x1 input \"INPUT\"",
+      "1x1 input \"INPUT\"",
+      "1x1 input \"INPUT\"",
+      "308x40 input \"INPUT\"",
+      "64x40 button \"Send\"",
+      "118x24 a \"Try a free estimate\"",
+      "162x24 a \"Poultry farm cost by state\"",
+      "104x24 a \"Contact Support\"",
+      "85x24 a \"Privacy Policy\"",
+      "103x24 a \"Terms of Service\"",
+      "49x24 a \"Cookies\""
+    ],
+    "violations": [],
+    "passes": 37
+  },
+  {
+    "route": "/this-page-does-not-exist",
+    "label": "this-page-does-not-exist",
+    "width": 1440,
+    "finalUrl": "/this-page-does-not-exist",
+    "console": [
+      "error: 404 Error: User attempted to access non-existent route: /this-page-does-not-exist"
+    ],
+    "violations": [],
+    "passes": 32
+  },
+  {
+    "route": "/this-page-does-not-exist",
+    "label": "this-page-does-not-exist",
+    "width": 390,
+    "finalUrl": "/this-page-does-not-exist",
+    "console": [
+      "error: 404 Error: User attempted to access non-existent route: /this-page-does-not-exist"
+    ],
+    "smallTargets": [
+      "105x40 a \"Go to home page\"",
+      "36x36 button \"Guest\"",
+      "118x24 a \"Try a free estimate\"",
+      "162x24 a \"Poultry farm cost by state\"",
+      "104x24 a \"Contact Support\"",
+      "85x24 a \"Privacy Policy\"",
+      "103x24 a \"Terms of Service\"",
+      "49x24 a \"Cookies\""
+    ],
+    "violations": [],
+    "passes": 32
+  },
+  {
+    "route": "/start/result",
+    "label": "start-result-answered",
+    "width": 1440,
+    "finalUrl": "/start/farm",
+    "console": [],
+    "violations": [],
+    "passes": 48
+  },
+  {
+    "route": "/start/result",
+    "label": "start-result-answered",
+    "width": 390,
+    "finalUrl": "/start/farm",
+    "console": [],
+    "smallTargets": [
+      "36x36 button \"Guest\"",
+      "30x28 button \"View\"",
+      "30x28 button \"Edit\"",
+      "28x28 button \"Undo\"",
+      "28x28 button \"Redo\"",
+      "68x36 button \"Surroundings: Deccan plateau, Clear day\"",
+      "14x14 g \"Back view\"",
+      "14x14 g \"Top view\"",
+      "14x14 g \"Other side view\"",
+      "19x19 g \"Side view\"",
+      "19x19 g \"Top view\"",
+      "19x19 g \"Front view\"",
+      "36x36 button \"Zoom in\"",
+      "36x36 button \"Zoom out\"",
+      "36x36 button \"Frame the whole house\"",
+      "36x36 button \"Reset view\"",
+      "36x36 button \"Camera views\"",
+      "28x28 button \"Keep as recent\"",
+      "225x32 button \"Use recommended\"",
+      "93x32 button \"Start blank\"",
+      "28x28 button \"Length (m) -\"",
+      "64x28 input \"INPUT\"",
+      "28x28 button \"Length (m) +\"",
+      "28x28 button \"Width (m) -\"",
+      "64x28 input \"INPUT\"",
+      "28x28 button \"Width (m) +\"",
+      "28x28 button \"Eaves (m) -\"",
+      "64x28 input \"INPUT\"",
+      "28x28 button \"Eaves (m) +\"",
+      "28x28 button \"Ridge (m) -\"",
+      "64x28 input \"INPUT\"",
+      "28x28 button \"Ridge (m) +\"",
+      "28x28 button \"Flock size -\"",
+      "64x28 input \"INPUT\"",
+      "28x28 button \"Flock size +\"",
+      "28x28 button \"Number of sheds -\"",
+      "64x28 input \"INPUT\"",
+      "28x28 button \"Number of sheds +\"",
+      "28x28 button \"Floor space a bird -\"",
+      "64x28 input \"INPUT\"",
+      "28x28 button \"Floor space a bird +\"",
+      "16x16 button \"BUTTON\"",
+      "306x39 a \"NABARD Unit Cost 2023-24 (terms and cond\"",
+      "16x16 button \"BUTTON\"",
+      "306x39 a \"DAHD directive, April 2025 (mandatory re\""
+    ],
+    "violations": [
+      {
+        "id": "button-name",
+        "impact": "critical",
+        "nodes": 2,
+        "help": "Buttons must have discernible text"
+      }
+    ],
+    "passes": 47
+  },
+  {
+    "route": "/start/farm",
+    "label": "start-farm-answered",
+    "width": 1440,
+    "finalUrl": "/start/farm",
+    "console": [],
+    "violations": [],
+    "passes": 48
+  },
+  {
+    "route": "/start/farm",
+    "label": "start-farm-answered",
+    "width": 390,
+    "finalUrl": "/start/farm",
+    "console": [],
+    "smallTargets": [
+      "36x36 button \"Guest\"",
+      "30x28 button \"View\"",
+      "30x28 button \"Edit\"",
+      "28x28 button \"Undo\"",
+      "28x28 button \"Redo\"",
+      "68x36 button \"Surroundings: Deccan plateau, Clear day\"",
+      "14x14 g \"Back view\"",
+      "14x14 g \"Top view\"",
+      "14x14 g \"Other side view\"",
+      "19x19 g \"Side view\"",
+      "19x19 g \"Top view\"",
+      "19x19 g \"Front view\"",
+      "36x36 button \"Zoom in\"",
+      "36x36 button \"Zoom out\"",
+      "36x36 button \"Frame the whole house\"",
+      "36x36 button \"Reset view\"",
+      "36x36 button \"Camera views\"",
+      "28x28 button \"Keep as recent\"",
+      "225x32 button \"Use recommended\"",
+      "93x32 button \"Start blank\"",
+      "28x28 button \"Length (m) -\"",
+      "64x28 input \"INPUT\"",
+      "28x28 button \"Length (m) +\"",
+      "28x28 button \"Width (m) -\"",
+      "64x28 input \"INPUT\"",
+      "28x28 button \"Width (m) +\"",
+      "28x28 button \"Eaves (m) -\"",
+      "64x28 input \"INPUT\"",
+      "28x28 button \"Eaves (m) +\"",
+      "28x28 button \"Ridge (m) -\"",
+      "64x28 input \"INPUT\"",
+      "28x28 button \"Ridge (m) +\"",
+      "28x28 button \"Flock size -\"",
+      "64x28 input \"INPUT\"",
+      "28x28 button \"Flock size +\"",
+      "28x28 button \"Number of sheds -\"",
+      "64x28 input \"INPUT\"",
+      "28x28 button \"Number of sheds +\"",
+      "28x28 button \"Floor space a bird -\"",
+      "64x28 input \"INPUT\"",
+      "28x28 button \"Floor space a bird +\"",
+      "16x16 button \"BUTTON\"",
+      "306x39 a \"NABARD Unit Cost 2023-24 (terms and cond\"",
+      "16x16 button \"BUTTON\"",
+      "306x39 a \"DAHD directive, April 2025 (mandatory re\""
+    ],
+    "violations": [
+      {
+        "id": "button-name",
+        "impact": "critical",
+        "nodes": 2,
+        "help": "Buttons must have discernible text"
+      }
+    ],
+    "passes": 47
+  },
+  {
+    "route": "/dashboard",
+    "label": "dashboard",
+    "width": 1440,
+    "finalUrl": "/dashboard",
+    "console": [],
+    "violations": [],
+    "passes": 31
+  },
+  {
+    "route": "/dashboard",
+    "label": "dashboard",
+    "width": 390,
+    "finalUrl": "/dashboard",
+    "console": [],
+    "smallTargets": [
+      "101x36 a \"Go to home page\"",
+      "92x36 a \"Design\"",
+      "30x36 button \"Audit Grower\"",
+      "316x40 button \"Open designer\"",
+      "119x40 button \"New shed\"",
+      "156x40 a \"Try a free estimate\""
+    ],
+    "violations": [],
+    "passes": 31
+  },
+  {
+    "route": "/account",
+    "label": "account",
+    "width": 1440,
+    "finalUrl": "/account",
+    "console": [],
+    "violations": [
+      {
+        "id": "landmark-one-main",
+        "impact": "moderate",
+        "nodes": 1,
+        "help": "Document should have one main landmark"
+      },
+      {
+        "id": "region",
+        "impact": "moderate",
+        "nodes": 12,
+        "help": "All page content should be contained by landmarks"
+      }
+    ],
+    "passes": 32
+  },
+  {
+    "route": "/account",
+    "label": "account",
+    "width": 390,
+    "finalUrl": "/account",
+    "console": [],
+    "smallTargets": [
+      "101x36 a \"Kukkut\"",
+      "36x36 button \"Audit Grower\"",
+      "308x40 a \"Back to my farm\"",
+      "108x40 button \"Link Google\"",
+      "125x40 button \"Unlink Google\"",
+      "156x40 input \"INPUT\"",
+      "144x40 button \"Update password\"",
+      "110x40 button \"Logout\"",
+      "187x40 button \"Download my data\"",
+      "186x40 button \"Delete my account\"",
+      "109x36 a \"Privacy Policy\"",
+      "126x36 a \"Terms of Service\""
+    ],
+    "violations": [
+      {
+        "id": "landmark-one-main",
+        "impact": "moderate",
+        "nodes": 1,
+        "help": "Document should have one main landmark"
+      },
+      {
+        "id": "region",
+        "impact": "moderate",
+        "nodes": 12,
+        "help": "All page content should be contained by landmarks"
+      }
+    ],
+    "passes": 32
+  },
+  {
+    "route": "/farm",
+    "label": "farm",
+    "width": 1440,
+    "finalUrl": "/farm",
+    "console": [],
+    "violations": [],
+    "passes": 43
+  },
+  {
+    "route": "/farm",
+    "label": "farm",
+    "width": 390,
+    "finalUrl": "/farm",
+    "console": [],
+    "smallTargets": [
+      "36x36 button \"Audit Grower\"",
+      "30x28 button \"View\"",
+      "30x28 button \"Edit\"",
+      "28x28 button \"Undo\"",
+      "28x28 button \"Redo\"",
+      "68x36 button \"Surroundings: Plains, Clear day\"",
+      "14x14 g \"Other side view\"",
+      "14x14 g \"Top view\"",
+      "14x14 g \"Back view\"",
+      "19x19 g \"Front view\"",
+      "19x19 g \"Top view\"",
+      "19x19 g \"Side view\"",
+      "36x36 button \"Zoom in\"",
+      "36x36 button \"Zoom out\"",
+      "36x36 button \"Frame the whole house\"",
+      "36x36 button \"Reset view\"",
+      "36x36 button \"Camera views\"",
+      "28x28 button \"Keep as recent\"",
+      "225x32 button \"Use recommended\"",
+      "93x32 button \"Start blank\"",
+      "28x28 button \"Length (m) -\"",
+      "64x28 input \"INPUT\"",
+      "28x28 button \"Length (m) +\"",
+      "28x28 button \"Width (m) -\"",
+      "64x28 input \"INPUT\"",
+      "28x28 button \"Width (m) +\"",
+      "28x28 button \"Eaves (m) -\"",
+      "64x28 input \"INPUT\"",
+      "28x28 button \"Eaves (m) +\"",
+      "28x28 button \"Ridge (m) -\"",
+      "64x28 input \"INPUT\"",
+      "28x28 button \"Ridge (m) +\"",
+      "28x28 button \"Flock size -\"",
+      "64x28 input \"INPUT\"",
+      "28x28 button \"Flock size +\"",
+      "28x28 button \"Number of sheds -\"",
+      "64x28 input \"INPUT\"",
+      "28x28 button \"Number of sheds +\"",
+      "28x28 button \"Floor space a bird -\"",
+      "64x28 input \"INPUT\"",
+      "28x28 button \"Floor space a bird +\""
+    ],
+    "violations": [
+      {
+        "id": "button-name",
+        "impact": "critical",
+        "nodes": 2,
+        "help": "Buttons must have discernible text"
+      }
+    ],
+    "passes": 42
+  },
+  {
+    "route": "/farm/money/cost",
+    "label": "farm-money-cost",
+    "width": 1440,
+    "finalUrl": "/farm/money/cost",
+    "console": [],
+    "violations": [],
+    "passes": 30
+  },
+  {
+    "route": "/farm/money/cost",
+    "label": "farm-money-cost",
+    "width": 390,
+    "finalUrl": "/farm/money/cost",
+    "console": [],
+    "smallTargets": [
+      "36x36 button \"Audit Grower\"",
+      "145x40 button \"Go to Design\""
+    ],
+    "violations": [],
+    "passes": 31
+  },
+  {
+    "route": "/admin",
+    "label": "admin",
+    "width": 1440,
+    "finalUrl": "/admin",
+    "console": [
+      "error: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    ],
+    "violations": [],
+    "passes": 30
+  },
+  {
+    "route": "/admin",
+    "label": "admin",
+    "width": 390,
+    "finalUrl": "/admin",
+    "console": [
+      "error: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    ],
+    "smallTargets": [
+      "101x36 a \"Kukkut\"",
+      "36x36 button \"Audit Grower\"",
+      "104x36 button \"Refresh\""
+    ],
+    "violations": [],
+    "passes": 30
+  }
+]

@@ -38,7 +38,7 @@ export function Explain({ term, label, className }: { term: TermId; label: strin
         <button
           type="button"
           className={cn(
-            'inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            'inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full coarse:-m-3.5 coarse:box-content coarse:p-3.5 text-muted-foreground transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
             className
           )}
           aria-label={t('ws.whatIs', { term: label })}

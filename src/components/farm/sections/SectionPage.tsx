@@ -113,7 +113,7 @@ function SectionFigures({ plan, section, sectionId, extra, askSlot }: { plan: Fa
             {sources.map((s) => (
               <li key={s.document}>
                 {s.url ? (
-                  <a href={s.url} target="_blank" rel="noreferrer" className="text-primary hover:underline">
+                  <a href={s.url} target="_blank" rel="noreferrer" className="text-primary hover:underline coarse:inline-flex coarse:min-h-11 coarse:items-center">
                     {s.document}
                   </a>
                 ) : (

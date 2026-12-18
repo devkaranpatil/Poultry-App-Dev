@@ -411,7 +411,25 @@ function ReportPage(props: StepViewsProps) {
   const { t } = useI18n();
   const summaryState = aiSummaryState(ai, props.includeAiSummary);
   return (
-    <StepPage step={step} onNavigate={onNavigate} inShort={ready && result ? <p>{t('ws.short.report')}</p> : undefined}>
+    // The "In short" card is there from the first paint ("Calculating…" until the figures arrive), so the report
+    // below it does not jump down when they do (audit F10).
+    <StepPage
+      step={step}
+      onNavigate={onNavigate}
+      inShort={
+        !ready ? undefined : result && !isLoading ? (
+          <p>{t('ws.short.report')}</p>
+        ) : (
+          // As tall as the final sentence (an invisible copy), with "Calculating…" over it.
+          <div className="relative">
+            <p className="invisible" aria-hidden="true">{t('ws.short.report')}</p>
+            <div className="absolute inset-0">
+              <Waiting />
+            </div>
+          </div>
+        )
+      }
+    >
       <div
         className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-border bg-muted/30 px-4 py-3"
         data-testid="report-summary-status"
@@ -427,6 +445,7 @@ function ReportPage(props: StepViewsProps) {
         <ExportPanel
           config={config}
           result={isLoading ? null : result}
+          pending={Boolean(ready) && (isLoading || !result)}
           assumptions={assumptions}
           loanTerms={loanTerms}
           sitingTicks={sitingTicks}

@@ -1,3 +1,4 @@
+import { APP_NAME } from '@/config/app';
 import { Link, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { FolderOpen, Share2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -41,7 +42,7 @@ function FarmChrome({ base }: { base: FarmBase }) {
       <header className={cn('z-30 border-b border-border bg-card', fullScreen ? 'shrink-0' : 'sticky top-0')}>
         <div className="flex h-14 items-center justify-between gap-3 px-3 sm:px-4">
           <div className="flex min-w-0 items-center gap-3">
-            <Link to="/" className="inline-flex min-h-11 shrink-0 items-center" aria-label={t('app.goHome')}>
+            <Link to="/" className="inline-flex min-h-11 shrink-0 items-center" aria-label={t('app.goHome', { app: APP_NAME })}>
               <Logo compact />
             </Link>
             <Link to={base} className="inline-flex min-h-11 min-w-0 items-center truncate text-sm font-semibold hover:underline">
@@ -49,10 +50,18 @@ function FarmChrome({ base }: { base: FarmBase }) {
             </Link>
             {farm.isVisualizerReady ? (
               <span role="status" data-testid="calc-status" className="hidden shrink-0 items-center gap-1.5 text-xs text-muted-foreground min-[400px]:inline-flex">
-                <span className={cn('h-2 w-2 rounded-full', farm.busy || farm.offlineFiguresFrom !== null ? 'bg-warning' : 'bg-success')} aria-hidden="true" />
+                <span
+                  className={cn(
+                    'h-2 w-2 rounded-full',
+                    farm.busy || farm.offlineFiguresFrom !== null ? 'bg-warning' : farm.calculationError ? 'bg-destructive' : 'bg-success'
+                  )}
+                  aria-hidden="true"
+                />
                 {farm.busy
                   ? t('app.statusUpdating')
-                  : farm.offlineFiguresFrom !== null
+                  : farm.calculationError
+                    ? t('app.statusFailed') // never "Up to date" over figures that did not arrive (audit F08)
+                    : farm.offlineFiguresFrom !== null
                     ? t('app.statusOffline', {
                         time: new Date(farm.offlineFiguresFrom).toLocaleString(`${language}-IN`, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }),
                       })
@@ -77,7 +86,7 @@ function FarmChrome({ base }: { base: FarmBase }) {
         {demo ? (
           <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-t border-border bg-accent/60 px-3 py-2 text-center text-[13px] text-accent-foreground">
             <span>{t('demo.banner')}</span>
-            <Link to="/signup" className="font-semibold text-primary underline-offset-2 hover:underline">
+            <Link to="/signup" className="font-semibold text-primary underline-offset-2 hover:underline coarse:inline-flex coarse:min-h-11 coarse:items-center">
               {t('demo.signup')}
             </Link>
           </div>

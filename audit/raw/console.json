@@ -1,0 +1,399 @@
+[
+  {
+    "label": "home",
+    "width": 1440,
+    "finalUrl": "/",
+    "messages": []
+  },
+  {
+    "label": "home",
+    "width": 390,
+    "finalUrl": "/",
+    "messages": []
+  },
+  {
+    "label": "start",
+    "width": 1440,
+    "finalUrl": "/start",
+    "messages": []
+  },
+  {
+    "label": "start",
+    "width": 390,
+    "finalUrl": "/start",
+    "messages": []
+  },
+  {
+    "label": "start-result",
+    "width": 1440,
+    "finalUrl": "/start",
+    "messages": []
+  },
+  {
+    "label": "start-result",
+    "width": 390,
+    "finalUrl": "/start",
+    "messages": []
+  },
+  {
+    "label": "start-farm",
+    "width": 1440,
+    "finalUrl": "/start",
+    "messages": []
+  },
+  {
+    "label": "start-farm",
+    "width": 390,
+    "finalUrl": "/start",
+    "messages": []
+  },
+  {
+    "label": "demo",
+    "width": 1440,
+    "finalUrl": "/demo",
+    "messages": [
+      "warning: [.WebGL-0x337c00624e00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+      "warning: [.WebGL-0x337c00624e00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+      "warning: [.WebGL-0x337c00624e00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+      "warning: [.WebGL-0x337c00624e00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)"
+    ]
+  },
+  {
+    "label": "demo",
+    "width": 390,
+    "finalUrl": "/demo",
+    "messages": []
+  },
+  {
+    "label": "demo-water",
+    "width": 1440,
+    "finalUrl": "/demo/water",
+    "messages": []
+  },
+  {
+    "label": "demo-water",
+    "width": 390,
+    "finalUrl": "/demo/water",
+    "messages": []
+  },
+  {
+    "label": "demo-feed",
+    "width": 1440,
+    "finalUrl": "/demo/feed",
+    "messages": []
+  },
+  {
+    "label": "demo-feed",
+    "width": 390,
+    "finalUrl": "/demo/feed",
+    "messages": []
+  },
+  {
+    "label": "demo-chickens",
+    "width": 1440,
+    "finalUrl": "/demo/chickens",
+    "messages": []
+  },
+  {
+    "label": "demo-chickens",
+    "width": 390,
+    "finalUrl": "/demo/chickens",
+    "messages": []
+  },
+  {
+    "label": "demo-manure",
+    "width": 1440,
+    "finalUrl": "/demo/manure",
+    "messages": []
+  },
+  {
+    "label": "demo-manure",
+    "width": 390,
+    "finalUrl": "/demo/manure",
+    "messages": []
+  },
+  {
+    "label": "demo-climate",
+    "width": 1440,
+    "finalUrl": "/demo/climate",
+    "messages": []
+  },
+  {
+    "label": "demo-climate",
+    "width": 390,
+    "finalUrl": "/demo/climate",
+    "messages": []
+  },
+  {
+    "label": "demo-money-cost",
+    "width": 1440,
+    "finalUrl": "/demo/money/cost",
+    "messages": []
+  },
+  {
+    "label": "demo-money-cost",
+    "width": 390,
+    "finalUrl": "/demo/money/cost",
+    "messages": []
+  },
+  {
+    "label": "demo-money-earnings",
+    "width": 1440,
+    "finalUrl": "/demo/money/earnings",
+    "messages": []
+  },
+  {
+    "label": "demo-money-earnings",
+    "width": 390,
+    "finalUrl": "/demo/money/earnings",
+    "messages": []
+  },
+  {
+    "label": "demo-money-loan",
+    "width": 1440,
+    "finalUrl": "/demo/money/loan",
+    "messages": []
+  },
+  {
+    "label": "demo-money-loan",
+    "width": 390,
+    "finalUrl": "/demo/money/loan",
+    "messages": []
+  },
+  {
+    "label": "demo-money-risk",
+    "width": 1440,
+    "finalUrl": "/demo/money/risk",
+    "messages": []
+  },
+  {
+    "label": "demo-money-risk",
+    "width": 390,
+    "finalUrl": "/demo/money/risk",
+    "messages": []
+  },
+  {
+    "label": "demo-money-report",
+    "width": 1440,
+    "finalUrl": "/demo/money/report",
+    "messages": []
+  },
+  {
+    "label": "demo-money-report",
+    "width": 390,
+    "finalUrl": "/demo/money/report",
+    "messages": []
+  },
+  {
+    "label": "demo-ask",
+    "width": 1440,
+    "finalUrl": "/demo/ask",
+    "messages": []
+  },
+  {
+    "label": "demo-ask",
+    "width": 390,
+    "finalUrl": "/demo/ask",
+    "messages": []
+  },
+  {
+    "label": "login",
+    "width": 1440,
+    "finalUrl": "/login",
+    "messages": []
+  },
+  {
+    "label": "login",
+    "width": 390,
+    "finalUrl": "/login",
+    "messages": []
+  },
+  {
+    "label": "signup",
+    "width": 1440,
+    "finalUrl": "/signup",
+    "messages": []
+  },
+  {
+    "label": "signup",
+    "width": 390,
+    "finalUrl": "/signup",
+    "messages": []
+  },
+  {
+    "label": "forgot-password",
+    "width": 1440,
+    "finalUrl": "/forgot-password",
+    "messages": []
+  },
+  {
+    "label": "forgot-password",
+    "width": 390,
+    "finalUrl": "/forgot-password",
+    "messages": []
+  },
+  {
+    "label": "reset-password",
+    "width": 1440,
+    "finalUrl": "/reset-password",
+    "messages": []
+  },
+  {
+    "label": "reset-password",
+    "width": 390,
+    "finalUrl": "/reset-password",
+    "messages": []
+  },
+  {
+    "label": "privacy",
+    "width": 1440,
+    "finalUrl": "/privacy",
+    "messages": []
+  },
+  {
+    "label": "privacy",
+    "width": 390,
+    "finalUrl": "/privacy",
+    "messages": []
+  },
+  {
+    "label": "terms",
+    "width": 1440,
+    "finalUrl": "/terms",
+    "messages": []
+  },
+  {
+    "label": "terms",
+    "width": 390,
+    "finalUrl": "/terms",
+    "messages": []
+  },
+  {
+    "label": "cookies",
+    "width": 1440,
+    "finalUrl": "/cookies",
+    "messages": []
+  },
+  {
+    "label": "cookies",
+    "width": 390,
+    "finalUrl": "/cookies",
+    "messages": []
+  },
+  {
+    "label": "support",
+    "width": 1440,
+    "finalUrl": "/support",
+    "messages": []
+  },
+  {
+    "label": "support",
+    "width": 390,
+    "finalUrl": "/support",
+    "messages": []
+  },
+  {
+    "label": "this-page-does-not-exist",
+    "width": 1440,
+    "finalUrl": "/this-page-does-not-exist",
+    "messages": [
+      "error: 404 Error: User attempted to access non-existent route: /this-page-does-not-exist"
+    ]
+  },
+  {
+    "label": "this-page-does-not-exist",
+    "width": 390,
+    "finalUrl": "/this-page-does-not-exist",
+    "messages": [
+      "error: 404 Error: User attempted to access non-existent route: /this-page-does-not-exist"
+    ]
+  },
+  {
+    "label": "start-result-answered",
+    "width": 1440,
+    "finalUrl": "/start/farm",
+    "messages": []
+  },
+  {
+    "label": "start-result-answered",
+    "width": 390,
+    "finalUrl": "/start/farm",
+    "messages": []
+  },
+  {
+    "label": "start-farm-answered",
+    "width": 1440,
+    "finalUrl": "/start/farm",
+    "messages": []
+  },
+  {
+    "label": "start-farm-answered",
+    "width": 390,
+    "finalUrl": "/start/farm",
+    "messages": []
+  },
+  {
+    "label": "dashboard",
+    "width": 1440,
+    "finalUrl": "/dashboard",
+    "messages": []
+  },
+  {
+    "label": "dashboard",
+    "width": 390,
+    "finalUrl": "/dashboard",
+    "messages": []
+  },
+  {
+    "label": "account",
+    "width": 1440,
+    "finalUrl": "/account",
+    "messages": []
+  },
+  {
+    "label": "account",
+    "width": 390,
+    "finalUrl": "/account",
+    "messages": []
+  },
+  {
+    "label": "farm",
+    "width": 1440,
+    "finalUrl": "/farm",
+    "messages": []
+  },
+  {
+    "label": "farm",
+    "width": 390,
+    "finalUrl": "/farm",
+    "messages": []
+  },
+  {
+    "label": "farm-money-cost",
+    "width": 1440,
+    "finalUrl": "/farm/money/cost",
+    "messages": []
+  },
+  {
+    "label": "farm-money-cost",
+    "width": 390,
+    "finalUrl": "/farm/money/cost",
+    "messages": []
+  },
+  {
+    "label": "admin",
+    "width": 1440,
+    "finalUrl": "/admin",
+    "messages": [
+      "error: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    ]
+  },
+  {
+    "label": "admin",
+    "width": 390,
+    "finalUrl": "/admin",
+    "messages": [
+      "error: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    ]
+  }
+]

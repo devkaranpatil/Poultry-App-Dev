@@ -1,4 +1,6 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useFarm, useFarmBase } from '@/context/FarmWorkspaceContext';
 import { useI18n } from '@/context/I18nContext';
 import { formatINRCompact } from '@/lib/format';
@@ -24,9 +26,47 @@ export function FarmTabBar() {
   ].map((tab) => ({ ...tab, current: tab.current ?? pathname === tab.to }));
   const result = farm.isVisualizerReady ? farm.displayedResult : null;
   const ownMoney = result && farm.financials ? ownMoneyAfterLoan(farm.financials, farm.loanTerms) : null;
+  const nav = useRef<HTMLElement>(null);
+  const [moreRight, setMoreRight] = useState(false);
+  const measure = useCallback(() => {
+    const el = nav.current;
+    if (el) setMoreRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 1);
+  }, []);
+
+  // On a phone the tabs scroll sideways: bring the current one into view on every move (audit F12). Only the bar
+  // scrolls (never the page), and without animation when the visitor asks for reduced motion.
+  useEffect(() => {
+    const el = nav.current;
+    const current = el?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (el && current) {
+      const bar = el.getBoundingClientRect();
+      const tab = current.getBoundingClientRect();
+      const by = tab.left < bar.left ? tab.left - bar.left - 8 : tab.right > bar.right ? tab.right - bar.right + 8 : 0;
+      if (by !== 0) {
+        const smooth = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        el.scrollTo?.({ left: Math.max(0, el.scrollLeft + by), behavior: smooth ? 'smooth' : 'auto' });
+      }
+    }
+    measure();
+  }, [pathname, measure]);
+
+  useEffect(() => {
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [measure]);
+
   return (
     <div className="flex flex-col gap-2 border-t border-border px-3 py-2 sm:flex-row sm:items-center sm:px-4">
-      <nav aria-label={t('farm.tabsNav')} className="-mx-1 flex gap-1 overflow-x-auto px-1">
+      <nav
+        ref={nav}
+        onScroll={measure}
+        aria-label={t('farm.tabsNav')}
+        className={cn(
+          '-mx-1 flex gap-1 overflow-x-auto px-1',
+          // A soft fade on the right edge while more tabs are hidden there, so the bar reads as scrollable.
+          moreRight && '[mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)]'
+        )}
+      >
         {tabs.map((tab) => (
           <Link
             key={tab.key}
@@ -58,7 +98,33 @@ export function FarmTabBar() {
             </div>
           ) : null}
         </dl>
+      ) : farm.isVisualizerReady ? (
+        // Figures are on their way: hold their place, so the page below does not jump when they arrive (audit F10).
+        <dl data-testid="top-figures-pending" aria-busy="true" className="flex shrink-0 gap-4 text-sm sm:ml-auto">
+          <div>
+            <dt className="text-xs text-muted-foreground">{t('start.result.projectCost')}</dt>
+            <dd className="relative font-semibold tabular-nums">
+              {farm.calculationError ? '—' : <PendingFigure />}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted-foreground">{t('start.result.monthlyProfit')}</dt>
+            <dd className="relative font-semibold tabular-nums">
+              {farm.calculationError ? '—' : <PendingFigure />}
+            </dd>
+          </div>
+        </dl>
       ) : null}
     </div>
+  );
+}
+
+/** A placeholder exactly as tall as a figure: an invisible sample value with the skeleton laid over it. */
+function PendingFigure() {
+  return (
+    <>
+      <span className="invisible">₹0.00 L</span>
+      <Skeleton className="absolute inset-y-0.5 left-0 w-14" />
+    </>
   );
 }

@@ -9,7 +9,7 @@ import { useI18n } from '@/context/I18nContext';
 import { useAiAssistant, type AiAssistant } from '@/hooks/useAiAssistant';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { clearGuestFarm, loadGuestFarm, numbersOnly, saveGuestFarm, type GuestWelcome } from '@/lib/guestFarm';
-import { SHARE_PARAM, buildShareUrl, decodeShareParam, loadDraft, saveDraft } from '@/lib/configPersistence';
+import { SHARE_PARAM, buildShareUrl, clearDraft, decodeShareParam, loadDraft, saveDraft } from '@/lib/configPersistence';
 import { DEMO_FARM } from '@/lib/demoFarm';
 import { buildShareMessage, whatsappUrl } from '@/lib/shareText';
 import { takeEstimateHandoff } from '@/lib/estimateHandoff';
@@ -17,7 +17,7 @@ import { defaultPoultryAssumptions, type PoultryAssumptions, type PoultryReturns
 import { poultryLoanTerms, type LoanTerms } from '@/lib/loan';
 import { clampAssumptions } from '@/lib/inputLimits';
 
-const EMPTY_CONFIG: FarmConfig = normalizeFarmConfig({
+export const EMPTY_CONFIG: FarmConfig = normalizeFarmConfig({
   ...DEFAULT_CONFIG,
   length: 0,
   width: 0,
@@ -26,6 +26,9 @@ const EMPTY_CONFIG: FarmConfig = normalizeFarmConfig({
   state: '',
   district: '',
 });
+
+/** A new shed nobody has touched yet: it is not a draft worth keeping or offering back (audit F13). */
+export const isBlankConfig = (config: FarmConfig) => JSON.stringify(config) === JSON.stringify(EMPTY_CONFIG);
 
 /** Debounce before results refresh automatically after an edit. */
 const AUTO_CALCULATE_DELAY_MS = 600;
@@ -76,6 +79,8 @@ export interface FarmWorkspace {
   isVisualizerReady: boolean;
   setIsConfigValid: (valid: boolean) => void;
   missingItems: string[];
+  /** The new shed has not been touched yet (no size, no place): the page invites a start instead of listing faults. */
+  isBlankSetup: boolean;
   modelMissingItems: string[];
   setupProgress: number;
   setupTouched: Record<string, boolean>;
@@ -202,7 +207,7 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
           if (!current) return;
           saveGuestFarm({ ...current, config, assumptions: numbersOnly(assumptions), loanTerms, edited: current.edited || editedRef.current });
         }
-      : () => saveDraft(config);
+      : () => (isBlankConfig(config) ? clearDraft() : saveDraft(config));
     pendingSave.current = write;
     const timer = window.setTimeout(() => {
       write();
@@ -372,6 +377,7 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
     isVisualizerReady,
     setIsConfigValid,
     missingItems,
+    isBlankSetup: isBlankConfig(config),
     modelMissingItems,
     setupProgress,
     setupTouched,

@@ -31,7 +31,7 @@ export function AuthLayout({
         {/* A forest-green fade from the bottom keeps the words readable over the photo. */}
         <div className="absolute inset-0 bg-gradient-to-t from-[hsl(160_45%_8%/0.92)] via-[hsl(160_45%_8%/0.45)] to-[hsl(160_45%_8%/0.15)]" aria-hidden="true" />
         <div className="relative flex h-full flex-col justify-between p-10 text-white">
-          <Link to="/" className="inline-flex items-center gap-2.5" aria-label={t("app.goHome")}>
+          <Link to="/" className="inline-flex items-center gap-2.5 coarse:min-h-11" aria-label={t("app.goHome", { app: APP_NAME })}>
             <LogoMark />
             <span className="pt-1 font-display text-lg font-extrabold">{APP_NAME}</span>
           </Link>
@@ -53,7 +53,7 @@ export function AuthLayout({
 
       <div className="flex flex-col">
         <header className="flex h-16 items-center justify-between px-4 sm:px-8">
-          <Link to="/" className="lg:invisible" aria-label={t("app.goHome")}>
+          <Link to="/" className="lg:invisible coarse:inline-flex coarse:min-h-11 coarse:items-center" aria-label={t("app.goHome", { app: APP_NAME })}>
             <Logo compact />
           </Link>
           <TopRightMenu />

@@ -3,7 +3,9 @@ import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { StepViews, type ResultStepId } from '@/components/workspace/StepViews';
 import { I18nProvider } from '@/context/I18nContext';
+import { CALC_ERROR, calculationErrorMessage } from '@/hooks/useFarmCalculations';
 import { poultryLoanTerms } from '@/lib/loan';
+import { RequestError } from '@/services/calculation.service';
 import { SAMPLE_CONFIG, sampleResult } from './helpers/poultryResult';
 
 vi.mock('@/services/risk.service', async (importOriginal) => ({
@@ -163,5 +165,29 @@ describe('StepViews', () => {
     expect(screen.getByText('The server is busy')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Retry calculation/i }));
     expect(onRetry).toHaveBeenCalled();
+  });
+
+  it('says the server cannot be reached, in plain words, without blaming the configuration (audit F07)', () => {
+    renderStep('cost', { calculationError: CALC_ERROR.offline, onRetry: vi.fn() });
+    expect(screen.getByRole('alert')).toHaveTextContent("Can't reach the server");
+    expect(screen.queryByText(/correct the configuration/i)).toBeNull();
+    expect(screen.queryByText(/Failed to fetch/)).toBeNull();
+  });
+
+  it('keeps the configuration hint for a rejected input, whose message is about the figures', () => {
+    renderStep('cost', { calculationError: 'Shed length must be at least 3 m', onRetry: vi.fn() });
+    expect(screen.getByText('Shed length must be at least 3 m')).toBeInTheDocument();
+    expect(screen.getByText(/correct the configuration/i)).toBeInTheDocument();
+  });
+});
+
+describe('calculationErrorMessage (audit F07)', () => {
+  it('turns no connection into the offline key, never the browser text', () => {
+    expect(calculationErrorMessage(new TypeError('Failed to fetch'))).toBe(CALC_ERROR.offline);
+  });
+  it('turns a server fault into the server key, and keeps a rejected input in the server’s words', () => {
+    expect(calculationErrorMessage(new RequestError('Internal error at line 42', 500))).toBe(CALC_ERROR.server);
+    expect(calculationErrorMessage(new RequestError('Shed length must be at least 3 m', 400))).toBe('Shed length must be at least 3 m');
+    expect(calculationErrorMessage(new Error('boom'))).toBe(CALC_ERROR.server);
   });
 });

@@ -253,14 +253,14 @@ export function SizeRow({
         {label}
       </label>
       <div className="flex shrink-0 items-center gap-1">
-        <Button type="button" variant="ghost" size="icon" className="h-7 w-7" disabled={value <= min} onClick={() => commit(value - step)} aria-label={`${label} -`}>
+        <Button type="button" variant="ghost" size="icon" className="h-7 w-7 coarse:h-11 coarse:w-11" disabled={value <= min} onClick={() => commit(value - step)} aria-label={`${label} -`}>
           <Minus className="h-3.5 w-3.5" />
         </Button>
         <input
           id={`edit-size-${id}`}
           type="number"
           inputMode="decimal"
-          className="h-7 w-16 rounded-md border border-input bg-background px-1.5 text-center font-mono text-xs tabular-nums"
+          className="h-7 w-16 coarse:h-11 rounded-md border border-input bg-background px-1.5 text-center font-mono text-xs tabular-nums"
           value={draft}
           min={min}
           max={max}
@@ -279,7 +279,7 @@ export function SizeRow({
             if (event.key === 'Enter') event.currentTarget.blur();
           }}
         />
-        <Button type="button" variant="ghost" size="icon" className="h-7 w-7" disabled={value >= max} onClick={() => commit(value + step)} aria-label={`${label} +`}>
+        <Button type="button" variant="ghost" size="icon" className="h-7 w-7 coarse:h-11 coarse:w-11" disabled={value >= max} onClick={() => commit(value + step)} aria-label={`${label} +`}>
           <Plus className="h-3.5 w-3.5" />
         </Button>
         <span className="w-8 text-[12px] text-muted-foreground">{unit}</span>

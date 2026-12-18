@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { AlertTriangle, ArrowLeft, ArrowRight, Lightbulb, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/context/I18nContext';
+import { isCalculationErrorKey } from '@/hooks/useFarmCalculations';
 import { cn } from '@/lib/utils';
 import { OPTIONAL_STEPS, STEP_ICONS, nextStep, previousStep, type StepId } from './steps';
 
@@ -100,14 +101,19 @@ export function FinishDesignFirst({ missing, onGoDesign }: { missing: string[]; 
   );
 }
 
-/** A calculation failed: say so plainly and offer to try again. */
+/**
+ * A calculation failed: say so plainly and offer to try again. No connection or a server fault arrive as message keys
+ * and are translated; only a rejected input (the server's own words about the figures) adds "correct the
+ * configuration", since only then is there something for the farmer to correct (audit F07).
+ */
 export function StepError({ message, onRetry }: { message: string; onRetry: () => void }) {
   const { t } = useI18n();
+  const ours = isCalculationErrorKey(message);
   return (
-    <div className="rounded-card border border-destructive/30 bg-destructive/[0.06] p-6 text-center">
-      <AlertTriangle className="mx-auto mb-2 h-6 w-6 text-destructive" />
-      <p className="text-sm font-medium text-destructive">{message}</p>
-      <p className="mt-1 text-xs text-muted-foreground">{t('right.correctConfig')}</p>
+    <div role="alert" className="rounded-card border border-destructive/30 bg-destructive/[0.06] p-6 text-center">
+      <AlertTriangle className="mx-auto mb-2 h-6 w-6 text-destructive" aria-hidden="true" />
+      <p className="text-sm font-medium text-destructive">{ours ? t(message) : message}</p>
+      {ours ? null : <p className="mt-1 text-xs text-muted-foreground">{t('right.correctConfig')}</p>}
       <Button className="mt-3" size="sm" variant="outline" onClick={onRetry}>
         {t('right.retryCalculation')}
       </Button>

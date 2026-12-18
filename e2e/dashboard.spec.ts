@@ -16,6 +16,17 @@ test.describe("dashboard", () => {
     expect(errors).toEqual([]);
   });
 
+  test("when saved setups cannot load, the stats say unknown instead of zero (audit F09)", async ({ page }) => {
+    await signUp(page);
+    await page.route("**/api/configurations**", (route) => route.abort("connectionrefused"));
+    await page.goto("/dashboard");
+
+    await expect(page.getByRole("button", { name: "Try again" })).toBeVisible({ timeout: 30_000 });
+    const stats = page.getByRole("region", { name: "Dashboard" });
+    await expect(stats).toContainText("Saved setups—");
+    await expect(stats).not.toContainText("Saved setups0");
+  });
+
   test("saved setups show their cost and can be opened, duplicated and deleted", async ({ page }) => {
     await signUp(page);
     await configureSetup(page);

@@ -34,6 +34,8 @@
     /* Straw: emphasis only (logo, highlights, chart marks), never a second button colour. */
     --straw: 42 78% 52%;
     --straw-foreground: 35 60% 12%;
+    /* Straw as text on the page: 3.7:1 on the background (the fill colour above is 1.9:1, audit F06). */
+    --straw-ink: 42 78% 36%;
     /* Soil: a warm grey-brown neutral for captions over imagery. */
     --soil: 30 10% 40%;
 
@@ -99,9 +101,12 @@
 
     --straw: 42 80% 58%;
     --straw-foreground: 35 60% 10%;
+    --straw-ink: 42 80% 58%;
     --soil: 30 12% 64%;
 
-    --destructive: 6 68% 60%;
+    /* 65% lightness: loss figures sit on a 10% tint of this red over cards and muted panels; at 60% that was
+       4.42:1 (audit F05), now 5.07:1 on the card tint and 4.63:1 on the muted tint. */
+    --destructive: 6 68% 65%;
     --destructive-foreground: 160 30% 7%;
 
     --border: 160 10% 18%;
