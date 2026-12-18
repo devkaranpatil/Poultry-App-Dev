@@ -125,6 +125,16 @@ describe('AccountPage', () => {
     expect(unlink).toBeDisabled();
     expect(unlink).toHaveAttribute('title', expect.stringMatching(/Set a password/));
   });
+
+  it('shows the name and email once, under one Account heading, with a plain Logout (audit F18)', async () => {
+    authMock.setSession(makeSession());
+    wrap(<AccountPage />);
+    expect(await screen.findAllByText('asha@example.test')).toHaveLength(1);
+    expect(screen.getAllByText('Asha Patil')).toHaveLength(1);
+    expect(screen.getAllByRole('heading', { name: 'Account' })).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Logout' }).className).not.toMatch(/destructive/);
+    expect(screen.getByText('Email verified')).not.toHaveClass('uppercase');
+  });
 });
 
 describe('model snapshot registry', () => {

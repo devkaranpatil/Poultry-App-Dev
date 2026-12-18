@@ -8,7 +8,7 @@ import { linkGoogleAccount, rememberPostAuthRedirect, unlinkGoogleAccount, updat
 import { Input } from "@/components/ui/input";
 import { useI18n } from "@/context/I18nContext";
 import { TopRightMenu } from "@/components/TopRightMenu";
-import { BadgeCheck, KeyRound, Link2, Mail, ShieldCheck, Sparkles, UserRound, XCircle } from "lucide-react";
+import { BadgeCheck, KeyRound, Link2, LogOut, Mail, ShieldCheck, Sparkles } from "lucide-react";
 import { Logo } from "@/components/brand/Logo";
 import { cn } from "@/lib/utils";
 import { APP_NAME } from "@/config/app";
@@ -119,9 +119,16 @@ export default function AccountPage() {
                     </div>
                   </div>
                 </div>
-                <Button variant="secondary" asChild className="rounded-full">
-                  <Link to="/farm">{t("auth.backVisualizer")}</Link>
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="secondary" asChild className="rounded-full">
+                    <Link to="/farm">{t("auth.backVisualizer")}</Link>
+                  </Button>
+                  {/* Logging out loses nothing, so it is a plain action, not the red style kept for deleting (audit F18). */}
+                  <Button variant="outline" onClick={logout} className="rounded-full">
+                    <LogOut className="mr-2 h-4 w-4" aria-hidden="true" />
+                    {t("auth.logout")}
+                  </Button>
+                </div>
               </div>
             </div>
           </Card>
@@ -135,7 +142,7 @@ export default function AccountPage() {
               <Card key={item.label} className="rounded-card p-4">
                 <div className="flex items-start justify-between">
                   <div>
-                    <p className="text-xs uppercase tracking-wide text-muted-foreground">{item.label}</p>
+                    <p className="text-xs text-muted-foreground">{item.label}</p>
                     <p className="mt-1 text-sm font-semibold">{item.ok ? t("common.yes") : t("common.no")}</p>
                   </div>
                   <item.icon className={cn("h-5 w-5", item.ok ? "text-primary" : "text-muted-foreground")} />
@@ -144,8 +151,7 @@ export default function AccountPage() {
             ))}
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Card className="rounded-card p-6">
+          <Card className="rounded-card p-6">
               <h2 className="flex items-center gap-2 text-lg font-semibold">
                 <ShieldCheck className="h-5 w-5 text-primary" />
                 {t("auth.loginMethods")}
@@ -165,7 +171,7 @@ export default function AccountPage() {
                   {t("auth.unlinkGoogle")}
                 </Button>
               </div>
-              <form onSubmit={handleSetPassword} className="mt-4 flex flex-wrap items-end gap-2">
+              <form onSubmit={handleSetPassword} className="mt-4 flex max-w-xl flex-wrap items-end gap-2">
                 <div className="min-w-0 flex-1 space-y-1">
                   <label htmlFor="account-password" className="text-xs text-muted-foreground">
                     {user.hasPassword ? t("auth.updatePassword") : t("auth.setPassword")}
@@ -185,29 +191,7 @@ export default function AccountPage() {
               </form>
               {notice ? <p role="status" className="mt-3 text-sm text-success">{notice}</p> : null}
               {error ? <p className="mt-3 text-sm text-destructive">{error}</p> : null}
-            </Card>
-
-            <Card className="rounded-card p-6">
-              <h2 className="flex items-center gap-2 text-lg font-semibold">
-                <UserRound className="h-5 w-5 text-primary" />
-                {t("auth.account")}
-              </h2>
-              <div className="mt-4 space-y-2 text-sm">
-                <div>
-                  <span className="text-muted-foreground">{t("auth.name")}:</span> {user.name}
-                </div>
-                <div>
-                  <span className="text-muted-foreground">{t("auth.email")}:</span> {user.email}
-                </div>
-              </div>
-              <div className="mt-6 flex flex-wrap gap-2">
-                <Button variant="destructive" onClick={logout}>
-                  <XCircle className="mr-2 h-4 w-4" />
-                  {t("auth.logout")}
-                </Button>
-              </div>
-            </Card>
-          </div>
+          </Card>
 
           <YourDataCard />
 
