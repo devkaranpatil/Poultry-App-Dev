@@ -309,13 +309,23 @@ export type Mouth = 'rest' | 'small' | 'open' | 'round';
 const wave = new Uint8Array(512);
 const bands = new Uint8Array(256);
 
+function loudness(from: AnalyserNode): number {
+  from.getByteTimeDomainData(wave);
+  let sum = 0;
+  for (const sample of wave) sum += ((sample - 128) / 128) ** 2;
+  return Math.sqrt(sum / wave.length);
+}
+
+/** How loud the guide is at this moment, 0 to 1. The device's voice cannot be measured, so it keeps the pace of speech. */
+export function voiceLevel(now: number): number {
+  if (playing && analyser) return Math.min(1, loudness(analyser) * 5);
+  return deviceTalking ? 0.35 + 0.35 * Math.abs(Math.sin(now / 130)) * Math.abs(Math.sin(now / 410)) : 0;
+}
+
 /** The shape of the mouth for the sound being heard at this moment. */
 export function mouthNow(now: number): Mouth {
   if (playing && analyser) {
-    analyser.getByteTimeDomainData(wave);
-    let sum = 0;
-    for (const sample of wave) sum += ((sample - 128) / 128) ** 2;
-    const loud = Math.sqrt(sum / wave.length);
+    const loud = loudness(analyser);
     if (loud < 0.015) return 'rest';
     if (loud < 0.05) return 'small';
     // "Oo" and "oh" keep their strength low down; "aa" and "ee" spread it higher.

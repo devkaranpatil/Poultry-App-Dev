@@ -1,28 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { ArrowRight } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
-import { SiteFooter, SiteHeader } from '@/app/shell/SiteShell';
-import { AnswersSoFar } from '@/components/start/AnswersSoFar';
+import { FarmBoard } from '@/components/start/FarmBoard';
 import { rupees } from '@/components/assistant/words';
 import { StartGuide } from '@/components/guide/StartGuide';
-import { WizardFrame } from '@/components/start/WizardFrame';
 import { BirdStep, GoalsStep, LandStep, LoanStep, PlaceStep } from '@/components/start/steps';
 import { useI18n } from '@/context/I18nContext';
 import { formatNumber } from '@/lib/format';
 import { getChoice, voiceChoice } from '@/lib/guideVoice';
 import { readAnswer, type AskId } from '@/lib/spokenAnswers';
-import { cn } from '@/lib/utils';
 import { EMPTY_ANSWERS, canLeave, goalErrors, landErrors, loadStartAnswers, saveStartAnswers, stepsFor, type StartAnswers, type StepId } from '@/lib/startAnswers';
 
-const QUESTION: Record<StepId, string> = {
-  bird: 'start.bird.question',
-  goals: 'start.goals.question',
-  loan: 'start.loan.question',
-  place: 'start.place.question',
-  land: 'start.land.question',
-};
-
 type Translate = ReturnType<typeof useI18n>['t'];
+
+const digitsOf = (typed: string) => typed.replace(/[,\s]/g, '');
 
 /** An answer said back, so a word heard wrongly is noticed: "5,000 birds, ₹10 lakh to invest". */
 function inWords(patch: Partial<StartAnswers>, t: Translate): string {
@@ -38,13 +30,15 @@ function inWords(patch: Partial<StartAnswers>, t: Translate): string {
   return said.join(', ');
 }
 
-/** The setup questions (spec section 3): one per screen, asked by the guide, answered by voice, typing or tapping. */
+/** The setup questions: the guide leads, one at a time, answered by tapping, talking or typing, while the farm fills in beside. */
 export default function Start() {
   const { t } = useI18n();
   const navigate = useNavigate();
   const [answers, setAnswers] = useState<StartAnswers>(() => loadStartAnswers() ?? EMPTY_ANSWERS);
   const [index, setIndex] = useState(0);
   const [tried, setTried] = useState(false);
+  // The state was just given, so the guide asks for the district alone.
+  const [stateGiven, setStateGiven] = useState(false);
 
   useEffect(() => {
     saveStartAnswers(answers);
@@ -54,145 +48,150 @@ export default function Start() {
   const safeIndex = Math.min(index, steps.length - 1);
   const step = steps[safeIndex];
   const last = safeIndex === steps.length - 1;
+  const housing = step === 'bird' && answers.goal === 'eggs' && !answers.layerHousing;
+  const ask: AskId = housing ? 'housing' : step;
 
   const { person } = voiceChoice.use() ?? getChoice();
-  // What the guide says before the question: a greeting at first, then the answer just heard. `only` leaves the question out.
-  const [lead, setLead] = useState<{ text: string; only?: boolean }>(() => ({ text: t('guide.iAm', { name: t(`guide.${getChoice().person}`) }) }));
+  // What the guide says before the question: a greeting at first, then the answer just heard.
+  const [lead, setLead] = useState(() => t('guide.iAm', { name: t(`guide.${getChoice().person}`) }));
   const [turn, setTurn] = useState(0);
-  const say = (text: string, only = false) => {
-    setLead({ text, only });
+  const say = (text: string) => {
+    setLead(text);
     setTurn((n) => n + 1);
   };
-  const ask: AskId = step === 'bird' && answers.goal === 'eggs' && !answers.layerHousing ? 'housing' : step;
-  const line = lead.only ? lead.text : [lead.text, t(`guide.ask.${ask}`)].filter(Boolean).join(' ');
   // Another guide says hello in their own name.
   const greeted = useRef(person);
   useEffect(() => {
     if (greeted.current === person) return;
     greeted.current = person;
-    setLead({ text: t('guide.iAm', { name: t(`guide.${person}`) }) });
+    setLead(t('guide.iAm', { name: t(`guide.${person}`) }));
   }, [person, t]);
 
-  const change = (patch: Partial<StartAnswers>) => setAnswers((current) => ({ ...current, ...patch }));
+  const go = (to: number, text = '') => {
+    setTried(false);
+    setStateGiven(false);
+    setIndex(to);
+    say(text);
+  };
 
   const finish = (final: StartAnswers) => {
     saveStartAnswers(final);
     navigate('/start/result');
   };
 
-  const goNext = () => {
-    if (!canLeave(step, answers)) {
-      setTried(true);
-      return;
+  const change = (patch: Partial<StartAnswers>) => {
+    setAnswers((current) => ({ ...current, ...patch }));
+    if (patch.state) {
+      setStateGiven(true);
+      say(t('guide.got', { what: patch.state }));
     }
-    setTried(false);
-    setLead({ text: '' });
-    if (last) finish(answers);
-    else setIndex(safeIndex + 1);
+  };
+
+  const goNext = () => {
+    if (!canLeave(step, answers)) return setTried(true);
+    if (last) return finish(answers);
+    // Answers given by hand are said back too.
+    const { birds, budget, income, district } = answers;
+    const got = inWords(step === 'place' ? { district } : step === 'goals' ? { birds: digitsOf(birds), budget: digitsOf(budget), income: digitsOf(income) } : {}, t);
+    return go(safeIndex + 1, got ? t('guide.got', { what: got }) : '');
   };
 
   const goBack = () => {
-    setTried(false);
-    setLead({ text: '' });
-    setIndex(Math.max(0, safeIndex - 1));
+    // From cages or floor, back to which bird.
+    if (housing) {
+      setAnswers({ ...answers, goal: null });
+      return say('');
+    }
+    return go(Math.max(0, safeIndex - 1));
   };
 
   const showExamples = () => {
     const cleared: StartAnswers = { ...answers, birds: '', budget: '', income: '', loan: null, birdsFromExample: false };
     setAnswers(cleared);
+    // Without money there is no loan question.
+    go(stepsFor(cleared).indexOf('land'));
+  };
+
+  /** An answer from a tap, the microphone or the keyboard: said back, and on to the next question once this one is complete. */
+  const take = (patch: Partial<StartAnswers>) => {
+    const next = { ...answers, ...patch };
+    setAnswers(next);
     setTried(false);
-    setLead({ text: '' });
-    // Without money there is no loan screen, so the next screen is Place.
-    setIndex(stepsFor(cleared).indexOf('place'));
+    const got = t('guide.got', { what: inWords(patch, t) });
+    if (!canLeave(step, next)) {
+      if (step === 'place') setStateGiven(true);
+      const wrong = step === 'land' ? landErrors(next) : step === 'goals' ? goalErrors(next) : {};
+      return say(Object.keys(wrong).length > 0 ? t('guide.badNumber') : got);
+    }
+    const after = stepsFor(next);
+    const at = after.indexOf(step) + 1;
+    return at >= after.length ? finish(next) : go(at, got);
   };
 
   const heardAnswer = (said: string) => {
     const heard = readAnswer(ask, said, answers);
     if ('missed' in heard && heard.missed) return say(t('guide.missed'));
-    if ('command' in heard) {
-      if (heard.command === 'back') return goBack();
-      if (heard.command === 'repeat') return say('');
-      if (heard.command === 'skip' && step === 'land') return finish({ ...answers, landSkipped: true });
-      if (heard.command === 'skip' && step === 'goals') return showExamples();
-      if (canLeave(step, answers)) return goNext();
-      return say(t('start.error.choose'));
-    }
-    if (!('patch' in heard)) return undefined;
-    const next = { ...answers, ...heard.patch };
-    setAnswers(next);
-    setTried(false);
-    const got = inWords(heard.patch, t);
-    if (!canLeave(step, next)) {
-      if (step === 'place') return say(`${got}. ${t('guide.ask.district')}`, true);
-      if (Object.keys(step === 'land' ? landErrors(next) : step === 'goals' ? goalErrors(next) : {}).length > 0) return say(t('guide.badNumber'));
-      return say(got ? t('guide.got', { what: got }) : '');
-    }
-    const after = stepsFor(next);
-    const at = after.indexOf(step) + 1;
-    if (at >= after.length) return finish(next);
-    setIndex(at);
-    return say(t('guide.got', { what: got }));
+    if ('patch' in heard) return take(heard.patch);
+    if (!('command' in heard)) return undefined;
+    if (heard.command === 'back') return goBack();
+    if (heard.command === 'repeat') return say('');
+    if (heard.command === 'skip' && step === 'land') return finish({ ...answers, landSkipped: true });
+    if (heard.command === 'skip' && step === 'goals') return showExamples();
+    return canLeave(step, answers) ? goNext() : say(t('start.error.choose'));
   };
   const latest = useRef(heardAnswer);
   latest.current = heardAnswer;
   const onAnswer = useCallback((said: string) => void latest.current(said), []);
 
-  // Number fields (goals and land) show their own messages; this line covers the choices.
-  const blocked = tried && !canLeave(step, answers);
-  const message = !blocked || step === 'land' || step === 'goals' ? null : t('start.error.choose');
-
   const screens: Record<StepId, JSX.Element> = {
-    bird: <BirdStep answers={answers} onChange={change} />,
-    goals: <GoalsStep answers={answers} onChange={change} />,
-    loan: <LoanStep answers={answers} onChange={change} />,
     place: <PlaceStep answers={answers} onChange={change} />,
+    bird: <BirdStep answers={answers} housing={housing} onPick={take} />,
+    goals: <GoalsStep answers={answers} onChange={change} />,
+    loan: <LoanStep answers={answers} onPick={take} />,
     land: <LandStep answers={answers} onChange={change} />,
   };
-
-  let extra: JSX.Element | null = null;
-  if (step === 'goals') {
-    extra = (
-      <Button
-        type="button"
-        variant="ghost"
-        size="lg"
-        onClick={showExamples}
-      >
-        {t('start.goals.examples')}
-      </Button>
-    );
-  } else if (step === 'land') {
-    extra = (
-      <Button type="button" variant="ghost" size="lg" onClick={() => finish({ ...answers, landSkipped: true })}>
-        {t('start.land.skip')}
-      </Button>
-    );
-  }
+  // A tap answers these two, so Next is only there when they were answered before.
+  const needsNext = (step !== 'bird' && step !== 'loan') || canLeave(step, answers);
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <SiteHeader />
-      <main className={cn('mx-auto grid min-h-[calc(100svh-4rem)] max-w-6xl content-start gap-16 px-4 pb-24 pt-6 sm:px-6 lg:px-8 lg:pt-8', safeIndex > 0 && 'lg:grid-cols-[minmax(0,1fr)_18rem]')}>
-        <div className="min-w-0">
-        <div className="mb-6 max-w-3xl">
-          <StartGuide line={line} turn={turn} onAnswer={onAnswer} />
-        </div>
-        <WizardFrame
+    <div className="on-field min-h-dvh text-foreground">
+      <main className="mx-auto flex min-h-dvh max-w-[96rem] flex-col gap-3 p-3 sm:p-4 lg:grid lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:gap-4">
+        <StartGuide
+          lead={lead}
+          question={t(`guide.ask.${step === 'place' && stateGiven ? 'district' : ask}`)}
+          turn={turn}
           index={safeIndex}
           total={steps.length}
-          question={t(QUESTION[step])}
-          message={message}
-          onBack={safeIndex > 0 ? goBack : undefined}
-          onNext={goNext}
-          nextLabel={last ? t('start.seeFarm') : t('start.next')}
-          extra={extra}
+          onBack={safeIndex > 0 || housing ? goBack : undefined}
+          onAnswer={onAnswer}
         >
           {screens[step]}
-        </WizardFrame>
-        </div>
-        <AnswersSoFar answers={answers} done={steps.slice(0, safeIndex)} />
+          {/* Number fields show their own messages; this line covers the place. */}
+          {tried && step === 'place' && !canLeave(step, answers) ? (
+            <p role="alert" className="mt-4 text-copy-15 font-semibold text-destructive">
+              {t('start.error.choose')}
+            </p>
+          ) : null}
+          {needsNext ? (
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+              <Button type="button" size="lg" className="min-w-40 rounded-full" onClick={goNext}>
+                {t(last ? 'start.seeFarm' : 'start.next')}
+                <ArrowRight />
+              </Button>
+              {step === 'goals' ? (
+                <Button type="button" variant="ghost" size="lg" className="rounded-full" onClick={showExamples}>
+                  {t('start.goals.examples')}
+                </Button>
+              ) : step === 'land' ? (
+                <Button type="button" variant="ghost" size="lg" className="rounded-full" onClick={() => finish({ ...answers, landSkipped: true })}>
+                  {t('start.land.skip')}
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+        </StartGuide>
+        <FarmBoard answers={answers} step={step} onGo={(to) => go(steps.indexOf(to))} />
       </main>
-      <SiteFooter />
     </div>
   );
 }

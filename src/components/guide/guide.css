@@ -145,3 +145,118 @@
     animation: none !important;
   }
 }
+
+/* The guide leading the setup: rings of light round the person. --level is how loud the voice is now, 0 to 1. */
+.orb {
+  --level: 0;
+  --orb: 44 100% 56%;
+  position: relative;
+  aspect-ratio: 1;
+  isolation: isolate;
+}
+.orb[data-state='listening'] {
+  --orb: 8 92% 70%;
+}
+.orb .guide {
+  position: absolute;
+}
+.orb-glow,
+.orb-ticks,
+.orb-arc {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 9999px;
+}
+.orb-glow {
+  inset: 4%;
+  background: radial-gradient(circle, hsl(var(--orb) / 0.55) 45%, transparent 70%);
+  opacity: calc(0.25 + var(--level) * 0.75);
+  transform: scale(calc(1 + var(--level) * 0.22));
+}
+.orb-ticks {
+  inset: 5%;
+  background: repeating-conic-gradient(hsl(var(--orb)) 0 1.6deg, transparent 1.6deg 6deg);
+  mask: radial-gradient(circle, transparent 64%, #000 64.5% 69.5%, transparent 70%);
+  opacity: calc(0.35 + var(--level) * 0.65);
+  transform: scale(calc(1 + var(--level) * 0.1));
+}
+.orb-arc {
+  background: conic-gradient(hsl(var(--orb)) 0 18%, transparent 18% 50%, hsl(var(--orb)) 50% 62%, transparent 62%);
+  mask: radial-gradient(circle, transparent 67.5%, #000 68% 69.5%, transparent 70%);
+  opacity: 0.8;
+  animation: orb-turn 14s linear infinite;
+}
+.orb-arc-2 {
+  inset: 9%;
+  opacity: 0.45;
+  animation-duration: 9s;
+  animation-direction: reverse;
+}
+.orb[data-state='listening'] .orb-glow {
+  animation: orb-listen 1.4s ease-in-out infinite;
+}
+@keyframes orb-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@keyframes orb-listen {
+  50% {
+    opacity: 0.8;
+    transform: scale(1.12);
+  }
+}
+
+/* One question at a time: the answer said back, then the question word by word, then the ways to answer. */
+.setup-word {
+  display: inline-block;
+  white-space: pre;
+  animation: setup-word 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.setup-after {
+  animation: setup-after 0.45s ease-out both;
+}
+.setup-land {
+  animation: setup-land 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.setup-now {
+  animation: setup-now 2.4s ease-in-out infinite;
+}
+.setup-board {
+  scrollbar-width: none;
+}
+@keyframes setup-word {
+  from {
+    opacity: 0;
+    filter: blur(6px);
+    transform: translateY(0.35em);
+  }
+}
+@keyframes setup-after {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@keyframes setup-land {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.94);
+  }
+}
+@keyframes setup-now {
+  50% {
+    box-shadow: 0 0 0 4px hsl(var(--primary) / 0.22);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .orb-arc,
+  .orb-glow,
+  .setup-word,
+  .setup-after,
+  .setup-land,
+  .setup-now {
+    animation: none !important;
+  }
+}

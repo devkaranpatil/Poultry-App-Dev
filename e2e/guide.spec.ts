@@ -8,7 +8,7 @@ test("the guide plans a farm from typed answers and stays on the next pages", as
   await expect(page.getByRole("button", { name: "Talk to Asha" })).toBeVisible();
   await page.getByRole("link", { name: "Plan it with me" }).first().click();
   const line = page.getByTestId("guide-line");
-  await expect(line).toContainText("Will you sell eggs, meat, or desi birds?");
+  await expect(line).toContainText("Which district and state is your farm in?");
   // The guide is a picture that loads, not an empty circle.
   const face = page.getByTestId("guide-person").first().locator('img[data-face="rest"]');
   await expect.poll(() => face.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
@@ -17,12 +17,14 @@ test("the guide plans a farm from typed answers and stays on the next pages", as
     await page.getByRole("textbox", { name: "Or type your answer" }).fill(text);
     await page.getByRole("button", { name: "Send answer" }).click();
   };
+  await answer("Nashik, Maharashtra");
+  await expect(line).toContainText("Nashik. Good.");
   await answer("broiler meat");
   await expect(line).toContainText("How many birds");
   await answer("5000 birds");
-  await expect(page.getByRole("heading", { name: "Where is your farm?" })).toBeVisible();
-  await answer("Nashik, Maharashtra");
-  await expect(line).toContainText("Nashik. Good.");
+  await expect(page.getByRole("heading", { name: "How much land do you have?" })).toBeVisible();
+  // The board keeps what was said.
+  await expect(page.getByRole("complementary", { name: "Your farm" })).toContainText("5,000 birds");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await answer("skip");
   await expect(page.getByRole("heading", { level: 1, name: "Choose your farm" })).toBeVisible();

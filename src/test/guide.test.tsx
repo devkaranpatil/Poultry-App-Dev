@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -11,7 +11,7 @@ import Start from '@/pages/Start';
 
 vi.mock('@/lib/supabase', async () => (await import('./helpers/mockSupabase')).supabaseModule);
 
-type Said = { text: string; voice: { name: string }; onend?: () => void; onstart?: () => void };
+type Said = { text: string; voice: { name: string }; onend?: () => void; onstart?: () => void; onerror?: (e: { error: string }) => void };
 /** A device that finishes each sentence only when told to. */
 const spoken: Said[] = [];
 const engine = {
@@ -83,29 +83,48 @@ function show(page: JSX.Element, path = '/start') {
 const line = () => screen.getByTestId('guide-line').textContent;
 
 describe('the guide in the setup questions', () => {
-  it('stays silent until the farmer asks for the voice, and shows the words all the same', async () => {
+  it('talks from the start in the most natural voice, and can be turned off for good', async () => {
     show(<Start />);
-    expect(await screen.findByTestId('guide-line')).toHaveTextContent('Namaste! I am Asha. Will you sell eggs, meat, or desi birds?');
-    expect(spoken).toHaveLength(0);
-    fireEvent.click(screen.getByRole('button', { name: 'Talk to me' }));
+    expect(await screen.findByTestId('guide-line')).toHaveTextContent('Namaste! I am Asha. Which district and state is your farm in?');
     expect(spoken.map((s) => s.text).join(' ')).toBe(line());
     // The most natural woman's voice there is, for Asha.
     expect(spoken[0].voice.name).toContain('Neerja');
     fireEvent.click(screen.getByRole('button', { name: 'Turn the voice off' }));
     expect(engine.cancel).toHaveBeenCalled();
     expect(getSound()).toBe(false);
+    cleanup();
+    spoken.length = 0;
+    show(<Start />);
+    await screen.findByTestId('guide-line');
+    expect(spoken).toHaveLength(0);
+  });
+
+  it('starts talking at the first tap when the browser had refused sound', async () => {
+    show(<Start />);
+    await screen.findByTestId('guide-line');
+    act(() => spoken[0].onerror?.({ error: 'not-allowed' }));
+    expect(screen.getByRole('button', { name: 'Talk to me' })).toBeInTheDocument();
+    spoken.length = 0;
+    fireEvent.click(document.body);
+    await waitFor(() => expect(spoken.map((s) => s.text).join(' ')).toBe(line()));
+    expect(screen.queryByRole('button', { name: 'Talk to me' })).toBeNull();
   });
 
   it('can be done from start to end by talking: one tap on the microphone, then only answers', async () => {
-    setSound(true);
     show(<Start />);
     fireEvent.click(await screen.findByRole('button', { name: 'Speak' }));
-    hear('eggs');
-    expect(line()).toBe('Eggs. Good. Will the hens live in cages, or on the floor?');
+    hear('Maharashtra');
+    expect(line()).toBe('Maharashtra. Good. And which district?');
     expect(FakeRecognition.starts).toBe(1);
     // The microphone waits until the question has been asked.
     finishTalking();
     expect(FakeRecognition.starts).toBe(2);
+    hear('Nashik');
+    expect(line()).toBe('Nashik. Good. Will you sell eggs, meat, or desi birds?');
+    finishTalking();
+    hear('eggs');
+    expect(line()).toBe('Eggs. Good. Will the hens live in cages, or on the floor?');
+    finishTalking();
     hear('in cages');
     expect(line()).toMatch(/^In cages\. Good\. How many birds/);
     finishTalking();
@@ -116,12 +135,7 @@ describe('the guide in the setup questions', () => {
     expect(line()).toMatch(/^Sorry, I did not catch that\. Will you take a loan/);
     finishTalking();
     hear('no');
-    finishTalking();
-    hear('Maharashtra');
-    expect(line()).toBe('Maharashtra. And which district?');
-    finishTalking();
-    hear('Nashik');
-    expect(line()).toMatch(/^Nashik\. Good\. How much land/);
+    expect(line()).toMatch(/^Without a loan\. Good\. How much land/);
     finishTalking();
     hear('two acres');
     expect(await screen.findByText('result page')).toBeInTheDocument();
@@ -129,18 +143,20 @@ describe('the guide in the setup questions', () => {
   });
 
   it('takes typed answers, and keeps the question when a number cannot be right', async () => {
+    setSound(false);
     show(<Start />);
     const type = (text: string) => {
       fireEvent.change(screen.getByRole('textbox', { name: 'Or type your answer' }), { target: { value: text } });
       fireEvent.click(screen.getByRole('button', { name: 'Send answer' }));
     };
     await screen.findByTestId('guide-line');
+    type('Pune');
     type('meat');
     type('900000000 birds');
     expect(line()).toMatch(/^That number is too big or too small/);
-    expect(screen.getByRole('heading', { name: 'Tell us what you know' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'How many birds are you thinking of?' })).toBeInTheDocument();
     type('go back');
-    expect(screen.getByRole('heading', { name: 'What do you want to raise?' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Will you sell eggs, meat, or desi birds?' })).toBeInTheDocument();
     expect(spoken).toHaveLength(0);
     // A typed answer does not open the microphone.
     expect(FakeRecognition.starts).toBe(0);
@@ -208,7 +224,7 @@ describe('the voice', () => {
         decodeAudioData = async () => ({});
         createAnalyser = () => ({ connect() {}, fftSize: 0, getByteTimeDomainData: (a: Uint8Array) => a.fill(200), getByteFrequencyData: (a: Uint8Array) => a.fill(90) });
         createBufferSource = () => {
-          const source = { buffer: null, onended: null as null | (() => void), connect() {}, start: () => void setTimeout(() => source.onended?.(), 20), stop() {} };
+          const source = { buffer: null, onended: null as null | (() => void), connect() {}, start: () => void setTimeout(() => source.onended?.(), 150), stop() {} };
           return source;
         };
       });

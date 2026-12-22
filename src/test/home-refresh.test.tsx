@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SectionIndex } from '@/components/landing/SectionIndex';
@@ -9,7 +9,7 @@ import { DawnStory } from '@/components/landing/DawnStory';
 import { Photo } from '@/components/media/Photo';
 import { BIRD_PHOTO, PHOTO_SECTIONS } from '@/components/media/sectionPhotos';
 import { SECTION_ORDER } from '@/components/farm/sections/sectionContent';
-import { AnswersSoFar } from '@/components/start/AnswersSoFar';
+import { FarmBoard } from '@/components/start/FarmBoard';
 import { I18nProvider } from '@/context/I18nContext';
 import { messages } from '@/i18n/messages';
 import { hi } from '@/i18n/messages.hi';
@@ -80,12 +80,17 @@ describe('the 3D home scene', () => {
   });
 });
 
-describe('answers so far', () => {
-  it('lists only the questions already passed', () => {
-    const answers = { ...EMPTY_ANSWERS, goal: 'eggs' as const, layerHousing: 'floor' as const, birds: '500', state: 'Maharashtra', district: 'Pune' };
-    show(<AnswersSoFar answers={answers} done={['bird', 'goals']} />);
+describe('the farm board', () => {
+  it('fills in with each answer, leaves out a wrong number, and goes back to a question', () => {
+    const onGo = vi.fn();
+    const answers = { ...EMPTY_ANSWERS, goal: 'eggs' as const, layerHousing: 'floor' as const, birds: '-5', budget: '500000', state: 'Maharashtra', district: 'Pune' };
+    show(<FarmBoard answers={answers} step="goals" onGo={onGo} />);
     expect(screen.getByText('Eggs, On the floor')).toBeInTheDocument();
-    expect(screen.getByText('500')).toBeInTheDocument();
-    expect(screen.queryByText('Pune, Maharashtra')).not.toBeInTheDocument();
+    expect(screen.getByText('₹5 lakh')).toBeInTheDocument();
+    expect(screen.queryByText(/-5|5 birds/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Place: Pune, Maharashtra. Change' }));
+    expect(onGo).toHaveBeenCalledWith('place');
+    // The question being asked is not a way back to itself.
+    expect(screen.queryByRole('button', { name: /Money to invest/ })).toBeNull();
   });
 });

@@ -86,7 +86,7 @@ describe('Plan 2 follow-ups', () => {
     expect(await screen.findByText('Some of your answers need checking.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Change my answers' }));
-    expect(await screen.findByRole('heading', { name: 'What do you want to raise?' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Which district and state is your farm in?' })).toBeInTheDocument();
   });
 
   it('still offers Try again for a rate limit, which is not the answers', async () => {
@@ -97,18 +97,16 @@ describe('Plan 2 follow-ups', () => {
   });
 
   it('moves focus to the new question when the farmer goes on', async () => {
-    window.localStorage.clear();
     renderAt('/start');
-    fireEvent.click(await screen.findByRole('radio', { name: /Meat/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'Tell us what you know' })).toHaveFocus());
+    fireEvent.click(await screen.findByRole('button', { name: 'Next' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Meat Broiler chickens' }));
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'How many birds are you thinking of?' })).toHaveFocus());
   });
 
   it('builds money chips from translated units', async () => {
-    window.localStorage.clear();
     renderAt('/start');
-    fireEvent.click(await screen.findByRole('radio', { name: /Meat/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Next' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Meat Broiler chickens' }));
     expect(screen.getByRole('button', { name: '₹25 L' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '₹10k' })).toBeInTheDocument();
   });

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createAccount, trackPageErrors } from "./helpers";
+import { choosePlace, createAccount, trackPageErrors } from "./helpers";
 
 // The real planner answers these: no mocks, phone size (Pixel 7 project).
 test.describe("setup questions to suggested farm", () => {
@@ -7,13 +7,10 @@ test.describe("setup questions to suggested farm", () => {
     const errors = trackPageErrors(page);
     await createAccount(page);
     await page.goto("/start");
-    await page.getByRole("radio", { name: /Eggs/ }).check({ force: true });
-    await page.getByRole("radio", { name: "On the floor" }).check({ force: true });
-    await page.getByRole("button", { name: "Next" }).click();
+    await choosePlace(page);
+    await page.getByRole("button", { name: /Eggs/ }).click();
+    await page.getByRole("button", { name: "On the floor" }).click();
     await page.getByLabel("Birds").fill("100");
-    await page.getByRole("button", { name: "Next" }).click();
-    await page.getByLabel("State").selectOption("Maharashtra");
-    await page.getByLabel("District").selectOption("Pune");
     await page.getByRole("button", { name: "Next" }).click();
     await page.getByRole("button", { name: "Skip, I don't know yet" }).click();
 
@@ -29,18 +26,14 @@ test.describe("setup questions to suggested farm", () => {
     const errors = trackPageErrors(page);
     await createAccount(page);
     await page.goto("/start");
-    await page.getByRole("radio", { name: /Eggs/ }).check({ force: true });
-    await page.getByRole("radio", { name: "In cages" }).check({ force: true });
-    await page.getByRole("button", { name: "Next" }).click();
+    await choosePlace(page);
+    await page.getByRole("button", { name: /Eggs/ }).click();
+    await page.getByRole("button", { name: "In cages" }).click();
     await page.getByLabel("Money to invest (₹)").fill("2500000");
     await page.getByRole("button", { name: "Next" }).click();
     // Each question starts at the top, with the guide asking it.
     await expect(page.getByTestId("guide-line")).toBeInViewport();
-    await page.getByRole("radio", { name: /Not sure/ }).check({ force: true });
-    await page.getByRole("button", { name: "Next" }).click();
-    await page.getByLabel("State").selectOption("Maharashtra");
-    await page.getByLabel("District").selectOption("Pune");
-    await page.getByRole("button", { name: "Next" }).click();
+    await page.getByRole("button", { name: /Not sure/ }).click();
     await page.getByRole("button", { name: "Skip, I don't know yet" }).click();
 
     await expect(page.getByRole("heading", { name: "With a loan or without" })).toBeVisible();
@@ -52,10 +45,11 @@ test.describe("setup questions to suggested farm", () => {
   test("a reload keeps the answers", async ({ page }) => {
     await createAccount(page);
     await page.goto("/start");
-    await page.getByRole("radio", { name: /Meat/ }).check({ force: true });
-    await page.getByRole("button", { name: "Next" }).click();
+    await choosePlace(page);
+    await page.getByRole("button", { name: /Meat/ }).click();
     await page.getByLabel("Birds").fill("750");
     await page.reload();
+    await page.getByRole("button", { name: "Next" }).click();
     await page.getByRole("button", { name: "Next" }).click();
     await expect(page.getByLabel("Birds")).toHaveValue("750");
   });
