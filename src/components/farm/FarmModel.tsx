@@ -7,6 +7,9 @@ import type { FocusTarget } from '@/lib/sceneEdit';
 import { flockSize } from '@/lib/flock';
 import { buildInteriorLayout, buildShedLayout, entryDepth, type RenderQuality } from './scene/shedLayout';
 import { ShedEntryModel, ShedFloor, ShedFrame, ShedRoof, ShedWalls, TunnelEquipment } from './scene/ShedStructure';
+import { DEFAULT_ENVIRONMENT, type EnvironmentId } from '@/lib/sceneEnvironment';
+import type { DayClock } from '@/lib/dayClock';
+import { ShedLamps } from './scene/ShedLamps';
 import { BirdFlock, CageRows, FeedingModel, LitterFloor, SiteExtras } from './scene/ShedInterior';
 import { Swap } from './scene/transitions';
 import { useSizeEase } from './scene/sizeEase';
@@ -22,6 +25,9 @@ import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
 type BuildStage = 1 | 2 | 3 | 4 | 5 | 6;
 
 interface FarmModelProps {
+  /** The hour, the weather and the landscape the flock answers to. */
+  clock?: DayClock;
+  environment?: EnvironmentId;
   config: FarmConfig;
   buildStage?: BuildStage;
   quality?: RenderQuality;
@@ -104,11 +110,12 @@ function DimensionLine({
   );
 }
 
-export function FarmModel({ config, buildStage = 6, quality = 'high', focusHighlight = null, guides = NO_GUIDES }: FarmModelProps) {
+export function FarmModel({ config, buildStage = 6, quality = 'high', focusHighlight = null, guides = NO_GUIDES, clock, environment = DEFAULT_ENVIRONMENT }: FarmModelProps) {
   const {
     length, width, eavesHeight, ridgeHeight, roofType, housingSystem, frameMaterial, roofSheet, sideWalls, entry,
     birdType, cageTiers, feedingSystem, stockingDensity,
   } = config;
+  const day = useMemo(() => (clock ? { clock, environment, bird: birdType, housing: housingSystem } : undefined), [clock, environment, birdType, housingSystem]);
   const rootRef = useRef<THREE.Group>(null);
   const reducedMotion = usePrefersReducedMotion();
   useSizeEase(rootRef, { width, length, height: Math.max(eavesHeight, ridgeHeight) });
@@ -197,8 +204,11 @@ export function FarmModel({ config, buildStage = 6, quality = 'high', focusHighl
       </Swap>
 
       <Swap id={showBirds ? `${birdType}|${interior.mode}` : null} kind="grow" duration={0.5}>
-        <BirdFlock layout={layout} interior={interior} quality={quality} />
+        <BirdFlock layout={layout} interior={interior} quality={quality} day={day} />
       </Swap>
+
+      {/* Always here, only hidden until the shed is up: a light that comes or goes recompiles every material. */}
+      <ShedLamps layout={layout} quality={quality} shown={showSystems} />
 
       {showFrame && guides.length > 0 && (
         <group name="dimension-guides">

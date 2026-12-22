@@ -30,7 +30,7 @@ describe('the flock simulation', () => {
   });
 
   it('pushes birds apart instead of letting them stand inside each other', () => {
-    const world: FlockWorld = { bounds: { x0: -5, x1: 5, z0: -5, z1: 5 }, obstacles: [], food: [], mobile: true };
+    const world: FlockWorld = { bounds: { x0: -5, x1: 5, z0: -5, z1: 5 }, obstacles: [], feed: [], water: [], mobile: true };
     const flock = createFlock(Array.from({ length: 20 }, () => ({ x: 0, z: 0, yaw: 0, scale: 1 })), 3);
     run(2, (dt) => stepFlock(flock, world, dt));
     let closest = Infinity;
@@ -81,14 +81,14 @@ describe('the flock simulation', () => {
   });
 
   it('sends birds away from a camera held low over the litter', () => {
-    const world: FlockWorld = { bounds: { x0: -5, x1: 5, z0: -5, z1: 5 }, obstacles: [], food: [], mobile: true };
+    const world: FlockWorld = { bounds: { x0: -5, x1: 5, z0: -5, z1: 5 }, obstacles: [], feed: [], water: [], mobile: true };
     const flock = createFlock([{ x: 0.3, z: 0, yaw: 0, scale: 1 }], 1);
     run(1.5, (dt) => stepFlock(flock, world, dt, { x: 0, z: 0, r: 1 }));
     expect(flock.x[0]).toBeGreaterThan(0.6);
   });
 
   it('keeps caged birds in place', () => {
-    const world: FlockWorld = { bounds: { x0: -5, x1: 5, z0: -5, z1: 5 }, obstacles: [], food: [], mobile: false };
+    const world: FlockWorld = { bounds: { x0: -5, x1: 5, z0: -5, z1: 5 }, obstacles: [], feed: [], water: [], mobile: false };
     const flock = createFlock([{ x: 1, z: 2, yaw: 0.5, scale: 0.8 }, { x: 1.05, z: 2, yaw: 0.5, scale: 0.8 }], 1);
     run(30, (dt) => stepFlock(flock, world, dt, { x: 1, z: 2, r: 2 }));
     expect([flock.x[0], flock.z[0], flock.x[1]]).toEqual([1, 2, Math.fround(1.05)]);
@@ -106,7 +106,7 @@ describe('the flock simulation', () => {
   });
 
   it('steps round a bird coming the other way instead of walking into it', () => {
-    const world: FlockWorld = { bounds: { x0: -5, x1: 5, z0: -5, z1: 5 }, obstacles: [], food: [], mobile: true };
+    const world: FlockWorld = { bounds: { x0: -5, x1: 5, z0: -5, z1: 5 }, obstacles: [], feed: [], water: [], mobile: true };
     const flock = createFlock([{ x: 0, z: -1.2, yaw: 0, scale: 1 }, { x: 0.02, z: 1.2, yaw: Math.PI, scale: 1 }], 5);
     const send = (i: number, gz: number) => {
       flock.mode[i] = Mode.Seek;
@@ -127,7 +127,7 @@ describe('the flock simulation', () => {
   });
 
   it('spreads a fright: a running bird sets its close neighbours off', () => {
-    const world: FlockWorld = { bounds: { x0: -5, x1: 5, z0: -5, z1: 5 }, obstacles: [], food: [], mobile: true };
+    const world: FlockWorld = { bounds: { x0: -5, x1: 5, z0: -5, z1: 5 }, obstacles: [], feed: [], water: [], mobile: true };
     const flock = createFlock(
       Array.from({ length: 6 }, (_, k) => ({ x: (k % 3) * 0.3, z: Math.floor(k / 3) * 0.3, yaw: 0, scale: 1 })),
       9

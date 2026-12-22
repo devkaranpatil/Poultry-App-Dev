@@ -13,6 +13,12 @@ src/components/farm/
   PropertiesPanel.tsx        the parts and their options over the model on a phone
   scene/
     shedLayout.ts            where everything goes (pure, unit-tested): bays, roof planes, entry, cages, feeding, birds
+    SkyRig.tsx, skyState.ts  sky, sun, moon, stars, lightning and every light, from the hour and the weather
+    liveSky.ts               the sky's present state, shared with the materials: wet soil and roofs, wind, leaves
+    ShedLamps.tsx            the row of bulbs and their light
+    flockMood.ts, flockSim.ts  what the hour and weather make the birds do; how each one moves
+    birdShape.ts             the hen's shape: broiler, layer and desi
+    rayPhoto.ts, rayShader.ts, rayTree.worker.ts  the ray-traced photo
     ShedStructure.tsx        plinth, frame, roof sheets, walls, entry, tunnel pads and fans
     ShedInterior.tsx         litter or cage floor, the flock, A-type cages, feeding fittings, silo, brooders, water tank
     shedMaterials.ts         frame and sheet looks, wire mesh, curtains, plaster, litter and pad textures
@@ -21,6 +27,9 @@ src/components/farm/
     partBounds.ts            the box around a part, for its outline and for framing it
     instancing.tsx           InstanceSet and InstancedPart
     transitions.tsx          build-in, cross-fade and size easing
+  SkyBar.tsx                 the time and weather sliders
+  RayPhotoDialog.tsx         the ray-traced photo's window
+src/lib/dayClock.ts          the hour and weather chosen, and the playing day
 src/lib/sceneEdit.ts         the editable parts, their options, locks, grips and snapping
 ```
 
@@ -83,12 +92,41 @@ shed for screen readers.
 - `e2e/editor.spec.ts` covers selecting, dragging, G and S, and the sidebar following the selection.
 - `e2e/scene.spec.ts` guards against the WebGL buffer-resize error.
 
+## Time, weather and the flock
+
+The sliders are for looking only: no cost, profit or climate figure reads them. The hour and weather live in a small
+clock outside React; `SkyRig` works out the sky once a frame and writes it to `liveSky`, which everything else reads.
+The number of lights never changes, because adding one makes the browser rebuild every material.
+
+`moodAt` turns the hour, weather, place, bird and housing into shares of feeding, drinking, resting and so on.
+There is no temperature in it: "hot" is a clear afternoon in a warm landscape.
+
+| What the birds do | Source |
+|---|---|
+| In heat they pant, lift their wings, move apart and drink more | [Defra, Heat stress in poultry](https://assets.publishing.service.gov.uk/media/5a7990d2ed915d07d35b67de/pb10543-heat-stress-050330.pdf) (read) |
+| Cold birds huddle and pile | [Government of Manitoba](https://gov.mb.ca/agriculture/livestock/poultry/brooding-temperatures-for-small-poultry-flocks.html) (read; about chicks) |
+| Layers want protein and energy in the morning, calcium later in the day | [Lohmann, Split feeding](https://lohmann-breeders.com/files/downloads/PUBLICATIONS/LI/2026/2601-LI-Split-feeding-laying-hens-EN.pdf) (read) |
+| Dust bathing peaks in the early afternoon | verify: [PMC8960972](https://pmc.ncbi.nlm.nih.gov/articles/PMC8960972) was seen in search results only |
+| Broilers rest for much of the day | verify: [PMC10654592](https://pmc.ncbi.nlm.nih.gov/articles/PMC10654592) was seen in search results only |
+| The exact hours of the two feeding peaks | verify: a drawing choice, no source |
+
+## The ray-traced photo
+
+Browsers give pages no access to ray tracing hardware, so `rayShader.ts` follows light paths in an ordinary shader. The
+button shows only on high quality with a real graphics chip, not on phones. The photo copies the scene into one list of
+triangles, a worker sorts them into a search tree (`three-mesh-bvh`), and samples add up for up to about 45 seconds
+while a smoothing pass clears the noise. The live view rests meanwhile.
+
+- Soil, puddles, leaves and litter are drawn again in the photo's own shader; change both when one changes.
+- At most 1,500 birds; rain drops, lightning and grass sway are left out.
+- `three-gpu-pathtracer` was tried and dropped: on Intel integrated graphics its shader had not built after 80 seconds.
+
 ## Known limits
 
 - Curtains are drawn at one position (40% of the opening); the model does not animate them.
-- Birds stand on a jittered grid; real flocks bunch at feeders and drinkers and away from the walls in heat.
+- Caged birds do not crowd to one place; only a floor flock gathers, huddles or keeps off wet edges.
 - Cages are drawn as translucent boxes with cell dividers, not individual wires.
-- The feed store, generator shed and lighting are not drawn; the generator is a plain box beside a controlled shed.
+- The feed store and generator shed are not drawn; the bulbs are for looks, not a lighting plan; the generator is a plain box beside a controlled shed.
 
 ## The home page's scene
 
@@ -105,4 +143,4 @@ a few geometry helpers.
 
 - One invalid pixel becomes a black screen once the glow spreads it. `dawnLens.ts` clears such pixels first.
 - The stills `public/images/dawn-shed*.webp` are pictures of the scene. Render them again if its first view changes.
-- The automated browser has no GPU, so tests cover the still picture. Check the live scene by hand on a real GPU.
+- The automated browser has no GPU, so tests cover the still picture (and, in the visualizer, not the ray-traced photo). Check the live scene by hand on a real GPU.

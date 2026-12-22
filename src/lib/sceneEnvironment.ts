@@ -10,19 +10,18 @@
 export const ENVIRONMENTS = ['plains', 'deccan', 'coastal', 'arid', 'hills', 'mountains'] as const;
 export type EnvironmentId = (typeof ENVIRONMENTS)[number];
 
+/** The four looks the hour and the weather are mixed from (skyState.ts). */
 export const SKIES = ['day', 'golden', 'overcast', 'night'] as const;
 export type SkyId = (typeof SKIES)[number];
 
 export const WEATHERS = ['clear', 'rain', 'fog', 'snow'] as const;
 export type WeatherId = (typeof WEATHERS)[number];
-export const DEFAULT_WEATHER: WeatherId = 'clear';
 
 /** What the grower picked: 'auto' follows the location. */
 export type EnvironmentChoice = EnvironmentId | 'auto';
 
 /** Used before a location is chosen, and for a location the table does not know. */
 export const DEFAULT_ENVIRONMENT: EnvironmentId = 'plains';
-export const DEFAULT_SKY: SkyId = 'day';
 
 /**
  * Each state's usual landscape:
@@ -155,19 +154,7 @@ export function resolveEnvironment(choice: EnvironmentChoice, state: string, dis
   return landscapesFor(state, district).includes(choice) ? choice : local;
 }
 
-/** The weather to draw: the grower's pick when the place gets it, else clear. */
-export function resolveWeather(choice: WeatherId, state: string, district: string): WeatherId {
-  return weathersFor(state, district).includes(choice) ? choice : DEFAULT_WEATHER;
-}
-
-/** Rain, fog and snow fall from a grey sky; the lights follow it (a clear night stays night). */
-export function skyUnderWeather(sky: SkyId, weather: WeatherId): SkyId {
-  return weather === 'clear' || sky === 'night' ? sky : 'overcast';
-}
-
 export const ENVIRONMENT_STORAGE_KEY = 'farm.scene.environment';
-export const SKY_STORAGE_KEY = 'farm.scene.sky';
-export const WEATHER_STORAGE_KEY = 'farm.scene.weather';
 
 export function readEnvironmentChoice(): EnvironmentChoice {
   try {
@@ -175,24 +162,6 @@ export function readEnvironmentChoice(): EnvironmentChoice {
     return value && (ENVIRONMENTS as readonly string[]).includes(value) ? (value as EnvironmentId) : 'auto';
   } catch {
     return 'auto';
-  }
-}
-
-export function readSkyChoice(): SkyId {
-  try {
-    const value = window.localStorage.getItem(SKY_STORAGE_KEY);
-    return value && (SKIES as readonly string[]).includes(value) ? (value as SkyId) : DEFAULT_SKY;
-  } catch {
-    return DEFAULT_SKY;
-  }
-}
-
-export function readWeatherChoice(): WeatherId {
-  try {
-    const value = window.localStorage.getItem(WEATHER_STORAGE_KEY);
-    return value && (WEATHERS as readonly string[]).includes(value) ? (value as WeatherId) : DEFAULT_WEATHER;
-  } catch {
-    return DEFAULT_WEATHER;
   }
 }
 

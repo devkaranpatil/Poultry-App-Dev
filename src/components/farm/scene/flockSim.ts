@@ -12,11 +12,16 @@
  * The pose the shader draws (stride, walking, pecking, sitting, scratching, flapping) is worked out from how far each
  * bird actually moved, contacts included, so even a bird nudged aside steps rather than slides.
  *
+ * What a bird picks next is weighed by the flock's mood (flockMood.ts): the hour and the weather decide how much it
+ * feeds, drinks, rests, keeps off wet litter or huddles.
+ *
  * Caged birds do not move; they only switch between eating at the trough and looking about, and now and then
  * shuffle their wings.
  *
  * Everything lives in flat typed arrays so a flock of 1,200 costs a millisecond or two per frame.
  */
+
+import { CALM, type FlockMood } from './flockMood';
 
 export const Mode = {
   Idle: 0,
@@ -27,6 +32,8 @@ export const Mode = {
   Flee: 5,
   Scratch: 6,
   Flap: 7,
+  /** Walking to dry litter or to warm neighbours, then sitting down. */
+  Gather: 8,
 } as const;
 export type Mode = (typeof Mode)[keyof typeof Mode];
 
@@ -41,8 +48,9 @@ export interface FlockWorld {
   /** The litter the birds may stand on (their centres stay inside it). */
   bounds: { x0: number; x1: number; z0: number; z1: number };
   obstacles: Obstacle[];
-  /** Places to eat or drink: fittings to stand round, or points under a nipple line (r 0). */
-  food: Obstacle[];
+  /** Places to eat, and to drink: fittings to stand round, or points under a nipple line (r 0). */
+  feed: Obstacle[];
+  water: Obstacle[];
   /** false for caged birds: they stay where they are. */
   mobile: boolean;
 }
@@ -82,6 +90,8 @@ const LOOK_AHEAD = 4;
 const STARTLE_RANGE = 0.45;
 const STARTLE_RATE = 3;
 const CELL = 0.5;
+/** Metres between the spots cold birds gather at. */
+const HUDDLE_GAP = 2.4;
 
 export interface FlockState {
   readonly count: number;
@@ -116,6 +126,10 @@ export interface FlockState {
   readonly flap: Float32Array;
   /** 1 when this run started with a burst of wingbeats (about a third of frights do). */
   readonly flapRun: Uint8Array;
+  /** Seconds left before a running neighbour can set this bird off again, so a fright dies out. */
+  readonly calm: Float32Array;
+  /** The share of rest the flock last settled into; a real change of mood wakes or settles every bird within moments. */
+  settled: number;
   readonly random: () => number;
 }
 
@@ -171,6 +185,8 @@ export function createFlock(birds: readonly BirdStart[], seed = 1): FlockState {
     scratch: f(),
     flap: f(),
     flapRun: new Uint8Array(n),
+    calm: f(),
+    settled: -1,
     random: seeded(seed),
   };
   const random = state.random;
@@ -190,12 +206,19 @@ export function createFlock(birds: readonly BirdStart[], seed = 1): FlockState {
 }
 
 /** Picks what a bird does next, and for how long. */
-function nextActivity(state: FlockState, world: FlockWorld, i: number) {
+const inside = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
+
+function nextActivity(state: FlockState, world: FlockWorld, i: number, mood: FlockMood) {
   const random = state.random;
   state.hasFace[i] = 0;
   if (!world.mobile) {
     // Caged: eat at the trough, then look about; now and then a shuffle of the wings.
     const was = state.mode[i];
+    if (random() < mood.asleep) {
+      state.mode[i] = Mode.Rest;
+      state.timer[i] = 15 + random() * 30;
+      return;
+    }
     if (was !== Mode.Flap && random() < 0.06) {
       state.mode[i] = Mode.Flap;
       state.timer[i] = 0.5 + random() * 0.4;
@@ -206,37 +229,58 @@ function nextActivity(state: FlockState, world: FlockWorld, i: number) {
     state.timer[i] = eating ? 4 + random() * 8 : 3 + random() * 6;
     return;
   }
-  const roll = random();
-  if (roll < 0.2) {
+  // A bird on litter the rain has reached walks in to dry ground first; one that is cold joins its neighbours.
+  const wet = mood.wetEdge > 0.05 && Math.min(state.x[i] - world.bounds.x0, world.bounds.x1 - state.x[i]) < mood.wetEdge;
+  if (wet) {
+    state.goalX[i] = state.x[i] < (world.bounds.x0 + world.bounds.x1) / 2 ? world.bounds.x0 + mood.wetEdge + 0.2 + random() * 0.6 : world.bounds.x1 - mood.wetEdge - 0.2 - random() * 0.6;
+    state.goalZ[i] = state.z[i] + (random() - 0.5) * 0.8;
+    state.mode[i] = Mode.Gather;
+    state.timer[i] = 8;
+    return;
+  }
+  const total = mood.idle + mood.scratch + mood.flap + mood.wander + mood.feed + mood.drink + mood.rest;
+  let roll = random() * total;
+  const falls = (share: number) => {
+    roll -= share;
+    return roll < 0;
+  };
+  if (falls(mood.idle)) {
     state.mode[i] = Mode.Idle; // stand and peck at the litter, or look about
     state.timer[i] = 2 + random() * 5;
-  } else if (roll < 0.32) {
+  } else if (falls(mood.scratch)) {
     state.mode[i] = Mode.Scratch; // rake the litter, then peck at what turned up
     state.timer[i] = 1.5 + random() * 3;
-  } else if (roll < 0.36) {
+  } else if (falls(mood.flap)) {
     state.mode[i] = Mode.Flap; // stretch and beat the wings
     state.timer[i] = 0.6 + random() * 0.6;
-  } else if (roll < 0.64) {
+  } else if (falls(mood.wander)) {
     state.mode[i] = Mode.Wander;
     state.timer[i] = 2 + random() * 4;
     state.wanderTurn[i] = (random() - 0.5) * 1.2;
-  } else if (roll < 0.88 && pickFood(state, world, i)) {
+  } else if (falls(mood.feed + mood.drink) && pickFood(state, world, i, random() * (mood.feed + mood.drink) < mood.drink ? world.water : world.feed, mood.wetEdge)) {
     state.mode[i] = Mode.Seek;
     state.timer[i] = 18; // give up if it cannot get there
+  } else if (random() < mood.huddle * 0.9 && state.mode[i] !== Mode.Gather) {
+    // Birds share the same few gathering spots, and the push apart packs them round each one.
+    state.goalX[i] = inside((Math.round(state.homeX[i] / HUDDLE_GAP) + (random() - 0.5) * 0.25) * HUDDLE_GAP, world.bounds.x0 + mood.wetEdge, world.bounds.x1 - mood.wetEdge);
+    state.goalZ[i] = inside((Math.round(state.homeZ[i] / HUDDLE_GAP) + (random() - 0.5) * 0.25) * HUDDLE_GAP, world.bounds.z0, world.bounds.z1);
+    state.mode[i] = Mode.Gather;
+    state.timer[i] = 10;
   } else {
     state.mode[i] = Mode.Rest;
-    state.timer[i] = 6 + random() * 14;
+    state.timer[i] = (6 + random() * 14) * (1 + mood.asleep * 2);
   }
 }
 
 /** Chooses one of the nearer food places and a spot at its rim to stand; false when none is in reach. */
-function pickFood(state: FlockState, world: FlockWorld, i: number): boolean {
-  if (world.food.length === 0) return false;
+function pickFood(state: FlockState, world: FlockWorld, i: number, places: Obstacle[], wetEdge: number): boolean {
+  if (places.length === 0) return false;
   const hx = state.homeX[i];
   const hz = state.homeZ[i];
   let best: Obstacle | null = null;
   let bestScore = Infinity;
-  for (const food of world.food) {
+  for (const food of places) {
+    if (wetEdge > 0.05 && Math.min(food.x - world.bounds.x0, world.bounds.x1 - food.x) < wetEdge) continue;
     const d = Math.hypot(food.x - hx, food.z - hz);
     if (d > FOOD_REACH) continue;
     const score = d * (0.6 + state.random() * 0.8);
@@ -348,12 +392,25 @@ function startle(state: FlockState, i: number, away: number) {
   state.flapRun[i] = state.random() < 0.35 ? 1 : 0;
   state.mode[i] = Mode.Flee;
   state.timer[i] = 0.6 + state.random() * 0.6;
+  state.calm[i] = 5;
   state.goalFace[i] = away;
   state.hasFace[i] = 1;
 }
 
+/** Thunder: most of the flock starts at once, each bird its own way; caged birds beat their wings. */
+export function startleFlock(state: FlockState, world: FlockWorld, share: number): void {
+  for (let i = 0; i < state.count; i += 1) {
+    if (state.random() >= share) continue;
+    if (world.mobile) startle(state, i, state.heading[i] + (state.random() - 0.5) * 2);
+    else {
+      state.mode[i] = Mode.Flap;
+      state.timer[i] = 0.4 + state.random() * 0.5;
+    }
+  }
+}
+
 /** Advances the flock by dt seconds (clamp dt before calling: a stalled tab should not teleport birds). */
-export function stepFlock(state: FlockState, world: FlockWorld, dt: number, threat: Threat | null = null): void {
+export function stepFlock(state: FlockState, world: FlockWorld, dt: number, threat: Threat | null = null, mood: FlockMood = CALM): void {
   if (dt <= 0) return;
   const n = state.count;
   const { x, z, heading, speed, scale } = state;
@@ -361,15 +418,22 @@ export function stepFlock(state: FlockState, world: FlockWorld, dt: number, thre
   grid.prevX.set(x);
   grid.prevZ.set(z);
   if (world.mobile) fillGrid(state, world, grid);
+  const restShare = Math.max(mood.asleep, mood.huddle * 0.6);
+  if (state.settled < 0) state.settled = restShare;
+  else if (Math.abs(restShare - state.settled) > 0.3) {
+    state.settled = restShare;
+    for (let i = 0; i < n; i += 1) state.timer[i] = Math.min(state.timer[i], state.random() * 6);
+  }
 
   for (let i = 0; i < n; i += 1) {
-    state.timer[i] -= dt;
+    state.timer[i] -= dt * (state.mode[i] === Mode.Seek || state.mode[i] === Mode.Gather || state.mode[i] === Mode.Flee ? 1 : mood.hurry);
 
     if (world.mobile) {
       // A camera brought down among the birds sends the nearest ones running.
       if (threat && Math.hypot(x[i] - threat.x, z[i] - threat.z) < threat.r) startle(state, i, headingTo(threat.x, threat.z, x[i], z[i]));
       // A running neighbour close by may set this bird off too, running the same way.
-      if (state.mode[i] !== Mode.Flee && state.random() < STARTLE_RATE * dt) {
+      state.calm[i] = Math.max(0, state.calm[i] - dt);
+      if (state.mode[i] !== Mode.Flee && state.calm[i] === 0 && state.random() < STARTLE_RATE * dt) {
         forNeighbours(state, world, grid, i, (j) => {
           if (state.mode[i] === Mode.Flee || state.mode[j] !== Mode.Flee || speed[j] < WALK_SPEED) return;
           if (Math.hypot(x[j] - x[i], z[j] - z[i]) < STARTLE_RANGE) startle(state, i, heading[j] + (state.random() - 0.5) * 0.8);
@@ -377,13 +441,13 @@ export function stepFlock(state: FlockState, world: FlockWorld, dt: number, thre
       }
     }
 
-    if (state.timer[i] <= 0) nextActivity(state, world, i);
+    if (state.timer[i] <= 0) nextActivity(state, world, i, mood);
     const mode = state.mode[i];
 
     let desiredSpeed = 0;
     let desiredHeading = heading[i];
     let turnRate = TURN_RATE;
-    const pace = WALK_SPEED * (0.85 + state.seed[i] * 0.3) * scale[i];
+    const pace = WALK_SPEED * (0.85 + state.seed[i] * 0.3) * scale[i] * mood.pace;
     if (mode === Mode.Wander) {
       desiredHeading = heading[i] + state.wanderTurn[i];
       // Wobble the path a little.
@@ -413,6 +477,18 @@ export function stepFlock(state: FlockState, world: FlockWorld, dt: number, thre
         desiredHeading = Math.atan2(dx, dz);
         // Slow down on arrival instead of overshooting.
         desiredSpeed = Math.min(pace, d * 2.2);
+      }
+    } else if (mode === Mode.Gather) {
+      const dx = state.goalX[i] - x[i];
+      const dz = state.goalZ[i] - z[i];
+      const d = Math.hypot(dx, dz);
+      // Close enough: a crowd forms round the spot rather than on it.
+      if (d < 0.12 || (d < 0.45 && speed[i] < 0.03 && state.timer[i] < 4)) {
+        state.mode[i] = Mode.Rest;
+        state.timer[i] = 8 + state.random() * 16;
+      } else {
+        desiredHeading = Math.atan2(dx, dz);
+        desiredSpeed = pace;
       }
     } else if (mode === Mode.Eat) {
       if (state.hasFace[i]) desiredHeading = state.goalFace[i];
@@ -539,11 +615,15 @@ export function floorWorld(input: {
   ];
   // Nipples hang overhead: the birds stand right under them to drink, with nothing to walk round.
   const nipples = input.nipples.filter((_, k) => k % 3 === 0).map(([x, , z]) => ({ x, z, r: 0 }));
+  const count = input.feeders.length;
+  const feed = [...obstacles.slice(0, count), ...obstacles.slice(count + input.drinkers.length)];
+  const water = [...obstacles.slice(count, count + input.drinkers.length), ...nipples];
   const edge = 0.25;
   return {
     bounds: { x0: -input.halfWidth + edge, x1: input.halfWidth - edge, z0: -input.halfLength + edge, z1: input.halfLength - edge },
     obstacles,
-    food: [...obstacles, ...nipples],
+    feed,
+    water,
     mobile: true,
   };
 }

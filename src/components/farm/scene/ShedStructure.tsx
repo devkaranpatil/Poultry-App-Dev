@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { wetSurface } from './liveSky';
+import { sceneTime } from './sceneMaterials';
 import type { FrameMaterial, HousingSystem, RoofSheet, ShedEntry, SideWalls } from '@/types/farm';
 import { InstancedPart } from './instancing';
 import { InstanceSet, addSegment } from './instanceSet';
@@ -207,7 +209,7 @@ export function ShedRoof({ layout, sheet, quality }: { layout: ShedLayout; sheet
       }),
     [layout, look.thickness]
   );
-  const materials = useMemo(() => pieces.map((piece) => createSheetMaterial(sheet, quality, zLength, piece.slope)), [pieces, sheet, quality, zLength]);
+  const materials = useMemo(() => pieces.map((piece) => wetSurface(createSheetMaterial(sheet, quality, zLength, piece.slope), false, sceneTime)), [pieces, sheet, quality, zLength]);
   const extras = useMemo(
     () => ({
       cap: new THREE.MeshStandardMaterial({ color: new THREE.Color(look.color).multiplyScalar(0.85), metalness: look.metalness, roughness: look.roughness }),

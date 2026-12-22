@@ -1,7 +1,10 @@
 import { useEffect, useMemo } from 'react';
+import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { EnvironmentId, SceneReach } from '@/lib/sceneEnvironment';
 import type { RenderQuality } from './shedLayout';
+import { landCover, liveSky, wetSurface } from './liveSky';
+import { sceneTime } from './sceneMaterials';
 import { InstancedPart } from './instancing';
 import { InstanceSet } from './instanceSet';
 import { buildBackdropPlan, LANDSCAPE_LOOKS, type FarKind, type Placement, type TreeKind } from './environmentLooks';
@@ -13,8 +16,6 @@ interface EnvironmentBackdropProps {
   reach: SceneReach;
   length: number;
   width: number;
-  /** Darkens the land under a night or monsoon sky (multiplies every colour). */
-  shade: number;
 }
 
 /** How much of the fog the far hills take at their crests (their feet take all of it, like valley mist). */
@@ -70,7 +71,7 @@ function farMaterial(hazeHeight: number) {
  * hills, mesas, dunes or snow peaks. Geometry and materials are built per landscape and quality and
  * disposed when either changes; the instance data per house size (rounded to 5 m).
  */
-export function EnvironmentBackdrop({ environment, quality, reach, length, width, shade }: EnvironmentBackdropProps) {
+export function EnvironmentBackdrop({ environment, quality, reach, length, width }: EnvironmentBackdropProps) {
   const look = LANDSCAPE_LOOKS[environment];
   // Rounded up so a drag does not rebuild the land every few centimetres, and the margin still holds.
   const roundLength = Math.ceil(length / 5) * 5;
@@ -110,20 +111,25 @@ export function EnvironmentBackdrop({ environment, quality, reach, length, width
 
   const materials = useMemo(() => {
     const far = new Map<FarKind, THREE.MeshStandardMaterial>();
-    for (const mix of look.far) far.set(mix.kind, farMaterial(mix.height[1] * (reach.fogFar / 320) * 0.7));
+    for (const mix of look.far) {
+      const material = farMaterial(mix.height[1] * (reach.fogFar / 320) * 0.7);
+      // Snow peaks stay white; every other hill carries scrub and rock.
+      far.set(mix.kind, mix.kind === 'peak' ? material : landCover(material, 'far', sceneTime));
+    }
     return {
-      ground: new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, roughness: 1 }),
+      ground: wetSurface(new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, roughness: 1 }), true, sceneTime),
       wood: landMaterial(),
-      leaves: landMaterial({ side: THREE.DoubleSide, roughness: 0.9 }),
+      leaves: landCover(landMaterial({ side: THREE.DoubleSide, roughness: 0.9, flatShading: false }), 'leaves', sceneTime),
       // Drawn just over the ground without fighting it, however far away.
-      field: landMaterial({ roughness: 1, flatShading: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }),
+      field: landCover(landMaterial({ roughness: 1, flatShading: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), 'field', sceneTime),
       far,
     };
   }, [look, reach.fogFar]);
-  useEffect(() => {
-    const all: THREE.MeshStandardMaterial[] = [materials.ground, materials.wood, materials.leaves, materials.field, ...materials.far.values()];
-    for (const material of all) material.color.setScalar(shade);
-  }, [materials, shade]);
+  const all = useMemo<THREE.MeshStandardMaterial[]>(() => [materials.ground, materials.wood, materials.leaves, materials.field, ...materials.far.values()], [materials]);
+  // The land darkens under a night or monsoon sky.
+  useFrame(() => {
+    for (const material of all) material.color.setScalar(liveSky.shade);
+  });
   useEffect(
     () => () => {
       materials.ground.dispose();

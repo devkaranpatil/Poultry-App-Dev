@@ -1,18 +1,16 @@
-import { Check, Cloud, CloudFog, CloudRain, CloudSun, MapPin, Moon, Mountain, Snowflake, Sun, Sunset, type LucideIcon } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { Check, CloudFog, CloudRain, CloudSun, MapPin, Moon, Mountain, Snowflake, Sun, Sunrise, Sunset, type LucideIcon } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useI18n } from '@/context/I18nContext';
 import {
   ENVIRONMENTS,
-  SKIES,
-  WEATHERS,
   environmentForLocation,
   landscapesFor,
-  weathersFor,
   type EnvironmentChoice,
   type EnvironmentId,
-  type SkyId,
   type WeatherId,
 } from '@/lib/sceneEnvironment';
+import { dayPhase, stormStage, useDayClock, type DayClock, type DayPhase } from '@/lib/dayClock';
 import { cn } from '@/lib/utils';
 
 /** A small picture of each landscape for its tile: sky at the top, horizon, ground. */
@@ -25,13 +23,7 @@ const SWATCH: Record<EnvironmentId, { sky: string; horizon: string; ground: stri
   mountains: { sky: '#b8cfe6', horizon: '#eef3f7', ground: '#5d7f4a' },
 };
 
-const SKY_LOOK: Record<SkyId, { icon: LucideIcon; from: string; to: string; ink: string }> = {
-  day: { icon: Sun, from: '#8ec5ef', to: '#e6f2fb', ink: '#a16207' },
-  golden: { icon: Sunset, from: '#f59e6b', to: '#fde4b8', ink: '#9a3412' },
-  overcast: { icon: Cloud, from: '#94a3b8', to: '#d6dde5', ink: '#334155' },
-  night: { icon: Moon, from: '#0f1d3a', to: '#2c3e66', ink: '#e2e8f0' },
-};
-
+const PHASE_ICON: Record<DayPhase, LucideIcon> = { night: Moon, dawn: Sunrise, morning: Sun, midday: Sun, afternoon: Sun, dusk: Sunset };
 const WEATHER_ICON: Record<WeatherId, LucideIcon> = { clear: CloudSun, rain: CloudRain, fog: CloudFog, snow: Snowflake };
 
 function Swatch({ id, className }: { id: EnvironmentId; className?: string }) {
@@ -49,29 +41,27 @@ interface EnvironmentPickerProps {
   choice: EnvironmentChoice;
   /** The landscape being drawn (the pick, or the location's own when the pick is Auto or does not fit). */
   environment: EnvironmentId;
-  sky: SkyId;
-  /** The weather being drawn (the pick, or clear when the place does not get it). */
-  weather: WeatherId;
+  clock: DayClock;
   state: string;
   district: string;
   onChoiceChange: (choice: EnvironmentChoice) => void;
-  onSkyChange: (sky: SkyId) => void;
-  onWeatherChange: (weather: WeatherId) => void;
+  /** The time and weather sliders, when they have no room over the model (a phone). */
+  children?: ReactNode;
 }
 
 /**
- * Where the shed stands: the landscape around it, the sky over it and the weather. Auto follows the
- * location (each state, and some districts, has its own). Only landscapes found around the place and
- * weather it gets can be picked (no desert in the Himalaya, snow only in the mountains); the others
- * stay in view, greyed, with the reason, so the grower sees why.
+ * Where the shed stands: the landscape around it, with the time and weather shown on the button (SkyBar sets them).
+ * Auto follows the location (each state, and some districts, has its own). Only landscapes found around the place can
+ * be picked (no desert in the Himalaya); the others stay in view, greyed, with the reason, so the grower sees why.
  */
-export function EnvironmentPicker({ choice, environment, sky, weather, state, district, onChoiceChange, onSkyChange, onWeatherChange }: EnvironmentPickerProps) {
+export function EnvironmentPicker({ choice, environment, clock, state, district, onChoiceChange, children }: EnvironmentPickerProps) {
   const { t } = useI18n();
   const place = district || state;
   const local = environmentForLocation(state, district);
   const allowedLand = landscapesFor(state, district);
-  const allowedWeather = weathersFor(state, district);
-  const SkyIcon = SKY_LOOK[sky].icon;
+  const phase = useDayClock(clock, (day) => dayPhase(day.hour));
+  const weather = useDayClock(clock, (day): WeatherId => (day.veil !== 'none' ? day.veil : ['clear', 'cloudy'].includes(stormStage(day.storm)) ? 'clear' : 'rain'));
+  const PhaseIcon = PHASE_ICON[phase];
   const WeatherIcon = WEATHER_ICON[weather];
 
   const tile = (active: boolean, disabled = false) =>
@@ -91,10 +81,10 @@ export function EnvironmentPicker({ choice, environment, sky, weather, state, di
         <button
           type="button"
           className="glass pointer-events-auto flex h-9 items-center gap-2 rounded-xl coarse:h-11 px-2 text-xs font-medium text-foreground shadow-soft transition-colors hover:bg-muted/60"
-          aria-label={t('scene.picker', { environment: t(`scene.env.${environment}`), sky: t(`scene.sky.${sky}`) })}
+          aria-label={t('scene.picker', { environment: t(`scene.env.${environment}`), sky: t(`scene.phase.${phase}`) })}
           data-testid="environment-picker"
           data-environment={environment}
-          data-sky={sky}
+          data-phase={phase}
           data-weather={weather}
         >
           <Swatch id={environment} className="h-5 w-7" />
@@ -104,7 +94,7 @@ export function EnvironmentPicker({ choice, environment, sky, weather, state, di
               {t('scene.auto')}
             </span>
           ) : null}
-          <SkyIcon className="h-3.5 w-3.5 text-muted-foreground" />
+          <PhaseIcon className="h-3.5 w-3.5 text-muted-foreground" />
           {weather !== 'clear' ? <WeatherIcon className="h-3.5 w-3.5 text-muted-foreground" /> : null}
         </button>
       </PopoverTrigger>
@@ -155,73 +145,16 @@ export function EnvironmentPicker({ choice, environment, sky, weather, state, di
           ) : null}
         </section>
 
-        <section>
-          <h3 className="mb-1.5 flex items-center gap-1.5 text-label-12 font-semibold uppercase tracking-wide text-muted-foreground">
-            <Sun className="h-3.5 w-3.5" />
-            {t('scene.skyTitle')}
-          </h3>
-          <div role="radiogroup" aria-label={t('scene.skyTitle')} className="grid grid-cols-4 gap-1.5">
-            {SKIES.map((id) => {
-              const look = SKY_LOOK[id];
-              const Icon = look.icon;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  role="radio"
-                  aria-checked={sky === id}
-                  aria-label={t(`scene.sky.${id}`)}
-                  onClick={() => onSkyChange(id)}
-                  className={cn(tile(sky === id), 'flex-col gap-1 px-1 text-center')}
-                >
-                  <span
-                    aria-hidden
-                    className="flex h-7 w-full items-center justify-center rounded-md"
-                    style={{ background: `linear-gradient(to bottom, ${look.from}, ${look.to})`, color: look.ink }}
-                  >
-                    <Icon className="h-4 w-4" />
-                  </span>
-                  <span className="w-full truncate text-label-12 leading-tight">{t(`scene.sky.${id}`)}</span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-
-        <section>
-          <h3 className="mb-1.5 flex items-center gap-1.5 text-label-12 font-semibold uppercase tracking-wide text-muted-foreground">
-            <CloudRain className="h-3.5 w-3.5" />
-            {t('scene.weatherTitle')}
-          </h3>
-          <div role="radiogroup" aria-label={t('scene.weatherTitle')} className="grid grid-cols-4 gap-1.5">
-            {WEATHERS.map((id) => {
-              const Icon = WEATHER_ICON[id];
-              const off = !allowedWeather.includes(id);
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  role="radio"
-                  aria-checked={weather === id}
-                  aria-label={t(`scene.weather.${id}`)}
-                  disabled={off}
-                  data-testid={`weather-${id}`}
-                  title={off ? t('scene.noWeather', { weather: t(`scene.weather.${id}`), place: place || '-' }) : t(`scene.weather.${id}`)}
-                  onClick={() => onWeatherChange(id)}
-                  className={cn(tile(weather === id, off), 'flex-col gap-1 px-1 py-2 text-center')}
-                >
-                  <Icon className="h-4 w-4" />
-                  <span className="w-full truncate text-label-12 leading-tight">{t(`scene.weather.${id}`)}</span>
-                </button>
-              );
-            })}
-          </div>
-          {place && !allowedWeather.includes('snow') ? (
-            <p className="mt-1.5 text-label-12 leading-snug text-muted-foreground" data-testid="weather-limited">
-              {t('scene.noWeather', { weather: t('scene.weather.snow'), place })}
-            </p>
-          ) : null}
-        </section>
+        {children ? (
+          <section>
+            <h3 className="mb-1.5 flex items-center gap-1.5 text-label-12 font-semibold uppercase tracking-wide text-muted-foreground">
+              <Sun className="h-3.5 w-3.5" />
+              {t('scene.skyBar')}
+            </h3>
+            {children}
+          </section>
+        ) : null}
+        <p className="text-label-12 leading-snug text-muted-foreground">{t('scene.lookOnly')}</p>
       </PopoverContent>
     </Popover>
   );

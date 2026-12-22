@@ -6,7 +6,8 @@ import type * as THREE from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import type { FarmConfig } from '@/types/farm';
 import { partForObject, type EditablePart, type FocusTarget, type ResizeKey } from '@/lib/sceneEdit';
-import { sceneReach, type EnvironmentId, type SkyId, type WeatherId } from '@/lib/sceneEnvironment';
+import type { DayClock } from '@/lib/dayClock';
+import { sceneReach, type EnvironmentId } from '@/lib/sceneEnvironment';
 import type { OrientationChannel } from '@/lib/orientationChannel';
 import type { Vec3 } from '@/lib/viewMath';
 import type { CameraRequest } from '../CameraController';
@@ -59,7 +60,6 @@ interface SceneProps {
   quality: RenderQuality;
   cameraRequest: CameraRequest | null;
   focusHighlight: FocusTarget | null;
-  isDark: boolean;
   editing: boolean;
   selected: EditablePart | null;
   hovered: EditablePart | null;
@@ -78,8 +78,8 @@ interface SceneProps {
   /** Measurements drawn beside the house: those of the selected part only. */
   guides: readonly ResizeKey[];
   environment: EnvironmentId;
-  sky: SkyId;
-  weather?: WeatherId;
+  /** The hour and the weather. */
+  clock: DayClock;
 }
 
 export function Scene({
@@ -88,7 +88,6 @@ export function Scene({
   quality,
   cameraRequest,
   focusHighlight,
-  isDark,
   editing,
   selected,
   hovered,
@@ -106,8 +105,7 @@ export function Scene({
   orientation,
   guides,
   environment,
-  sky,
-  weather = 'clear',
+  clock,
 }: SceneProps) {
   const orbitControlsRef = useRef<OrbitControlsImpl | null>(null);
   const gl = useThree((state) => state.gl);
@@ -156,14 +154,11 @@ export function Scene({
 
       <SceneEnvironment
         environment={environment}
-        sky={sky}
-        weather={weather}
+        clock={clock}
         quality={quality}
-        isDark={isDark}
         reach={reach}
         length={config.length}
         width={config.width}
-        height={config.ridgeHeight}
       />
 
       {/* The shed. Clicking a part selects it, double-clicking frames it. */}
@@ -202,6 +197,8 @@ export function Scene({
           quality={quality}
           focusHighlight={focusHighlight}
           guides={guides}
+          clock={clock}
+          environment={environment}
         />
       </group>
 

@@ -6,9 +6,7 @@ import {
   environmentForLocation,
   landscapesFor,
   resolveEnvironment,
-  resolveWeather,
   sceneReach,
-  skyUnderWeather,
   weathersFor,
 } from '@/lib/sceneEnvironment';
 import type { RenderQuality } from '@/components/farm/scene/shedLayout';
@@ -21,7 +19,6 @@ import {
   inViewCorridor,
   HOUSE_MARGIN,
   LANDSCAPE_LOOKS,
-  sceneFog,
   SKY_LOOKS,
 } from '@/components/farm/scene/environmentLooks';
 import { farShape, groundShape, treeShapes } from '@/components/farm/scene/environmentGeometry';
@@ -53,15 +50,6 @@ describe('landscape and sky tables', () => {
       // The sun (or moon) is above the horizon, so the house is lit from above.
       expect(look.sun.direction[1], id).toBeGreaterThan(0);
     }
-  });
-
-  it('sets the mood: golden is low and warm, overcast has thick fog and no hard shadows, night is dark with stars', () => {
-    expect(SKY_LOOKS.golden.sun.direction[1]).toBeLessThan(SKY_LOOKS.day.sun.direction[1] / 2);
-    expect(SKY_LOOKS.overcast.shadows).toBe(false);
-    expect(SKY_LOOKS.night.stars).toBe(true);
-    const reach = sceneReach(30, 10);
-    expect(sceneFog('plains', 'overcast', reach, 'high').far).toBeLessThan(sceneFog('plains', 'day', reach, 'high').far);
-    expect(sceneFog('deccan', 'night', reach, 'high').color).not.toEqual(sceneFog('deccan', 'day', reach, 'high').color);
   });
 });
 
@@ -167,15 +155,6 @@ describe('what a place allows', () => {
     expect(weathersFor('Uttarakhand', 'Haridwar')).not.toContain('snow');
     expect(weathersFor('Maharashtra', 'Pune')).toEqual(['clear', 'rain', 'fog']);
     expect(weathersFor('Rajasthan', 'Jaisalmer')).toEqual(['clear', 'rain']);
-    expect(resolveWeather('snow', 'Maharashtra', 'Pune')).toBe('clear');
-    expect(resolveWeather('rain', 'Rajasthan', 'Jaisalmer')).toBe('rain');
-  });
-
-  it('greys the sky over rain, fog and snow, but keeps a night a night', () => {
-    expect(skyUnderWeather('day', 'rain')).toBe('overcast');
-    expect(skyUnderWeather('golden', 'snow')).toBe('overcast');
-    expect(skyUnderWeather('night', 'rain')).toBe('night');
-    expect(skyUnderWeather('golden', 'clear')).toBe('golden');
   });
 });
 
