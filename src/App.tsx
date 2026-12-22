@@ -1,7 +1,7 @@
 import { Suspense, lazy } from "react";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes, useLocation, type Location } from "react-router-dom";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { I18nProvider, useI18n } from "@/context/I18nContext";
 import { ThemeProvider } from "@/components/theme-provider";
@@ -11,6 +11,7 @@ import { safeRedirectPath } from "@/lib/utils";
 import { legacyVisualizerTarget } from "@/lib/farmPaths";
 import { CommandPalette } from "@/components/CommandPalette";
 import { LoadingScreen } from "@/app/intro/LoadingScreen";
+import { PageChange } from "@/app/motion/PageChange";
 import { InstallAppPrompt } from "@/components/InstallAppPrompt";
 
 const Dashboard = lazy(() => import("./pages/Dashboard"));
@@ -65,7 +66,7 @@ const RequireAuth = ({ children }: { children: JSX.Element }) => {
 
   if (isLoading) {
     return (
-        <div className="h-screen w-full flex items-center justify-center text-sm text-muted-foreground">
+        <div data-page-loading className="h-screen w-full flex items-center justify-center text-sm text-muted-foreground">
           {t("common.loading")}
         </div>
       );
@@ -86,7 +87,7 @@ const GuestOnly = ({ children }: { children: JSX.Element }) => {
 
   if (isLoading) {
     return (
-        <div className="h-screen w-full flex items-center justify-center text-sm text-muted-foreground">
+        <div data-page-loading className="h-screen w-full flex items-center justify-center text-sm text-muted-foreground">
           {t("common.loading")}
         </div>
       );
@@ -109,9 +110,15 @@ const App = () => (
         <AuthProvider>
           <Sonner position="top-center" closeButton />
           <BrowserRouter>
-            <RouteNavigationManager />
             <CommandPalette />
-            <AppRoutes />
+            <PageChange>
+              {(shown) => (
+                <>
+                  <RouteNavigationManager location={shown} />
+                  <AppRoutes location={shown} />
+                </>
+              )}
+            </PageChange>
             <InstallAppPrompt />
             <LoadingScreen />
           </BrowserRouter>
@@ -121,7 +128,8 @@ const App = () => (
   </QueryClientProvider>
 );
 
-const AppRoutes = () => {
+/** `location` trails the address bar while the panel between pages drops. */
+const AppRoutes = ({ location }: { location: Location }) => {
   const { t } = useI18n();
 
   return (
@@ -137,18 +145,34 @@ const AppRoutes = () => {
     >
     <Suspense
       fallback={
-        <div className="h-screen w-full flex items-center justify-center text-sm text-muted-foreground">
+        <div data-page-loading className="h-screen w-full flex items-center justify-center text-sm text-muted-foreground">
           {t("common.loading")}
         </div>
       }
     >
-      <Routes>
+      <Routes location={location}>
         <Route path="/" element={<HomeScreen startPath="/start" farmPath="/demo" />} />
         <Route path="/estimate" element={<Navigate to="/start" replace />} />
         <Route path="/new/*" element={<Preview />} />
-        <Route path="/start" element={<Start />} />
-        <Route path="/start/result" element={<StartResult />} />
-        {/* The visitor's own farm from the setup questions: no account, kept on the device. */}
+        {/* Planning a farm needs an account; the login page sends the farmer back here. */}
+        <Route
+          path="/start"
+          element={
+            <RequireAuth>
+              <Start />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/start/result"
+          element={
+            <RequireAuth>
+              <StartResult />
+            </RequireAuth>
+          }
+        />
+        {/* The farm from the setup questions, kept on the device. Open without signing in, so farms planned before
+            an account was needed can still be reached and saved. */}
         <Route path="/start/farm" element={<FarmLayout base="/start/farm" />}>
           {farmPages}
         </Route>

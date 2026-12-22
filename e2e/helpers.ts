@@ -16,16 +16,28 @@ export function trackPageErrors(page: Page) {
   return errors;
 }
 
-/** Creates an account and opens Sheds & land, the shed designer of the new farm. */
-export async function signUp(page: Page, email = uniqueEmail()) {
+/** Creates an account and stops on the dashboard. */
+export async function createAccount(page: Page, email = uniqueEmail()) {
   await page.goto("/signup");
   await page.getByLabel("Name").fill("E2E Grower");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/dashboard/);
+  return email;
+}
+
+/** Creates an account and opens Sheds & land, the shed designer of the new farm. */
+export async function signUp(page: Page, email = uniqueEmail()) {
+  await createAccount(page, email);
   await page.goto("/farm/sheds");
   return email;
+}
+
+/** Drops the session as a lapsed login does: a farm planned on this device stays on it. */
+export async function loseSession(page: Page) {
+  await page.evaluate((key) => window.localStorage.removeItem(key), SESSION_KEY);
+  await page.reload();
 }
 
 export async function logIn(page: Page, email: string, password = PASSWORD) {
@@ -103,7 +115,7 @@ export async function configureSetup(
   if (waitForResults) await expect(page.getByTestId("calc-status")).toHaveText(/Up to date/);
 }
 
-/** The setup questions with a bird count and a district, land skipped: the real planner answers with one farm. */
+/** Signed in already: the setup questions with a bird count and a district, land skipped: the real planner answers with one farm. */
 export async function answerQuestions(
   page: Page,
   { goal = /Meat/, birds = "1000", state = "Maharashtra", district = "Pune" }: { goal?: RegExp; birds?: string; state?: string; district?: string } = {}

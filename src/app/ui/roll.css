@@ -1,0 +1,22 @@
+.roll {
+  display: inline-grid;
+  overflow: hidden;
+  /* Room for the marks above and below Devanagari letters. */
+  padding-block: 0.15em;
+  margin-block: -0.15em;
+}
+.roll > span {
+  grid-area: 1 / 1;
+  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.roll > span + span {
+  transform: translateY(140%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(.group:hover, .group:focus-visible) .roll > span {
+    transform: translateY(-140%);
+  }
+  :is(.group:hover, .group:focus-visible) .roll > span + span {
+    transform: none;
+  }
+}

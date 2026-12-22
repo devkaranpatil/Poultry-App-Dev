@@ -278,7 +278,7 @@ Every figure in Kukkut carries its official source, unverified prices are marked
 
 ## Use it
 
-- [Plan your farm](${SITE}/start): answer a few questions and see the farm that fits, no sign-up
+- [Plan your farm](${SITE}/start): answer a few questions and see the farm that fits (free account)
 - [Demo farm](${SITE}/demo): a finished broiler farm near Nagpur, open without signing up
 - [Home](${SITE}/): what Kukkut does, for farmers, contract growers, consultants and bank officers
 
@@ -314,7 +314,7 @@ ${states.join('\n')}
 export function buildStatePages(data = loadStateData()) {
   const files = { 'poultry-farm-cost/index.html': renderIndex(data) };
   for (const state of data.states) files[`poultry-farm-cost/${slugify(state)}/index.html`] = renderStatePage(state, data);
-  const urls = ['/', '/start', '/demo', '/poultry-farm-cost/', ...data.states.map((s) => `/poultry-farm-cost/${slugify(s)}/`), '/privacy', '/terms', '/cookies', '/support'];
+  const urls = ['/', '/demo', '/poultry-farm-cost/', ...data.states.map((s) => `/poultry-farm-cost/${slugify(s)}/`), '/privacy', '/terms', '/cookies', '/support'];
   const lastmod = new Date().toISOString().slice(0, 10);
   files['sitemap.xml'] = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">

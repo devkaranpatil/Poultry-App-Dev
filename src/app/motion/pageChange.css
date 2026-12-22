@@ -1,0 +1,97 @@
+/* The panel between pages (PageChange.tsx). Only a clip and transforms, so it stays smooth on a small phone. */
+.page-change {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  font-family: 'Anek Latin Variable', 'Anek Devanagari Variable', system-ui, sans-serif;
+  animation: page-cover 0.5s cubic-bezier(0.7, 0, 0.2, 1) both;
+}
+@keyframes page-cover {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+.page-change[data-phase='opening'] {
+  animation: page-open 0.6s cubic-bezier(0.7, 0, 0.2, 1) both;
+  pointer-events: none;
+}
+@keyframes page-open {
+  from {
+    clip-path: inset(0 0 0 0);
+  }
+  to {
+    clip-path: inset(100% 0 0 0);
+  }
+}
+.page-change-picture {
+  width: min(13.5rem, 46vw);
+  transform-origin: 50% 90%;
+  animation: page-hop 0.75s cubic-bezier(0.3, 0, 0.3, 1) 0.12s both;
+}
+/* Drops in, squashes a little as it lands, and hops once. */
+@keyframes page-hop {
+  0% {
+    transform: translateY(-55vh) rotate(-8deg);
+  }
+  48% {
+    transform: translateY(0) scale(1.08, 0.9);
+  }
+  70% {
+    transform: translateY(-9%) scale(0.98, 1.03) rotate(3deg);
+  }
+  88% {
+    transform: translateY(0) scale(1.03, 0.97);
+  }
+  100% {
+    transform: none;
+  }
+}
+.page-change-name {
+  overflow: hidden;
+  padding: 0.25em 0.5em 0.2em;
+  font-size: clamp(2rem, 7vw, 4rem);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  text-align: center;
+}
+:is(:lang(hi), :lang(mr)) .page-change-name {
+  line-height: 1.35;
+  letter-spacing: 0;
+}
+.page-change-name > span {
+  display: inline-block;
+  animation: page-name 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.26s both;
+}
+@keyframes page-name {
+  from {
+    transform: translateY(130%);
+  }
+}
+
+/* A tab or step inside one place: its content rises a little. */
+.page-in {
+  animation: page-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-change {
+    display: none;
+  }
+  .page-in {
+    animation: none;
+  }
+}

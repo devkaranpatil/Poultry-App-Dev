@@ -1,5 +1,5 @@
 import { Share2 } from 'lucide-react';
-import { Link, NavLink, Outlet } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { LogoMark } from '@/components/brand/Logo';
 import { APP_NAME } from '@/config/app';
 import { useFarm } from '@/context/FarmWorkspaceContext';
@@ -36,6 +36,7 @@ export function FarmShell({ base, home }: { base: string; home: string }) {
   useNewLook();
   const { t } = useI18n();
   const farm = useFarm();
+  const { pathname } = useLocation();
   return (
     <div className="grid h-dvh grid-rows-[auto_minmax(0,1fr)_auto] bg-background text-copy-17 text-foreground lg:grid-cols-[11.5rem_minmax(0,1fr)] lg:grid-rows-[auto_minmax(0,1fr)]">
       <header className="on-field flex h-16 items-center gap-3 px-3 sm:px-5 lg:col-span-2">
@@ -55,7 +56,9 @@ export function FarmShell({ base, home }: { base: string; home: string }) {
       </header>
 
       <main className="relative min-h-0 overflow-y-auto lg:col-start-2">
-        <Outlet />
+        <div key={pathname} className="page-in h-full">
+          <Outlet />
+        </div>
       </main>
 
       <nav

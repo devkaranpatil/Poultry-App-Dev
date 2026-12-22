@@ -1,10 +1,11 @@
 import { expect, test } from "@playwright/test";
-import { trackPageErrors } from "./helpers";
+import { createAccount, trackPageErrors } from "./helpers";
 
-// The real planner answers these: no mocks, no account, phone size (Pixel 7 project).
+// The real planner answers these: no mocks, phone size (Pixel 7 project).
 test.describe("setup questions to suggested farm", () => {
   test("100 floor layers in Pune give a guest farm", async ({ page }) => {
     const errors = trackPageErrors(page);
+    await createAccount(page);
     await page.goto("/start");
     await page.getByRole("radio", { name: /Eggs/ }).check({ force: true });
     await page.getByRole("radio", { name: "On the floor" }).check({ force: true });
@@ -25,6 +26,7 @@ test.describe("setup questions to suggested farm", () => {
 
   test("money only with loan 'Not sure' shows the farm with and without a loan", async ({ page }) => {
     const errors = trackPageErrors(page);
+    await createAccount(page);
     await page.goto("/start");
     await page.getByRole("radio", { name: /Eggs/ }).check({ force: true });
     await page.getByRole("radio", { name: "In cages" }).check({ force: true });
@@ -45,6 +47,7 @@ test.describe("setup questions to suggested farm", () => {
   });
 
   test("a reload keeps the answers", async ({ page }) => {
+    await createAccount(page);
     await page.goto("/start");
     await page.getByRole("radio", { name: /Meat/ }).check({ force: true });
     await page.getByRole("button", { name: "Next" }).click();

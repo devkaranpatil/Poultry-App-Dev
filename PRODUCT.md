@@ -16,7 +16,7 @@ web
 
 The first promise: "Estimate whether a poultry farm project in your district can work, and see what drives the result." Every feature is judged against that sentence.
 
-A farmer answers a few plain questions at `/start` (what to raise; birds, money or income wanted; place; land) and gets a suggested farm, with its number of sheds. After the questions the visitor lands on their suggested farm in 3D, with no account. They can change it, see every money tab and download the report. "Save to my account" moves the farm to their account, at `/farm`, where it lives as seven sections: **Sheds & land, Water, Feed & calcium, Chickens & health, Manure & waste, Climate, Money**. Each section says what the farm needs, what that part costs and how to do it, with sources and "Ask AI about this". The farm is one screen: the sections on the left, the 3D model in the middle and the open section's controls and details on the right (stacked on a phone), with a tab bar on top for Cost, Earnings, Loan & schemes, Risk, Ask AI and Report. The demo at `/demo` is the same pages with a sample farm.
+A farmer logs in, then answers a few plain questions at `/start` (what to raise; birds, money or income wanted; place; land) and gets a suggested farm, with its number of sheds. After the questions the farmer lands on their suggested farm in 3D. They can change it, see every money tab and download the report. "Save to my account" moves the farm to their account, at `/farm`, where it lives as seven sections: **Sheds & land, Water, Feed & calcium, Chickens & health, Manure & waste, Climate, Money**. Each section says what the farm needs, what that part costs and how to do it, with sources and "Ask AI about this". The farm is one screen: the sections on the left, the 3D model in the middle and the open section's controls and details on the right (stacked on a phone), with a tab bar on top for Cost, Earnings, Loan & schemes, Risk, Ask AI and Report. The demo at `/demo` is the same pages with a sample farm.
 
 Success means growers, consultants and lenders trust the estimate enough to use it in a real decision. This has not been validated yet (see Evidence on Hand).
 
@@ -33,7 +33,7 @@ Success means growers, consultants and lenders trust the estimate enough to use 
 
 ## Capabilities and Constraints
 
-- **Setup questions** (`/start`, no account): one question a screen; birds, money (with a loan question), income wanted and land, in any combination, worked out by the same calculator. `/estimate` redirects here.
+- **Setup questions** (`/start`, signed in; the demo farm at `/demo` stays open to everyone): one question a screen; birds, money (with a loan question), income wanted and land, in any combination, worked out by the same calculator. `/estimate` redirects here.
 - **Design** the farm in 3D on the Farm tab, a section at a time: size, shed type (open-sided, environment-controlled, backyard), roof, frame, sheets, walls and curtains, entry, birds, feeding. The flock size follows from floor area and stocking density.
 - **Cost** from NABARD unit costs plus first-batch working capital. **Earnings**: batches, feed, profit, payback, break-even price, independent or on contract.
 - **Schemes and loan**: NLM-EDP, AHIDF and state schemes, each checked with a reason. When none applies, the screen says so plainly. The bank loan covers up to 90%.

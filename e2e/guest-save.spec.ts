@@ -1,13 +1,16 @@
 import { expect, test } from "@playwright/test";
-import { PASSWORD, answerQuestions, trackPageErrors, uniqueEmail } from "./helpers";
+import { PASSWORD, answerQuestions, createAccount, loseSession, trackPageErrors, uniqueEmail } from "./helpers";
 
-test("a guest farm is saved to a new account", async ({ page }) => {
+// Farms planned before planning needed an account are still on people's devices.
+test("a farm kept on the device is saved to a new account", async ({ page }) => {
   const errors = trackPageErrors(page);
+  await createAccount(page);
   await answerQuestions(page);
   await expect(page).toHaveURL(/\/start\/farm$/);
   const welcome = page.getByRole("region", { name: "This is your suggested farm" });
   await welcome.getByRole("button", { name: "Close" }).click();
   await expect(welcome).toHaveCount(0);
+  await loseSession(page);
 
   await page.getByRole("button", { name: "Save to my account" }).click();
   const box = page.getByRole("dialog");

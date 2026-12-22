@@ -49,9 +49,16 @@ export const isPageComplete = () => complete;
 
 // Text waits for this, so that it is seen arriving and not spent behind the loading screen.
 let uncovered = false;
+let pageCovered = false;
 const listeners = new Set<() => void>();
 export function uncoverPage() {
   uncovered = true;
+  pageCovered = false;
+  listeners.forEach((listener) => listener());
+}
+/** The panel between pages is over the page: what arrives under it waits. */
+export function coverPage() {
+  pageCovered = true;
   listeners.forEach((listener) => listener());
 }
 const subscribe = (listener: () => void) => {
@@ -61,4 +68,4 @@ const subscribe = (listener: () => void) => {
   };
 };
 /** Whether the page can be seen: at once when there is no loading screen, else from when it starts to open. */
-export const useUncovered = () => useSyncExternalStore(subscribe, () => uncovered || !introPlanned());
+export const useUncovered = () => useSyncExternalStore(subscribe, () => !pageCovered && (uncovered || !introPlanned()));

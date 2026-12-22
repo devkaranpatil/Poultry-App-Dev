@@ -22,8 +22,8 @@ const PAGES: Record<string, PageMeta> = {
   '/': HOME,
   '/start': {
     title: `Plan your poultry farm | ${APP_NAME}`,
-    description: 'Answer a few short questions and see the poultry farm that fits your birds, money, income goal and land. Free, no sign-up.',
-    index: true,
+    description: 'Answer a few short questions and see the poultry farm that fits your birds, money, income goal and land. Free with an account.',
+    index: false,
   },
   '/start/result': {
     title: `Your suggested farm | ${APP_NAME}`,

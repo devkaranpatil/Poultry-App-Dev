@@ -19,7 +19,7 @@ test.describe("interaction layer", () => {
   test("palette is reachable from the menu without a keyboard shortcut", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Menu" }).click();
-    await page.getByRole("menuitem", { name: /Search pages and actions/i }).click();
+    await page.getByRole("button", { name: /Search pages and actions/i }).click();
     await expect(page.getByPlaceholder(/Search pages and actions/i)).toBeVisible();
   });
 });

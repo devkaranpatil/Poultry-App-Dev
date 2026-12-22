@@ -2,6 +2,7 @@ import { FormEvent, useState } from "react";
 import { authErrorKey } from '@/lib/authErrors';
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { GoogleMark } from "@/components/auth/GoogleMark";
 import { AuthField } from "@/components/auth/AuthField";
 import { AUTH_FIELD_ORDER, validateAuthFields, type AuthFieldErrors } from "@/lib/authValidation";
 import { AuthLayout } from "./AuthLayout";
@@ -63,7 +64,7 @@ export default function SignupPage() {
   };
 
   return (
-    <AuthLayout title={t("auth.signupTitle")} subtitle={t("auth.signupSubtitle")} photo="land-above">
+    <AuthLayout title={t("auth.signupTitle")} subtitle={t(redirectTo === "/start" ? "auth.planFirstSignup" : "auth.signupSubtitle")} art="eggs">
       <form onSubmit={onSubmit} noValidate className="space-y-4">
         <AuthField id="name" label={t("auth.name")} autoComplete="name" value={name} onChange={(e) => { setName(e.target.value); setFieldErrors((prev) => ({ ...prev, name: undefined })); }} error={fieldErrors.name ? t(fieldErrors.name) : null} />
         <AuthField id="email" label={t("auth.email")} type="email" autoComplete="email" value={email} onChange={(e) => { setEmail(e.target.value); setFieldErrors((prev) => ({ ...prev, email: undefined })); }} error={fieldErrors.email ? t(fieldErrors.email) : null} />
@@ -85,6 +86,7 @@ export default function SignupPage() {
           {loading ? t("auth.creating") : t("auth.createAccount")}
         </Button>
         <Button type="button" variant="outline" className="w-full" onClick={onGoogleSignup}>
+          <GoogleMark />
           {t("auth.continueGoogle")}
         </Button>
 

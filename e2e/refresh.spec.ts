@@ -31,7 +31,7 @@ test.describe("home, start and public pages after the 2026-12 refresh", () => {
     await expect(intro).toBeVisible();
     await expect(intro).toHaveCount(0, { timeout: 15_000 });
     await page.getByRole("link", { name: "Plan my farm" }).first().click();
-    await expect(page).toHaveURL(/\/start$/);
+    await expect(page).toHaveURL(/\/login$/);
     // Moving between pages does not bring it back.
     await page.goBack();
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();

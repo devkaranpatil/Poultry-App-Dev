@@ -59,6 +59,7 @@ function useAccountDeleted() {
 export default function HomeScreen({ startPath, farmPath }: { startPath: string; farmPath: string }) {
   useNewLook();
   const { t } = useI18n();
+  const { isAuthenticated } = useAuth();
   useAccountDeleted();
   const live = useLiveFarm();
   const links = [
@@ -94,7 +95,7 @@ export default function HomeScreen({ startPath, farmPath }: { startPath: string;
                   <Link to={farmPath}>{t('landing.tryDemo')}</Link>
                 </Button>
               </div>
-              <p className="mt-4 text-muted-foreground">{t('home3.free')}</p>
+              {isAuthenticated ? null : <p className="mt-4 text-muted-foreground">{t('home3.free')}</p>}
             </Rise>
           </div>
         </div>

@@ -3,13 +3,13 @@ import { ArrowRight } from 'lucide-react';
 import { Link, NavLink } from 'react-router-dom';
 import { Logo } from '@/components/brand/Logo';
 import { APP_NAME } from '@/config/app';
-import { useAuth } from '@/context/AuthContext';
 import { useI18n } from '@/context/I18nContext';
 import { cn } from '@/lib/utils';
 import { markPageComplete } from '../intro/intro';
 import { RiseText } from '../motion/Reveal';
 import { useNewLook } from '../theme/useNewLook';
 import { Button } from '../ui/Button';
+import { AccountButtons } from './AccountButtons';
 import { MainMenu } from './MainMenu';
 
 export interface SiteLink {
@@ -20,7 +20,6 @@ export interface SiteLink {
 /** The head of the public pages. On a phone the sections are reached by scrolling and signing in from the menu. */
 export function SiteHeader({ links = [] }: { links?: SiteLink[] }) {
   const { t } = useI18n();
-  const { isAuthenticated } = useAuth();
   return (
     <header className="on-field sticky top-0 z-40">
       <div className="flex h-16 items-center justify-between gap-4 px-4 sm:px-8">
@@ -37,20 +36,7 @@ export function SiteHeader({ links = [] }: { links?: SiteLink[] }) {
           </nav>
         ) : null}
         <div className="flex items-center gap-1 sm:gap-2">
-          {isAuthenticated ? (
-            <Button asChild kind="plain" className="hidden sm:inline-flex">
-              <Link to="/farm">{t('home.openWorkspace')}</Link>
-            </Button>
-          ) : (
-            <>
-              <Button asChild kind="quiet" className="hidden sm:inline-flex">
-                <Link to="/login">{t('landing.login')}</Link>
-              </Button>
-              <Button asChild kind="plain" className="hidden sm:inline-flex">
-                <Link to="/signup">{t('landing.signup')}</Link>
-              </Button>
-            </>
-          )}
+          <AccountButtons />
           <MainMenu />
         </div>
       </div>

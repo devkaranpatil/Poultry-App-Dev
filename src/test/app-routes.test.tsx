@@ -83,7 +83,14 @@ describe('App routing', () => {
     expect(await screen.findByText('Project setup', {}, { timeout: 15_000 })).toBeInTheDocument();
   }, 20_000);
 
+  it('asks a signed-out visitor to log in before planning a farm, and says why', async () => {
+    renderAppAt('/start');
+    expect(await screen.findByText(/Log in to plan your farm/, {}, { timeout: 15_000 })).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/login');
+  }, 20_000);
+
   it('sends the old estimate page to the setup questions', async () => {
+    authMock.setSession(makeSession());
     renderAppAt('/estimate');
     await waitFor(() => expect(window.location.pathname).toBe('/start'));
   });

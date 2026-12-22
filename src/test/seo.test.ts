@@ -8,15 +8,15 @@ const files = buildStatePages() as Record<string, string>;
 
 describe('per-page meta', () => {
   it('gives each public page its own title, description and canonical link', () => {
-    applyPageMeta('/start/');
-    expect(document.title).toBe('Plan your poultry farm | Kukkut');
-    expect(document.head.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe('https://kukkut.pages.dev/start');
+    applyPageMeta('/demo/');
+    expect(document.title).toBe('Demo farm: a broiler shed near Nagpur | Kukkut');
+    expect(document.head.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe('https://kukkut.pages.dev/demo');
     expect(document.head.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('index, follow');
-    expect(document.head.querySelector('meta[property="og:url"]')?.getAttribute('content')).toBe('https://kukkut.pages.dev/start');
+    expect(document.head.querySelector('meta[property="og:url"]')?.getAttribute('content')).toBe('https://kukkut.pages.dev/demo');
   });
 
   it('keeps signed-in pages and unknown paths out of search results', () => {
-    for (const path of ['/dashboard', '/account', '/admin', '/no-such-page']) {
+    for (const path of ['/start', '/dashboard', '/account', '/admin', '/no-such-page']) {
       expect(pageMetaFor(path).index, path).toBe(false);
     }
     applyPageMeta('/admin');

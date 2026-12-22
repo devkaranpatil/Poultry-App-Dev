@@ -118,14 +118,13 @@ describe('LoginPage', () => {
 const home = <HomeScreen startPath="/start" farmPath="/demo" />;
 
 describe('home page', () => {
-  it('renders the key sections, starts the setup questions without an account and links every policy', async () => {
+  it('renders the key sections, leads to the setup questions and links every policy', async () => {
     calc.calculateFarm.mockResolvedValue(sampleResult());
     wrap(home);
     expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Know what a poultry shed will cost');
     for (const id of ['questions', 'how-it-works', 'bank', 'birds', 'ai', 'faq']) {
       expect(document.getElementById(id)).not.toBeNull();
     }
-    // The main call to action needs no account.
     // Every "Plan my farm" link goes to the setup questions.
     const hrefs = screen.getAllByRole('link', { name: 'Plan my farm' }).map((link) => link.getAttribute('href'));
     expect(hrefs[0]).toBe('/start');

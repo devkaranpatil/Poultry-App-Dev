@@ -1,11 +1,12 @@
 import { expect, test } from "@playwright/test";
-import { answerQuestions, openSection, trackPageErrors } from "./helpers";
+import { answerQuestions, createAccount, loseSession, openSection, trackPageErrors } from "./helpers";
 
 // English text of the locale key summary.signIn.
 const SIGN_IN_LABEL = "Log in";
 
 test("questions → 3D farm → change length → cost updates → Earnings → back → reload keeps it", async ({ page }) => {
   const errors = trackPageErrors(page);
+  await createAccount(page);
   await answerQuestions(page);
   await expect(page).toHaveURL(/\/start\/farm$/);
   const welcome = page.getByRole("region", { name: "This is your suggested farm" });
@@ -41,6 +42,7 @@ test("questions → 3D farm → change length → cost updates → Earnings → 
 });
 
 test("answering again after an edit asks before replacing the farm", async ({ page }) => {
+  await createAccount(page);
   await answerQuestions(page);
   await expect(page).toHaveURL(/\/start\/farm$/);
   const welcome = page.getByRole("region", { name: "This is your suggested farm" });
@@ -60,6 +62,7 @@ test("answering again after an edit asks before replacing the farm", async ({ pa
 });
 
 test("Back from the guest farm returns to the questions", async ({ page }) => {
+  await createAccount(page);
   await answerQuestions(page);
   await expect(page).toHaveURL(/\/start\/farm$/);
   await page.goBack();
@@ -67,7 +70,11 @@ test("Back from the guest farm returns to the questions", async ({ page }) => {
 });
 
 test("Ask AI on the guest farm asks the visitor to sign in", async ({ page }) => {
+  await createAccount(page);
   await answerQuestions(page);
+  await expect(page).toHaveURL(/\/start\/farm$/);
+  await expect(page.getByRole("region", { name: "This is your suggested farm" })).toBeVisible();
+  await loseSession(page);
   await page.getByRole("navigation", { name: "Farm tabs" }).getByRole("link", { name: "Ask AI" }).click();
   await expect(page).toHaveURL(/\/start\/farm\/ask$/);
   await expect(page.getByRole("link", { name: SIGN_IN_LABEL })).toBeVisible();

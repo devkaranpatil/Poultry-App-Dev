@@ -20,7 +20,8 @@ The owner finds the current look out of place and the screens crowded. From the 
 every figure is unchanged.
 
 **Success looks like:**
-1. A first-time visitor gets from the home page to "will this farm make money?" without an account or help.
+1. A first-time visitor gets from the home page to "will this farm make money?" without help. Planning their own farm
+   needs a free account (owner's decision, 2026-12-22); the demo farm needs none.
 2. Every item in the feature checklist (section 7) works in the new interface.
 3. The calculation, export and backend tests pass without edits to their expected figures.
 4. No old page or component is left in the code.
@@ -53,6 +54,7 @@ URLs do not change, so share links, saved farms, emails and the installed app ke
 | Money | Rupee tables with aligned figures, a clear total line, and the source under each table |
 | Text motion | Public pages: headings rise word by word, one statement fills in as it is scrolled, the coverage figures count up. Rupee figures never animate. Text is always split by word, because Devanagari letters must stay with their marks |
 | Other motion | Pictures rise into place once and lift on hover. One loading screen on the public pages (see 4.4). All of it off under reduced motion |
+| Page change | A coloured panel drops with the next page's 3D picture and name, waits until that page has loaded, then falls away: about 1.5 s. Tabs and steps inside one place change at once with a small rise |
 | Dark mode | Its own character: the sky bands turn to dusk blue, the page to night |
 
 The owner first chose fresh daylight and simple flat drawings (2026-12-22), then, after seeing them on the home page, asked
@@ -75,7 +77,8 @@ The seven farm tabs become five places: a bottom bar on a phone, a left rail on 
 | **Ask** | The AI assistant | `/ask` |
 | **Report** | Summary, PDF, Excel, bank summary | `/money/summary`, `/money/report` |
 
-Share, saved farms, language, theme and account sit in one menu. The farm manager will later add its own places, so
+Share, saved farms, language, theme and account sit in one menu: a green panel that fills a phone, with log in and
+sign up, the main places in large type, language and theme switches, search and the policies. The farm manager will later add its own places, so
 the navigation is built from a list and not hard-coded.
 
 ### 4.2 Farm
