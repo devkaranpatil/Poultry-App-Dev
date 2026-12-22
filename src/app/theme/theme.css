@@ -1,0 +1,86 @@
+/* The rebuilt interface: fresh daylight (docs/superpowers/specs/2026-12-22-frontend-rebuild-design.md, section 3).
+   It fills in the same variables the Tailwind config reads, and applies only while a new screen is open
+   (useNewLook sets the attribute on <html>, so menus and dialogs drawn outside the page follow it too). */
+
+html[data-look='daylight'] {
+  --font-display: 'Baloo 2';
+
+  --background: 0 0% 100%;
+  --foreground: 152 32% 11%;
+  --card: 0 0% 100%;
+  --card-foreground: 152 32% 11%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 152 32% 11%;
+
+  /* Leaf green: the one action colour. */
+  --primary: 146 66% 26%;
+  --primary-foreground: 0 0% 100%;
+  --accent: 138 48% 93%;
+  --accent-foreground: 146 66% 20%;
+
+  --secondary: 200 45% 95%;
+  --secondary-foreground: 152 32% 14%;
+  --muted: 200 30% 95%;
+  --muted-foreground: 165 12% 33%;
+
+  /* Pale sky, behind the farm and at the head of a page. */
+  --daylight: 200 78% 92%;
+
+  /* Egg yolk: the logo and the drawings only, so it is never taken for a warning. */
+  --straw: 43 97% 56%;
+  --straw-ink: 36 90% 32%;
+
+  --destructive: 4 72% 42%;
+  --warning: 28 92% 30%;
+  --success: 146 66% 26%;
+
+  --border: 190 20% 84%;
+  --input: 180 12% 58%;
+  --ring: 146 66% 26%;
+}
+
+html[data-look='daylight'].dark {
+  --background: 204 32% 9%;
+  --foreground: 170 18% 94%;
+  --card: 204 28% 12%;
+  --card-foreground: 170 18% 94%;
+  --popover: 204 28% 13%;
+  --popover-foreground: 170 18% 94%;
+
+  --primary: 142 50% 58%;
+  --primary-foreground: 152 50% 8%;
+  --accent: 152 32% 18%;
+  --accent-foreground: 140 52% 80%;
+
+  --secondary: 204 24% 17%;
+  --secondary-foreground: 170 18% 92%;
+  --muted: 204 24% 16%;
+  --muted-foreground: 195 12% 72%;
+
+  --daylight: 204 44% 17%;
+  --straw: 43 94% 60%;
+  --straw-ink: 43 94% 66%;
+
+  --destructive: 6 82% 70%;
+  --warning: 36 92% 64%;
+  --success: 142 50% 58%;
+
+  --border: 204 18% 25%;
+  --input: 204 12% 48%;
+  --ring: 142 50% 58%;
+}
+
+html[data-look='daylight'] :is(h1, h2, h3, .font-display) {
+  letter-spacing: -0.005em;
+}
+
+/* A panel arriving beside or under the farm. Off with reduced motion (index.css). */
+.panel-in {
+  animation: panel-in 0.18s ease-out both;
+}
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}

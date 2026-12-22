@@ -80,6 +80,8 @@ interface SceneProps {
   environment: EnvironmentId;
   /** The hour and the weather. */
   clock: DayClock;
+  /** Panning and zooming; off where the view sits in a page that scrolls. */
+  movable?: boolean;
 }
 
 export function Scene({
@@ -106,6 +108,7 @@ export function Scene({
   guides,
   environment,
   clock,
+  movable = true,
 }: SceneProps) {
   const orbitControlsRef = useRef<OrbitControlsImpl | null>(null);
   const gl = useThree((state) => state.gl);
@@ -134,8 +137,8 @@ export function Scene({
       <OrbitControls
         ref={orbitControlsRef}
         makeDefault
-        enablePan
-        enableZoom
+        enablePan={movable}
+        enableZoom={movable}
         enableRotate
         enableDamping
         dampingFactor={0.08}

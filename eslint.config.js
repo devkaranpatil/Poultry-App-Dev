@@ -24,6 +24,18 @@ export default tseslint.config(
     },
   },
   {
+    // The rebuilt interface stands on the logic and the 3D engine, never on the screens it replaces.
+    files: ["src/app/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": ["error", {
+        patterns: [{
+          regex: "^@/(pages|components/(?!farm/scene/|brand/|ErrorBoundary))",
+          message: "src/app may not import the old pages or components (docs/superpowers/specs/2026-12-22-frontend-rebuild-design.md, 5.2).",
+        }],
+      }],
+    },
+  },
+  {
     files: ["src/components/ui/**/*.{ts,tsx}", "src/context/**/*.{ts,tsx}"],
     rules: {
       "react-refresh/only-export-components": "off",

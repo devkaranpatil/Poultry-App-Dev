@@ -1,4 +1,4 @@
-import { isStepId, type StepId } from '@/components/workspace/steps';
+import { isStepId, type StepId } from '@/lib/steps';
 import type { FarmBase } from '@/context/FarmWorkspaceContext';
 
 export const MONEY_SUBSTEPS = ['cost', 'earnings', 'loan', 'risk', 'summary', 'report'] as const;

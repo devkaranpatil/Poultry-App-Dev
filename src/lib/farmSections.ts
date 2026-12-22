@@ -1,4 +1,4 @@
-import type { DesignTab } from '@/components/farm/designTabs';
+import type { DesignTab } from '@/lib/designTabs';
 import type { EditablePart } from '@/lib/sceneEdit';
 import type { ViewName } from '@/lib/viewportKeys';
 import type { SectionId } from '@/types/plan';

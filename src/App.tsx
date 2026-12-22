@@ -14,6 +14,8 @@ import { InstallAppPrompt } from "@/components/InstallAppPrompt";
 
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Landing = lazy(() => import("./pages/Landing"));
+// Trial of the rebuilt interface (docs/superpowers/specs/2026-12-22-frontend-rebuild-design.md, part 1).
+const Preview = lazy(() => import("./app/Preview"));
 const Start = lazy(() => import("./pages/Start"));
 const StartResult = lazy(() => import("./pages/StartResult"));
 const FarmLayout = lazy(() => import("./pages/farm/FarmLayout"));
@@ -141,6 +143,7 @@ const AppRoutes = () => {
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route path="/estimate" element={<Navigate to="/start" replace />} />
+        <Route path="/new/*" element={<Preview />} />
         <Route path="/start" element={<Start />} />
         <Route path="/start/result" element={<StartResult />} />
         {/* The visitor's own farm from the setup questions: no account, kept on the device. */}

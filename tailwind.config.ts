@@ -17,7 +17,8 @@ export default {
       fontFamily: {
         // Both families cover Latin and Devanagari (Hindi, Marathi); self-hosted from @fontsource in main.tsx.
         sans: ['Mukta', 'system-ui', 'sans-serif'],
-        display: ['Martel', 'Georgia', 'serif'],
+        // Martel on the old screens, Baloo 2 on the new ones (src/app/theme/theme.css).
+        display: ['var(--font-display)', 'system-ui', 'sans-serif'],
         mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
       },
       // The named type scale (audit F14): use these instead of one-off text-[NNpx] sizes; a test fails on new ones.
@@ -44,6 +45,7 @@ export default {
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",
+        daylight: "hsl(var(--daylight))",
         background: "hsl(var(--background))",
         foreground: "hsl(var(--foreground))",
         primary: {

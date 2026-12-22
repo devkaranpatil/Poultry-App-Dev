@@ -30,9 +30,10 @@ import { Button } from '@/components/ui/button';
 import { useI18n } from '@/context/I18nContext';
 import { optionKey } from '@/types/farm';
 import { cn } from '@/lib/utils';
+import type { ShedTab } from '@/lib/designTabs';
 
-/** The sidebar's tabs: the parts of a shed, in the order a farmer decides them, then where it is built. */
-export type ShedTab = 'size' | 'housing' | 'roof' | 'frame' | 'roofSheet' | 'sideWalls' | 'entry' | 'birds' | 'feeding' | 'location';
+export type { ShedTab } from '@/lib/designTabs';
+
 
 const TAB_ICONS: Record<Exclude<ShedTab, 'location'>, LucideIcon> = {
   size: Box,
