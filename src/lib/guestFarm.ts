@@ -105,7 +105,7 @@ function readLimit(value: unknown): PlanLimit | null {
 }
 
 /** A stored welcome that is not exactly the expected shape counts as no welcome, so it can never crash the screen. */
-function readWelcome(value: unknown): GuestWelcome | null {
+export function readWelcome(value: unknown): GuestWelcome | null {
   if (!value || typeof value !== 'object') return null;
   const w = value as Record<string, unknown>;
   if (!finite(w.birds) || !finite(w.shedCount) || typeof w.showGoal !== 'boolean' || !Array.isArray(w.limits)) return null;

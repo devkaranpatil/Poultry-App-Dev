@@ -169,6 +169,48 @@ describe('saved configurations', () => {
     expect(junk.status).toBe(404);
   });
 
+  it('adds a farm the app saves by itself without overwriting one of the same name, and only once', async () => {
+    const auth = bearer(supabase.signIn({ email: 'autosave@example.test' }));
+    const save = (body: object) => request(app).post('/api/configurations').set(auth).send(body);
+    const [a, b] = ['6b1f0c1e-1111-4a1b-8c1d-000000000001', '6b1f0c1e-1111-4a1b-8c1d-000000000002'];
+    expect((await save({ id: a, name: 'Broiler farm, Pune', config: { length: 20 } })).status).toBe(201);
+    const second = await save({ id: b, name: 'broiler farm, Pune', config: { length: 30, assumptions: { feedInrPerKg: 41 }, loanTerms: { loanSharePct: 0, interestPct: 9, tenureYears: 5, moratoriumMonths: 0, frequency: 'monthly' } } });
+    expect(second.status).toBe(201);
+    expect(second.body.configuration).toMatchObject({ id: b, name: 'broiler farm, Pune 2', config: { length: 30, assumptions: { feedInrPerKg: 41 }, loanTerms: { loanSharePct: 0 } } });
+
+    // The answer was lost and the app sends it again: the same farm, not a third one.
+    const again = await save({ id: b, name: 'Broiler farm, Pune', config: { length: 31 } });
+    expect(again.status).toBe(200);
+    expect(again.body.configuration).toMatchObject({ id: b, name: 'broiler farm, Pune 2', config: { length: 31 } });
+    const listed = await request(app).get('/api/configurations').set(auth);
+    expect(listed.body.configurations.map((c: { config: { length: number } }) => c.config.length).sort()).toEqual([20, 31]);
+
+    // Someone else's id is neither overwritten nor revealed.
+    const other = bearer(supabase.signIn({ email: 'autosave-other@example.test' }));
+    expect((await request(app).post('/api/configurations').set(other).send({ id: a, name: 'Mine now', config: { length: 1 } })).status).toBe(409);
+    expect((await request(app).put(`/api/configurations/${a}`).set(other).send({ config: { length: 1 } })).status).toBe(404);
+  });
+
+  it('autosaves a design, keeping its name and description, and refuses to undo a newer change', async () => {
+    const auth = bearer(supabase.signIn({ email: 'autosave-two@example.test' }));
+    const first = await request(app).post('/api/configurations').set(auth).send({ name: 'North', config: { length: 20, description: 'Near the canal' } });
+    const url = `/api/configurations/${first.body.configuration.id}`;
+    const put = (body: object) => request(app).put(url).set(auth).send(body);
+
+    const onPhone = await put({ config: { length: 25 }, baseUpdatedAt: first.body.configuration.updatedAt });
+    expect(onPhone.status).toBe(200);
+    expect(onPhone.body.configuration).toMatchObject({ name: 'North', config: { length: 25, description: 'Near the canal' } });
+
+    const onLaptop = await put({ config: { length: 40 }, baseUpdatedAt: first.body.configuration.updatedAt });
+    expect(onLaptop.status).toBe(409);
+    // The same design sent twice is not a clash: the first answer was lost.
+    expect((await put({ config: { length: 25 }, baseUpdatedAt: first.body.configuration.updatedAt })).status).toBe(200);
+
+    expect((await put({ config: { length: 'long' } })).status).toBe(400);
+    expect((await request(app).put(url).send({ config: {} })).status).toBe(401);
+    expect((await request(app).put('/api/configurations/nope').set(auth).send({ config: {} })).status).toBe(404);
+  });
+
   it('renames a farm and keeps its description through a later save, for its owner only', async () => {
     const owner = bearer(supabase.signIn({ email: 'describer@example.test' }));
     const other = bearer(supabase.signIn({ email: 'stranger@example.test' }));

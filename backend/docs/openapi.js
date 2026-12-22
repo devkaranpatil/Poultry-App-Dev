@@ -80,6 +80,7 @@ function buildOpenApi() {
         },
         Assumptions: fromZod(schemas.poultryAssumptions),
         SavedConfig: fromZod(schemas.saveConfigurationBody),
+        SavedDesign: fromZod(schemas.configurationDesignBody),
         CalculateRequest: fromZod(schemas.poultryCalculateRequest),
         PlanRequest: fromZod(schemas.farmPlanRequest),
         RiskRequest: fromZod(schemas.poultryRiskRequest),
@@ -178,13 +179,21 @@ function buildOpenApi() {
         get: { tags: ["Saved farms"], summary: "The person's saved farms", security: signedIn, responses: { 200: ok("Saved farms"), 401: errorResponse("Not signed in") } },
         post: {
           tags: ["Saved farms"],
-          summary: "Save a farm (a farm with the same name is overwritten)",
+          summary: "Save a farm (with an id: a new farm, its name numbered if taken; without: the farm with the same name is overwritten)",
           security: signedIn,
           requestBody: body({ $ref: "#/components/schemas/SavedConfig" }),
           responses: { 200: ok("Updated"), 201: ok("Created"), 400: errorResponse("Invalid"), 401: errorResponse("Not signed in") },
         },
       },
       "/api/configurations/{id}": {
+        put: {
+          tags: ["Saved farms"],
+          summary: "Autosave a farm's design, prices and loan",
+          security: signedIn,
+          parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+          requestBody: body({ $ref: "#/components/schemas/SavedDesign" }),
+          responses: { 200: ok("Saved"), 400: errorResponse("Invalid"), 401: errorResponse("Not signed in"), 404: errorResponse("Not found"), 409: errorResponse("Changed somewhere else since baseUpdatedAt") },
+        },
         patch: {
           tags: ["Saved farms"],
           summary: "Rename a saved farm and change its description",

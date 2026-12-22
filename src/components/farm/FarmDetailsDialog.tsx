@@ -8,6 +8,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useAuth } from '@/context/AuthContext';
 import { useI18n } from '@/context/I18nContext';
 import { SAVED_FARMS_KEY } from '@/hooks/useMyFarms';
+import { loadOpenFarm, saveOpenFarm } from '@/lib/openFarm';
 import { updateConfigurationDetails, type SavedConfiguration } from '@/services/configuration.service';
 
 /** A farm's name and the farmer's own description of it. */
@@ -19,7 +20,10 @@ export function FarmDetailsDialog({ farm, onClose }: { farm: SavedConfiguration;
   const [description, setDescription] = useState(farm.description);
   const save = useMutation({
     mutationFn: () => updateConfigurationDetails(token!, farm.id, { name: name.trim(), description: description.trim() }),
-    onSuccess: () => {
+    onSuccess: (renamed) => {
+      // The new name is this device's own change, not one made somewhere else.
+      const open = loadOpenFarm();
+      if (open?.id === farm.id) saveOpenFarm({ ...open, name: renamed.name, updatedAt: renamed.updatedAt });
       void queryClient.invalidateQueries({ queryKey: SAVED_FARMS_KEY });
       onClose();
     },

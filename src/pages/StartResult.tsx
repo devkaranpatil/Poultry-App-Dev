@@ -1,16 +1,6 @@
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { ArrowLeft, RotateCcw } from 'lucide-react';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { SiteFooter, SiteHeader } from '@/app/shell/SiteShell';
@@ -18,7 +8,11 @@ import { useNewLook } from '@/app/theme/useNewLook';
 import { FarmOptions, type ChangedFarm } from '@/components/start/result/FarmOptions';
 import { CompareView, ExamplesView, NoPlanView } from '@/components/start/result/ResultViews';
 import { useI18n } from '@/context/I18nContext';
-import { guestFarmFromPlan, loadGuestFarm, numbersOnly, saveGuestFarm, type GuestFarm } from '@/lib/guestFarm';
+import { toast } from '@/components/ui/sonner';
+import { useAuth } from '@/context/AuthContext';
+import { pushLeftover } from '@/lib/farmSync';
+import { saveEstimateHandoff } from '@/lib/estimateHandoff';
+import { guestFarmFromPlan, loadGuestFarm, numbersOnly } from '@/lib/guestFarm';
 import { singlePlanOf } from '@/lib/planConfig';
 import { useStartPlan } from '@/lib/useStartPlan';
 import type { PlanOption } from '@/types/plan';
@@ -28,15 +22,19 @@ export default function StartResult() {
   useNewLook();
   const { t } = useI18n();
   const navigate = useNavigate();
+  const { token, user } = useAuth();
   const { answers, request, status, retry, update } = useStartPlan();
-  const [pending, setPending] = useState<GuestFarm | null>(null);
   const single = status.kind === 'done' ? singlePlanOf(status.data) : null;
   const gaveGoal = Boolean(request && answers && ((request.birds && !answers.birdsFromExample) || request.budgetInr || request.incomeMonthlyInr));
-  const openFarm = () => navigate('/start/farm');
 
-  /** The chosen farm becomes the guest farm; one the farmer has already worked on is only replaced if they say so. */
-  const choose = (option: PlanOption, changed?: ChangedFarm) => {
+  /** The chosen farm opens as a new farm in the account; it saves itself, and no other farm is replaced. */
+  const choose = async (option: PlanOption, changed?: ChangedFarm) => {
     if (!single || !request) return;
+    // Changes to the farm open before this one that are only on this device would be lost with it.
+    if (!(await pushLeftover(token, user?.id ?? null))) {
+      toast.error(t('save.unsentFirst'));
+      return;
+    }
     const asked = option.kind === 'asked';
     const planned = guestFarmFromPlan({
       plan: option.plan,
@@ -46,21 +44,19 @@ export default function StartResult() {
       request,
       loan: answers?.loan ?? null,
     });
-    const next: GuestFarm = changed
-      ? {
-          ...planned,
-          config: changed.config,
-          assumptions: numbersOnly(changed.assumptions),
-          edited: true,
-          welcome: planned.welcome && { ...planned.welcome, birds: changed.figures.birds, shedCount: changed.config.shedCount, limits: [], land: null, showGoal: false },
-        }
-      : planned;
-    if (loadGuestFarm()?.edited) {
-      setPending(next);
-      return;
-    }
-    saveGuestFarm(next);
-    openFarm();
+    const welcome = changed && planned.welcome
+      ? { ...planned.welcome, birds: changed.figures.birds, shedCount: changed.config.shedCount, limits: [], land: null, showGoal: false }
+      : planned.welcome;
+    saveEstimateHandoff(
+      changed?.config ?? planned.config,
+      changed ? numbersOnly(changed.assumptions) : planned.assumptions,
+      Date.now(),
+      planned.loanSharePct,
+      undefined,
+      undefined,
+      welcome ?? undefined
+    );
+    navigate('/farm');
   };
 
   if (!answers || !request) return <Navigate to="/start" replace />;
@@ -114,33 +110,11 @@ export default function StartResult() {
             {t('start.result.change')}
           </Button>
           {single && loadGuestFarm() ? (
-            <Button type="button" variant="ghost" size="lg" onClick={openFarm}>
+            <Button type="button" variant="ghost" size="lg" onClick={() => navigate('/start/farm')}>
               {t('choose.keepOld')}
             </Button>
           ) : null}
         </div>
-        <AlertDialog open={pending !== null}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>{t('start.replace.title')}</AlertDialogTitle>
-              <AlertDialogDescription>{t('start.replace.body')}</AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel className="min-h-11" onClick={openFarm}>
-                {t('start.replace.keep')}
-              </AlertDialogCancel>
-              <AlertDialogAction
-                className="min-h-11"
-                onClick={() => {
-                  if (pending) saveGuestFarm(pending);
-                  openFarm();
-                }}
-              >
-                {t('start.replace.replace')}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
       </main>
       <SiteFooter />
     </div>

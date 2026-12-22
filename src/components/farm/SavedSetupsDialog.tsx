@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Columns3, FolderOpen, Loader2, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -8,12 +9,14 @@ import { Textarea } from '@/components/ui/textarea';
 import { toast } from '@/components/ui/sonner';
 import { useI18n } from '@/context/I18nContext';
 import {
-  createConfiguration,
+  addFarm,
   deleteConfiguration,
   listConfigurations,
   type SavedConfiguration,
 } from '@/services/configuration.service';
 import { calculateFarm } from '@/services/calculation.service';
+import type { LoanTerms } from '@/lib/loan';
+import { newId, ownLoan, ownPrices } from '@/lib/openFarm';
 import type { PoultryAssumptions } from '@/lib/poultryFinance';
 import { formatINR, formatINRCompact, formatNumber } from '@/lib/format';
 import { flockSize } from '@/lib/flock';
@@ -26,8 +29,8 @@ interface SavedSetupsDialogProps {
   onOpenChange: (open: boolean) => void;
   token: string | null;
   currentConfig: FarmConfig;
-  onLoad: (config: FarmConfig) => void;
-  /** The current assumptions; only the subsidy counted carries over to compared setups (each keeps its own bird's defaults). */
+  currentLoan: LoanTerms;
+  /** The current assumptions; only the subsidy counted carries over to compared setups (each keeps its own prices). */
   financeAssumptions: PoultryAssumptions;
 }
 
@@ -42,10 +45,11 @@ export function SavedSetupsDialog({
   onOpenChange,
   token,
   currentConfig,
-  onLoad,
+  currentLoan,
   financeAssumptions,
 }: SavedSetupsDialogProps) {
   const { t } = useI18n();
+  const navigate = useNavigate();
   const [items, setItems] = useState<SavedConfiguration[]>([]);
   const [isLoadingList, setIsLoadingList] = useState(false);
   const [saveName, setSaveName] = useState('');
@@ -86,10 +90,17 @@ export function SavedSetupsDialog({
     setIsSaving(true);
     setError(null);
     try {
-      await createConfiguration(token, { name, configType: 'poultry', config: currentConfig, description: saveDescription });
+      const copy = await addFarm(token, {
+        id: newId(),
+        name,
+        config: currentConfig,
+        assumptions: ownPrices(currentConfig, financeAssumptions),
+        loanTerms: ownLoan(currentConfig, currentLoan),
+        description: saveDescription,
+      });
       setSaveName('');
       setSaveDescription('');
-      toast.success(t('app.saveSuccess', { name }));
+      toast.success(t('app.saveSuccess', { name: copy.name }));
       await refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : t('errors.failedSave'));
@@ -119,9 +130,9 @@ export function SavedSetupsDialog({
   const runCompare = async () => {
     const chosen = items.filter((item) => selectedIds.includes(item.id));
     setIsComparing(true);
-    // Each setup keeps its own bird's production figures and prices; the subsidy counted follows the current settings.
+    // Each farm keeps its own prices, or its bird's usual ones; the subsidy counted follows the current settings.
     const settled = await Promise.allSettled(
-      chosen.map((item) => calculateFarm(normalizeFarmConfig(item.config as FarmConfig), { subsidyInr: financeAssumptions.subsidyInr }))
+      chosen.map((item) => calculateFarm(normalizeFarmConfig(item.config as FarmConfig), { ...item.assumptions, subsidyInr: financeAssumptions.subsidyInr }))
     );
     setCompareRows(
       chosen.map((item, index) => {
@@ -335,8 +346,9 @@ export function SavedSetupsDialog({
                       <Button
                         size="sm"
                         onClick={() => {
-                          onLoad(itemConfig);
+                          // Opened as itself: loading it over the open farm would save it in that farm's place.
                           onOpenChange(false);
+                          navigate(`/farm/open/${item.id}`);
                         }}
                       >
                         {t('common.load')}

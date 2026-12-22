@@ -17,6 +17,31 @@ const CONFIG_TYPES = ["poultry"];
 /** The first problem, as a sentence for the client. */
 const firstIssue = (error) => error.issues[0]?.message || "Invalid request";
 
+/* ------------------------------------ prices and rates ------------------------------------ */
+
+const finite = z.number({ error: "Must be a number" }).finite();
+
+// Every editable planning assumption (backend/services/poultry/production.js). Unknown keys are dropped.
+const POULTRY_ASSUMPTION_FIELDS = [
+  "rearingDays", "cleaningDays", "mortalityPct", "saleWeightKg", "fcr", "labourInrPerBird", "otherCostInrPerBird",
+  "manureInrPerBird", "gunnyBagsInrPerBird", "insurancePctOfChickCost", "chickInr", "feedInrPerKg", "vaccineInrPerBird",
+  "saleInrPerKg", "growingChargeInrPerKg", "subsidyInr", "growerWeeks", "layingWeeks", "chicksPerLayerHoused",
+  "layingMortalityPct", "eggsPerHen", "growerFeedKgPerBird", "layingFeedKgPerBird", "growerManureKgPerWeek",
+  "layerManureKgPerWeek", "labourInrPerMonth", "labourBirdsPerWorker", "eggInr", "culledBirdInr", "manureInrPerTonne",
+];
+const PERCENT_FIELDS = ["mortalityPct", "layingMortalityPct", "insurancePctOfChickCost"];
+
+const poultryAssumptions = z
+  .object(
+    Object.fromEntries(
+      POULTRY_ASSUMPTION_FIELDS.map((field) => [
+        field,
+        (PERCENT_FIELDS.includes(field) ? finite.min(0).max(100) : finite.min(0).max(100_000_000)).optional(),
+      ])
+    )
+  )
+  .default({});
+
 /* ---------------------------- saved configurations ---------------------------- */
 
 const shortText = z.string().trim().max(80);
@@ -51,6 +76,15 @@ const savedConfig = z
       district: shortText,
       // The farmer's own words about the farm, kept with it so that no column has to be added.
       description: z.string().trim().max(MAX_DESCRIPTION_LENGTH),
+      // The farmer's own prices and loan terms; what is missing follows the usual ones.
+      assumptions: poultryAssumptions.unwrap(),
+      loanTerms: z.object({
+        loanSharePct: finite.min(0).max(100),
+        interestPct: finite.min(0).max(30),
+        tenureYears: finite.min(1).max(15),
+        moratoriumMonths: finite.min(0).max(36),
+        frequency: z.enum(["monthly", "quarterly", "half-yearly"]),
+      }),
     },
     { error: (issue) => (issue.input === undefined ? "Configuration payload is required" : "Configuration payload must be an object") }
   )
@@ -62,9 +96,17 @@ const configurationName = z
   .pipe(z.string().min(1, "Configuration name is required"));
 
 const saveConfigurationBody = z.object({
+  // Given by the app for a farm it saves by itself: always a new farm, whatever its name.
+  id: z.uuid().optional(),
   name: configurationName,
   config: savedConfig,
   configType: z.enum(CONFIG_TYPES, { error: "Configuration type is invalid" }).default("poultry"),
+});
+
+/** Autosave of an open farm. */
+const configurationDesignBody = z.object({
+  config: savedConfig,
+  baseUpdatedAt: z.iso.datetime().nullable().optional(),
 });
 
 /** Renaming a farm or changing its description; an empty description removes it. */
@@ -101,32 +143,7 @@ const locale = z.enum(["en", "hi", "mr"]).catch("en");
 /** The farm section the farmer is reading when they ask the AI; anything unknown is dropped. */
 const sectionId = z.enum(["sheds", "water", "feed", "chickens", "manure", "climate", "money"]).optional().catch(undefined);
 
-/* ------------------------------- risk (Monte Carlo) ------------------------------- */
-
-const finite = z.number({ error: "Must be a number" }).finite();
-
 /* ------------------------------------ poultry ------------------------------------ */
-
-// Every editable planning assumption (backend/services/poultry/production.js). Unknown keys are dropped.
-const POULTRY_ASSUMPTION_FIELDS = [
-  "rearingDays", "cleaningDays", "mortalityPct", "saleWeightKg", "fcr", "labourInrPerBird", "otherCostInrPerBird",
-  "manureInrPerBird", "gunnyBagsInrPerBird", "insurancePctOfChickCost", "chickInr", "feedInrPerKg", "vaccineInrPerBird",
-  "saleInrPerKg", "growingChargeInrPerKg", "subsidyInr", "growerWeeks", "layingWeeks", "chicksPerLayerHoused",
-  "layingMortalityPct", "eggsPerHen", "growerFeedKgPerBird", "layingFeedKgPerBird", "growerManureKgPerWeek",
-  "layerManureKgPerWeek", "labourInrPerMonth", "labourBirdsPerWorker", "eggInr", "culledBirdInr", "manureInrPerTonne",
-];
-const PERCENT_FIELDS = ["mortalityPct", "layingMortalityPct", "insurancePctOfChickCost"];
-
-const poultryAssumptions = z
-  .object(
-    Object.fromEntries(
-      POULTRY_ASSUMPTION_FIELDS.map((field) => [
-        field,
-        (PERCENT_FIELDS.includes(field) ? finite.min(0).max(100) : finite.min(0).max(100_000_000)).optional(),
-      ])
-    )
-  )
-  .default({});
 
 const poultryCalculateRequest = z.object({
   config: z.record(z.string(), z.unknown(), { error: "A shed configuration is required" }),
@@ -237,4 +254,5 @@ module.exports = {
   farmCompareRequest,
   batchLogBody,
   saveConfigurationBody,
+  configurationDesignBody,
 };

@@ -34,12 +34,6 @@ export async function signUp(page: Page, email = uniqueEmail()) {
   return email;
 }
 
-/** Drops the session as a lapsed login does: a farm planned on this device stays on it. */
-export async function loseSession(page: Page) {
-  await page.evaluate((key) => window.localStorage.removeItem(key), SESSION_KEY);
-  await page.reload();
-}
-
 export async function logIn(page: Page, email: string, password = PASSWORD) {
   await page.goto("/login");
   await page.getByLabel("Email").fill(email);
@@ -129,6 +123,22 @@ export async function answerQuestions(
   await page.getByLabel("District").selectOption(district);
   await page.getByRole("button", { name: "Next" }).click();
   await page.getByRole("button", { name: "Skip, I don't know yet" }).click();
+}
+
+/** A farm planned on this device before planning needed an account, opened. */
+export async function openDeviceFarm(page: Page) {
+  await page.goto("/privacy");
+  await page.evaluate(() => {
+    const config = { length: 20, width: 7, eavesHeight: 2.4, ridgeHeight: 3.6, shedCount: 1, birdType: "broiler", housingSystem: "open-sided", farmingModel: "independent", state: "Maharashtra", district: "Pune" };
+    const farm = { requestKey: "{}", config, assumptions: {}, loanTerms: null, edited: false, welcome: null, goal: null };
+    window.localStorage.setItem("farm.guest.v1", JSON.stringify({ v: 1, farm }));
+  });
+  await page.goto("/start/farm");
+}
+
+/** Waits until the open farm is in the account. */
+export async function expectSaved(page: Page) {
+  await expect(page.getByTestId("save-status")).toHaveText("Saved", { timeout: 15_000 });
 }
 
 /** The questions answered and the farm they led to opened, from the farms offered. */

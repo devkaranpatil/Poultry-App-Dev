@@ -18,7 +18,7 @@ test.describe("setup questions to suggested farm", () => {
     await page.getByRole("button", { name: "Skip, I don't know yet" }).click();
 
     await page.getByRole("button", { name: "Open this farm: What you asked for" }).click();
-    await expect(page).toHaveURL(/\/start\/farm$/);
+    await expect(page).toHaveURL(/\/farm$/);
     await expect(page.getByRole("region", { name: "This is your suggested farm" })).toContainText("100 birds");
     // Nothing scrolls sideways on a phone.
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

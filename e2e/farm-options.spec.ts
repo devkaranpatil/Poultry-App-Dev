@@ -39,7 +39,7 @@ test("choose from the farms offered, bargain, take the change, undo it, and open
 
   await offer.getByRole("button", { name: /^Use this/ }).click();
   await asked.getByRole("button", { name: /^Open this farm/ }).click();
-  await expect(page).toHaveURL(/\/start\/farm$/);
+  await expect(page).toHaveURL(/\/farm$/);
   await expect(page.getByRole("group", { name: "Birds" })).toContainText("3,0");
   expect(errors).toEqual([]);
 });

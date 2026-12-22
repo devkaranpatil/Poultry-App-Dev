@@ -41,12 +41,12 @@ test.describe("layout", () => {
     await goToStep(page, "Design");
     await openSavedSetups(page);
     await page.getByRole("textbox", { name: "Farm name" }).fill("Pune broiler shed");
-    await page.getByRole("button", { name: "Save to my account" }).click();
+    await page.getByRole("button", { name: "Save a copy" }).click();
     await expect(page.getByText("Pune broiler shed").first()).toBeVisible();
     await page.keyboard.press("Escape");
 
     await page.goto("/dashboard");
-    await expect(page.getByTestId("setup-cost")).toContainText("₹");
+    await expect(page.getByTestId("setup-cost").first()).toContainText("₹");
     await noHorizontalOverflow(page);
     await page.screenshot({ path: `${SHOTS}/dashboard.png`, fullPage: true });
     expect(errors).toEqual([]);

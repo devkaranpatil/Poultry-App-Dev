@@ -26,7 +26,7 @@ const NotFound = () => {
           <ul className="mt-8 max-w-md divide-y divide-border border-y border-border">
             {[
               { to: "/", label: t("notFound.return") },
-              { to: "/start", label: t("landing.tryEstimate") },
+              { to: "/start", label: t("home3.start") },
               { to: "/demo", label: t("landing.tryDemo") },
             ].map(({ to, label }) => (
               <li key={to}>

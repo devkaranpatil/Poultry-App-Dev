@@ -4,7 +4,7 @@ const { configurations } = require("../repositories");
 const { requireAuth } = require("./auth");
 const { success, failure } = require("../utils/response");
 
-const { configurationDetailsBody, configurationId, firstIssue, saveConfigurationBody } = require("../validators/requestSchemas");
+const { configurationDesignBody, configurationDetailsBody, configurationId, firstIssue, saveConfigurationBody } = require("../validators/requestSchemas");
 
 const router = express.Router();
 
@@ -23,9 +23,16 @@ router.get("/", async (req, res) => {
 router.post("/", async (req, res) => {
   const parsed = saveConfigurationBody.safeParse(req.body ?? {});
   if (!parsed.success) return failure(res, firstIssue(parsed.error), 400, undefined, req);
-  const { name, config, configType } = parsed.data;
+  const { id, name, config, configType } = parsed.data;
 
   try {
+    // With an id it is a new farm, never an overwrite of one with the same name.
+    if (id) {
+      const added = await configurations.createNew({ id, userId: req.user.id, name, config, now: new Date() });
+      if (!added) return failure(res, "This farm could not be saved. Try another name.", 409, undefined, req);
+      const { created, ...configuration } = added;
+      return success(res, { configuration }, created ? 201 : 200, req);
+    }
     const saved = await configurations.upsert({
       id: crypto.randomUUID(),
       userId: req.user.id,
@@ -42,6 +49,24 @@ router.post("/", async (req, res) => {
     return success(res, { configuration }, created ? 201 : 200, req);
   } catch (err) {
     console.error("Save configuration error", err);
+    return failure(res, "Failed to save configuration", 500, undefined, req);
+  }
+});
+
+// Autosave: the farm's design, prices and loan. `baseUpdatedAt` is the version the change started from.
+router.put("/:id", async (req, res) => {
+  const parsedId = configurationId.safeParse(String(req.params.id || "").trim());
+  if (!parsedId.success) return failure(res, "Configuration not found", 404, undefined, req);
+  const parsed = configurationDesignBody.safeParse(req.body ?? {});
+  if (!parsed.success) return failure(res, firstIssue(parsed.error), 400, undefined, req);
+
+  try {
+    const updated = await configurations.replaceDesign({ id: parsedId.data, userId: req.user.id, ...parsed.data, now: new Date() });
+    if (!updated) return failure(res, "Configuration not found", 404, undefined, req);
+    if (updated === "changed") return failure(res, "This farm was changed somewhere else.", 409, undefined, req);
+    return success(res, { configuration: updated }, 200, req);
+  } catch (err) {
+    console.error("Autosave configuration error", err);
     return failure(res, "Failed to save configuration", 500, undefined, req);
   }
 });

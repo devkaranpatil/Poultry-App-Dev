@@ -2,7 +2,8 @@ import { render } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { vi } from 'vitest';
 import { I18nProvider } from '@/context/I18nContext';
-import { AuthProvider } from '@/context/AuthContext';
+import type { ReactNode } from 'react';
+import { AuthProvider, useAuth } from '@/context/AuthContext';
 import FarmLayout from '@/pages/farm/FarmLayout';
 import FarmAsk from '@/pages/farm/FarmAsk';
 import FarmStep from '@/pages/farm/FarmStep';
@@ -44,6 +45,13 @@ export const farmPages = (
   </>
 );
 
+/** Signed-in pages wait for the session, as RequireAuth makes them in App.tsx. */
+// eslint-disable-next-line react-refresh/only-export-components -- a test helper, never hot-reloaded
+function AfterSignIn({ wait, children }: { wait: boolean; children: ReactNode }) {
+  const { isLoading } = useAuth();
+  return wait && isLoading ? null : <>{children}</>;
+}
+
 /** The farm's route tree as App.tsx has it, under /farm (signed in) and /demo (the sample farm). */
 export function renderFarm(path = '/farm', { signedIn = false }: { signedIn?: boolean } = {}) {
   if (signedIn) authMock.setSession(makeSession());
@@ -54,6 +62,7 @@ export function renderFarm(path = '/farm', { signedIn = false }: { signedIn?: bo
       <I18nProvider>
         <AuthProvider>
           <LocationProbe />
+          <AfterSignIn wait={signedIn}>
           <Routes>
             <Route path="/farm" element={<FarmLayout />}>
               {farmPages}
@@ -67,6 +76,7 @@ export function renderFarm(path = '/farm', { signedIn = false }: { signedIn?: bo
             <Route path="/start" element={<div>questions</div>} />
             <Route path="/start/result" element={<div>result</div>} />
           </Routes>
+          </AfterSignIn>
         </AuthProvider>
       </I18nProvider>
     </MemoryRouter>

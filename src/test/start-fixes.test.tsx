@@ -7,7 +7,8 @@ import { AuthProvider } from '@/context/AuthContext';
 import Start from '@/pages/Start';
 import StartResult from '@/pages/StartResult';
 import { EMPTY_ANSWERS, saveStartAnswers } from '@/lib/startAnswers';
-import { clearGuestFarm, loadGuestFarm } from '@/lib/guestFarm';
+import { takeEstimateHandoff } from '@/lib/estimateHandoff';
+import { clearGuestFarm } from '@/lib/guestFarm';
 import * as calculationService from '@/services/calculation.service';
 import type { FarmFigures } from '@/types/plan';
 import { farmSummary } from './helpers/farmSummary';
@@ -30,7 +31,7 @@ function renderAt(path: string) {
           <Routes>
             <Route path="/start" element={<Start />} />
             <Route path="/start/result" element={<StartResult />} />
-            <Route path="/start/farm" element={<p>guest farm</p>} />
+            <Route path="/farm" element={<p>my farm</p>} />
           </Routes>
         </AuthProvider></QueryClientProvider>
       </I18nProvider>
@@ -62,9 +63,9 @@ describe('Plan 2 follow-ups', () => {
     });
     renderAt('/start/result');
     fireEvent.click(await screen.findByRole('button', { name: 'Open this farm: What you asked for' }));
-    expect(await screen.findByText('guest farm')).toBeInTheDocument();
+    expect(await screen.findByText('my farm')).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'With a loan or without' })).toBeNull();
-    expect(loadGuestFarm()).not.toBeNull();
+    expect(takeEstimateHandoff()?.welcome).toBeDefined();
   });
 
   it('says in each comparison column whether the goal is met', async () => {

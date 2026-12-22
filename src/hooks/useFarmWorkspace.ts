@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect, useMemo, useRef, type Dispatch, type SetStateAction } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { DEFAULT_CONFIG, FarmConfig, CalculationResult, normalizeFarmConfig, clampDimension } from '@/types/farm';
+import { DEFAULT_CONFIG, FarmConfig, CalculationResult, normalizeFarmConfig, clampDimension, optionKey } from '@/types/farm';
 import { calculationKey, useFarmCalculations } from '@/hooks/useFarmCalculations';
 import { toast } from '@/components/ui/sonner';
 import type { FarmBase } from '@/context/FarmWorkspaceContext';
@@ -8,11 +8,14 @@ import { useAuth } from '@/context/AuthContext';
 import { useI18n } from '@/context/I18nContext';
 import { useAiAssistant, type AiAssistant } from '@/hooks/useAiAssistant';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { useFarmAutosave, type FarmAutosave } from '@/hooks/useFarmAutosave';
+import { closeOpenFarm, sendLeftover } from '@/lib/farmSync';
+import { loadOpenFarm, type OpenFarm } from '@/lib/openFarm';
 import { clearGuestFarm, loadGuestFarm, numbersOnly, saveGuestFarm, type GuestWelcome } from '@/lib/guestFarm';
 import { SHARE_PARAM, buildShareUrl, clearDraft, decodeShareParam, loadDraft, saveDraft } from '@/lib/configPersistence';
 import { DEMO_FARM } from '@/lib/demoFarm';
 import { buildShareMessage, whatsappUrl } from '@/lib/shareText';
-import { takeEstimateHandoff } from '@/lib/estimateHandoff';
+import { clearEstimateHandoff, peekEstimateHandoff } from '@/lib/estimateHandoff';
 import { defaultPoultryAssumptions, type PoultryAssumptions, type PoultryReturns } from '@/lib/poultryFinance';
 import { poultryLoanTerms, type LoanTerms } from '@/lib/loan';
 import { clampAssumptions } from '@/lib/inputLimits';
@@ -33,11 +36,11 @@ export const isBlankConfig = (config: FarmConfig) => JSON.stringify(config) === 
 /** Debounce before results refresh automatically after an edit. */
 const AUTO_CALCULATE_DELAY_MS = 600;
 
-export type InitialSource = 'shared' | 'estimate' | 'draft' | 'empty' | 'demo' | 'guest';
+export type InitialSource = 'shared' | 'estimate' | 'draft' | 'empty' | 'demo' | 'guest' | 'plan';
 
-interface InitialConfig { config: FarmConfig; source: InitialSource; overrides?: Record<string, number>; loanSharePct?: number; loanTerms?: LoanTerms }
+interface InitialConfig { config: FarmConfig; source: InitialSource; overrides?: Record<string, number>; loanSharePct?: number; loanTerms?: LoanTerms; welcome?: GuestWelcome; record?: OpenFarm }
 
-function readInitialConfig(base: FarmBase): InitialConfig {
+function readInitialConfig(base: FarmBase, owner: string | null): InitialConfig {
   if (base === '/demo') return { config: DEMO_FARM, source: 'demo' };
   if (base === '/start/farm') {
     // The visitor's own farm from the setup questions; share links, hand-offs and the signed-in draft are not theirs.
@@ -49,7 +52,9 @@ function readInitialConfig(base: FarmBase): InitialConfig {
   const shared = decodeShareParam(new URLSearchParams(window.location.search).get(SHARE_PARAM));
   if (shared) return { config: shared, source: 'shared' };
   // "Save and refine" on the estimate: the same farm, with the prices the user set there.
-  const handoff = takeEstimateHandoff();
+  const handoff = peekEstimateHandoff();
+  // A farm just chosen from the setup questions. A guest farm still on the device is another farm: it stays there.
+  if (handoff?.welcome) return { config: handoff.config, source: 'plan', overrides: handoff.overrides, loanSharePct: handoff.loanSharePct, loanTerms: handoff.loanTerms, welcome: handoff.welcome };
   // A hand-off is stale when the farmer kept editing the guest farm after tapping Save: leave both alone. It names the
   // guest farm's stamp at Save, so any later edit (which always changes the stamp) shows, whatever the clock did;
   // hand-offs written before that field existed fall back to comparing times.
@@ -58,11 +63,18 @@ function readInitialConfig(base: FarmBase): InitialConfig {
   const stale = handoff !== null && guestStamp !== undefined
     && (handoff.guestUpdatedAt !== undefined ? guestStamp !== handoff.guestUpdatedAt : guestStamp > handoff.savedAt);
   if (handoff && !stale) {
-    // The guest farm has just moved into the account.
-    clearGuestFarm();
     return { config: handoff.config, source: 'estimate', overrides: handoff.overrides, loanSharePct: handoff.loanSharePct, loanTerms: handoff.loanTerms };
   }
+  const record = loadOpenFarm();
+  // Left here by someone else who used this device: not shown, and never saved into this account.
+  if (record?.owner && owner && record.owner !== owner) {
+    closeOpenFarm();
+    return { config: EMPTY_CONFIG, source: 'empty' };
+  }
   const draft = loadDraft();
+  if (draft && record && !isBlankConfig(record.config)) {
+    return { config: record.config, source: 'draft', overrides: record.assumptions, loanTerms: record.loanTerms ?? undefined, record };
+  }
   if (draft && JSON.stringify(draft) !== JSON.stringify(EMPTY_CONFIG)) return { config: draft, source: 'draft' };
   return { config: EMPTY_CONFIG, source: 'empty' };
 }
@@ -112,6 +124,8 @@ export interface FarmWorkspace {
   /** The note over the model after the setup questions (guest farm only); null elsewhere or once closed. */
   welcome: GuestWelcome | null;
   dismissWelcome: () => void;
+  /** Saving to the account by itself (the signed-in farmer's own farm only). */
+  autosave: FarmAutosave;
   /** Write a change still waiting to be saved now (before the hand-off to the account is stamped). */
   flushSave: () => void;
 }
@@ -128,9 +142,21 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
   const isMobile = useIsMobile();
   const navigate = useNavigate();
   const location = useLocation();
-  const { token } = useAuth();
+  const { token, user } = useAuth();
+  const owner = user?.id ?? null;
 
-  const [initial] = useState(() => readInitialConfig(base));
+  const [initial] = useState(() => readInitialConfig(base, owner));
+  // Only once the farm is really open: while the page's other parts load, React may drop this one and start again.
+  const settled = useRef(false);
+  useEffect(() => {
+    if (settled.current || base !== '/farm') return;
+    settled.current = true;
+    // Another farm is about to take the place of the one left here: what an earlier visit could not save is sent now.
+    if (!initial.record) sendLeftover(token, owner);
+    if (initial.source !== 'shared') clearEstimateHandoff();
+    // The guest farm has just moved into the account.
+    if (initial.source === 'estimate') clearGuestFarm();
+  }, [base, initial, token, owner]);
   const [config, setConfig] = useState<FarmConfig>(initial.config);
   // Bumped whenever a complete setup arrives from outside the form.
   const [restoredConfigVersion, setRestoredConfigVersion] = useState(initial.source === 'empty' ? 0 : 1);
@@ -142,7 +168,7 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
     // A farmer who chose no loan on the setup questions starts without one (the own money they were shown).
     return initial.loanSharePct === undefined ? terms : { ...terms, loanSharePct: initial.loanSharePct };
   });
-  const [welcome, setWelcome] = useState<GuestWelcome | null>(() => (guest ? loadGuestFarm()?.welcome ?? null : null));
+  const [welcome, setWelcome] = useState<GuestWelcome | null>(() => (guest ? loadGuestFarm()?.welcome ?? null : initial.welcome ?? null));
   // The setup form's filled-in fields live here so they survive leaving the Design step.
   const [setupTouched, setSetupTouched] = useState<Record<string, boolean>>({});
   const [isConfigValid, setIsConfigValid] = useState(true);
@@ -235,9 +261,10 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
 
   const dismissWelcome = useCallback(() => {
     setWelcome(null);
+    if (!guest) return;
     const current = loadGuestFarm();
     if (current) saveGuestFarm({ ...current, welcome: null }, { keepStamp: true });
-  }, []);
+  }, [guest]);
 
   // Each bird and farming model has its own production figures, prices and loan terms; the counted subsidy carries over.
   const lastFamilyRef = useRef(`${config.birdType}|${config.farmingModel}`);
@@ -288,6 +315,19 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
     config.state.trim() !== '' &&
     config.district.trim() !== '' &&
     isConfigValid;
+
+  const autosave = useFarmAutosave({
+    on: base === '/farm',
+    token,
+    owner,
+    ready: isVisualizerReady,
+    name: t('farms.autoName', { bird: t(optionKey('bird', config.birdType)), place: config.district }),
+    config,
+    assumptions,
+    loanTerms,
+    record: initial.record ?? null,
+    saveNow: initial.source === 'plan' || initial.source === 'estimate',
+  });
 
   const missingFields = [
     config.length > 0 ? null : t('left.length'),
@@ -422,6 +462,7 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
     setSavedOpen,
     welcome,
     dismissWelcome,
+    autosave,
     flushSave,
   };
 }

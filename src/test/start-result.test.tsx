@@ -7,6 +7,7 @@ import { AuthProvider } from '@/context/AuthContext';
 import StartResult from '@/pages/StartResult';
 import { EMPTY_ANSWERS, loadStartAnswers, saveStartAnswers, toPlanRequest } from '@/lib/startAnswers';
 import { clearGuestFarm, guestFarmFromPlan, loadGuestFarm, saveGuestFarm } from '@/lib/guestFarm';
+import { takeEstimateHandoff } from '@/lib/estimateHandoff';
 import { defaultPoultryAssumptions } from '@/lib/poultryFinance';
 import { normalizeFarmConfig } from '@/types/farm';
 import * as calculationService from '@/services/calculation.service';
@@ -58,6 +59,7 @@ function renderResult(entries: string[] = ['/start/result'], index?: number) {
       { path: '/start', element: <p>start page</p> },
       { path: '/start/result', element: <StartResult /> },
       { path: '/start/farm', element: <p>guest farm</p> },
+      { path: '/farm', element: <p>my farm</p> },
     ],
     { initialEntries: entries, initialIndex: index ?? entries.length - 1 }
   );
@@ -110,17 +112,18 @@ describe('suggested farm', () => {
     expect(loadGuestFarm()).toBeNull();
 
     await open('Safer income');
-    await waitFor(() => expect(router.state.location.pathname).toBe('/start/farm'));
-    expect(loadGuestFarm()).toMatchObject({ requestKey: JSON.stringify(expectedRequest), edited: false });
+    await waitFor(() => expect(router.state.location.pathname).toBe('/farm'));
+    expect(takeEstimateHandoff()).toMatchObject({ config: { district: 'Pune' }, overrides: {}, welcome: { showGoal: false } });
+    expect(loadGuestFarm()).toBeNull();
   });
 
-  it('replaces an unedited guest farm without asking', async () => {
-    saveGuestFarm(other());
+  it('opens the chosen farm as a new one and leaves a farm kept on this device alone', async () => {
+    saveGuestFarm({ ...other(), edited: true });
     mockPlan({ kind: 'plan', plan: guestPlan, goal: reached, options });
     const { router } = renderResult();
     await open('What you asked for');
-    await waitFor(() => expect(router.state.location.pathname).toBe('/start/farm'));
-    expect(loadGuestFarm()?.requestKey).toBe(JSON.stringify(expectedRequest));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/farm'));
+    expect(JSON.parse(loadGuestFarm()!.requestKey).district).toBe('Nashik');
   });
 
   it('leads back to the farm already there, with its edits', async () => {
@@ -130,28 +133,6 @@ describe('suggested farm', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Open the farm I already have' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/start/farm'));
     expect(loadGuestFarm()?.config.length).toBe(44);
-  });
-
-  it('asks before replacing an edited guest farm, and keeps it on "Keep my farm"', async () => {
-    saveGuestFarm({ ...other(), edited: true });
-    mockPlan({ kind: 'plan', plan: guestPlan, goal: reached, options });
-    const { router } = renderResult();
-    await open('What you asked for');
-    expect(await screen.findByRole('alertdialog', { name: 'Replace your current farm?' })).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/start/result');
-    fireEvent.click(screen.getByRole('button', { name: 'Keep my farm' }));
-    await waitFor(() => expect(router.state.location.pathname).toBe('/start/farm'));
-    expect(JSON.parse(loadGuestFarm()!.requestKey).district).toBe('Nashik');
-  });
-
-  it('replaces the edited guest farm on "Replace"', async () => {
-    saveGuestFarm({ ...other(), edited: true });
-    mockPlan({ kind: 'plan', plan: guestPlan, goal: reached, options });
-    const { router } = renderResult();
-    await open('What you asked for');
-    fireEvent.click(await screen.findByRole('button', { name: 'Replace' }));
-    await waitFor(() => expect(router.state.location.pathname).toBe('/start/farm'));
-    expect(loadGuestFarm()).toMatchObject({ edited: false, requestKey: JSON.stringify(expectedRequest) });
   });
 
   it('changes the farm being talked about only when the farmer takes the offer, and undoes it', async () => {
@@ -181,8 +162,8 @@ describe('suggested farm', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Use this: Fewer birds' }));
     await open('What you asked for');
-    await waitFor(() => expect(router.state.location.pathname).toBe('/start/farm'));
-    expect(loadGuestFarm()).toMatchObject({ edited: true, config: { length: 20 }, welcome: { birds: 640 } });
+    await waitFor(() => expect(router.state.location.pathname).toBe('/farm'));
+    expect(takeEstimateHandoff()).toMatchObject({ config: { length: 20 }, welcome: { birds: 640 } });
   });
 
   it('says so when the assistant cannot read a wish or the figures do not arrive', async () => {
@@ -215,7 +196,7 @@ describe('suggested farm', () => {
     expect(loadStartAnswers()).toEqual(ANSWERS);
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await open('What you asked for');
-    await waitFor(() => expect(router.state.location.pathname).toBe('/start/farm'));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/farm'));
     expect(plan).toHaveBeenCalledTimes(2);
   });
 
@@ -232,7 +213,7 @@ describe('suggested farm', () => {
     expect(loadStartAnswers()?.birds).toBe('5000');
     expect(loadStartAnswers()?.birdsFromExample).toBe(true);
     await open('What you asked for');
-    await waitFor(() => expect(router.state.location.pathname).toBe('/start/farm'));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/farm'));
   });
 
   it('shows with and without a loan side by side when the loan answer is "Not sure"', async () => {

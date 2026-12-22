@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { planFarm, createAccount, loseSession, openSection, trackPageErrors } from "./helpers";
+import { createAccount, expectSaved, openDeviceFarm, openSection, planFarm, trackPageErrors } from "./helpers";
 
 // English text of the locale key summary.signIn.
 const SIGN_IN_LABEL = "Log in";
@@ -8,7 +8,7 @@ test("questions → 3D farm → change length → cost updates → Earnings → 
   const errors = trackPageErrors(page);
   await createAccount(page);
   await planFarm(page);
-  await expect(page).toHaveURL(/\/start\/farm$/);
+  await expect(page).toHaveURL(/\/farm$/);
   const welcome = page.getByRole("region", { name: "This is your suggested farm" });
   await expect(welcome).toContainText("1,000 birds");
   const close = welcome.getByRole("button", { name: "Close" });
@@ -29,10 +29,11 @@ test("questions → 3D farm → change length → cost updates → Earnings → 
 
   const tabs = page.getByRole("navigation", { name: "Farm tabs" });
   await tabs.getByRole("link", { name: "Earnings" }).click();
-  await expect(page).toHaveURL(/\/start\/farm\/money\/earnings$/);
+  await expect(page).toHaveURL(/\/farm\/money\/earnings$/);
   await tabs.getByRole("link", { name: "Farm" }).click();
-  await expect(page).toHaveURL(/\/start\/farm$/);
+  await expect(page).toHaveURL(/\/farm$/);
 
+  await expectSaved(page);
   const edited = await page.getByRole("spinbutton", { name: "Length" }).inputValue();
   await page.reload();
   await expect(page.getByRole("spinbutton", { name: "Length" })).toHaveValue(edited);
@@ -41,40 +42,31 @@ test("questions → 3D farm → change length → cost updates → Earnings → 
   expect(errors).toEqual([]);
 });
 
-test("answering again after an edit asks before replacing the farm", async ({ page }) => {
+test("answering again adds another farm, and both save themselves", async ({ page }) => {
   await createAccount(page);
   await planFarm(page);
-  await expect(page).toHaveURL(/\/start\/farm$/);
-  const welcome = page.getByRole("region", { name: "This is your suggested farm" });
-  await welcome.getByRole("button", { name: "Close" }).click();
-  await expect(welcome).toHaveCount(0);
-  await openSection(page, "Sheds & land");
-  const length = page.getByRole("spinbutton", { name: "Length" });
-  await length.fill(String(Number(await length.inputValue()) + 5));
-  await length.blur();
-  await page.waitForTimeout(400); // the guest farm is saved 300 ms after a change; the next goto leaves the page
-
+  await expect(page).toHaveURL(/\/farm$/);
+  await expectSaved(page);
   await planFarm(page, { district: "Nashik" });
-  await expect(page.getByRole("alertdialog", { name: "Replace your current farm?" })).toBeVisible();
-  await page.getByRole("button", { name: "Keep my farm" }).click();
-  await expect(page).toHaveURL(/\/start\/farm$/);
-  await expect(page.getByRole("link", { name: /Pune, Maharashtra/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Nashik, Maharashtra/ })).toBeVisible();
+  await expectSaved(page);
+
+  await page.goto("/dashboard");
+  await expect(page.getByTestId("setup-card")).toHaveCount(2);
+  await expect(page.getByRole("heading", { name: "Broiler farm, Pune" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Broiler farm, Nashik" })).toBeVisible();
 });
 
-test("Back from the guest farm returns to the farms offered", async ({ page }) => {
+test("Back from the chosen farm returns to the farms offered", async ({ page }) => {
   await createAccount(page);
   await planFarm(page);
-  await expect(page).toHaveURL(/\/start\/farm$/);
+  await expect(page).toHaveURL(/\/farm$/);
   await page.goBack();
   await expect(page).toHaveURL(/\/start\/result$/);
 });
 
-test("Ask AI on the guest farm asks the visitor to sign in", async ({ page }) => {
-  await createAccount(page);
-  await planFarm(page);
-  await expect(page).toHaveURL(/\/start\/farm$/);
-  await expect(page.getByRole("region", { name: "This is your suggested farm" })).toBeVisible();
-  await loseSession(page);
+test("Ask AI on a farm kept on the device asks the visitor to sign in", async ({ page }) => {
+  await openDeviceFarm(page);
   await page.getByRole("navigation", { name: "Farm tabs" }).getByRole("link", { name: "Ask AI" }).click();
   await expect(page).toHaveURL(/\/start\/farm\/ask$/);
   await expect(page.getByRole("link", { name: SIGN_IN_LABEL })).toBeVisible();

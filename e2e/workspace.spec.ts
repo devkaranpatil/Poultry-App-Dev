@@ -97,7 +97,7 @@ test.describe("workspace", () => {
     await page.getByRole("button", { name: "My farms" }).click();
     const name = page.getByRole("textbox", { name: "Farm name" });
     await name.fill("Pune 14x7");
-    await page.getByRole("button", { name: "Save to my account" }).click();
+    await page.getByRole("button", { name: "Save a copy" }).click();
     await expect(page.getByText("Pune 14x7").first()).toBeVisible();
     await page.keyboard.press("Escape");
 
@@ -110,7 +110,7 @@ test.describe("workspace", () => {
     await expect(page.getByTestId("calc-status")).toHaveText(/Up to date/);
     await page.getByRole("button", { name: "My farms" }).click();
     await name.fill("Pune 28x7");
-    await page.getByRole("button", { name: "Save to my account" }).click();
+    await page.getByRole("button", { name: "Save a copy" }).click();
     await expect(page.getByText("Pune 28x7").first()).toBeVisible();
 
     await page.getByRole("checkbox", { name: /Pune 14x7/ }).click();

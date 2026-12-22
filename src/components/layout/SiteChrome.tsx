@@ -126,7 +126,7 @@ export function SiteFooter() {
         {/* Planning on the left, help and rules on the right. */}
         <nav aria-label={t('site.footerNav')} className="grid grid-cols-2 gap-6 text-copy-15 text-muted-foreground">
           <div className="flex flex-col items-start gap-1">
-            <NavLink to="/start" className={footerLink}>{t('landing.tryEstimate')}</NavLink>
+            <NavLink to="/start" className={footerLink}>{t('home3.start')}</NavLink>
             <NavLink to="/demo" className={footerLink}>{t('landing.tryDemo')}</NavLink>
             {/* Static pages built by scripts/statePages.mjs, outside the app: a full page load, not a router link. */}
             <a href="/poultry-farm-cost/" className={footerLink}>{t('site.costByState')}</a>

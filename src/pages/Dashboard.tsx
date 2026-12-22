@@ -2,7 +2,7 @@ import { APP_NAME } from '@/config/app';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BarChart3, Bird, Box, Copy, FolderOpen, MapPin, Pencil, Plus, Ruler, Trash2 } from 'lucide-react';
+import { BarChart3, Bird, Box, Copy, FolderOpen, MapPin, Pencil, Ruler, Shovel, Sparkles, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { FarmDetailsDialog } from '@/components/farm/FarmDetailsDialog';
@@ -26,29 +26,32 @@ import { useAuth } from '@/context/AuthContext';
 import { useI18n } from '@/context/I18nContext';
 import { calculateFarm } from '@/services/calculation.service';
 import {
-  createConfiguration,
+  addFarm,
   deleteConfiguration,
   type SavedConfiguration,
 } from '@/services/configuration.service';
-import { clearDraft, loadDraft, saveDraft } from '@/lib/configPersistence';
+import { loadDraft } from '@/lib/configPersistence';
+import { closeOpenFarm, pushLeftover } from '@/lib/farmSync';
+import { loadGuestFarm } from '@/lib/guestFarm';
+import { loadOpenFarm, newId } from '@/lib/openFarm';
 import { SAVED_FARMS_KEY, useSavedFarms } from '@/hooks/useMyFarms';
 import { isBlankConfig } from '@/hooks/useFarmWorkspace';
 import { formatINRCompact, formatNumber } from '@/lib/format';
 import { flockSize } from '@/lib/flock';
 import { cn } from '@/lib/utils';
-import { DEFAULT_CONFIG, normalizeFarmConfig, optionKey, type FarmConfig } from '@/types/farm';
+import { normalizeFarmConfig, optionKey, type FarmConfig } from '@/types/farm';
 
 const SAVED_QUERY_KEY = SAVED_FARMS_KEY;
 
 /** A saved setup only has a price once it names a place, because climate is part of the estimate. */
 const hasLocation = (config: FarmConfig) => config.state.trim() !== '' && config.district.trim() !== '';
 
-function SetupCost({ config }: { config: FarmConfig }) {
+function SetupCost({ config, assumptions }: { config: FarmConfig; assumptions?: Record<string, number> }) {
   const { t } = useI18n();
   const located = hasLocation(config);
   const cost = useQuery({
-    queryKey: ['setup-cost', JSON.stringify(config)],
-    queryFn: () => calculateFarm(config, {}),
+    queryKey: ['setup-cost', JSON.stringify([config, assumptions])],
+    queryFn: () => calculateFarm(config, assumptions ?? {}),
     enabled: located,
     staleTime: 5 * 60_000,
     retry: false,
@@ -108,7 +111,7 @@ function SetupCard({
         </div>
         <div className="shrink-0 text-right">
           <p className="text-label-12 text-muted-foreground">{t('dashboard.cost')}</p>
-          <SetupCost config={config} />
+          <SetupCost config={config} assumptions={item.assumptions} />
         </div>
       </div>
 
@@ -172,15 +175,20 @@ export default function Dashboard() {
   const saved = useSavedFarms();
 
   const draft = useMemo(() => loadDraft(), []);
+  // Once the account has it, a farm is in the list below and is no draft.
+  const inAccount = useMemo(() => loadOpenFarm()?.onServer === true, []);
+  const guestFarm = useMemo(() => loadGuestFarm(), []);
   // An untouched new shed is not a draft (audit F13): it was saved as one before, so ignore it if it is still there.
-  const draftWorthResuming = draft !== null && !isBlankConfig(draft) && draft.length > 0 && draft.width > 0;
+  const draftWorthResuming = draft !== null && !inAccount && !isBlankConfig(draft) && draft.length > 0 && draft.width > 0;
 
   const duplicate = useMutation({
     mutationFn: (item: SavedConfiguration) =>
-      createConfiguration(token!, {
+      addFarm(token!, {
+        id: newId(),
         name: `${item.name} ${t('dashboard.copySuffix')}`,
-        configType: item.configType,
         config: item.config,
+        assumptions: item.assumptions,
+        loanTerms: item.loanTerms,
         description: item.description,
       }),
     onSuccess: (created) => {
@@ -193,6 +201,7 @@ export default function Dashboard() {
   const remove = useMutation({
     mutationFn: (item: SavedConfiguration) => deleteConfiguration(token!, item.id),
     onSuccess: (_result, item) => {
+      if (loadOpenFarm()?.id === item.id) closeOpenFarm();
       void queryClient.invalidateQueries({ queryKey: SAVED_QUERY_KEY });
       toast.success(t('dashboard.deleted', { name: item.name }));
     },
@@ -218,15 +227,29 @@ export default function Dashboard() {
     navigate(`/farm/open/${item.id}`);
   };
 
-  const startNew = () => {
-    clearDraft();
+  const startNew = async () => {
+    // Changes an earlier visit could not save would be lost with the farm they belong to.
+    if (!(await pushLeftover(token, user?.id ?? null))) {
+      toast.error(t('save.unsentFirst'));
+      return;
+    }
+    closeOpenFarm();
     navigate('/farm/sheds');
   };
-
-  const startRecommended = () => {
-    saveDraft(normalizeFarmConfig({ ...DEFAULT_CONFIG, state: '', district: '' }));
-    navigate('/farm/sheds');
-  };
+  const newFarm = (
+    <div className="flex flex-wrap gap-2">
+      <Button size="lg" variant="outline" className="gap-2" onClick={() => void startNew()}>
+        <Shovel className="h-5 w-5" aria-hidden />
+        {t('dashboard.newDesign')}
+      </Button>
+      <Button asChild size="lg" className="gap-2">
+        <Link to="/start">
+          <Sparkles className="h-5 w-5" aria-hidden />
+          {t('dashboard.planWithMe')}
+        </Link>
+      </Button>
+    </div>
+  );
 
   const firstName = (user?.name || '').split(' ')[0] || user?.email || '';
   const busy = duplicate.isPending || remove.isPending;
@@ -264,17 +287,8 @@ export default function Dashboard() {
             <h1 className="font-display text-heading-35 font-extrabold leading-tight sm:text-heading-45">{t('dashboard.welcome', { name: firstName })}</h1>
             <p className="mt-2 text-copy-16 text-muted-foreground">{t('dashboard.subtitle')}</p>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Button size="lg" variant="outline" onClick={startNew}>
-              {t('dashboard.newDesign')}
-            </Button>
-            <Button asChild size="lg" className="gap-2">
-              <Link to="/start">
-                <Plus className="h-5 w-5" />
-                {t('home3.planNew')}
-              </Link>
-            </Button>
-          </div>
+          {/* An empty dashboard has the same two buttons in its one card. */}
+          {saved.isSuccess && items.length === 0 ? null : newFarm}
         </section>
 
         {draftWorthResuming ? (
@@ -293,17 +307,18 @@ export default function Dashboard() {
               <Link to="/farm/sheds">{t('dashboard.openDesigner')}</Link>
             </Button>
           </Card>
-        ) : (
-          <Card className="flex flex-col gap-3 rounded-card p-5 sm:flex-row sm:items-center sm:justify-between">
+        ) : null}
+        {guestFarm ? (
+          <Card className="flex flex-col gap-3 rounded-card p-5 sm:flex-row sm:items-center sm:justify-between" data-testid="device-farm">
             <div>
-              <h2 className="font-display text-lg font-extrabold">{t('dashboard.quickStart')}</h2>
-              <p className="mt-0.5 text-sm text-muted-foreground">{t('dashboard.quickStartDesc')}</p>
+              <h2 className="font-display text-lg font-extrabold">{t('dashboard.deviceFarm')}</h2>
+              <p className="mt-0.5 text-sm text-muted-foreground">{t('dashboard.deviceFarmDesc')}</p>
             </div>
-            <Button variant="secondary" onClick={startRecommended}>
-              {t('dashboard.openDesigner')}
+            <Button asChild variant="secondary">
+              <Link to="/start/farm">{t('dashboard.open')}</Link>
             </Button>
           </Card>
-        )}
+        ) : null}
 
         <section className="flex flex-wrap gap-x-8 gap-y-2" aria-label={t('dashboard.title')}>
           {[
@@ -351,15 +366,7 @@ export default function Dashboard() {
               <div className="flex flex-col items-start justify-center gap-4 p-6 md:p-10">
               <h3 className="font-display text-2xl font-extrabold leading-tight">{t('dashboard.emptyTitle')}</h3>
               <p className="max-w-md text-copy-15 text-muted-foreground">{t('dashboard.emptyDesc')}</p>
-              <div className="flex flex-wrap gap-2">
-                <Button onClick={startNew} className="gap-2">
-                  <Plus className="h-4 w-4" />
-                  {t('dashboard.newDesign')}
-                </Button>
-                <Button asChild variant="outline">
-                  <Link to="/start">{t('landing.tryEstimate')}</Link>
-                </Button>
-              </div>
+              {newFarm}
               </div>
             </Card>
           ) : (

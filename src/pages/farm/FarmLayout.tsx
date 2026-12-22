@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Logo } from '@/components/brand/Logo';
 import { FarmAssistantDock } from '@/components/assistant/FarmAssistantDock';
 import { TopRightMenu } from '@/components/TopRightMenu';
+import { SaveConflict, SaveState } from '@/pages/farm/SaveState';
 import { SaveToAccount } from '@/pages/farm/SaveToAccount';
 import { FarmTabBar } from '@/pages/farm/FarmTabBar';
 import { SavedSetupsDialog } from '@/components/farm/SavedSetupsDialog';
@@ -69,6 +70,7 @@ function FarmChrome({ base }: { base: FarmBase }) {
                     : t('right.statusUpToDate')}
               </span>
             ) : null}
+            <SaveState />
           </div>
           <div className="flex items-center gap-1">
             {base === '/start/farm' ? <SaveToAccount /> : null}
@@ -84,6 +86,7 @@ function FarmChrome({ base }: { base: FarmBase }) {
           </div>
         </div>
         <FarmTabBar />
+        <SaveConflict />
         {demo ? (
           <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-t border-border bg-accent/60 px-3 py-2 text-center text-label-13 text-accent-foreground">
             <span>{t('demo.banner')}</span>
@@ -102,7 +105,7 @@ function FarmChrome({ base }: { base: FarmBase }) {
         onOpenChange={farm.setSavedOpen}
         token={token}
         currentConfig={farm.config}
-        onLoad={(loaded) => farm.replaceConfig(loaded)}
+        currentLoan={farm.loanTerms}
         financeAssumptions={farm.assumptions}
       />
     </div>
