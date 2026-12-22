@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
-import { Photo } from '@/components/media/Photo';
-import { SECTION_PHOTO } from '@/components/media/sectionPhotos';
+import { Art } from '@/app/art/Art';
+import { SECTION_ART } from '@/app/art/pictures';
 import { useI18n } from '@/context/I18nContext';
 import { formatINRCompact } from '@/lib/format';
 import type { FarmFacts } from '@/lib/planConfig';
@@ -38,12 +38,13 @@ export function SectionPage({ plan, sectionId, basePath, askSlot, extra, variant
           {t('farm.back')}
         </Link>
       )}
-      {/* The photo tells the seven parts apart; the key figure stays readable over it. */}
-      <header className="relative isolate flex min-h-32 flex-col justify-end overflow-hidden rounded-card bg-[hsl(165_45%_6%)] p-5 text-white">
-        <Photo name={SECTION_PHOTO[sectionId]} alt="" sizes={panel ? '480px' : '(min-width: 1024px) 60vw, 100vw'} className="absolute inset-0 -z-10 h-full w-full" />
-        <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-t from-[hsl(165_45%_6%/0.92)] via-[hsl(165_45%_6%/0.6)] to-[hsl(165_45%_6%/0.2)]" />
-        <h1 className="font-display text-2xl font-extrabold leading-tight sm:text-3xl">{t(sectionTitleKey(sectionId))}</h1>
-        {section ? <p className="mt-1 text-copy-15 font-semibold text-white/90">{headline(section, t)}</p> : null}
+      {/* The picture tells the seven parts apart. */}
+      <header className="on-field flex min-h-32 items-center justify-between gap-3 overflow-hidden rounded-card py-3 pl-5 pr-3">
+        <div className="min-w-0">
+          <h1 className="font-display text-3xl font-extrabold leading-tight">{t(sectionTitleKey(sectionId))}</h1>
+          {section ? <p className="mt-1 text-copy-16 font-semibold text-muted-foreground">{headline(section, t)}</p> : null}
+        </div>
+        <Art name={SECTION_ART[sectionId]} eager sizes="112px" className="w-28 shrink-0" />
       </header>
 
       {plan && section ? (

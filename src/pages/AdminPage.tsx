@@ -1,10 +1,9 @@
+import { AppHeader } from "@/components/layout/AppHeader";
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Loader2, RefreshCw, RotateCcw, ShieldOff, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Logo } from '@/components/brand/Logo';
-import { TopRightMenu } from '@/components/TopRightMenu';
 import { useAuth } from '@/context/AuthContext';
 import { AdminError, getAdminOverview, reviewAnswer, type AdminOverview } from '@/services/admin.service';
 import { APP_NAME } from '@/config/app';
@@ -75,14 +74,7 @@ export default function AdminPage() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <header className="sticky top-0 z-40 border-b border-border bg-card shadow-soft">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <Link to="/" aria-label={APP_NAME}>
-            <Logo compact />
-          </Link>
-          <TopRightMenu />
-        </div>
-      </header>
+      <AppHeader />
 
       <main className="mx-auto max-w-6xl space-y-5 px-4 py-8 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-3">

@@ -1,11 +1,12 @@
-import { Photo, type PhotoName } from '@/components/media/Photo';
+import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
 export interface Choice<T extends string> {
   value: T;
   label: string;
   hint?: string;
-  photo?: PhotoName;
+  /** A 3D picture or a drawing of the choice; the words beside it say what it is. */
+  picture?: ReactNode;
 }
 
 /** A radio group of large cards (spec: large tap targets). Arrow keys move between them as native radios do. */
@@ -31,7 +32,7 @@ export function ChoiceCards<T extends string>({
           key={choice.value}
           className={cn(
             'relative cursor-pointer rounded-card border-2 transition-colors focus-within:ring-2 focus-within:ring-ring',
-            choice.photo ? 'group flex items-center overflow-hidden sm:flex-col sm:items-stretch' : 'flex min-h-[72px] flex-col justify-center p-4',
+            choice.picture ? 'group flex items-center overflow-hidden sm:flex-col sm:items-stretch' : 'flex min-h-[72px] flex-col justify-center p-4',
             value === choice.value ? 'border-primary bg-accent' : 'border-border bg-card hover:border-primary/40'
           )}
         >
@@ -44,8 +45,8 @@ export function ChoiceCards<T extends string>({
             onChange={() => onChange(choice.value)}
             aria-label={choice.hint ? `${choice.label}, ${choice.hint}` : choice.label}
           />
-          {choice.photo && <Photo name={choice.photo} alt="" sizes="(min-width: 640px) 320px, 112px" className="h-auto min-h-24 w-28 shrink-0 self-stretch sm:h-48 sm:w-full" />}
-          <span className={cn('flex flex-col', choice.photo && 'p-4')}>
+          {choice.picture ? <span className="on-sky flex w-28 shrink-0 items-center justify-center self-stretch p-2 sm:h-48 sm:w-full [&>*]:max-h-full [&>*]:max-w-44">{choice.picture}</span> : null}
+          <span className={cn('flex flex-col', choice.picture && 'p-4')}>
             <span className="font-display text-lg font-extrabold">{choice.label}</span>
             {choice.hint && <span className="text-copy-14 text-muted-foreground">{choice.hint}</span>}
           </span>

@@ -1,4 +1,3 @@
-import { APP_NAME } from '@/config/app';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -18,10 +17,10 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { toast } from '@/components/ui/sonner';
-import { Logo } from '@/components/brand/Logo';
-import { TopRightMenu } from '@/components/TopRightMenu';
-import { Photo } from '@/components/media/Photo';
-import { BIRD_PHOTO } from '@/components/media/sectionPhotos';
+import { Art } from '@/app/art/Art';
+import { BIRD_ART } from '@/app/art/pictures';
+import { RiseText } from '@/app/motion/Reveal';
+import { AppHeader } from '@/components/layout/AppHeader';
 import { useAuth } from '@/context/AuthContext';
 import { useI18n } from '@/context/I18nContext';
 import { calculateFarm } from '@/services/calculation.service';
@@ -92,12 +91,9 @@ function SetupCard({
 
   return (
     <Card className={cn('flex flex-col overflow-hidden rounded-card p-0 transition-shadow hover:shadow-elevated', featured && 'md:col-span-2 lg:col-span-3 lg:grid lg:grid-cols-[1.25fr_1fr]')} data-testid="setup-card">
-      <Photo
-        name={BIRD_PHOTO[config.birdType] ?? 'broilers-close'}
-        alt=""
-        sizes={featured ? '(min-width: 1024px) 640px, 100vw' : '(min-width: 768px) 380px, 100vw'}
-        className={featured ? 'h-48 w-full lg:h-full lg:min-h-72' : 'h-32 w-full'}
-      />
+      <div className={cn('on-sky flex items-end justify-center overflow-hidden', featured ? 'h-52 lg:h-full lg:min-h-72 lg:items-center' : 'h-36')}>
+        <Art name={BIRD_ART[config.birdType] ?? 'hen-broiler'} sizes={featured ? '288px' : '160px'} className={featured ? 'w-52 lg:w-72' : 'w-36'} />
+      </div>
       <div className={cn('flex flex-1 flex-col gap-4 p-5', featured && 'lg:gap-6 lg:p-8')}>
       {featured ? <p className="text-label-13 font-semibold text-primary">{t('dashboard.latest')}</p> : null}
       <div className="flex items-start justify-between gap-3">
@@ -256,41 +252,32 @@ export default function Dashboard() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-border bg-card px-3 shadow-soft sm:px-6">
-        <div className="flex items-center gap-3">
-          <Link to="/" aria-label={t('app.goHome', { app: APP_NAME })}>
-            <Logo compact />
+      <AppHeader>
+        <nav className="flex items-center gap-1" aria-label={t('app.primaryNav')}>
+          <span aria-current="page" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-accent px-3.5 text-copy-16 font-semibold text-accent-foreground">
+            <BarChart3 className="h-4 w-4" aria-hidden />
+            {t('nav.dashboard')}
+          </span>
+          <Link to="/farm/sheds" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3.5 text-copy-16 font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground">
+            <Box className="h-4 w-4" aria-hidden />
+            {t('nav.design')}
           </Link>
-          <nav className="flex items-center gap-1" aria-label={t('app.primaryNav')}>
-            <span
-              aria-current="page"
-              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-accent px-3.5 text-sm font-semibold text-accent-foreground"
-            >
-              <BarChart3 className="h-4 w-4" />
-              {t('nav.dashboard')}
-            </span>
-            <Link
-              to="/farm/sheds"
-              className="inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
-            >
-              <Box className="h-4 w-4" />
-              {t('nav.design')}
-            </Link>
-          </nav>
-        </div>
-        <TopRightMenu />
-      </header>
+        </nav>
+      </AppHeader>
 
-      <main className="mx-auto w-full max-w-6xl space-y-10 px-4 py-10 sm:px-6 lg:py-14">
-        <section className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h1 className="font-display text-heading-35 font-extrabold leading-tight sm:text-heading-45">{t('dashboard.welcome', { name: firstName })}</h1>
-            <p className="mt-2 text-copy-16 text-muted-foreground">{t('dashboard.subtitle')}</p>
+      <main>
+        <section className="on-field overflow-hidden">
+          <div className="mx-auto grid w-full max-w-6xl items-center gap-6 px-4 py-10 sm:grid-cols-[minmax(0,1fr)_14rem] sm:px-6 lg:grid-cols-[minmax(0,1fr)_18rem] lg:py-12">
+            <div>
+              <RiseText as="h1" text={t('dashboard.welcome', { name: firstName })} className="display-text font-display text-4xl sm:text-6xl" />
+              <p className="mb-7 mt-3 text-lg text-muted-foreground">{t('dashboard.subtitle')}</p>
+              {newFarm}
+            </div>
+            <Art name="eggs" eager sizes="(min-width: 1024px) 288px, 224px" className="hidden sm:block" />
           </div>
-          {/* An empty dashboard has the same two buttons in its one card. */}
-          {saved.isSuccess && items.length === 0 ? null : newFarm}
         </section>
 
+        <div className="mx-auto w-full max-w-6xl space-y-10 px-4 py-10 sm:px-6 lg:py-12">
         {draftWorthResuming ? (
           <Card className="flex flex-col gap-3 rounded-card border-primary/30 bg-primary/5 p-5 sm:flex-row sm:items-center sm:justify-between" data-testid="draft-card">
             <div>
@@ -362,11 +349,12 @@ export default function Dashboard() {
             </Card>
           ) : items.length === 0 ? (
             <Card className="overflow-hidden rounded-card p-0 md:grid md:grid-cols-2" data-testid="dashboard-empty">
-              <Photo name="land-above" alt="" sizes="(min-width: 768px) 560px, 100vw" className="h-48 w-full md:h-full md:min-h-80" />
+              <div className="on-sky flex items-center justify-center p-4">
+                <Art name="shed" sizes="(min-width: 768px) 320px, 224px" className="w-56 md:w-80" />
+              </div>
               <div className="flex flex-col items-start justify-center gap-4 p-6 md:p-10">
               <h3 className="font-display text-2xl font-extrabold leading-tight">{t('dashboard.emptyTitle')}</h3>
               <p className="max-w-md text-copy-15 text-muted-foreground">{t('dashboard.emptyDesc')}</p>
-              {newFarm}
               </div>
             </Card>
           ) : (
@@ -386,6 +374,7 @@ export default function Dashboard() {
             </div>
           )}
         </section>
+        </div>
       </main>
 
       {editing ? <FarmDetailsDialog farm={editing} onClose={() => setEditing(null)} /> : null}

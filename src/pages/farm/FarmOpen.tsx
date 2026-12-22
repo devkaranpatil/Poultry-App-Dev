@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { SiteHeader } from '@/components/layout/SiteChrome';
+import { AppHeader } from '@/components/layout/AppHeader';
 import { toast } from '@/components/ui/sonner';
 import { useAuth } from '@/context/AuthContext';
 import { useI18n } from '@/context/I18nContext';
@@ -64,7 +64,7 @@ export default function FarmOpen() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <SiteHeader />
+      <AppHeader />
       <main className="mx-auto max-w-xl px-4 py-16 text-center">
         {failed ? (
           <>

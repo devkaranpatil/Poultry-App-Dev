@@ -44,7 +44,7 @@ export function WizardFrame({
       <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuemin={1} aria-valuemax={total} aria-valuenow={index + 1} aria-label={progress}>
         <span className="block h-full bg-primary transition-[width] duration-300" style={{ width: `${((index + 1) / total) * 100}%` }} />
       </div>
-      <h1 id="start-question" ref={headingRef} tabIndex={-1} className="mt-8 outline-none font-display text-3xl font-extrabold leading-tight sm:text-heading-40">
+      <h1 id="start-question" ref={headingRef} tabIndex={-1} className="display-text mt-8 font-display text-4xl outline-none sm:text-6xl">
         {question}
       </h1>
       <div className="mt-6">{children}</div>

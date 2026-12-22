@@ -2,7 +2,7 @@ import { APP_NAME } from '@/config/app';
 import { Link, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { FolderOpen, Share2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Logo } from '@/components/brand/Logo';
+import { Logo, LogoMark } from '@/components/brand/Logo';
 import { FarmAssistantDock } from '@/components/assistant/FarmAssistantDock';
 import { TopRightMenu } from '@/components/TopRightMenu';
 import { SaveConflict, SaveState } from '@/pages/farm/SaveState';
@@ -41,11 +41,13 @@ function FarmChrome({ base }: { base: FarmBase }) {
   const fullScreen = pathname !== `${base}/ask`;
   return (
     <div className={cn('bg-background text-foreground', fullScreen ? 'flex h-dvh flex-col' : 'min-h-screen')}>
-      <header className={cn('z-30 border-b border-border bg-card', fullScreen ? 'shrink-0' : 'sticky top-0')}>
+      <header className={cn('z-30', fullScreen ? 'shrink-0' : 'sticky top-0')}>
+        <div className="on-field">
         <div className="flex h-14 items-center justify-between gap-3 px-3 sm:px-4">
           <div className="flex min-w-0 items-center gap-3">
             <Link to="/" className="inline-flex min-h-11 shrink-0 items-center" aria-label={t('app.goHome', { app: APP_NAME })}>
-              <Logo compact />
+              <LogoMark className="h-9 w-9 sm:hidden" />
+            <span className="hidden sm:inline-flex"><Logo compact /></span>
             </Link>
             <Link to={base} className="inline-flex min-h-11 min-w-0 items-center truncate text-sm font-semibold hover:underline">
               {farm.config.district ? `${farm.config.district}, ${farm.config.state}` : t('app.untitledProject')}
@@ -86,9 +88,10 @@ function FarmChrome({ base }: { base: FarmBase }) {
           </div>
         </div>
         <FarmTabBar />
+        </div>
         <SaveConflict />
         {demo ? (
-          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-t border-border bg-accent/60 px-3 py-2 text-center text-label-13 text-accent-foreground">
+          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-border bg-accent px-3 py-2 text-center text-label-13 text-accent-foreground">
             <span>{t('demo.banner')}</span>
             <Link to="/signup" className="font-semibold text-primary underline-offset-2 hover:underline coarse:inline-flex coarse:min-h-11 coarse:items-center">
               {t('demo.signup')}

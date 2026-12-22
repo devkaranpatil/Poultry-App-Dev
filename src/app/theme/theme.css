@@ -38,6 +38,11 @@ html[data-look='daylight'] {
   --border: 190 20% 84%;
   --input: 180 12% 58%;
   --ring: 152 72% 20%;
+
+  /* Around the 3D model. */
+  --panel-left: var(--card);
+  --panel-middle: 200 45% 95%;
+  --panel-right: var(--card);
 }
 
 html[data-look='daylight'].dark {
@@ -70,6 +75,8 @@ html[data-look='daylight'].dark {
   --border: 204 18% 25%;
   --input: 204 12% 48%;
   --ring: 142 50% 58%;
+
+  --panel-middle: 204 32% 8%;
 }
 
 html[data-look='daylight'] :is(h1, h2, h3, .font-display) {
@@ -104,6 +111,7 @@ html[data-look='daylight'] :is(h1, h2, h3, .font-display) {
   --ring: 44 100% 56%;
   --destructive: 8 92% 76%;
   --success: 90 60% 72%;
+  --warning: 40 100% 70%;
 }
 .on-yolk {
   --background: 44 100% 56%;

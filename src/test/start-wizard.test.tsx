@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '@/context/I18nContext';
@@ -12,14 +13,14 @@ function renderStart() {
   window.localStorage.setItem('farm.locale', 'en');
   return render(
     <MemoryRouter initialEntries={['/start']}>
-      <I18nProvider>
+      <QueryClientProvider client={new QueryClient()}><I18nProvider>
         <AuthProvider>
           <Routes>
             <Route path="/start" element={<Start />} />
             <Route path="/start/result" element={<p>result page</p>} />
           </Routes>
         </AuthProvider>
-      </I18nProvider>
+      </I18nProvider></QueryClientProvider>
     </MemoryRouter>
   );
 }

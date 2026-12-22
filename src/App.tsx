@@ -12,6 +12,7 @@ import { legacyVisualizerTarget } from "@/lib/farmPaths";
 import { CommandPalette } from "@/components/CommandPalette";
 import { LoadingScreen } from "@/app/intro/LoadingScreen";
 import { PageChange } from "@/app/motion/PageChange";
+import { useNewLook } from "./app/theme/useNewLook";
 import { InstallAppPrompt } from "@/components/InstallAppPrompt";
 
 const Dashboard = lazy(() => import("./pages/Dashboard"));
@@ -130,6 +131,8 @@ const App = () => (
 
 /** `location` trails the address bar while the panel between pages drops. */
 const AppRoutes = ({ location }: { location: Location }) => {
+  // One look on every page (src/app/theme/theme.css).
+  useNewLook();
   const { t } = useI18n();
 
   return (

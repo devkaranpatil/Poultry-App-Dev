@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
-import { SiteFooter, SiteHeader } from '@/components/layout/SiteChrome';
+import { SiteFooter, SiteHeader } from '@/app/shell/SiteShell';
 import { AnswersSoFar } from '@/components/start/AnswersSoFar';
 import { WizardFrame } from '@/components/start/WizardFrame';
 import { BirdStep, GoalsStep, LandStep, LoanStep, PlaceStep } from '@/components/start/steps';

@@ -1,3 +1,4 @@
+import { AppHeader } from "@/components/layout/AppHeader";
 import { FormEvent, useState } from "react";
 import { authErrorKey } from '@/lib/authErrors';
 import { Link } from "react-router-dom";
@@ -7,9 +8,7 @@ import { useAuth } from "@/context/AuthContext";
 import { linkGoogleAccount, rememberPostAuthRedirect, unlinkGoogleAccount, updatePassword } from "@/services/auth.service";
 import { Input } from "@/components/ui/input";
 import { useI18n } from "@/context/I18nContext";
-import { TopRightMenu } from "@/components/TopRightMenu";
 import { BadgeCheck, KeyRound, Link2, LogOut, Mail, ShieldCheck, Sparkles } from "lucide-react";
-import { Logo } from "@/components/brand/Logo";
 import { cn } from "@/lib/utils";
 import { APP_NAME } from "@/config/app";
 import { YourDataCard } from "@/components/account/YourDataCard";
@@ -91,20 +90,13 @@ export default function AccountPage() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <header className="sticky top-0 z-40 border-b border-border bg-card shadow-soft">
-        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 sm:px-6">
-          <Link to="/" aria-label={APP_NAME}>
-            <Logo compact />
-          </Link>
-          <TopRightMenu />
-        </div>
-      </header>
+      <AppHeader />
 
       <main className="px-4 py-10 lg:py-14">
         <div className="mx-auto max-w-4xl space-y-5">
 
           <Card className="overflow-hidden p-0">
-            <div className="bg-accent/60 p-6 sm:p-8">
+            <div className="on-field p-6 sm:p-8">
               <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center gap-4">
                   <div className="flex h-16 w-16 items-center justify-center rounded-card bg-primary text-xl font-bold text-primary-foreground shadow-lg">
