@@ -18,12 +18,15 @@ export function Choices<T extends string>({
   value,
   onChange,
   large = false,
+  compact = false,
 }: {
   label: string;
   options: Array<Choice<T>>;
   value: T | null;
   onChange: (value: T) => void;
   large?: boolean;
+  /** Words only, no taller than a button. */
+  compact?: boolean;
 }) {
   return (
     <RadioGroup.Root
@@ -39,7 +42,7 @@ export function Choices<T extends string>({
           disabled={option.disabled}
           className={cn(
             'group relative rounded-2xl border-2 border-border bg-card text-left transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background data-[state=checked]:border-primary data-[state=checked]:bg-accent disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-border',
-            large ? 'flex items-center gap-4 p-3 sm:flex-col sm:items-stretch sm:p-4' : 'flex min-h-28 flex-col items-center justify-center gap-1 p-2 text-center'
+            large ? 'flex items-center gap-4 p-3 sm:flex-col sm:items-stretch sm:p-4' : cn('flex flex-col items-center justify-center gap-1 p-2 text-center', compact ? 'min-h-12' : 'min-h-28')
           )}
         >
           {option.picture ? (

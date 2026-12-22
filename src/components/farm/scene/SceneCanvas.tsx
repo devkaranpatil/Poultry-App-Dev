@@ -15,7 +15,7 @@ import type { SceneController } from './useSceneController';
 const DevPerf = import.meta.env.DEV ? lazy(async () => ({ default: (await import('r3f-perf')).Perf })) : () => null;
 const showPerf = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('perf');
 
-export function SceneCanvas({ controller }: { controller: SceneController }) {
+export function SceneCanvas({ controller, resting = false }: { controller: SceneController; /** Out of sight: nothing is drawn. */ resting?: boolean }) {
   const { t } = useI18n();
   const {
     buildStage,
@@ -78,7 +78,7 @@ export function SceneCanvas({ controller }: { controller: SceneController }) {
     >
       <Canvas
         // The live view rests while a photo is drawn, so the graphics chip works on one picture at a time.
-        frameloop={photoOpen ? 'never' : softwareWebGL ? 'demand' : 'always'}
+        frameloop={photoOpen || resting ? 'never' : softwareWebGL ? 'demand' : 'always'}
         shadows={quality !== 'lite'}
         dpr={dprRange}
         performance={{ min: 0.55 }}
@@ -138,7 +138,7 @@ export function SceneCanvas({ controller }: { controller: SceneController }) {
             guides={guides}
             environment={environment}
             clock={clock}
-                  movable={!showcase}
+            movable={!showcase}
           />
         </Suspense>
       </Canvas>

@@ -1,5 +1,5 @@
 import { useTheme } from 'next-themes';
-import { LayoutGrid, LogIn, LogOut, Menu as MenuIcon, UserRound } from 'lucide-react';
+import { LayoutGrid, LogIn, LogOut, Menu as MenuIcon, Search, UserPlus, UserRound } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { useI18n } from '@/context/I18nContext';
@@ -39,6 +39,10 @@ export function MainMenu() {
         onChange={setTheme}
       />
       <div className="pt-1.5">
+        <MenuItem onSelect={() => window.dispatchEvent(new Event('open-command-palette'))}>
+          <Search aria-hidden />
+          {t('palette.open')}
+        </MenuItem>
         {isAuthenticated ? (
           <>
             <MenuItem asChild>
@@ -59,12 +63,20 @@ export function MainMenu() {
             </MenuItem>
           </>
         ) : (
-          <MenuItem asChild>
-            <Link to="/login">
-              <LogIn aria-hidden />
-              {t('menu.login')}
-            </Link>
-          </MenuItem>
+          <>
+            <MenuItem asChild>
+              <Link to="/login">
+                <LogIn aria-hidden />
+                {t('menu.login')}
+              </Link>
+            </MenuItem>
+            <MenuItem asChild>
+              <Link to="/signup">
+                <UserPlus aria-hidden />
+                {t('menu.signup')}
+              </Link>
+            </MenuItem>
+          </>
         )}
       </div>
     </Menu>

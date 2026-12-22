@@ -5,7 +5,7 @@ import { SAMPLE_CONFIG, sampleResult } from './helpers/poultryResult';
 import { I18nProvider } from '@/context/I18nContext';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import LoginPage from '@/pages/auth/LoginPage';
-import Landing from '@/pages/Landing';
+import HomeScreen from '@/app/screens/home/HomeScreen';
 import { buildShareUrl, saveDraft } from '@/lib/configPersistence';
 import { authMock, makeSession, supabaseModule } from './helpers/mockSupabase';
 import * as calculationService from '@/services/calculation.service';
@@ -115,30 +115,35 @@ describe('LoginPage', () => {
   });
 });
 
-describe('Landing', () => {
-  it('renders the key sections, offers the estimate first and opens sign-up from the header', async () => {
+const home = <HomeScreen startPath="/start" farmPath="/demo" />;
+
+describe('home page', () => {
+  it('renders the key sections, starts the setup questions without an account and links every policy', async () => {
     calc.calculateFarm.mockResolvedValue(sampleResult());
-    wrap(<Landing />);
+    wrap(home);
     expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Know what a poultry shed will cost');
     for (const id of ['questions', 'how-it-works', 'bank', 'birds', 'ai', 'faq']) {
       expect(document.getElementById(id)).not.toBeNull();
     }
     // The main call to action needs no account.
-    // Every "Try a free estimate" link goes to the setup questions.
-    const hrefs = screen.getAllByRole('link', { name: /Try a free estimate/ }).map((link) => link.getAttribute('href'));
+    // Every "Plan my farm" link goes to the setup questions.
+    const hrefs = screen.getAllByRole('link', { name: 'Plan my farm' }).map((link) => link.getAttribute('href'));
     expect(hrefs[0]).toBe('/start');
     expect(hrefs.filter((href) => href === '/start').length).toBeGreaterThanOrEqual(2);
     for (const href of hrefs) expect(href).toBe('/start');
-    fireEvent.click(screen.getAllByRole('button', { name: /Sign up/i })[0]);
-    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Sign up/i })).toHaveAttribute('href', '/signup');
+    const footer = screen.getByRole('contentinfo');
+    for (const path of ['/privacy', '/terms', '/cookies', '/support', '/poultry-farm-cost/']) {
+      expect(footer.querySelector(`a[href="${path}"]`)).not.toBeNull();
+    }
   });
 
   it('shows the example from the calculator, labelled with its assumptions, and a loss as a loss', async () => {
     const result = sampleResult();
     calc.calculateFarm.mockResolvedValue({ ...result, returns: { ...result.returns, annualProfit: -193935, paybackYears: null } });
-    wrap(<Landing />);
+    wrap(home);
     const card = await screen.findByTestId('example-estimate');
-    await waitFor(() => expect(card).toHaveTextContent('-₹1.94 L'));
+    await waitFor(() => expect(card).toHaveTextContent('-₹1,93,935'));
     expect(card).toHaveTextContent('Does not pay back');
     expect(card).toHaveTextContent('not a quote');
     expect(calc.calculateFarm.mock.calls[0][0]).toMatchObject({ state: 'Maharashtra', district: 'Pune' });
@@ -146,7 +151,7 @@ describe('Landing', () => {
 
   it('hides the numbers when the calculator is unreachable', async () => {
     calc.calculateFarm.mockRejectedValue(new Error('offline'));
-    wrap(<Landing />);
+    wrap(home);
     expect(await screen.findByText(/example could not be loaded/i)).toBeInTheDocument();
   });
 });

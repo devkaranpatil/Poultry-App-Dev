@@ -118,14 +118,14 @@ test.describe("landing page", () => {
 
   test("the header Sign Up opens sign-up", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: /Sign Up/i }).first().click();
-    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.getByRole("link", { name: /Sign Up/i }).first().click();
+    await expect(page).toHaveURL(/\/signup$/);
   });
 
   test("the main button goes to the setup questions without asking for an account", async ({ page }) => {
     await page.goto("/");
     // The hero, the closing band and the footer all start the setup questions; the hero one is first.
-    await page.getByRole("link", { name: /Try a free estimate/ }).first().click();
+    await page.getByRole("link", { name: "Plan my farm" }).first().click();
     await expect(page).toHaveURL(/\/start$/);
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });

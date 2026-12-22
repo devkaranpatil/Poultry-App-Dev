@@ -10,10 +10,11 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { safeRedirectPath } from "@/lib/utils";
 import { legacyVisualizerTarget } from "@/lib/farmPaths";
 import { CommandPalette } from "@/components/CommandPalette";
+import { LoadingScreen } from "@/app/intro/LoadingScreen";
 import { InstallAppPrompt } from "@/components/InstallAppPrompt";
 
 const Dashboard = lazy(() => import("./pages/Dashboard"));
-const Landing = lazy(() => import("./pages/Landing"));
+const HomeScreen = lazy(() => import("./app/screens/home/HomeScreen"));
 // Trial of the rebuilt interface (docs/superpowers/specs/2026-12-22-frontend-rebuild-design.md, part 1).
 const Preview = lazy(() => import("./app/Preview"));
 const Start = lazy(() => import("./pages/Start"));
@@ -31,10 +32,10 @@ const ForgotPasswordPage = lazy(() => import("./pages/auth/ForgotPasswordPage"))
 const ResetPasswordPage = lazy(() => import("./pages/auth/ResetPasswordPage"));
 const GoogleCallbackPage = lazy(() => import("./pages/auth/GoogleCallbackPage"));
 const AccountPage = lazy(() => import("./pages/auth/AccountPage"));
-const PrivacyPolicyPage = lazy(() => import("./pages/legal/PrivacyPolicyPage"));
-const TermsOfServicePage = lazy(() => import("./pages/legal/TermsOfServicePage"));
-const CookiePolicyPage = lazy(() => import("./pages/legal/CookiePolicyPage"));
-const SupportPage = lazy(() => import("./pages/SupportPage"));
+const PrivacyScreen = lazy(() => import("./app/screens/info/PolicyScreens").then((m) => ({ default: m.PrivacyScreen })));
+const TermsScreen = lazy(() => import("./app/screens/info/PolicyScreens").then((m) => ({ default: m.TermsScreen })));
+const CookiesScreen = lazy(() => import("./app/screens/info/PolicyScreens").then((m) => ({ default: m.CookiesScreen })));
+const SupportScreen = lazy(() => import("./app/screens/info/SupportScreen").then((m) => ({ default: m.SupportScreen })));
 const AdminPage = lazy(() => import("./pages/AdminPage"));
 
 /** The old workspace's address: the same screen of the farm, keeping a share link's setup. */
@@ -112,6 +113,7 @@ const App = () => (
             <CommandPalette />
             <AppRoutes />
             <InstallAppPrompt />
+            <LoadingScreen />
           </BrowserRouter>
         </AuthProvider>
       </I18nProvider>
@@ -141,7 +143,7 @@ const AppRoutes = () => {
       }
     >
       <Routes>
-        <Route path="/" element={<Landing />} />
+        <Route path="/" element={<HomeScreen startPath="/start" farmPath="/demo" />} />
         <Route path="/estimate" element={<Navigate to="/start" replace />} />
         <Route path="/new/*" element={<Preview />} />
         <Route path="/start" element={<Start />} />
@@ -216,10 +218,10 @@ const AppRoutes = () => {
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/oauth/google/callback" element={<GoogleCallbackPage />} />
-        <Route path="/privacy" element={<PrivacyPolicyPage />} />
-        <Route path="/terms" element={<TermsOfServicePage />} />
-        <Route path="/cookies" element={<CookiePolicyPage />} />
-        <Route path="/support" element={<SupportPage />} />
+        <Route path="/privacy" element={<PrivacyScreen />} />
+        <Route path="/terms" element={<TermsScreen />} />
+        <Route path="/cookies" element={<CookiesScreen />} />
+        <Route path="/support" element={<SupportScreen />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </Suspense>

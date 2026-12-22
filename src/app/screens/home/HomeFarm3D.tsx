@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { SceneCanvas } from '@/components/farm/scene/SceneCanvas';
 import { useSceneController } from '@/components/farm/scene/useSceneController';
@@ -8,14 +8,27 @@ import { partLabelKey, type EditablePart } from '@/lib/sceneEdit';
 import { Button } from '../../ui/Button';
 
 /** The sample farm, live on the home page: turn it, tap a part, read what the part does. The page still scrolls over it. */
-export default function HomeFarm3D() {
+export default function HomeFarm3D({ onBuilt }: { onBuilt?: () => void }) {
   const { t } = useI18n();
   const [part, setPart] = useState<EditablePart | null>(null);
   const controller = useSceneController({ config: DEMO_FARM, isReady: true, showcase: true, selectedPart: part, onSelectedPartChange: setPart });
+  const box = useRef<HTMLDivElement>(null);
+  const [inView, setInView] = useState(true);
+  // Scrolled away, the farm stops drawing: it would only use up the battery.
+  useEffect(() => {
+    if (!box.current || typeof IntersectionObserver === 'undefined') return undefined;
+    const observer = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting));
+    observer.observe(box.current);
+    return () => observer.disconnect();
+  }, []);
+  const built = controller.buildStage >= 6;
+  useEffect(() => {
+    if (built) onBuilt?.();
+  }, [built, onBuilt]);
   return (
-    <div className="absolute inset-0 [&_canvas]:![touch-action:pan-y]" data-testid="home-3d">
+    <div ref={box} className="absolute inset-0 [&_canvas]:![touch-action:pan-y]" data-testid="home-3d">
       <div className="absolute inset-0 isolate">
-        <SceneCanvas controller={controller} />
+        <SceneCanvas controller={controller} resting={!inView} />
       </div>
       <div aria-live="polite" className="pointer-events-none absolute inset-x-3 bottom-3 z-10 flex justify-center">
         {part ? (

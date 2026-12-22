@@ -51,7 +51,7 @@ URLs do not change, so share links, saved farms, emails and the installed app ke
 | Targets | At least 48 px high; one main button per screen |
 | Drawings | One set of simple SVG drawings: three birds, shed types, feeder, drinker. Photos only where a real thing must be recognised |
 | Money | Rupee tables with aligned figures, a clear total line, and the source under each table |
-| Motion | Short state changes only. No scroll effects, preloader or 3D that only decorates. Off under reduced motion |
+| Motion | Short state changes only. One loading screen on the public pages (see 4.4). No scroll effects or 3D that only decorates. Off under reduced motion |
 | Dark mode | Kept, using the same tokens |
 
 The owner chose this look on 2026-12-22 (fresh daylight, over bold, ledger or neutral), simple flat drawings over photos or
@@ -99,6 +99,7 @@ shown as plainly as a profit.
 | Result | Shown only for a comparison or when no farm fits, as now |
 | My farms (`/dashboard`) | Latest farm first, then the rest; start a new one |
 | Sign-in and account | One plain form per screen; data download, feedback and delete stay |
+| Loading screen | Asked for by the owner on 2026-12-22, after BizTrust's: three bird cards land on a pile, the Kukkut mark is stamped on, the name builds and a count runs to 100, then the panel closes to a line. On every full load of a public page. The count waits at 90 for the page behind, never past 4.5 s. A click or Escape skips it. Not shown with reduced motion, data saver or 2G |
 | Admin, support, legal, 404 | Same content on the new components |
 
 ## 5. How it is built
