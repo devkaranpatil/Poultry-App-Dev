@@ -176,6 +176,14 @@ function buildOpenApi() {
         },
       },
       "/api/configurations/{id}": {
+        patch: {
+          tags: ["Saved farms"],
+          summary: "Rename a saved farm and change its description",
+          security: signedIn,
+          parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+          requestBody: body({ type: "object", required: ["name", "description"], properties: { name: { type: "string", maxLength: 120 }, description: { type: "string", maxLength: 500 } } }),
+          responses: { 200: ok("Updated"), 400: errorResponse("Invalid"), 401: errorResponse("Not signed in"), 404: errorResponse("Not found"), 409: errorResponse("Name already used") },
+        },
         delete: {
           tags: ["Saved farms"],
           summary: "Delete a saved farm",

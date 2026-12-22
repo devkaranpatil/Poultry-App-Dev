@@ -9,7 +9,7 @@ test.describe("dashboard", () => {
 
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Welcome back");
     await expect(page.getByTestId("dashboard-empty")).toBeVisible();
-    await page.getByRole("button", { name: "New shed" }).first().click();
+    await page.getByRole("button", { name: "Draw it myself" }).first().click();
     await expect(page).toHaveURL(/\/farm\/sheds/);
     await expect(page.getByRole("spinbutton", { name: "Number of sheds" })).toBeVisible();
     await expect(page.getByTestId("scene-canvas")).toHaveCount(0); // an empty setup has nothing to render yet
@@ -23,16 +23,16 @@ test.describe("dashboard", () => {
 
     await expect(page.getByRole("button", { name: "Try again" })).toBeVisible({ timeout: 30_000 });
     const stats = page.getByRole("region", { name: "Dashboard" });
-    await expect(stats).toContainText("Saved setups—");
-    await expect(stats).not.toContainText("Saved setups0");
+    await expect(stats).toContainText("Farms—");
+    await expect(stats).not.toContainText("Farms0");
   });
 
   test("saved setups show their cost and can be opened, duplicated and deleted", async ({ page }) => {
     await signUp(page);
     await configureSetup(page);
 
-    await page.getByRole("button", { name: "Saved setups" }).click();
-    await page.getByRole("textbox", { name: "Configuration name" }).fill("Dash 30x10");
+    await page.getByRole("button", { name: "My farms" }).click();
+    await page.getByRole("textbox", { name: "Farm name" }).fill("Dash 30x10");
     await page.getByRole("button", { name: "Save to my account" }).click();
     await expect(page.getByText("Dash 30x10").first()).toBeVisible();
     await page.keyboard.press("Escape");
@@ -45,6 +45,12 @@ test.describe("dashboard", () => {
     await expect(card.getByTestId("setup-cost")).toContainText("₹");
     await expect(card).toContainText("14 × 7 m");
     await expect(card).toContainText("Broiler · 1,054");
+
+    // The farmer can say what the farm is for, and the words stay with it.
+    await card.getByRole("button", { name: "Edit details Dash 30x10" }).click();
+    await page.getByRole("textbox", { name: "Description" }).fill("The plot near the canal");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(card).toContainText("The plot near the canal");
 
     await card.getByRole("button", { name: "Duplicate" }).click();
     const copy = page.getByTestId("setup-card").filter({ hasText: "Dash 30x10 copy" });

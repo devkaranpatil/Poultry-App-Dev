@@ -94,8 +94,8 @@ test.describe("workspace", () => {
     await signUp(page);
     await configureSetup(page);
 
-    await page.getByRole("button", { name: "Saved setups" }).click();
-    const name = page.getByRole("textbox", { name: "Configuration name" });
+    await page.getByRole("button", { name: "My farms" }).click();
+    const name = page.getByRole("textbox", { name: "Farm name" });
     await name.fill("Pune 14x7");
     await page.getByRole("button", { name: "Save to my account" }).click();
     await expect(page.getByText("Pune 14x7").first()).toBeVisible();
@@ -108,7 +108,7 @@ test.describe("workspace", () => {
     await length.fill("28");
     await length.blur();
     await expect(page.getByTestId("calc-status")).toHaveText(/Up to date/);
-    await page.getByRole("button", { name: "Saved setups" }).click();
+    await page.getByRole("button", { name: "My farms" }).click();
     await name.fill("Pune 28x7");
     await page.getByRole("button", { name: "Save to my account" }).click();
     await expect(page.getByText("Pune 28x7").first()).toBeVisible();
@@ -116,7 +116,7 @@ test.describe("workspace", () => {
     await page.getByRole("checkbox", { name: /Pune 14x7/ }).click();
     await page.getByRole("checkbox", { name: /Pune 28x7/ }).click();
     await page.getByRole("button", { name: /Compare \(2\)/ }).click();
-    await expect(page.getByRole("heading", { name: "Compare setups" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Compare farms" })).toBeVisible();
     // Different sizes have different costs, so exactly one is marked best.
     await expect(page.getByRole("row", { name: /Capital cost/ }).getByText("Best")).toHaveCount(1);
   });

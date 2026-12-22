@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SAMPLE_CONFIG, sampleResult } from './helpers/poultryResult';
 import { I18nProvider } from '@/context/I18nContext';
@@ -28,9 +29,9 @@ function wrap(ui: React.ReactElement, path = '/') {
   window.localStorage.setItem('farm.locale', 'en');
   return render(
     <MemoryRouter initialEntries={[path]}>
-      <I18nProvider>
+      <QueryClientProvider client={new QueryClient()}><I18nProvider>
         <AuthProvider>{ui}</AuthProvider>
-      </I18nProvider>
+      </I18nProvider></QueryClientProvider>
     </MemoryRouter>
   );
 }

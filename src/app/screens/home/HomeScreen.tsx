@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { useAuth } from '@/context/AuthContext';
@@ -7,10 +7,10 @@ import { useI18n } from '@/context/I18nContext';
 import { homeSceneCapable } from '@/lib/homeScene';
 import { ShedScene } from '../../art/ShedScene';
 import { introPlanned, markPageComplete } from '../../intro/intro';
-import { SiteFooter, SiteHeader, StartButton } from '../../shell/SiteShell';
+import { PlanButtons } from '../../shell/PlanButtons';
+import { SiteFooter, SiteHeader } from '../../shell/SiteShell';
 import { Rise, RiseText } from '../../motion/Reveal';
 import { useNewLook } from '../../theme/useNewLook';
-import { Button } from '../../ui/Button';
 import { HomeSections } from './HomeSections';
 
 const HomeFarm3D = lazy(() => import('./HomeFarm3D'));
@@ -89,11 +89,8 @@ export default function HomeScreen({ startPath, farmPath }: { startPath: string;
           <div className="relative flex flex-col justify-center px-4 pb-12 pt-7 sm:px-8 lg:order-1 lg:py-10 xl:pl-16">
             <RiseText as="h1" text={t('landing.heroTitle')} className="display-text max-w-[13ch] font-display text-5xl text-pretty sm:text-6xl xl:text-7xl" />
             <Rise wait={450}>
-              <div className="mt-7 flex flex-col gap-3 sm:flex-row lg:mt-9">
-                <StartButton to={startPath} label={t('home3.start')} />
-                <Button asChild kind="plain" className="min-h-14 bg-transparent">
-                  <Link to={farmPath}>{t('landing.tryDemo')}</Link>
-                </Button>
+              <div className="mt-7 lg:mt-9">
+                <PlanButtons startPath={startPath} demoPath={farmPath} />
               </div>
               {isAuthenticated ? null : <p className="mt-4 text-muted-foreground">{t('home3.free')}</p>}
             </Rise>

@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import Preview from '@/app/Preview';
 import { NumberStepper } from '@/app/ui/NumberStepper';
@@ -24,13 +25,13 @@ const calc = vi.mocked(calculationService.calculateFarm);
 function renderPreview(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
-      <I18nProvider>
+      <QueryClientProvider client={new QueryClient()}><I18nProvider>
         <AuthProvider>
           <Routes>
             <Route path="/new/*" element={<Preview />} />
           </Routes>
         </AuthProvider>
-      </I18nProvider>
+      </I18nProvider></QueryClientProvider>
     </MemoryRouter>
   );
 }
@@ -95,9 +96,9 @@ describe('NumberStepper', () => {
   const setup = () => {
     const onCommit = vi.fn();
     const view = render(
-      <I18nProvider>
+      <QueryClientProvider client={new QueryClient()}><I18nProvider>
         <NumberStepper id="n" label="Length" value={14} step={0.5} min={5} max={20} onCommit={onCommit} />
-      </I18nProvider>
+      </I18nProvider></QueryClientProvider>
     );
     return { onCommit, input: screen.getByLabelText('Length'), ...view };
   };

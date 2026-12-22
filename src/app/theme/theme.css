@@ -104,8 +104,6 @@ html[data-look='daylight'] :is(h1, h2, h3, .font-display) {
   --ring: 44 100% 56%;
   --destructive: 8 92% 76%;
   --success: 90 60% 72%;
-  /* The mark turns yolk here, so its comb and beak turn red. */
-  --straw: 6 80% 47%;
 }
 .on-yolk {
   --background: 44 100% 56%;

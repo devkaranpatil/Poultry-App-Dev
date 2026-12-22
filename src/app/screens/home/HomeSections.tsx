@@ -9,7 +9,7 @@ import { DEFAULT_CONFIG, optionKey, type CalculationResult } from '@/types/farm'
 import type { SectionId } from '@/types/plan';
 import { Art, type ArtName } from '../../art/Art';
 import { CountText, InkText, Rise, RiseText } from '../../motion/Reveal';
-import { StartButton } from '../../shell/SiteShell';
+import { PlanButtons } from '../../shell/PlanButtons';
 import { MoneyTable } from '../../ui/MoneyTable';
 import { Loading } from '../../ui/States';
 
@@ -315,7 +315,7 @@ function LastCall({ startPath }: { startPath: string }) {
         <div className="lg:pb-10">
           <RiseText text={t('home.ctaTitle')} className={H2} />
           <p className="mb-8 mt-5 text-xl">{t('home.ctaDesc')}</p>
-          <StartButton to={startPath} label={t('home3.start')} />
+          <PlanButtons startPath={startPath} />
         </div>
         <Rise className="relative mx-auto w-full max-w-md lg:max-w-none">
           <Art name="shed" sizes="(min-width: 1024px) 600px, 90vw" />

@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MainMenu } from '@/app/shell/MainMenu';
 import { destinationOf, pageGroup } from '@/app/motion/pageChanges';
@@ -38,11 +39,11 @@ describe('the menu', () => {
     vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
     render(
       <MemoryRouter>
-        <I18nProvider>
+        <QueryClientProvider client={new QueryClient()}><I18nProvider>
           <AuthProvider>
             <MainMenu />
           </AuthProvider>
-        </I18nProvider>
+        </I18nProvider></QueryClientProvider>
       </MemoryRouter>
     );
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));

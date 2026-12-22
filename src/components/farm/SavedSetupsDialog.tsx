@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { toast } from '@/components/ui/sonner';
 import { useI18n } from '@/context/I18nContext';
 import {
@@ -48,6 +49,7 @@ export function SavedSetupsDialog({
   const [items, setItems] = useState<SavedConfiguration[]>([]);
   const [isLoadingList, setIsLoadingList] = useState(false);
   const [saveName, setSaveName] = useState('');
+  const [saveDescription, setSaveDescription] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -84,8 +86,9 @@ export function SavedSetupsDialog({
     setIsSaving(true);
     setError(null);
     try {
-      await createConfiguration(token, { name, configType: 'poultry', config: currentConfig });
+      await createConfiguration(token, { name, configType: 'poultry', config: currentConfig, description: saveDescription });
       setSaveName('');
+      setSaveDescription('');
       toast.success(t('app.saveSuccess', { name }));
       await refresh();
     } catch (err) {
@@ -253,7 +256,7 @@ export function SavedSetupsDialog({
                     <p className="mt-1 text-xs text-muted-foreground">{t('app.savedDialogHint')}</p>
                   </div>
                   <form
-                    className="flex flex-col gap-2 sm:flex-row"
+                    className="flex flex-col gap-2"
                     onSubmit={(event) => {
                       event.preventDefault();
                       void handleSave();
@@ -266,7 +269,15 @@ export function SavedSetupsDialog({
                       maxLength={120}
                       aria-label={t('app.configName')}
                     />
-                    <Button type="submit" disabled={isSaving || !token} className="sm:min-w-36">
+                    <Textarea
+                      value={saveDescription}
+                      onChange={(event) => setSaveDescription(event.target.value)}
+                      placeholder={t('farms.descriptionExample')}
+                      maxLength={500}
+                      rows={2}
+                      aria-label={t('farms.description')}
+                    />
+                    <Button type="submit" disabled={isSaving || !token} className="self-start sm:min-w-36">
                       {isSaving ? t('app.saving') : t('app.saveToCloud')}
                     </Button>
                   </form>
@@ -318,6 +329,7 @@ export function SavedSetupsDialog({
                         {itemConfig.district ? ` · ${itemConfig.district}` : ''} ·{' '}
                         {new Date(item.updatedAt).toLocaleDateString()}
                       </p>
+                      {item.description ? <p className="mt-1 line-clamp-2 text-xs text-foreground">{item.description}</p> : null}
                     </div>
                     <div className="flex items-center gap-1">
                       <Button

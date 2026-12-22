@@ -9,6 +9,7 @@ import { useI18n } from '@/context/I18nContext';
 import type { Locale } from '@/i18n/messages';
 import { cn } from '@/lib/utils';
 import { Button } from '../ui/Button';
+import { useMyFarms } from '@/hooks/useMyFarms';
 import { Initial, SignInButtons } from './AccountButtons';
 import './menu.css';
 
@@ -54,14 +55,14 @@ export function MainMenu() {
   const { isAuthenticated, user, logout } = useAuth();
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
+  const farms = useMyFarms({ enabled: open });
 
   const places = [
     { to: '/', label: t('nav.home') },
-    { to: '/start', label: t('home3.start') },
+    { to: '/start', label: t(farms ? 'home3.planNew' : 'home3.start') },
     ...(isAuthenticated
       ? [
-          { to: '/farm', label: t('menu.visualizer') },
-          { to: '/dashboard', label: t('nav.dashboard') },
+          { to: '/dashboard', label: t('menu.myFarms') },
           { to: '/account', label: t('menu.account') },
         ]
       : [{ to: '/demo', label: t('landing.tryDemo') }]),

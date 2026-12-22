@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '@/context/I18nContext';
 import { messages } from '@/i18n/messages';
@@ -12,7 +13,7 @@ function renderIn(locale: 'en' | 'hi' | 'mr', page: JSX.Element) {
   window.localStorage.setItem('farm.locale', locale);
   render(
     <MemoryRouter>
-      <I18nProvider>{page}</I18nProvider>
+      <QueryClientProvider client={new QueryClient()}><I18nProvider>{page}</I18nProvider></QueryClientProvider>
     </MemoryRouter>
   );
 }

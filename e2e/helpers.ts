@@ -91,7 +91,7 @@ export async function openSection(page: Page, name: string) {
 
 /** Opens Saved setups from the farm header. */
 export async function openSavedSetups(page: Page) {
-  await page.getByRole("button", { name: "Saved setups" }).click();
+  await page.getByRole("button", { name: "My farms" }).click();
 }
 
 /** Opens the Cost screen, the first page of figures. */

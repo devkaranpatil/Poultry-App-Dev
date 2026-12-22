@@ -40,7 +40,7 @@ test.describe("layout", () => {
 
     await goToStep(page, "Design");
     await openSavedSetups(page);
-    await page.getByRole("textbox", { name: "Configuration name" }).fill("Pune broiler shed");
+    await page.getByRole("textbox", { name: "Farm name" }).fill("Pune broiler shed");
     await page.getByRole("button", { name: "Save to my account" }).click();
     await expect(page.getByText("Pune broiler shed").first()).toBeVisible();
     await page.keyboard.press("Escape");

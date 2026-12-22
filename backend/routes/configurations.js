@@ -4,7 +4,7 @@ const { configurations } = require("../repositories");
 const { requireAuth } = require("./auth");
 const { success, failure } = require("../utils/response");
 
-const { configurationId, firstIssue, saveConfigurationBody } = require("../validators/requestSchemas");
+const { configurationDetailsBody, configurationId, firstIssue, saveConfigurationBody } = require("../validators/requestSchemas");
 
 const router = express.Router();
 
@@ -43,6 +43,31 @@ router.post("/", async (req, res) => {
   } catch (err) {
     console.error("Save configuration error", err);
     return failure(res, "Failed to save configuration", 500, undefined, req);
+  }
+});
+
+router.patch("/:id", async (req, res) => {
+  const parsedId = configurationId.safeParse(String(req.params.id || "").trim());
+  if (!parsedId.success) return failure(res, "Configuration not found", 404, undefined, req);
+  const parsed = configurationDetailsBody.safeParse(req.body ?? {});
+  if (!parsed.success) return failure(res, firstIssue(parsed.error), 400, undefined, req);
+  const { name, description } = parsed.data;
+
+  try {
+    const updated = await configurations.updateDetails({
+      id: parsedId.data,
+      userId: req.user.id,
+      name,
+      normalizedName: name.toLowerCase(),
+      description,
+      now: new Date(),
+    });
+    if (!updated) return failure(res, "Configuration not found", 404, undefined, req);
+    if (updated === "taken") return failure(res, "That name is already used by another saved project. Choose another name.", 409, undefined, req);
+    return success(res, { configuration: updated }, 200, req);
+  } catch (err) {
+    console.error("Update configuration error", err);
+    return failure(res, "Failed to update configuration", 500, undefined, req);
   }
 });
 

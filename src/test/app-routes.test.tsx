@@ -1,5 +1,6 @@
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '@/App';
 import { I18nProvider } from '@/context/I18nContext';
@@ -27,9 +28,9 @@ function renderAppAt(path: string) {
 function wrap(ui: React.ReactElement) {
   return render(
     <MemoryRouter>
-      <I18nProvider>
+      <QueryClientProvider client={new QueryClient()}><I18nProvider>
         <AuthProvider>{ui}</AuthProvider>
-      </I18nProvider>
+      </I18nProvider></QueryClientProvider>
     </MemoryRouter>
   );
 }

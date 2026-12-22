@@ -1,5 +1,4 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { ArrowRight } from 'lucide-react';
 import { Link, NavLink } from 'react-router-dom';
 import { Logo } from '@/components/brand/Logo';
 import { APP_NAME } from '@/config/app';
@@ -8,7 +7,6 @@ import { cn } from '@/lib/utils';
 import { markPageComplete } from '../intro/intro';
 import { RiseText } from '../motion/Reveal';
 import { useNewLook } from '../theme/useNewLook';
-import { Button } from '../ui/Button';
 import { AccountButtons } from './AccountButtons';
 import { MainMenu } from './MainMenu';
 
@@ -177,16 +175,5 @@ export function ReadingPage({ title, intro, sections, children }: { title: strin
       </main>
       <SiteFooter />
     </div>
-  );
-}
-
-export function StartButton({ to, label }: { to: string; label: string }) {
-  return (
-    <Button asChild className="min-h-14 text-lg">
-      <Link to={to}>
-        {label}
-        <ArrowRight aria-hidden />
-      </Link>
-    </Button>
   );
 }

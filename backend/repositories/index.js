@@ -100,7 +100,8 @@ const configurations = {
   },
 
   /**
-   * Saves under (user, name); an existing config of the same type and name is overwritten. Returns null when the
+   * Saves under (user, name); an existing config of the same type and name is overwritten, keeping its description
+   * unless a new one is given. Returns null when the
    * name is taken by a setup of another type (the polyhouse planner's), which is never overwritten.
    */
   async upsert({ id, userId, name, normalizedName, configType, config, now }) {
@@ -108,13 +109,33 @@ const configurations = {
       `insert into saved_configurations (id, user_id, name, normalized_name, config_type, config, created_at, updated_at)
        values ($1, $2, $3, $4, $5, $6::jsonb, $7::timestamptz, $7::timestamptz)
        on conflict (user_id, normalized_name) do update
-         set name = excluded.name, config = excluded.config, updated_at = excluded.updated_at
+         set name = excluded.name,
+               config = jsonb_strip_nulls(jsonb_build_object('description', saved_configurations.config->'description')) || excluded.config,
+               updated_at = excluded.updated_at
          where saved_configurations.config_type = excluded.config_type
        returning id, name, config_type, config, updated_at, (xmax = 0) as inserted`,
       [id, userId, name, normalizedName, configType, JSON.stringify(config), iso(now)]
     );
     if (rows.length === 0) return null;
     return { ...configurationFromRow(rows[0]), created: rows[0].inserted };
+  },
+
+  /** Renames a farm and sets its description. Null when it is not this user's; "taken" when the name is in use. */
+  async updateDetails({ id, userId, name, normalizedName, description, now }) {
+    try {
+      const { rows } = await query(
+        `update saved_configurations
+            set name = $4, normalized_name = $5, updated_at = $7::timestamptz,
+                config = (config - 'description') || jsonb_strip_nulls(jsonb_build_object('description', $6::text))
+          where id = $1 and user_id = $2 and config_type = $3
+          returning id, name, config_type, config, updated_at`,
+        [id, userId, CONFIG_TYPE, name, normalizedName, description || null, iso(now)]
+      );
+      return rows.length === 0 ? null : configurationFromRow(rows[0]);
+    } catch (error) {
+      if (error.code === "23505") return "taken";
+      throw error;
+    }
   },
 
   async deleteForUser(id, userId) {

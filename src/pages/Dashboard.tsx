@@ -2,9 +2,10 @@ import { APP_NAME } from '@/config/app';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BarChart3, Bird, Box, Copy, FolderOpen, MapPin, Plus, Ruler, Trash2 } from 'lucide-react';
+import { BarChart3, Bird, Box, Copy, FolderOpen, MapPin, Pencil, Plus, Ruler, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { FarmDetailsDialog } from '@/components/farm/FarmDetailsDialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   AlertDialog,
@@ -27,17 +28,17 @@ import { calculateFarm } from '@/services/calculation.service';
 import {
   createConfiguration,
   deleteConfiguration,
-  listConfigurations,
   type SavedConfiguration,
 } from '@/services/configuration.service';
 import { clearDraft, loadDraft, saveDraft } from '@/lib/configPersistence';
+import { SAVED_FARMS_KEY, useSavedFarms } from '@/hooks/useMyFarms';
 import { isBlankConfig } from '@/hooks/useFarmWorkspace';
 import { formatINRCompact, formatNumber } from '@/lib/format';
 import { flockSize } from '@/lib/flock';
 import { cn } from '@/lib/utils';
 import { DEFAULT_CONFIG, normalizeFarmConfig, optionKey, type FarmConfig } from '@/types/farm';
 
-const SAVED_QUERY_KEY = ['saved-configurations'];
+const SAVED_QUERY_KEY = SAVED_FARMS_KEY;
 
 /** A saved setup only has a price once it names a place, because climate is part of the estimate. */
 const hasLocation = (config: FarmConfig) => config.state.trim() !== '' && config.district.trim() !== '';
@@ -67,6 +68,7 @@ function SetupCard({
   item,
   onOpen,
   onDuplicate,
+  onEdit,
   onDelete,
   busy,
   featured = false,
@@ -74,6 +76,7 @@ function SetupCard({
   item: SavedConfiguration;
   onOpen: () => void;
   onDuplicate: () => void;
+  onEdit: () => void;
   onDelete: () => void;
   busy: boolean;
   /** The farm worked on last: across the whole row, with a large photo. */
@@ -101,6 +104,7 @@ function SetupCard({
             <MapPin className="h-3 w-3 shrink-0" />
             <span className="truncate">{place}</span>
           </p>
+          {item.description ? <p className="mt-2 line-clamp-3 whitespace-pre-line text-copy-14 leading-relaxed text-foreground">{item.description}</p> : null}
         </div>
         <div className="shrink-0 text-right">
           <p className="text-label-12 text-muted-foreground">{t('dashboard.cost')}</p>
@@ -137,6 +141,10 @@ function SetupCard({
           <Copy className="h-4 w-4" />
           {t('dashboard.duplicate')}
         </Button>
+        <Button size="sm" variant="secondary" onClick={onEdit} disabled={busy} className="gap-1.5" aria-label={`${t('farms.edit')} ${item.name}`}>
+          <Pencil className="h-4 w-4" />
+          {t('farms.edit')}
+        </Button>
         <Button
           size="icon"
           variant="ghost"
@@ -156,15 +164,12 @@ function SetupCard({
 export default function Dashboard() {
   const { t, language } = useI18n();
   const { token, user } = useAuth();
+  const [editing, setEditing] = useState<SavedConfiguration | null>(null);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [pendingDelete, setPendingDelete] = useState<SavedConfiguration | null>(null);
 
-  const saved = useQuery({
-    queryKey: [...SAVED_QUERY_KEY, user?.email],
-    queryFn: () => listConfigurations(token!),
-    enabled: Boolean(token),
-  });
+  const saved = useSavedFarms();
 
   const draft = useMemo(() => loadDraft(), []);
   // An untouched new shed is not a draft (audit F13): it was saved as one before, so ignore it if it is still there.
@@ -176,6 +181,7 @@ export default function Dashboard() {
         name: `${item.name} ${t('dashboard.copySuffix')}`,
         configType: item.configType,
         config: item.config,
+        description: item.description,
       }),
     onSuccess: (created) => {
       void queryClient.invalidateQueries({ queryKey: SAVED_QUERY_KEY });
@@ -258,10 +264,17 @@ export default function Dashboard() {
             <h1 className="font-display text-heading-35 font-extrabold leading-tight sm:text-heading-45">{t('dashboard.welcome', { name: firstName })}</h1>
             <p className="mt-2 text-copy-16 text-muted-foreground">{t('dashboard.subtitle')}</p>
           </div>
-          <Button size="lg" onClick={startNew} className="gap-2 self-start sm:self-auto">
-            <Plus className="h-5 w-5" />
-            {t('dashboard.newDesign')}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button size="lg" variant="outline" onClick={startNew}>
+              {t('dashboard.newDesign')}
+            </Button>
+            <Button asChild size="lg" className="gap-2">
+              <Link to="/start">
+                <Plus className="h-5 w-5" />
+                {t('home3.planNew')}
+              </Link>
+            </Button>
+          </div>
         </section>
 
         {draftWorthResuming ? (
@@ -359,6 +372,7 @@ export default function Dashboard() {
                   featured={index === 0}
                   onOpen={() => openSetup(item)}
                   onDuplicate={() => duplicate.mutate(item)}
+                  onEdit={() => setEditing(item)}
                   onDelete={() => setPendingDelete(item)}
                 />
               ))}
@@ -366,6 +380,8 @@ export default function Dashboard() {
           )}
         </section>
       </main>
+
+      {editing ? <FarmDetailsDialog farm={editing} onClose={() => setEditing(null)} /> : null}
 
       <AlertDialog open={pendingDelete !== null} onOpenChange={(open) => !open && setPendingDelete(null)}>
         <AlertDialogContent>

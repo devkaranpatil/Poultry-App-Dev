@@ -15,6 +15,8 @@ export interface SavedConfiguration {
   name: string;
   configType: ConfigurationType;
   config: AnyConfig;
+  /** The farmer's own words about the farm; empty when none. */
+  description: string;
   updatedAt: string;
 }
 
@@ -22,6 +24,7 @@ interface CreateConfigurationInput {
   name: string;
   configType: ConfigurationType;
   config: AnyConfig;
+  description?: string;
 }
 
 async function parseResponse<T>(response: Response): Promise<T> {
@@ -47,10 +50,13 @@ async function requestConfigurations(input: RequestInfo | URL, init?: RequestIni
   }
 }
 
-function normalizeSavedConfiguration(item: SavedConfiguration): SavedConfiguration {
+/** As the server sends it: the description travels inside the config. */
+type StoredConfiguration = Omit<SavedConfiguration, "description" | "config"> & { config: AnyConfig & { description?: string } };
+
+function normalizeSavedConfiguration(item: StoredConfiguration): SavedConfiguration {
   const configType = item.configType ?? "poultry";
   const config = toFarmConfig(item.config);
-  return { ...item, configType, config };
+  return { ...item, configType, config, description: item.config?.description ?? "" };
 }
 
 export async function createConfiguration(token: string, input: CreateConfigurationInput) {
@@ -65,11 +71,22 @@ export async function createConfiguration(token: string, input: CreateConfigurat
     body: JSON.stringify({
       name: input.name,
       configType: input.configType,
-      config,
+      config: input.description?.trim() ? { ...config, description: input.description.trim() } : config,
     }),
   });
 
-  const payload = await parseResponse<{ configuration: SavedConfiguration }>(response);
+  const payload = await parseResponse<{ configuration: StoredConfiguration }>(response);
+  return normalizeSavedConfiguration(payload.configuration);
+}
+
+/** Renames a farm and changes its description; the farm itself stays as it is. */
+export async function updateConfigurationDetails(token: string, id: string, details: { name: string; description: string }) {
+  const response = await requestConfigurations(`${API_BASE_URL}/api/configurations/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify(details),
+  });
+  const payload = await parseResponse<{ configuration: StoredConfiguration }>(response);
   return normalizeSavedConfiguration(payload.configuration);
 }
 
@@ -79,7 +96,7 @@ export async function listConfigurations(token: string) {
     headers: { Authorization: `Bearer ${token}` },
   });
 
-  const payload = await parseResponse<{ configurations: SavedConfiguration[] }>(response);
+  const payload = await parseResponse<{ configurations: StoredConfiguration[] }>(response);
   return payload.configurations.map(normalizeSavedConfiguration);
 }
 

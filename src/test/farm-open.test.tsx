@@ -50,7 +50,7 @@ beforeEach(() => {
 describe('opening a saved farm', () => {
   it('loads the project into the draft and goes to the farm', async () => {
     list.mockResolvedValue([
-      { id: ID, name: 'Nashik shed', config: { ...PUNE, district: 'Nashik', shedCount: 2 }, configType: 'poultry', updatedAt: '2026-11-30T00:00:00Z' },
+      { id: ID, name: 'Nashik shed', config: { ...PUNE, district: 'Nashik', shedCount: 2 }, configType: 'poultry', description: '', updatedAt: '2026-11-30T00:00:00Z' },
     ]);
     renderAt(`/farm/open/${ID}`);
     expect(await screen.findByText('farm home')).toBeInTheDocument();
@@ -67,7 +67,7 @@ describe('opening a saved farm', () => {
   });
 
   it('sends /farm/<id> to /farm/open/<id>', async () => {
-    list.mockResolvedValue([{ id: ID, name: 'Nashik shed', config: PUNE, configType: 'poultry', updatedAt: '2026-11-30T00:00:00Z' }]);
+    list.mockResolvedValue([{ id: ID, name: 'Nashik shed', config: PUNE, configType: 'poultry', description: '', updatedAt: '2026-11-30T00:00:00Z' }]);
     renderAt(`/farm/${ID}`);
     expect(await screen.findByText('farm home')).toBeInTheDocument();
     expect(list).toHaveBeenCalled();
@@ -75,7 +75,7 @@ describe('opening a saved farm', () => {
 
   it('says a failed request is not the same as a missing farm, and retries', async () => {
     list.mockRejectedValueOnce(new Error('network'));
-    list.mockResolvedValueOnce([{ id: ID, name: 'Nashik shed', config: PUNE, configType: 'poultry', updatedAt: '2026-11-30T00:00:00Z' }]);
+    list.mockResolvedValueOnce([{ id: ID, name: 'Nashik shed', config: PUNE, configType: 'poultry', description: '', updatedAt: '2026-11-30T00:00:00Z' }]);
     renderAt(`/farm/open/${ID}`);
     expect(await screen.findByText('Could not open your farm, try again.')).toBeInTheDocument();
     expect(screen.queryByText('This farm could not be found.')).toBeNull();
@@ -84,7 +84,7 @@ describe('opening a saved farm', () => {
   });
 
   it('shows one toast when opening a saved farm, and marks the hand-off as opened', async () => {
-    list.mockResolvedValue([{ id: ID, name: 'Nashik shed', config: PUNE, configType: 'poultry', updatedAt: '2026-11-30T00:00:00Z' }]);
+    list.mockResolvedValue([{ id: ID, name: 'Nashik shed', config: PUNE, configType: 'poultry', description: '', updatedAt: '2026-11-30T00:00:00Z' }]);
     renderAt(`/farm/open/${ID}`);
     expect(await screen.findByText('farm home')).toBeInTheDocument();
     expect(vi.mocked(toast)).toHaveBeenCalledTimes(1);

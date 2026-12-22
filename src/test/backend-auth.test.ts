@@ -169,6 +169,34 @@ describe('saved configurations', () => {
     expect(junk.status).toBe(404);
   });
 
+  it('renames a farm and keeps its description through a later save, for its owner only', async () => {
+    const owner = bearer(supabase.signIn({ email: 'describer@example.test' }));
+    const other = bearer(supabase.signIn({ email: 'stranger@example.test' }));
+    const save = (body: object) => request(app).post('/api/configurations').set(owner).send(body);
+    const first = await save({ name: 'North', config: { length: 20, description: 'Near the canal' } });
+    expect(first.body.configuration.config.description).toBe('Near the canal');
+    await save({ name: 'South', config: { length: 10 } });
+    const url = `/api/configurations/${first.body.configuration.id}`;
+    const change = (auth: ReturnType<typeof bearer>, body: object) => request(app).patch(url).set(auth).send(body);
+
+    const renamed = await change(owner, { name: ' Canal  farm ', description: 'For the second loan' });
+    expect(renamed.status).toBe(200);
+    expect(renamed.body.configuration).toMatchObject({ name: 'Canal farm', config: { length: 20, description: 'For the second loan' } });
+
+    // Saving the changed design under the same name does not lose the farmer's words.
+    const again = await save({ name: 'Canal farm', config: { length: 25 } });
+    expect(again.body.configuration.config).toEqual({ length: 25, description: 'For the second loan' });
+
+    expect((await change(owner, { name: 'south', description: '' })).status).toBe(409);
+    expect((await change(owner, { name: '', description: '' })).status).toBe(400);
+    expect((await change(owner, { name: 'Canal farm', description: 'x'.repeat(501) })).status).toBe(400);
+    expect((await change(other, { name: 'Taken over', description: '' })).status).toBe(404);
+    expect((await request(app).patch(url).send({ name: 'No one', description: '' })).status).toBe(401);
+
+    const cleared = await change(owner, { name: 'Canal farm', description: ' ' });
+    expect(cleared.body.configuration.config).toEqual({ length: 25 });
+  });
+
   it('rejects a configuration with the wrong shape and stores only known fields', async () => {
     const auth = bearer(supabase.signIn({ email: 'grower9@example.test' }));
     const save = (body: object) => request(app).post('/api/configurations').set(auth).send(body);

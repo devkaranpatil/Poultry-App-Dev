@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '@/context/I18nContext';
 import { AuthProvider } from '@/context/AuthContext';
@@ -103,7 +104,7 @@ describe('auth.service', () => {
 function renderAt(path: string, ui: React.ReactElement, route = path.split('?')[0]) {
   return render(
     <MemoryRouter initialEntries={[path]}>
-      <I18nProvider>
+      <QueryClientProvider client={new QueryClient()}><I18nProvider>
         <AuthProvider>
           <Routes>
             <Route path={route} element={ui} />
@@ -111,7 +112,7 @@ function renderAt(path: string, ui: React.ReactElement, route = path.split('?')[
             <Route path="/account" element={<p>account page</p>} />
           </Routes>
         </AuthProvider>
-      </I18nProvider>
+      </I18nProvider></QueryClientProvider>
     </MemoryRouter>
   );
 }
@@ -169,14 +170,14 @@ describe('switching between sign-in and sign-up keeps where the visitor was goin
     window.localStorage.setItem('farm.locale', 'en');
     render(
       <MemoryRouter initialEntries={[{ pathname: path, state: { from: '/farm?setup=abc' } }]}>
-        <I18nProvider>
+        <QueryClientProvider client={new QueryClient()}><I18nProvider>
           <AuthProvider>
             <Routes>
               <Route path="/login" element={<><LoginPage /><Target /></>} />
               <Route path="/signup" element={<><SignupPage /><Target /></>} />
             </Routes>
           </AuthProvider>
-        </I18nProvider>
+        </I18nProvider></QueryClientProvider>
       </MemoryRouter>
     );
   }

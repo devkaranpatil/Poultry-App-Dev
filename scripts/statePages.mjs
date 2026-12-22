@@ -124,7 +124,7 @@ const STYLE = `
   footer { margin-top: 48px; padding-top: 16px; padding-bottom: 40px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
 `;
 
-const LOGO = `<svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#1d5d46"/><ellipse cx="15.2" cy="18.6" rx="8.6" ry="6.4" fill="#f7faf4"/><circle cx="21.4" cy="9.9" r="3.5" fill="#f7faf4"/><path d="M16.6 15.2 19 9.8 23.6 11 23.4 16.8Z" fill="#f7faf4"/></svg>`;
+const LOGO = `<svg width="32" height="32" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="17" fill="#FFC21F"/><g transform="translate(2.6 1.2) scale(.92)"><g fill="#E0301E"><circle cx="38.6" cy="13.6" r="3.7"/><circle cx="44.2" cy="10.4" r="4.2"/><circle cx="49.8" cy="13.4" r="3.5"/><ellipse cx="53.2" cy="33.2" rx="2.9" ry="4.2"/></g><path d="M53 21.2 61 25.6 53 29.6Z" fill="#F07A13"/><path d="M27 52v7.2M37.5 52v7.2" stroke="#F07A13" stroke-width="3.2" stroke-linecap="round"/><path d="M8 22C7 42 16 55 32.5 55 46.5 55 54 45.5 54 33V24.5C54 17.6 49.6 13.5 44 13.5 38 13.5 34.300 17.5 33.6 23 32.800 29 28.5 32 22 29.5 17 27.5 13.5 23 8 22Z" fill="#0B3B26"/><path d="M19.5 41.6C19.5 37 23.800 33.800 29 33.800 35.6 33.800 41.800 37.6 41.800 41.6 41.800 45.6 35.6 49.200 29 49.200 23.800 49.200 19.5 46.200 19.5 41.6Z" fill="#FFF8E7"/><circle cx="46.6" cy="22.6" r="2.5" fill="#FFF8E7"/></g></svg>`;
 
 function page({ title, description, canonical, body, jsonLd }) {
   return `<!doctype html>

@@ -39,15 +39,15 @@ export function SignInButtons({ wide = false, onGo }: { wide?: boolean; onGo?: (
   );
 }
 
-/** The header's right side: log in and sign up, or the way to the farmer's own farm. */
+/** The header's right side: log in and sign up, or the way to the farmer's farms. */
 export function AccountButtons() {
   const { t } = useI18n();
   const { isAuthenticated } = useAuth();
   if (!isAuthenticated) return <SignInButtons />;
   return (
-    <Link to="/farm" className={cn(pill, outline, 'min-h-11 py-1 pl-1.5 pr-4 text-copy-16')}>
+    <Link to="/dashboard" className={cn(pill, outline, 'min-h-11 py-1 pl-1.5 pr-4 text-copy-16')}>
       <Initial />
-      <RollLabel>{t('menu.visualizer')}</RollLabel>
+      <RollLabel>{t('nav.goDashboard')}</RollLabel>
     </Link>
   );
 }

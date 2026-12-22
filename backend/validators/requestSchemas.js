@@ -9,6 +9,7 @@
 const { z } = require("zod");
 
 const MAX_NAME_LENGTH = 120;
+const MAX_DESCRIPTION_LENGTH = 500;
 const MAX_CHAT_TURNS = 20; // accepted from the client
 const MAX_MESSAGE_CHARS = 2000;
 const CONFIG_TYPES = ["poultry"];
@@ -48,18 +49,28 @@ const savedConfig = z
       state: shortText,
       stateName: shortText,
       district: shortText,
+      // The farmer's own words about the farm, kept with it so that no column has to be added.
+      description: z.string().trim().max(MAX_DESCRIPTION_LENGTH),
     },
     { error: (issue) => (issue.input === undefined ? "Configuration payload is required" : "Configuration payload must be an object") }
   )
   .partial();
 
+const configurationName = z
+  .string({ error: "Configuration name is required" })
+  .transform((value) => value.trim().replace(/\s+/g, " ").slice(0, MAX_NAME_LENGTH))
+  .pipe(z.string().min(1, "Configuration name is required"));
+
 const saveConfigurationBody = z.object({
-  name: z
-    .string({ error: "Configuration name is required" })
-    .transform((value) => value.trim().replace(/\s+/g, " ").slice(0, MAX_NAME_LENGTH))
-    .pipe(z.string().min(1, "Configuration name is required")),
+  name: configurationName,
   config: savedConfig,
   configType: z.enum(CONFIG_TYPES, { error: "Configuration type is invalid" }).default("poultry"),
+});
+
+/** Renaming a farm or changing its description; an empty description removes it. */
+const configurationDetailsBody = z.object({
+  name: configurationName,
+  description: z.string({ error: "Description must be text" }).trim().max(MAX_DESCRIPTION_LENGTH, "Description is too long"),
 });
 
 /** Ids are UUIDs; anything else cannot exist, so the route answers 404 without a database query. */
@@ -205,6 +216,7 @@ module.exports = {
   MAX_MESSAGE_CHARS,
   MAX_NAME_LENGTH,
   chatMessages,
+  configurationDetailsBody,
   configurationId,
   firstIssue,
   locale,
