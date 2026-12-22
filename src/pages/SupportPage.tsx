@@ -9,7 +9,8 @@ export default function SupportPage() {
 
   return (
     <ContentPage title={t("support.title")} intro={t("support.subtitle")}>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-8 lg:grid-cols-[20rem_minmax(0,1fr)] lg:gap-14">
+      <div className="grid content-start gap-4 sm:grid-cols-2 lg:grid-cols-1">
         <a href={`mailto:${SUPPORT_EMAIL}`} className="surface group flex gap-4 p-6 transition-colors hover:border-primary/40">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground">
             <Mail className="h-5 w-5" strokeWidth={1.75} />
@@ -29,8 +30,7 @@ export default function SupportPage() {
           </span>
         </div>
       </div>
-      <div className="mt-6">
-        <FeedbackForm />
+      <FeedbackForm />
       </div>
     </ContentPage>
   );

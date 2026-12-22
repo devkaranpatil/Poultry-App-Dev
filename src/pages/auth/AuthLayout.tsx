@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { Check } from "lucide-react";
 import { Logo, LogoMark } from "@/components/brand/Logo";
 import { TopRightMenu } from "@/components/TopRightMenu";
+import { Photo, type PhotoName } from "@/components/media/Photo";
 import { useI18n } from "@/context/I18nContext";
 import { APP_NAME } from "@/config/app";
 
@@ -10,10 +11,12 @@ export function AuthLayout({
   title,
   subtitle,
   children,
+  photo = "shed-golden-hour",
 }: {
   title: string;
   subtitle?: string;
   children: React.ReactNode;
+  photo?: PhotoName;
 }) {
   const { t } = useI18n();
   const benefits = [t("auth.benefit1"), t("auth.benefit2"), t("auth.benefit3")];
@@ -21,13 +24,7 @@ export function AuthLayout({
   return (
     <div className="grid min-h-screen bg-background lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
       <aside className="relative hidden overflow-hidden lg:block">
-        <img
-          src="/images/shed-golden-hour-800.webp"
-          srcSet="/images/shed-golden-hour-800.webp 800w, /images/shed-golden-hour-1600.webp 1600w"
-          sizes="50vw"
-          alt=""
-          className="absolute inset-0 h-full w-full object-cover"
-        />
+        <Photo name={photo} alt="" sizes="(min-width: 1024px) 80vw, 1px" className="absolute inset-0 h-full w-full" />
         {/* A forest-green fade from the bottom keeps the words readable over the photo. */}
         <div className="absolute inset-0 bg-gradient-to-t from-[hsl(160_45%_8%/0.92)] via-[hsl(160_45%_8%/0.45)] to-[hsl(160_45%_8%/0.15)]" aria-hidden="true" />
         <div className="relative flex h-full flex-col justify-between p-10 text-white">
@@ -36,7 +33,7 @@ export function AuthLayout({
             <span className="pt-1 font-display text-lg font-extrabold">{APP_NAME}</span>
           </Link>
           <div className="max-w-md">
-            <h2 className="font-display text-heading-32 font-extrabold leading-tight">{t("auth.panelTitle")}</h2>
+            <h2 className="font-display text-heading-40 font-extrabold leading-tight">{t("auth.panelTitle")}</h2>
             <ul className="mt-6 space-y-3 text-copy-16">
               {benefits.map((benefit) => (
                 <li key={benefit} className="flex gap-3 text-white/90">

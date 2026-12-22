@@ -9,13 +9,13 @@ const AFTER = ["offline", "analytics", "choices"] as const;
 export default function CookiePolicyPage() {
   const { t } = useI18n();
   return (
-    <ContentPage title={t("cookies.title")} intro={t("legal.lastUpdated")}>
+    <ContentPage title={t("cookies.title")} intro={t("legal.lastUpdated")} sections={["none", "storage", ...AFTER].map((id) => ({ id, title: t(`cookies.${id}Title`) }))}>
       <section>
-        <h2>{t("cookies.noneTitle")}</h2>
+        <h2 id="none">{t("cookies.noneTitle")}</h2>
         <p className="mt-2 text-muted-foreground">{t("cookies.noneBody")}</p>
       </section>
       <section>
-        <h2>{t("cookies.storageTitle")}</h2>
+        <h2 id="storage">{t("cookies.storageTitle")}</h2>
         <p className="mt-2 text-muted-foreground">{t("cookies.storageBody")}</p>
         <ul className="mt-2 list-disc space-y-1 pl-5 text-muted-foreground">
           {ITEMS.map((item) => (
@@ -25,7 +25,7 @@ export default function CookiePolicyPage() {
       </section>
       {AFTER.map((section) => (
         <section key={section}>
-          <h2>{t(`cookies.${section}Title`)}</h2>
+          <h2 id={section}>{t(`cookies.${section}Title`)}</h2>
           <p className="mt-2 text-muted-foreground">{t(`cookies.${section}Body`)}</p>
         </section>
       ))}

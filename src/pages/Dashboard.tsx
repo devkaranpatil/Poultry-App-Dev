@@ -19,6 +19,8 @@ import {
 import { toast } from '@/components/ui/sonner';
 import { Logo } from '@/components/brand/Logo';
 import { TopRightMenu } from '@/components/TopRightMenu';
+import { Photo } from '@/components/media/Photo';
+import { BIRD_PHOTO } from '@/components/media/sectionPhotos';
 import { useAuth } from '@/context/AuthContext';
 import { useI18n } from '@/context/I18nContext';
 import { calculateFarm } from '@/services/calculation.service';
@@ -32,17 +34,10 @@ import { clearDraft, loadDraft, saveDraft } from '@/lib/configPersistence';
 import { isBlankConfig } from '@/hooks/useFarmWorkspace';
 import { formatINRCompact, formatNumber } from '@/lib/format';
 import { flockSize } from '@/lib/flock';
+import { cn } from '@/lib/utils';
 import { DEFAULT_CONFIG, normalizeFarmConfig, optionKey, type FarmConfig } from '@/types/farm';
 
 const SAVED_QUERY_KEY = ['saved-configurations'];
-
-/** A photo per kind of farm, so projects are easy to tell apart at a glance. */
-const BIRD_PHOTO: Record<string, string> = {
-  broiler: '/images/shed-interior-800.webp',
-  'layer-cage': '/images/layer-cages-640.webp',
-  'layer-floor': '/images/layer-cages-640.webp',
-  desi: '/images/desi-yard-640.webp',
-};
 
 /** A saved setup only has a price once it names a place, because climate is part of the estimate. */
 const hasLocation = (config: FarmConfig) => config.state.trim() !== '' && config.district.trim() !== '';
@@ -74,12 +69,15 @@ function SetupCard({
   onDuplicate,
   onDelete,
   busy,
+  featured = false,
 }: {
   item: SavedConfiguration;
   onOpen: () => void;
   onDuplicate: () => void;
   onDelete: () => void;
   busy: boolean;
+  /** The farm worked on last: across the whole row, with a large photo. */
+  featured?: boolean;
 }) {
   const { t, language } = useI18n();
   const config = normalizeFarmConfig(item.config as Partial<FarmConfig>);
@@ -87,12 +85,18 @@ function SetupCard({
   const updated = new Date(item.updatedAt).toLocaleDateString(language, { day: 'numeric', month: 'short', year: 'numeric' });
 
   return (
-    <Card className="flex flex-col overflow-hidden rounded-card p-0 transition-shadow hover:shadow-elevated" data-testid="setup-card">
-      <img src={BIRD_PHOTO[config.birdType] ?? BIRD_PHOTO.broiler} alt="" loading="lazy" className="h-28 w-full object-cover" />
-      <div className="flex flex-1 flex-col gap-4 p-5">
+    <Card className={cn('flex flex-col overflow-hidden rounded-card p-0 transition-shadow hover:shadow-elevated', featured && 'md:col-span-2 lg:col-span-3 lg:grid lg:grid-cols-[1.25fr_1fr]')} data-testid="setup-card">
+      <Photo
+        name={BIRD_PHOTO[config.birdType] ?? 'broilers-close'}
+        alt=""
+        sizes={featured ? '(min-width: 1024px) 640px, 100vw' : '(min-width: 768px) 380px, 100vw'}
+        className={featured ? 'h-48 w-full lg:h-full lg:min-h-72' : 'h-32 w-full'}
+      />
+      <div className={cn('flex flex-1 flex-col gap-4 p-5', featured && 'lg:gap-6 lg:p-8')}>
+      {featured ? <p className="text-label-13 font-semibold text-primary">{t('dashboard.latest')}</p> : null}
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="truncate font-display text-lg font-extrabold text-foreground">{item.name}</h3>
+          <h3 className={cn('truncate font-display font-extrabold text-foreground', featured ? 'text-2xl' : 'text-lg')}>{item.name}</h3>
           <p className="mt-0.5 flex items-center gap-1 text-label-13 text-muted-foreground">
             <MapPin className="h-3 w-3 shrink-0" />
             <span className="truncate">{place}</span>
@@ -199,6 +203,8 @@ export default function Dashboard() {
     const latest = items.reduce<string | null>((best, item) => (!best || item.updatedAt > best ? item.updatedAt : best), null);
     return { area, latest };
   }, [items]);
+  // The farm worked on last comes first.
+  const ordered = useMemo(() => [...items].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)), [items]);
   // A stat while loading is "…"; if loading failed it is unknown ("—"), never a made-up 0 (audit F09).
   const figure = (value: () => string) => (saved.isPending ? '…' : saved.isError ? '—' : value());
 
@@ -249,7 +255,7 @@ export default function Dashboard() {
       <main className="mx-auto w-full max-w-6xl space-y-10 px-4 py-10 sm:px-6 lg:py-14">
         <section className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h1 className="font-display text-3xl font-extrabold leading-tight sm:text-4xl">{t('dashboard.welcome', { name: firstName })}</h1>
+            <h1 className="font-display text-heading-35 font-extrabold leading-tight sm:text-heading-45">{t('dashboard.welcome', { name: firstName })}</h1>
             <p className="mt-2 text-copy-16 text-muted-foreground">{t('dashboard.subtitle')}</p>
           </div>
           <Button size="lg" onClick={startNew} className="gap-2 self-start sm:self-auto">
@@ -261,7 +267,7 @@ export default function Dashboard() {
         {draftWorthResuming ? (
           <Card className="flex flex-col gap-3 rounded-card border-primary/30 bg-primary/5 p-5 sm:flex-row sm:items-center sm:justify-between" data-testid="draft-card">
             <div>
-              <h2 className="text-sm font-semibold">{t('dashboard.continue')}</h2>
+              <h2 className="font-display text-lg font-extrabold">{t('dashboard.continue')}</h2>
               <p className="mt-0.5 text-sm text-muted-foreground">
                 {t('dashboard.draftMeta', {
                   place: hasLocation(draft) ? `${draft.district}, ${draft.state}` : t('dashboard.draftNoPlace'),
@@ -277,7 +283,7 @@ export default function Dashboard() {
         ) : (
           <Card className="flex flex-col gap-3 rounded-card p-5 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h2 className="text-sm font-semibold">{t('dashboard.quickStart')}</h2>
+              <h2 className="font-display text-lg font-extrabold">{t('dashboard.quickStart')}</h2>
               <p className="mt-0.5 text-sm text-muted-foreground">{t('dashboard.quickStartDesc')}</p>
             </div>
             <Button variant="secondary" onClick={startRecommended}>
@@ -327,13 +333,12 @@ export default function Dashboard() {
               </Button>
             </Card>
           ) : items.length === 0 ? (
-            <Card className="flex flex-col items-center gap-3 rounded-card p-10 text-center" data-testid="dashboard-empty">
-              <span className="flex h-14 w-14 items-center justify-center rounded-full bg-accent text-accent-foreground">
-                <Bird className="h-7 w-7" strokeWidth={1.75} />
-              </span>
-              <h3 className="font-display text-xl font-extrabold">{t('dashboard.emptyTitle')}</h3>
+            <Card className="overflow-hidden rounded-card p-0 md:grid md:grid-cols-2" data-testid="dashboard-empty">
+              <Photo name="land-above" alt="" sizes="(min-width: 768px) 560px, 100vw" className="h-48 w-full md:h-full md:min-h-80" />
+              <div className="flex flex-col items-start justify-center gap-4 p-6 md:p-10">
+              <h3 className="font-display text-2xl font-extrabold leading-tight">{t('dashboard.emptyTitle')}</h3>
               <p className="max-w-md text-copy-15 text-muted-foreground">{t('dashboard.emptyDesc')}</p>
-              <div className="flex flex-wrap justify-center gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button onClick={startNew} className="gap-2">
                   <Plus className="h-4 w-4" />
                   {t('dashboard.newDesign')}
@@ -342,14 +347,16 @@ export default function Dashboard() {
                   <Link to="/start">{t('landing.tryEstimate')}</Link>
                 </Button>
               </div>
+              </div>
             </Card>
           ) : (
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {items.map((item) => (
+              {ordered.map((item, index) => (
                 <SetupCard
                   key={item.id}
                   item={item}
                   busy={busy}
+                  featured={index === 0}
                   onOpen={() => openSetup(item)}
                   onDuplicate={() => duplicate.mutate(item)}
                   onDelete={() => setPendingDelete(item)}

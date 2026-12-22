@@ -6,10 +6,10 @@ const SECTIONS = ["collect", "use", "share", "retention", "cookies", "security",
 export default function PrivacyPolicyPage() {
   const { t } = useI18n();
   return (
-    <ContentPage title={t("privacy.title")} intro={t("legal.lastUpdated")}>
+    <ContentPage title={t("privacy.title")} intro={t("legal.lastUpdated")} sections={SECTIONS.map((id) => ({ id, title: t(`privacy.${id}Title`) }))}>
       {SECTIONS.map((section) => (
         <section key={section}>
-          <h2>{t(`privacy.${section}Title`)}</h2>
+          <h2 id={section}>{t(`privacy.${section}Title`)}</h2>
           <p className="mt-2 text-muted-foreground">{t(`privacy.${section}Body`)}</p>
         </section>
       ))}

@@ -305,7 +305,8 @@ function EarningsPage({ step, onNavigate, config, result, financials, assumption
             key: 'payback',
             label: <Labelled term="payback" label={t('returns.payback')} />,
             value: financials.paybackYears === null ? t('returns.noPayback') : t('returns.paybackYears', { years: formatNumber(financials.paybackYears) }),
-            tone: 'primary',
+            // Never paying back is bad news, so it does not get the highlighted tile.
+            tone: financials.paybackYears === null ? 'bad' : 'primary',
           },
         ]}
       />

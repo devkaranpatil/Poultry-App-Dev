@@ -35,7 +35,8 @@ describe('legal pages', () => {
   it('the cookie policy says there are no cookies and lists what is kept on the device', () => {
     renderIn('en', <CookiePolicyPage />);
     expect(screen.getByRole('heading', { name: 'No cookies' })).toBeInTheDocument();
-    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+    // The page index is a list too, so only the items in the text count.
+    expect(screen.getAllByRole('listitem').filter((item) => !item.closest('nav'))).toHaveLength(3);
   });
 
   it('the terms say the AI can be wrong and Kukkut is not affiliated with NABARD or the government', () => {

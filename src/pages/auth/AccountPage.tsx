@@ -139,11 +139,11 @@ export default function AccountPage() {
               { label: t("auth.googleLinked"), ok: user.googleLinked, icon: Link2 },
               { label: t("auth.passwordSet"), ok: user.hasPassword, icon: KeyRound },
             ].map((item) => (
-              <Card key={item.label} className="rounded-card p-4">
+              <Card key={item.label} className="rounded-card p-5">
                 <div className="flex items-start justify-between">
                   <div>
-                    <p className="text-xs text-muted-foreground">{item.label}</p>
-                    <p className="mt-1 text-sm font-semibold">{item.ok ? t("common.yes") : t("common.no")}</p>
+                    <p className="text-label-13 text-muted-foreground">{item.label}</p>
+                    <p className="mt-1 font-display text-xl font-extrabold">{item.ok ? t("common.yes") : t("common.no")}</p>
                   </div>
                   <item.icon className={cn("h-5 w-5", item.ok ? "text-primary" : "text-muted-foreground")} />
                 </div>
@@ -152,7 +152,7 @@ export default function AccountPage() {
           </div>
 
           <Card className="rounded-card p-6">
-              <h2 className="flex items-center gap-2 text-lg font-semibold">
+              <h2 className="flex items-center gap-2 font-display text-xl font-extrabold">
                 <ShieldCheck className="h-5 w-5 text-primary" />
                 {t("auth.loginMethods")}
               </h2>

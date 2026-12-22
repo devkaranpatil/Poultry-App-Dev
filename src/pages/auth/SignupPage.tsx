@@ -63,7 +63,7 @@ export default function SignupPage() {
   };
 
   return (
-    <AuthLayout title={t("auth.signupTitle")} subtitle={t("auth.signupSubtitle")}>
+    <AuthLayout title={t("auth.signupTitle")} subtitle={t("auth.signupSubtitle")} photo="land-above">
       <form onSubmit={onSubmit} noValidate className="space-y-4">
         <AuthField id="name" label={t("auth.name")} autoComplete="name" value={name} onChange={(e) => { setName(e.target.value); setFieldErrors((prev) => ({ ...prev, name: undefined })); }} error={fieldErrors.name ? t(fieldErrors.name) : null} />
         <AuthField id="email" label={t("auth.email")} type="email" autoComplete="email" value={email} onChange={(e) => { setEmail(e.target.value); setFieldErrors((prev) => ({ ...prev, email: undefined })); }} error={fieldErrors.email ? t(fieldErrors.email) : null} />

@@ -6,10 +6,10 @@ const SECTIONS = ["use", "accounts", "estimates", "advice", "availability", "lia
 export default function TermsOfServicePage() {
   const { t } = useI18n();
   return (
-    <ContentPage title={t("terms.title")} intro={t("legal.lastUpdated")}>
+    <ContentPage title={t("terms.title")} intro={t("legal.lastUpdated")} sections={SECTIONS.map((id) => ({ id, title: t(`terms.${id}Title`) }))}>
       {SECTIONS.map((section) => (
         <section key={section}>
-          <h2>{t(`terms.${section}Title`)}</h2>
+          <h2 id={section}>{t(`terms.${section}Title`)}</h2>
           <p className="mt-2 text-muted-foreground">{t(`terms.${section}Body`)}</p>
         </section>
       ))}
