@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { Eye, Redo2, Undo2 } from 'lucide-react';
 import { useI18n } from '@/context/I18nContext';
 import { useFarm } from '@/context/FarmWorkspaceContext';
@@ -14,7 +15,17 @@ export default function Farm3D({ part, onPartChange }: { part: EditablePart | nu
   const farm = useFarm();
   const { modelConfig: config } = farm;
   const controller = useSceneController({ config, isReady: farm.isModelRenderable, onConfigChange: farm.patchConfig, selectedPart: part, onSelectedPartChange: onPartChange });
-  const { history, goToView, requestCamera, dragState } = controller;
+  const { history, goToView, requestCamera, dragState, isMobile } = controller;
+
+  // On a phone the settings take half the screen, so the view is fitted again to the room it has left.
+  const wasOpen = useRef(false);
+  const open = part !== null;
+  useEffect(() => {
+    if (!isMobile || (!open && !wasOpen.current)) return undefined;
+    wasOpen.current = open;
+    const timer = window.setTimeout(() => (part ? requestCamera({ kind: 'frame', part }) : goToView('auto')), 300);
+    return () => window.clearTimeout(timer);
+  }, [isMobile, open, part, requestCamera, goToView]);
 
   const closed = config.sideWalls === 'closed-tunnel';
   const views: Array<[ViewName, string]> = [

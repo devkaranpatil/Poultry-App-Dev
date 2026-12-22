@@ -7,6 +7,7 @@ import { useI18n } from '@/context/I18nContext';
 import { EMPTY_ANSWERS, birdTypeOf, canLeave, stepsFor, type StartAnswers } from '@/lib/startAnswers';
 import type { BirdType } from '@/types/farm';
 import { BirdPicture } from '../art/Birds';
+import { PartPicture } from '../art/PartPicture';
 import { MainMenu } from '../shell/MainMenu';
 import { useNewLook } from '../theme/useNewLook';
 import { Button } from '../ui/Button';
@@ -63,8 +64,8 @@ export default function BirdScreen({ home, onDone }: { home: string; onDone: (bi
               value={answers.layerHousing}
               onChange={(layerHousing) => setAnswers((now) => ({ ...now, layerHousing }))}
               options={[
-                { value: 'cage', label: t('start.bird.cage') },
-                { value: 'floor', label: t('start.bird.floor') },
+                { value: 'cage', label: t('start.bird.cage'), picture: <PartPicture part="birds" value="layer-cage" /> },
+                { value: 'floor', label: t('start.bird.floor'), picture: <PartPicture part="birds" value="layer-floor" /> },
               ]}
             />
           </section>

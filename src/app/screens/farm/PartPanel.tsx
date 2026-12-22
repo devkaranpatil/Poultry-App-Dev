@@ -35,7 +35,7 @@ export function PartPanel({ part, onClose }: { part: EditablePart; onClose: () =
     <section
       aria-label={t(partLabelKey(part))}
       data-testid="part-panel"
-      className="panel-in flex max-h-[48dvh] min-h-0 shrink-0 flex-col border-t border-border bg-card lg:max-h-none lg:w-[23rem] lg:border-l lg:border-t-0"
+      className="panel-in flex max-h-[42dvh] min-h-0 shrink-0 flex-col border-t border-border bg-card lg:max-h-none lg:w-[23rem] lg:border-l lg:border-t-0"
     >
       <header className="flex items-center gap-3 px-4 pb-1 pt-3 sm:px-5">
         <h2 className="min-w-0 flex-1 font-display text-2xl font-bold">{t(partLabelKey(part))}</h2>

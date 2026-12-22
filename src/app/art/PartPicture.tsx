@@ -99,7 +99,13 @@ const PICTURES: Record<OptionPart, Record<string, ReactNode>> = {
   roof: {
     gable: roofOnly('M6 30L40 8l34 22z'),
     monitor: roofOnly('M6 30L28 17h24l22 13z', <><path d="M30 12h20v6H30z" fill="#6A5743" /><path d="M24 13L40 4l16 9z" fill={DARK} /></>),
-    'lean-to': roofOnly('M6 30L70 9l4 6v15z'),
+    'lean-to': (
+      <>
+        {GROUND}
+        <path d="M14 51V31l52-17v37z" fill={WALL} />
+        <path d="M6 31L72 9v7L8 38z" fill={STEEL} />
+      </>
+    ),
   },
   frame: {
     'steel-truss': (

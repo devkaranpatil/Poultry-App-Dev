@@ -12,7 +12,7 @@ import { PartPanel } from './PartPanel';
 const Farm3D = lazy(() => import('./Farm3D'));
 
 /** The yearly result and the cost, always in sight while the shed is changed. */
-function MoneyInSight({ payPath }: { payPath: string }) {
+function MoneyInSight({ payPath, small }: { payPath: string; small: boolean }) {
   const { t } = useI18n();
   const farm = useFarm();
   const result = farm.displayedResult;
@@ -24,16 +24,18 @@ function MoneyInSight({ payPath }: { payPath: string }) {
       to={payPath}
       className={cn(
         'absolute left-3 top-3 z-10 max-w-[calc(100%-8.5rem)] rounded-2xl border border-border bg-card px-4 py-2 shadow-soft transition-opacity hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        // Beside open settings on a phone it folds to one line, out of the shed's way.
+        small && 'max-lg:flex max-lg:items-baseline max-lg:gap-2 max-lg:px-3 max-lg:py-1.5',
         farm.busy && 'opacity-70'
       )}
     >
       <span className="block text-copy-14 leading-tight text-muted-foreground">
         {t(loses ? 'pay.lost' : 'pay.left')} {t('farm3d.perYear')}
       </span>
-      <span className={cn('block whitespace-nowrap font-display text-2xl font-bold leading-tight tabular-nums', loses ? 'text-destructive' : 'text-success')}>
+      <span className={cn('block whitespace-nowrap font-display text-2xl font-bold', small && 'max-lg:text-xl', 'leading-tight tabular-nums', loses ? 'text-destructive' : 'text-success')}>
         {formatINRCompact(Math.abs(profit))}
       </span>
-      <span className="block text-copy-14 leading-tight text-muted-foreground">
+      <span className={cn('block text-copy-14 leading-tight text-muted-foreground', small && 'max-lg:hidden')}>
         <span className="font-semibold tabular-nums text-foreground">{formatINRCompact(result.cost.projectCost)}</span> {t('farm3d.toBuild')}
       </span>
     </Link>
@@ -55,7 +57,7 @@ export default function FarmScreen({ payPath }: { payPath: string }) {
               <Farm3D part={part} onPartChange={setPart} />
             </Suspense>
           </ErrorBoundary>
-          <MoneyInSight payPath={payPath} />
+          <MoneyInSight payPath={payPath} small={part !== null} />
         </section>
         <div className="shrink-0 border-t border-border bg-card">
           {part ? null : <p className="px-4 pt-2.5 text-copy-15 text-muted-foreground sm:px-5">{t('farm3d.hint')}</p>}

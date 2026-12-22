@@ -11,7 +11,7 @@ import { createOrientationChannel } from '@/lib/orientationChannel';
 import { PART_ORDER, cycleOptionPatch, handlesForPart, partLabelKey, type EditablePart, type FocusTarget, type ResizeKey } from '@/lib/sceneEdit';
 import { isTypingTarget, resolveViewportKey, type ViewName } from '@/lib/viewportKeys';
 import { ENVIRONMENT_STORAGE_KEY, readEnvironmentChoice, resolveEnvironment, saveSceneChoice, weathersFor, type EnvironmentChoice } from '@/lib/sceneEnvironment';
-import { createDayClock } from '@/lib/dayClock';
+import { DEFAULT_HOUR, createDayClock } from '@/lib/dayClock';
 import { formatModalLabel, modalAxes, modalClick, modalKey, modalLabel, modalPatch, modalPointer, startModal, type ModalKind, type ModalState, type ScreenPoint } from '@/lib/modalTransform';
 import type { CameraPreset, CameraRequest } from '../CameraController';
 import type { DragState } from './EditHandles';
@@ -39,7 +39,10 @@ export interface SceneControllerProps {
    * itself (the Farm tab's section panel) turns it off, so each control exists once.
    */
   partSheet?: boolean;
-  /** To look at and tap only (the home page): no keyboard shortcuts, no zoom that would trap the page's scroll. */
+  /**
+   * To look at and tap only (the home page): no keyboard shortcuts, no zoom that would trap the page's scroll. Always a clear
+   * green morning, seen from the entry corner, whatever landscape and hour the visitor last picked on their own farm.
+   */
   showcase?: boolean;
 }
 
@@ -93,7 +96,7 @@ export function useSceneController({
   const [editMode, setEditMode] = useState(true);
   const [ownPart, setOwnPart] = useState<EditablePart | null>(null);
   // The landscape follows the location unless the grower picks one.
-  const [environmentChoice, setEnvironmentChoice] = useState<EnvironmentChoice>(readEnvironmentChoice);
+  const [environmentChoice, setEnvironmentChoice] = useState<EnvironmentChoice>(() => (showcase ? 'plains' : readEnvironmentChoice()));
   const environment = resolveEnvironment(environmentChoice, config.state, config.district);
   const chooseEnvironment = useCallback((choice: EnvironmentChoice) => {
     setEnvironmentChoice(choice);
@@ -101,7 +104,7 @@ export function useSceneController({
   }, []);
   // The hour and the weather live outside React, so playing the day through does not re-render the page. Fog or snow
   // the new place does not get is dropped when the location changes.
-  const [clock] = useState(() => createDayClock());
+  const [clock] = useState(() => createDayClock(showcase ? { hour: DEFAULT_HOUR, storm: 0, veil: 'none', playing: false } : undefined));
   const liveView = useRef<LiveView | null>(null);
   const [photoOpen, setPhotoOpen] = useState(false);
   useEffect(() => {
@@ -189,14 +192,17 @@ export function useSceneController({
   useEffect(() => {
     if (view) goToView(view);
   }, [view, goToView]);
+  useEffect(() => {
+    if (showcase) requestCamera({ kind: 'preset', preset: 'welcome' });
+  }, [showcase, requestCamera]);
 
   const selectPart = useCallback(
     (part: EditablePart | null) => {
       setSelectedPart(part);
       // A phone has no room to hunt for grips: a part with grips is framed so they are all on screen.
-      if (part && isMobile && handlesForPart(part).length > 0) requestCamera({ kind: 'frame', part });
+      if (part && isMobile && !showcase && handlesForPart(part).length > 0) requestCamera({ kind: 'frame', part });
     },
-    [isMobile, requestCamera, setSelectedPart]
+    [isMobile, showcase, requestCamera, setSelectedPart]
   );
 
   const frameSelection = useCallback(

@@ -53,7 +53,7 @@ export default function PayScreen({ farmPath, detailBase }: { farmPath: string; 
   const [before, after] = t(loses ? 'pay.loss' : 'pay.profit', { amount: '\u0000' }).split('\u0000');
   const details = [
     { id: 'cost', question: t('home.q1'), answer: formatINRCompact(result.cost.projectCost), note: t('pay.costAnswer') },
-    { id: 'earnings', question: t('home.q2'), answer: formatINRCompact(year.annualRevenue), note: t('pay.earnAnswer') },
+    { id: 'earnings', question: t('pay.earnQuestion'), answer: formatINRCompact(year.annualRevenue), note: t('pay.earnAnswer') },
     { id: 'risk', question: t('home.q4'), answer: null, note: t('pay.riskAnswer') },
   ];
 
@@ -66,7 +66,7 @@ export default function PayScreen({ farmPath, detailBase }: { farmPath: string; 
         {after}
       </h1>
       {sale && sale.breakEven !== null && sale.price !== null ? (
-        <p className="mt-4 max-w-[52ch] text-lg leading-relaxed">
+        <p className="mt-4 max-w-[60ch] text-balance text-lg leading-relaxed">
           {t(sale.eggs ? 'pay.breakEvenEgg' : 'pay.breakEvenKg', { price: formatNumber(sale.breakEven), now: formatNumber(sale.price) })}
         </p>
       ) : null}
