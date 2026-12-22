@@ -78,7 +78,7 @@
     "recharts": "^2.15.4",
     "sonner": "^1.7.4",
     "supabase": "^2.120.0",
-    "tailwind-merge": "^2.6.0",
+    "tailwind-merge": "^3.7.3",
     "tailwindcss-animate": "^1.0.7",
     "three": "^0.160.1",
     "three-mesh-bvh": "0.7.8",
