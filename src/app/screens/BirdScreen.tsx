@@ -6,7 +6,8 @@ import { APP_NAME } from '@/config/app';
 import { useI18n } from '@/context/I18nContext';
 import { EMPTY_ANSWERS, birdTypeOf, canLeave, stepsFor, type StartAnswers } from '@/lib/startAnswers';
 import type { BirdType } from '@/types/farm';
-import { BirdPicture } from '../art/Birds';
+import { Art } from '../art/Art';
+import { RiseText } from '../motion/Reveal';
 import { PartPicture } from '../art/PartPicture';
 import { MainMenu } from '../shell/MainMenu';
 import { useNewLook } from '../theme/useNewLook';
@@ -42,7 +43,7 @@ export default function BirdScreen({ home, onDone }: { home: string; onDone: (bi
       </header>
 
       <main className="mx-auto w-full max-w-4xl flex-1 px-4 pb-8 pt-4 sm:pt-10">
-        <h1 className="font-display text-heading-32 font-bold leading-tight sm:text-heading-45">{t('start.bird.question')}</h1>
+        <RiseText as="h1" text={t('start.bird.question')} className="display-text font-display text-4xl sm:text-6xl" />
         <div className="mt-6">
           <Choices
             large
@@ -50,9 +51,9 @@ export default function BirdScreen({ home, onDone }: { home: string; onDone: (bi
             value={answers.goal}
             onChange={(goal) => setAnswers((now) => ({ ...now, goal }))}
             options={[
-              { value: 'eggs', label: t('start.bird.eggs'), hint: t('start.bird.eggsHint'), picture: <BirdPicture kind="layer" /> },
-              { value: 'meat', label: t('start.bird.meat'), hint: t('start.bird.meatHint'), picture: <BirdPicture kind="broiler" /> },
-              { value: 'desi', label: t('start.bird.desi'), hint: t('start.bird.desiHint'), picture: <BirdPicture kind="desi" /> },
+              { value: 'eggs', label: t('start.bird.eggs'), hint: t('start.bird.eggsHint'), picture: <Art name="hen-layer" sizes="(min-width: 640px) 260px, 112px" eager /> },
+              { value: 'meat', label: t('start.bird.meat'), hint: t('start.bird.meatHint'), picture: <Art name="hen-broiler" sizes="(min-width: 640px) 260px, 112px" eager /> },
+              { value: 'desi', label: t('start.bird.desi'), hint: t('start.bird.desiHint'), picture: <Art name="hen-desi" sizes="(min-width: 640px) 260px, 112px" eager /> },
             ]}
           />
         </div>

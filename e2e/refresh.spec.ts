@@ -63,7 +63,7 @@ test.describe("home, start and public pages after the 2026-12 refresh", () => {
     const scripts: string[] = [];
     page.on("request", (request) => scripts.push(request.url()));
     await page.goto("/");
-    await expect(page.getByRole("img", { name: /Drawing of an open-sided poultry shed/ }).first()).toBeVisible();
+    await expect(page.getByRole("img", { name: /Picture of an open-sided poultry shed/ }).first()).toBeVisible();
     await page.waitForLoadState("networkidle");
     expect(scripts.filter((url) => /HomeFarm3D|SceneCanvas|deps\/three|three-core/.test(url))).toEqual([]);
   });

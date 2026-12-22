@@ -2,9 +2,9 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { LogoMark } from '@/components/brand/Logo';
 import { APP_NAME } from '@/config/app';
 import { useI18n } from '@/context/I18nContext';
-import { BirdPicture, type BirdKind } from '../art/Birds';
+import { Art, type ArtName } from '../art/Art';
 import { useNewLook } from '../theme/useNewLook';
-import { introPlanned, isPageComplete } from './intro';
+import { introPlanned, isPageComplete, uncoverPage } from './intro';
 import './intro.css';
 
 const COUNT_MS = 1900;
@@ -12,10 +12,10 @@ const COUNT_MS = 1900;
 const LONGEST_MS = 4500;
 const CLOSE_MS = 950;
 
-const CARDS: Array<{ kind: BirdKind; title: string; x: number; r: number }> = [
-  { kind: 'layer', title: 'start.bird.eggs', x: -18, r: -9 },
-  { kind: 'desi', title: 'start.bird.desi', x: 14, r: 6 },
-  { kind: 'broiler', title: 'start.bird.meat', x: 0, r: -2 },
+const CARDS: Array<{ kind: ArtName; tint: string; title: string; x: number; r: number }> = [
+  { kind: 'hen-layer', tint: 'bg-[hsl(140_45%_84%)]', title: 'start.bird.eggs', x: -18, r: -9 },
+  { kind: 'hen-desi', tint: 'bg-[hsl(24_90%_86%)]', title: 'start.bird.desi', x: 14, r: 6 },
+  { kind: 'hen-broiler', tint: 'bg-[hsl(200_82%_84%)]', title: 'start.bird.meat', x: 0, r: -2 },
 ];
 
 const easeOut = (t: number) => 1 - (1 - t) ** 3;
@@ -31,7 +31,12 @@ function Playing({ onDone }: { onDone: () => void }) {
   useEffect(() => {
     if (closing) {
       const timer = window.setTimeout(onDone, CLOSE_MS);
-      return () => window.clearTimeout(timer);
+      // The headline starts to rise while the panel is still closing.
+      const early = window.setTimeout(uncoverPage, 350);
+      return () => {
+        window.clearTimeout(timer);
+        window.clearTimeout(early);
+      };
     }
     const start = performance.now();
     let frame = 0;
@@ -63,7 +68,7 @@ function Playing({ onDone }: { onDone: () => void }) {
       data-testid="intro"
       data-closing={closing}
       onClick={() => setClosing(true)}
-      className="intro fixed inset-0 z-[100] flex flex-col justify-between bg-daylight px-4 py-6 text-foreground sm:px-8 sm:py-8"
+      className="intro on-yolk fixed inset-0 z-[100] flex flex-col justify-between px-4 py-6 sm:px-8 sm:py-8"
     >
       <span className="intro-line pointer-events-none absolute inset-x-0 top-1/2 h-0.5 bg-primary" />
       <p className="intro-part max-w-xs text-copy-16 font-semibold leading-snug">{t('site.tagline')}</p>
@@ -73,20 +78,20 @@ function Playing({ onDone }: { onDone: () => void }) {
           {CARDS.map((card, i) => (
             <div
               key={card.kind}
-              className="intro-card absolute inset-0 flex flex-col rounded-2xl border border-border bg-card p-3 shadow-elevated"
+              className="intro-card absolute inset-0 flex flex-col rounded-2xl bg-white p-3 text-[hsl(158_45%_9%)] shadow-elevated"
               style={{ '--x': `${card.x}px`, '--y': `${i * -6}px`, '--r': `${card.r}deg`, animationDelay: `${0.1 + i * 0.18}s` } as CSSProperties}
             >
-              <span className="min-h-0 flex-1 overflow-hidden rounded-xl bg-daylight">
-                <BirdPicture kind={card.kind} />
+              <span className={`flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-xl ${card.tint}`}>
+                <Art name={card.kind} sizes="240px" eager className="h-full w-auto" />
               </span>
               <span className="pt-2 font-display text-2xl font-bold leading-tight">{t(card.title)}</span>
             </div>
           ))}
-          <span className="intro-stamp absolute -bottom-7 -right-9 block rounded-[1.9rem] border-4 border-card">
+          <span className="intro-stamp absolute -bottom-7 -right-9 block rounded-[1.9rem] border-4 border-white">
             <LogoMark className="h-24 w-24 sm:h-28 sm:w-28" />
           </span>
         </div>
-        <p className="flex overflow-hidden font-display text-heading-45 font-bold leading-tight">
+        <p className="flex overflow-hidden font-display text-6xl font-extrabold leading-tight">
           {Array.from(APP_NAME).map((letter, i) => (
             <span key={i} className="intro-letter" style={{ animationDelay: `${1.05 + i * 0.05}s` }}>
               {letter}
@@ -98,7 +103,7 @@ function Playing({ onDone }: { onDone: () => void }) {
       <div className="intro-part">
         <div className="flex items-end justify-between gap-4">
           <p className="text-copy-16 font-semibold">{t('intro.line')}</p>
-          <p ref={count} className="font-display text-6xl font-bold leading-none tabular-nums sm:text-8xl">
+          <p ref={count} className="font-display text-7xl font-extrabold leading-none tabular-nums sm:text-9xl">
             000
           </p>
         </div>

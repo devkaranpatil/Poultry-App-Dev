@@ -38,7 +38,7 @@ export function FarmShell({ base, home }: { base: string; home: string }) {
   const farm = useFarm();
   return (
     <div className="grid h-dvh grid-rows-[auto_minmax(0,1fr)_auto] bg-background text-copy-17 text-foreground lg:grid-cols-[11.5rem_minmax(0,1fr)] lg:grid-rows-[auto_minmax(0,1fr)]">
-      <header className="flex h-16 items-center gap-3 border-b border-border px-3 sm:px-5 lg:col-span-2">
+      <header className="on-field flex h-16 items-center gap-3 px-3 sm:px-5 lg:col-span-2">
         <Link to={home} aria-label={t('app.goHome', { app: APP_NAME })} className="inline-flex h-12 w-10 shrink-0 items-center">
           <LogoMark className="h-9 w-9" />
         </Link>

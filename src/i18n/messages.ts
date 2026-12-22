@@ -48,7 +48,7 @@ export const messages: Record<Locale, Record<string, string>> = {
     "home3.start": "Plan my farm",
     "home3.free": "Free, and no account needed.",
     "home3.turn": "Turn the shed. Tap a part to see what it does.",
-    "home3.drawing": "Drawing of an open-sided poultry shed with hens outside",
+    "home3.drawing": "Picture of an open-sided poultry shed with hens outside",
     "assumption.manureInrPerTonne": "Manure price (₹ a tonne)",
     "assumption.labourBirdsPerWorker": "Birds a worker",
     "assumption.layerManureKgPerWeek": "Manure a hen a week (kg)",

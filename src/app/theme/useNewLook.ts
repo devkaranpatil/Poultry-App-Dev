@@ -1,6 +1,7 @@
 import { useLayoutEffect } from 'react';
-import '@fontsource/baloo-2/600.css';
-import '@fontsource/baloo-2/700.css';
+// One file a script, every weight in it; Hindi and Marathi get letters drawn to match.
+import '@fontsource-variable/anek-latin/wght.css';
+import '@fontsource-variable/anek-devanagari/wght.css';
 import './theme.css';
 
 let open = 0;

@@ -17,7 +17,7 @@ export default {
       fontFamily: {
         // Both families cover Latin and Devanagari (Hindi, Marathi); self-hosted from @fontsource in main.tsx.
         sans: ['Mukta', 'system-ui', 'sans-serif'],
-        // Martel on the old screens, Baloo 2 on the new ones (src/app/theme/theme.css).
+        // Martel on the old screens, Anek on the new ones (src/app/theme/theme.css).
         display: ['var(--font-display)', 'system-ui', 'sans-serif'],
         mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
       },

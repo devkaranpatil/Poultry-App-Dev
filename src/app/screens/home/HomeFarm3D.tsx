@@ -27,7 +27,7 @@ export default function HomeFarm3D({ onBuilt }: { onBuilt?: () => void }) {
   }, [built, onBuilt]);
   return (
     <div ref={box} className="absolute inset-0 [&_canvas]:![touch-action:pan-y]" data-testid="home-3d">
-      <div className="absolute inset-0 isolate">
+      <div className="absolute inset-0 isolate [&_canvas]:brightness-110 [&_canvas]:saturate-150">
         <SceneCanvas controller={controller} resting={!inView} />
       </div>
       <div aria-live="polite" className="pointer-events-none absolute inset-x-3 bottom-3 z-10 flex justify-center">

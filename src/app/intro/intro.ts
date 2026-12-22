@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from 'react';
+
 /**
  * The loading screen's shared state: whether it plays on this load, and whether the page behind it is complete.
  * It plays on every full load of a public page, not when moving between pages.
@@ -44,3 +46,19 @@ export function markPageComplete() {
   complete = true;
 }
 export const isPageComplete = () => complete;
+
+// Text waits for this, so that it is seen arriving and not spent behind the loading screen.
+let uncovered = false;
+const listeners = new Set<() => void>();
+export function uncoverPage() {
+  uncovered = true;
+  listeners.forEach((listener) => listener());
+}
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+};
+/** Whether the page can be seen: at once when there is no loading screen, else from when it starts to open. */
+export const useUncovered = () => useSyncExternalStore(subscribe, () => uncovered || !introPlanned());

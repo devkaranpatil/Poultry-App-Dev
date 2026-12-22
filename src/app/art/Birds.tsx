@@ -46,23 +46,3 @@ export function HenShape({ kind }: { kind: BirdKind }) {
     </g>
   );
 }
-
-/** A bird on a patch of ground, for the first question. */
-export function BirdPicture({ kind }: { kind: BirdKind }) {
-  return (
-    <svg viewBox="0 0 160 120" className="block h-auto w-full" aria-hidden="true">
-      <path d="M0 98c30-7 60-3 86-5 28-2 50-1 74 3v24H0z" fill={kind === 'broiler' ? '#EBCF97' : '#9CCB7B'} />
-      <g transform="translate(30 6)">
-        <HenShape kind={kind} />
-      </g>
-      {kind === 'layer' ? (
-        <g fill="#F6E3CC" stroke="#D9B892" strokeWidth="1">
-          <ellipse cx="22" cy="100" rx="7" ry="9" />
-          <ellipse cx="136" cy="102" rx="7" ry="9" />
-        </g>
-      ) : null}
-      {kind === 'broiler' ? <path d="M12 104l7-3M26 110l8-1M130 107l8 2M118 112l7-3" stroke="#C39B53" strokeWidth="2" strokeLinecap="round" /> : null}
-      {kind === 'desi' ? <path d="M14 98l-3-8M17 98l1-9M140 97l-2-8M144 97l3-8" stroke="#4E8F45" strokeWidth="2.4" strokeLinecap="round" /> : null}
-    </svg>
-  );
-}

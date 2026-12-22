@@ -8,7 +8,7 @@ test("home, first question, farm and answer work on a phone without sideways scr
 
   await page.goto("/new");
   await fits();
-  await page.getByRole("link", { name: "Plan my farm" }).click();
+  await page.getByRole("link", { name: "Plan my farm" }).first().click();
   await page.getByRole("radio", { name: /Meat/ }).click();
   await fits();
   await page.getByRole("button", { name: "Next" }).click();

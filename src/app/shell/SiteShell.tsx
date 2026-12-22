@@ -7,6 +7,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useI18n } from '@/context/I18nContext';
 import { cn } from '@/lib/utils';
 import { markPageComplete } from '../intro/intro';
+import { RiseText } from '../motion/Reveal';
 import { useNewLook } from '../theme/useNewLook';
 import { Button } from '../ui/Button';
 import { MainMenu } from './MainMenu';
@@ -21,7 +22,7 @@ export function SiteHeader({ links = [] }: { links?: SiteLink[] }) {
   const { t } = useI18n();
   const { isAuthenticated } = useAuth();
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-background">
+    <header className="on-field sticky top-0 z-40">
       <div className="flex h-16 items-center justify-between gap-4 px-4 sm:px-8">
         <Link to="/" aria-label={t('app.goHome', { app: APP_NAME })} className="inline-flex min-h-12 items-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <Logo />
@@ -63,11 +64,11 @@ const footLink =
 export function SiteFooter() {
   const { t } = useI18n();
   return (
-    <footer className="border-t border-border bg-secondary">
-      <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:px-8 md:grid-cols-[1.4fr_1fr_1fr]">
+    <footer className="on-field">
+      <div className="mx-auto grid max-w-7xl gap-8 px-4 py-12 sm:px-8 md:grid-cols-[1.4fr_1fr_1fr]">
         <div>
           <Logo />
-          <p className="mt-4 max-w-sm font-display text-2xl font-bold leading-snug">{t('site.tagline')}</p>
+          <p className="mt-5 max-w-sm font-display text-3xl font-bold leading-tight">{t('site.tagline')}</p>
         </div>
         <nav aria-label={t('site.footPlan')}>
           <h2 className="font-display text-lg font-bold">{t('site.footPlan')}</h2>
@@ -88,7 +89,7 @@ export function SiteFooter() {
           </ul>
         </nav>
       </div>
-      <p className="mx-auto max-w-6xl px-4 pb-8 text-copy-14 text-muted-foreground sm:px-8">{t('landing.copyright', { year: new Date().getFullYear() })}</p>
+      <p className="mx-auto max-w-7xl px-4 pb-8 text-copy-14 text-muted-foreground sm:px-8">{t('landing.copyright', { year: new Date().getFullYear() })}</p>
     </footer>
   );
 }
@@ -143,7 +144,7 @@ function PolicyTabs() {
     ['/support', 'support.title'],
   ];
   return (
-    <nav aria-label={t('site.footHelp')} className="mb-10 flex flex-wrap gap-2">
+    <nav aria-label={t('site.footHelp')} className="flex flex-wrap gap-2">
       {pages.map(([to, label]) => (
         <NavLink
           key={to}
@@ -169,18 +170,24 @@ export function ReadingPage({ title, intro, sections, children }: { title: strin
   return (
     <div className="flex min-h-dvh flex-col bg-background text-copy-17 text-foreground">
       <SiteHeader />
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-20 pt-8 sm:px-8 sm:pt-12">
-        <PolicyTabs />
-        <h1 className="font-display text-heading-35 font-bold leading-tight sm:text-heading-45">{title}</h1>
-        <p className="mt-3 max-w-[62ch] leading-relaxed text-muted-foreground">{intro}</p>
+      <main className="flex-1">
+        <div className="on-field">
+          <div className="mx-auto max-w-6xl px-4 pb-10 pt-8 sm:px-8 sm:pb-14 sm:pt-14">
+            <RiseText key={title} as="h1" text={title} className="display-text font-display text-5xl sm:text-7xl" />
+            <p className="mb-8 mt-4 max-w-[62ch] text-lg leading-relaxed text-muted-foreground">{intro}</p>
+            <PolicyTabs />
+          </div>
+        </div>
+        <div className="mx-auto max-w-6xl px-4 pb-20 sm:px-8">
         {sections ? (
-          <div className="mt-10 lg:grid lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-14">
+          <div className="mt-10 lg:mt-14 lg:grid lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-14">
             <PageIndex sections={sections} />
-            <div className="max-w-[66ch] space-y-10 leading-relaxed [&_h2]:scroll-mt-24 [&_h2]:font-display [&_h2]:text-2xl [&_h2]:font-bold [&_h2]:leading-snug [&_p]:mt-2">{children}</div>
+            <div className="max-w-[66ch] space-y-10 leading-relaxed [&_h2]:scroll-mt-24 [&_h2]:font-display [&_h2]:text-3xl [&_h2]:font-bold [&_h2]:leading-tight [&_p]:mt-2">{children}</div>
           </div>
         ) : (
-          <div className="mt-10">{children}</div>
+          <div className="mt-12">{children}</div>
         )}
+        </div>
       </main>
       <SiteFooter />
     </div>

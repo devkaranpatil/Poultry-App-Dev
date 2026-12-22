@@ -39,25 +39,27 @@ URLs do not change, so share links, saved farms, emails and the installed app ke
 
 ## 3. Look
 
-**Character:** a friendly farm app in daylight. Plain, large and warm. Nothing on screen is there only to impress.
+**Character:** field green, egg yolk and open sky. Bold and warm on the public pages; calm on the farm and money screens.
 
 | Part | Decision |
 |---|---|
-| Surfaces | White page; pale sky blue behind the 3D farm; plain bordered cards, no layered shadows |
-| Action colour | One leaf green, for buttons, links and the current page |
-| Brand accent | Egg-yolk yellow, in the logo and drawings only, so it is never mistaken for a warning |
+| Surfaces | White page with whole bands of colour: `on-field` (deep green), `on-yolk`, `on-sky`. Each band refills the same colour variables, so everything inside follows |
+| Action colour | Deep field green; yolk on the green band |
+| Yolk | Bands, tiles, the logo and pictures. Never a small label, so it is not mistaken for a warning |
 | Status colours | Red for a loss or error, amber for "verify" and warnings, green for good. Always with a word or icon, never colour alone |
-| Type | Baloo 2 for headings and key figures, Mukta for the rest. Both cover Latin and Devanagari. Body text 17 px or more on a phone |
+| Type | Anek (Latin and Devanagari, drawn as one family) for headings and key figures, Mukta for the rest. Body text 17 px or more on a phone |
 | Targets | At least 48 px high; one main button per screen |
-| Drawings | One set of simple SVG drawings: three birds, shed types, feeder, drinker. Photos only where a real thing must be recognised |
+| Pictures | One set of 3D pictures made for Kukkut (three birds, shed, feed, water, climate, manure, money, report, eggs), rendered by `scripts/render-art`. The farm's settings keep their small line drawings |
 | Money | Rupee tables with aligned figures, a clear total line, and the source under each table |
-| Motion | Short state changes only. One loading screen on the public pages (see 4.4). No scroll effects or 3D that only decorates. Off under reduced motion |
-| Dark mode | Kept, using the same tokens |
+| Text motion | Public pages: headings rise word by word, one statement fills in as it is scrolled, the coverage figures count up. Rupee figures never animate. Text is always split by word, because Devanagari letters must stay with their marks |
+| Other motion | Pictures rise into place once and lift on hover. One loading screen on the public pages (see 4.4). All of it off under reduced motion |
+| Dark mode | Its own character: the sky bands turn to dusk blue, the page to night |
 
-The owner chose this look on 2026-12-22 (fresh daylight, over bold, ledger or neutral), simple flat drawings over photos or
-3D renders, a 3D farm first on the home page, and a farm screen the 3D view fills.
+The owner first chose fresh daylight and simple flat drawings (2026-12-22), then, after seeing them on the home page, asked
+for text animations, 3D images and a more professional theme. This section records the result. The 3D farm is still first
+on the home page and still fills the farm screen.
 
-Exact colour values are settled in part 1 on real screens. Text must reach 4.5:1 contrast in both modes.
+Text must reach 4.5:1 contrast on every band in both modes (measured lowest: 5.4:1).
 
 ## 4. Screens
 
@@ -129,7 +131,7 @@ src/app/
   layout) and `useFarmWorkspace.ts` (toast). The step and tab lists move to `src/lib`. The other two keep their current
   imports, because the 3D engine stays and the toast is replaced by the new one.
 - If an old component contains a calculation, it moves to `src/lib` with a test before the screen is rebuilt.
-- Radix primitives stay for accessible dialogs, menus and tabs. The only new package is the Baloo 2 font. Packages
+- Radix primitives stay for accessible dialogs, menus and tabs. The only new packages are the two Anek fonts. Packages
   used only by the old interface are removed at the end.
 
 ### 5.3 States every screen must handle

@@ -8,6 +8,7 @@ import { homeSceneCapable } from '@/lib/homeScene';
 import { ShedScene } from '../../art/ShedScene';
 import { introPlanned, markPageComplete } from '../../intro/intro';
 import { SiteFooter, SiteHeader, StartButton } from '../../shell/SiteShell';
+import { Rise, RiseText } from '../../motion/Reveal';
 import { useNewLook } from '../../theme/useNewLook';
 import { Button } from '../../ui/Button';
 import { HomeSections } from './HomeSections';
@@ -70,27 +71,31 @@ export default function HomeScreen({ startPath, farmPath }: { startPath: string;
     <div className="bg-background text-copy-17 text-foreground">
       <SiteHeader links={links} />
       <main>
-        <div className="flex flex-col lg:grid lg:min-h-[min(calc(100dvh-4rem),56rem)] lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-          <div className="relative h-[46dvh] min-h-64 shrink-0 overflow-hidden bg-daylight lg:order-2 lg:h-auto lg:rounded-l-3xl">
-            {live ? (
-              <ErrorBoundary fallback={() => still}>
-                <Suspense fallback={still}>
-                  <HomeFarm3D onBuilt={markPageComplete} />
-                </Suspense>
-              </ErrorBoundary>
-            ) : (
-              still
-            )}
-          </div>
-          <div className="flex flex-col justify-center px-4 pb-8 pt-6 sm:px-8 lg:order-1 lg:py-12 lg:pr-12 xl:pl-16">
-            <h1 className="max-w-[18ch] font-display text-heading-32 font-bold leading-[1.15] sm:text-heading-45 xl:text-heading-49">{t('landing.heroTitle')}</h1>
-            <div className="mt-6 flex flex-col gap-3 sm:flex-row lg:mt-8">
-              <StartButton to={startPath} label={t('home3.start')} />
-              <Button asChild kind="plain" className="min-h-14">
-                <Link to={farmPath}>{t('landing.tryDemo')}</Link>
-              </Button>
+        <div className="on-field flex flex-col lg:grid lg:min-h-[min(calc(100dvh-4rem),58rem)] lg:grid-cols-[minmax(0,6fr)_minmax(0,7fr)] lg:pb-8 lg:pr-8">
+          <div className="relative order-first h-[44dvh] min-h-64 shrink-0 lg:order-2 lg:h-auto">
+            <div className="absolute inset-0 overflow-hidden bg-daylight lg:rounded-[2rem]">
+              {live ? (
+                <ErrorBoundary fallback={() => still}>
+                  <Suspense fallback={still}>
+                    <HomeFarm3D onBuilt={markPageComplete} />
+                  </Suspense>
+                </ErrorBoundary>
+              ) : (
+                still
+              )}
             </div>
-            <p className="mt-4 text-muted-foreground">{t('home3.free')}</p>
+          </div>
+          <div className="relative flex flex-col justify-center px-4 pb-12 pt-7 sm:px-8 lg:order-1 lg:py-10 xl:pl-16">
+            <RiseText as="h1" text={t('landing.heroTitle')} className="display-text max-w-[13ch] font-display text-5xl text-pretty sm:text-6xl xl:text-7xl" />
+            <Rise wait={450}>
+              <div className="mt-7 flex flex-col gap-3 sm:flex-row lg:mt-9">
+                <StartButton to={startPath} label={t('home3.start')} />
+                <Button asChild kind="plain" className="min-h-14 bg-transparent">
+                  <Link to={farmPath}>{t('landing.tryDemo')}</Link>
+                </Button>
+              </div>
+              <p className="mt-4 text-muted-foreground">{t('home3.free')}</p>
+            </Rise>
           </div>
         </div>
         <HomeSections startPath={startPath} />
