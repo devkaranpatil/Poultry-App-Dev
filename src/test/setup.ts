@@ -1,5 +1,10 @@
 import "@testing-library/jest-dom";
+import { afterEach } from "vitest";
 import { loadLocale } from "@/i18n/messages";
+import { resetShared } from "@/lib/sharedState";
+
+// What stays with the farmer from page to page must not stay from test to test.
+afterEach(resetShared);
 
 // The app loads Hindi and Marathi on demand; tests render them straight away, so have them ready.
 await loadLocale("mr");

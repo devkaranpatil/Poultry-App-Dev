@@ -40,13 +40,16 @@ function recognitionClass(): RecognitionClass | null {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
 
-export function useSpeechInput({ locale, onText }: { locale: Locale; onText: (text: string) => void }) {
+/** `onDone` gets everything heard once the farmer stops talking; it is not called when nothing was. */
+export function useSpeechInput({ locale, onText, onDone }: { locale: Locale; onText: (text: string) => void; onDone?: (text: string) => void }) {
   const [supported] = useState(() => recognitionClass() !== null);
   const [listening, setListening] = useState(false);
   const [error, setError] = useState<SpeechError | null>(null);
   const recognitionRef = useRef<Recognition | null>(null);
   const onTextRef = useRef(onText);
   onTextRef.current = onText;
+  const onDoneRef = useRef(onDone);
+  onDoneRef.current = onDone;
 
   const stop = useCallback(() => {
     recognitionRef.current?.stop();
@@ -63,8 +66,9 @@ export function useSpeechInput({ locale, onText }: { locale: Locale; onText: (te
       recognition.interimResults = true;
       recognition.continuous = false;
       const prefix = typedSoFar.trim();
+      let heard = '';
       recognition.onresult = (event) => {
-        let heard = '';
+        heard = '';
         for (let i = 0; i < event.results.length; i += 1) heard += event.results[i][0].transcript;
         heard = heard.trim();
         onTextRef.current(prefix && heard ? `${prefix} ${heard}` : prefix || heard);
@@ -73,8 +77,11 @@ export function useSpeechInput({ locale, onText }: { locale: Locale; onText: (te
         setError(event.error === 'not-allowed' || event.error === 'service-not-allowed' ? 'denied' : event.error === 'no-speech' ? 'no-speech' : 'failed');
       };
       recognition.onend = () => {
+        // One that was replaced or left behind has nothing more to say.
+        if (recognitionRef.current !== recognition) return;
+        recognitionRef.current = null;
         setListening(false);
-        if (recognitionRef.current === recognition) recognitionRef.current = null;
+        if (heard) onDoneRef.current?.(heard);
       };
       recognitionRef.current = recognition;
       setError(null);
@@ -89,7 +96,15 @@ export function useSpeechInput({ locale, onText }: { locale: Locale; onText: (te
     [locale]
   );
 
-  useEffect(() => () => recognitionRef.current?.abort(), []);
+  /** Stops without using what was heard. */
+  const cancel = useCallback(() => {
+    const current = recognitionRef.current;
+    recognitionRef.current = null;
+    current?.abort();
+    setListening(false);
+  }, []);
 
-  return { supported, listening, error, start, stop };
+  useEffect(() => cancel, [cancel]);
+
+  return { supported, listening, error, start, stop, cancel };
 }

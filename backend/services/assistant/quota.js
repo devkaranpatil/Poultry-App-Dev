@@ -41,6 +41,12 @@ function memoryStore() {
       counts.set(key, next);
       return next;
     },
+    async add(period, subject, amount) {
+      const key = `${period}|${subject}`;
+      const next = Math.max(0, (counts.get(key) || 0) + amount);
+      counts.set(key, next);
+      return next;
+    },
     async decrement(period, subject) {
       const key = `${period}|${subject}`;
       const next = Math.max(0, (counts.get(key) || 0) - 1);
@@ -65,6 +71,15 @@ function dbStore(run = query) {
       );
       return Number(rows[0].count);
     },
+    async add(period, subject, amount) {
+      const { rows } = await run(
+        `insert into ai_usage (period, subject, count) values ($1, $2, greatest($3::int, 0))
+         on conflict (period, subject) do update set count = greatest(ai_usage.count + $3::int, 0), updated_at = now()
+         returning count`,
+        [period, subject, amount]
+      );
+      return Number(rows[0].count);
+    },
     async decrement(period, subject) {
       const { rows } = await run(
         "update ai_usage set count = greatest(count - 1, 0), updated_at = now() where period = $1 and subject = $2 returning count",
@@ -83,6 +98,7 @@ function autoStore() {
   return {
     get: (period, subject) => pick().get(period, subject),
     increment: (period, subject) => pick().increment(period, subject),
+    add: (period, subject, amount) => pick().add(period, subject, amount),
     decrement: (period, subject) => pick().decrement(period, subject),
   };
 }
@@ -121,6 +137,16 @@ function createQuota({ store = autoStore(), limits, now = () => new Date() }) {
     async tryHostedCall() {
       const used = await store.increment(monthPeriod(now()), "hosted");
       return used <= currentLimits().hostedPerMonth;
+    },
+    /** Counts characters to be spoken against the month's allowance; a refused line is not kept on the count. */
+    async takeCharacters(amount, perMonth) {
+      const period = monthPeriod(now());
+      const used = await store.add(period, "voice", amount);
+      if (used > perMonth) await store.add(period, "voice", -amount);
+      return used <= perMonth;
+    },
+    returnCharacters(amount) {
+      return store.add(monthPeriod(now()), "voice", -amount);
     },
   };
 }

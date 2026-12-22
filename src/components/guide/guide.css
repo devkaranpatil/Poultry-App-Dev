@@ -1,0 +1,147 @@
+/* The guide: a person who breathes, listens, thinks and speaks. With reduced motion nothing moves; the ring's
+   colour and the words beside it still say what the guide is doing. */
+.guide {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 9999px;
+  isolation: isolate;
+}
+.guide-frame {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  background: radial-gradient(circle at 50% 30%, hsl(200 90% 90%), hsl(200 70% 74%));
+  box-shadow: 0 0 0 3px hsl(var(--background)), 0 0 0 5px hsl(var(--border));
+  transition: box-shadow 0.25s;
+}
+.guide-body {
+  position: absolute;
+  inset: 6% 2% -4%;
+  transform-origin: 50% 95%;
+  animation: guide-breathe 4.2s ease-in-out infinite;
+}
+.guide-body img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+.guide-body[data-face='rest'] img[data-face='rest'],
+.guide-body[data-face='small'] img[data-face='small'],
+.guide-body[data-face='open'] img[data-face='open'],
+.guide-body[data-face='round'] img[data-face='round'],
+.guide-body[data-face='blink'] img[data-face='blink'] {
+  opacity: 1;
+}
+.guide[data-state='listening'] .guide-frame {
+  box-shadow: 0 0 0 3px hsl(var(--background)), 0 0 0 6px hsl(4 80% 50%);
+}
+.guide[data-state='speaking'] .guide-frame {
+  box-shadow: 0 0 0 3px hsl(var(--background)), 0 0 0 6px hsl(44 100% 50%);
+}
+.guide[data-state='thinking'] .guide-frame {
+  box-shadow: 0 0 0 3px hsl(var(--background)), 0 0 0 6px hsl(200 80% 45%);
+}
+.guide[data-state='speaking'] .guide-body {
+  animation: guide-talk 1.7s ease-in-out infinite;
+}
+.guide[data-state='listening'] .guide-body {
+  animation: guide-lean 2.6s ease-in-out infinite;
+}
+.guide[data-state='thinking'] .guide-body {
+  animation: guide-think 2.8s ease-in-out infinite;
+}
+.guide-ring {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  opacity: 0;
+}
+.guide[data-state='listening'] .guide-ring {
+  background: hsl(4 80% 50% / 0.35);
+  animation: guide-ring 1.8s ease-out infinite;
+}
+.guide[data-state='listening'] .guide-ring:nth-child(2) {
+  animation-delay: 0.9s;
+}
+.guide-dots {
+  position: absolute;
+  right: -4%;
+  top: 0;
+  display: flex;
+  gap: 3px;
+  border-radius: 9999px;
+  background: hsl(var(--card));
+  padding: 6px 8px;
+  box-shadow: 0 2px 8px hsl(160 40% 10% / 0.25);
+}
+.guide-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: hsl(var(--primary));
+  animation: guide-dot 1s ease-in-out infinite;
+}
+.guide-dots i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.guide-dots i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+@keyframes guide-breathe {
+  50% {
+    transform: translateY(1.2%) scale(0.992);
+  }
+}
+@keyframes guide-talk {
+  25% {
+    transform: rotate(-1.6deg) translateY(-1%);
+  }
+  60% {
+    transform: rotate(1.4deg) translateY(0.8%);
+  }
+}
+@keyframes guide-lean {
+  0%,
+  100% {
+    transform: rotate(4deg) scale(1.03);
+  }
+  50% {
+    transform: rotate(5.5deg) scale(1.05);
+  }
+}
+@keyframes guide-think {
+  0%,
+  100% {
+    transform: rotate(-4deg);
+  }
+  50% {
+    transform: rotate(-6deg) translateY(-1%);
+  }
+}
+@keyframes guide-ring {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.4);
+  }
+}
+@keyframes guide-dot {
+  50% {
+    transform: translateY(-4px);
+    opacity: 0.5;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .guide-body,
+  .guide-ring,
+  .guide-dots i {
+    animation: none !important;
+  }
+}

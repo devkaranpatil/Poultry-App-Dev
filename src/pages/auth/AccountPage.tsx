@@ -11,6 +11,7 @@ import { useI18n } from "@/context/I18nContext";
 import { BadgeCheck, KeyRound, Link2, LogOut, Mail, ShieldCheck, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { APP_NAME } from "@/config/app";
+import { HomeGuide } from "@/components/guide/HomeGuide";
 import { YourDataCard } from "@/components/account/YourDataCard";
 
 export default function AccountPage() {
@@ -204,6 +205,7 @@ export default function AccountPage() {
           </Card>
         </div>
       </main>
+      <HomeGuide />
     </div>
   );
 }

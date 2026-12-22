@@ -35,7 +35,9 @@ export function WizardFrame({
       firstRender.current = false;
       return;
     }
-    headingRef.current?.focus();
+    // From the top, where the guide asks the question; on a phone Next is far below it.
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    headingRef.current?.focus({ preventScroll: true });
   }, [index]);
   const progress = t('start.progress', { n: index + 1, total });
   return (

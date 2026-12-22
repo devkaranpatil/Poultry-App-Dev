@@ -1,15 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowUp, Loader2, Mic, MicOff, Square, Undo2, Volume2, VolumeX } from 'lucide-react';
 import { MessageBubble } from '@/components/advisor/AdvisorChat';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { useI18n } from '@/context/I18nContext';
+import { getSound, readToEnd, unlockSound } from '@/lib/guideVoice';
 import { useSpeechInput } from '@/hooks/useSpeechInput';
 import { formatNumber } from '@/lib/format';
 import type { BargainProposal } from '@/services/calculation.service';
 import type { FarmFigures } from '@/types/plan';
 import { cn } from '@/lib/utils';
-import type { FarmAssistantState } from './useFarmAssistant';
+import { forVoice, type FarmAssistantState } from './useFarmAssistant';
 import { proposalTitle, rupees } from './words';
 
 const TRY = ['assist.try.1', 'assist.try.2', 'assist.try.3', 'assist.try.4'];
@@ -65,11 +66,48 @@ function Proposal({ proposal, now, onTake }: { proposal: BargainProposal; now: F
 }
 
 /** The conversation, its question box and its voice. Give it a height to fill. */
-export function AssistantPanel({ state, greeting, className }: { state: FarmAssistantState; greeting: string; className?: string }) {
+export function AssistantPanel({ state, greeting, examples = TRY, actions, onListening, className }: {
+  state: FarmAssistantState;
+  greeting: string;
+  /** Message keys of things to say. */
+  examples?: string[];
+  /** Buttons under the greeting. */
+  actions?: ReactNode;
+  onListening?: (listening: boolean) => void;
+  className?: string;
+}) {
   const { t, language } = useI18n();
   const { items, isCurrent, busy, send, take, undo, voice, readAloud, setReadAloud, ai } = state;
   const [draft, setDraft] = useState('');
-  const speech = useSpeechInput({ locale: language, onText: setDraft });
+  // In a spoken talk what was heard is sent, and the microphone opens again after the reply. With the voice off it
+  // waits in the box to be checked.
+  const talking = useRef(false);
+  const speech = useSpeechInput({
+    locale: language,
+    onText: setDraft,
+    onDone: (text) => {
+      if (getSound()) submit(text, true);
+    },
+  });
+  const { listening, start: startListening } = speech;
+  useEffect(() => onListening?.(listening), [listening, onListening]);
+  const finished = readToEnd.use();
+  const lastFinished = useRef(finished);
+  useEffect(() => {
+    if (finished === lastFinished.current) return;
+    lastFinished.current = finished;
+    // Trying out a voice in the settings is not part of the talk.
+    if (talking.current && getSound() && finished?.id !== 'voice-sample') startListening('');
+  }, [finished, startListening]);
+
+  // Said once on arriving, when the voice is on and the talk has not begun.
+  const greet = useRef(false);
+  useEffect(() => {
+    if (greet.current) return;
+    greet.current = true;
+    if (getSound() && items.length === 0) voice.speak('greeting', greeting);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only on arriving
+  }, []);
   const list = useRef<HTMLDivElement>(null);
 
   // The latest question goes to the top of the panel with its answer under it, so an answer is read from its start.
@@ -82,9 +120,11 @@ export function AssistantPanel({ state, greeting, className }: { state: FarmAssi
 
   // The farmer's last words, or the assistant's word on a change taken since.
   const latestAt = items.reduce((at, item, index) => (item.from === 'farmer' || (item.from === 'assistant' && !item.answer && items[index - 1]?.from !== 'farmer') ? index : at), -1);
-  const submit = (text: string) => {
+  const submit = (text: string, spoken = false) => {
     if (!text.trim() || busy) return;
-    speech.stop();
+    unlockSound();
+    talking.current = spoken;
+    speech.cancel();
     voice.stop();
     setDraft('');
     void send(text);
@@ -109,9 +149,10 @@ export function AssistantPanel({ state, greeting, className }: { state: FarmAssi
           {listen('greeting', greeting)}
           {voice.supported ? null : <p className="mt-1 text-copy-14 text-muted-foreground">{t('assist.noVoice')}</p>}
         </div>
+        {actions}
         {items.length === 0 ? (
           <ul className="flex flex-wrap gap-2" aria-label={t('assist.tryLabel')}>
-            {TRY.map((key) => (
+            {examples.map((key) => (
               <li key={key}>
                 <button type="button" onClick={() => submit(t(key))} className="min-h-11 rounded-full border border-input bg-card px-4 py-2 text-left text-copy-15 hover:bg-accent hover:text-accent-foreground">
                   {t(key)}
@@ -135,7 +176,7 @@ export function AssistantPanel({ state, greeting, className }: { state: FarmAssi
             return (
               <div key={item.id}>
                 <MessageBubble message={message} pending={pending} onVote={(vote) => void ai.rateAnswer(item.index, vote)} />
-                {!pending && message.content ? listen(item.id, message.content) : null}
+                {!pending && message.content ? listen(item.id, forVoice(message.content)) : null}
                 {design && !pending && isCurrent(item) ? (
                   <Button type="button" className="mt-2 min-h-11 w-full" onClick={() => take(design, message.scenario?.scenario)}>
                     {t('assist.apply')}
@@ -192,6 +233,8 @@ export function AssistantPanel({ state, greeting, className }: { state: FarmAssi
               aria-label={t(speech.listening ? 'ai.voiceStop' : 'assist.speak')}
               onClick={() => {
                 voice.stop();
+                unlockSound();
+                talking.current = false;
                 if (speech.listening) speech.stop();
                 else speech.start(draft);
               }}

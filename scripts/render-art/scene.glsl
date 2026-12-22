@@ -77,6 +77,79 @@ Hit hen(vec3 p, int kind) {
   return both(h, Hit(l, LEG, .25));
 }
 
+// The guide: head and shoulders, facing +z. man: 0 the woman, 1 the man. MOUTH 0 closed, 1 a little open, 2 open, 3 round; BLINK shuts the eyes.
+#ifndef MOUTH
+#define MOUTH 0
+#define BLINK 0
+#endif
+Hit person(vec3 p, bool man) {
+  vec3 skin = man ? vec3(.5, .245, .125) : vec3(.62, .33, .185), hair = vec3(.022, .014, .012), cloth = man ? WHITE : GREEN * 1.25;
+  vec3 q = vec3(abs(p.x), p.yz);
+  // face
+  float d = ell(p - vec3(0, .46, -.02), man ? vec3(.61, .72, .6) : vec3(.59, .7, .59));
+  d = smin(d, ball(q - vec3(.24, .22, .24), .34), .22);
+  d = smin(d, ball(p - vec3(0, -.1, .24), man ? .27 : .23), .26);
+  d = smin(d, ell(p - vec3(0, .31, .63), man ? vec3(.095, .14, .12) : vec3(.075, .12, .1)), .1);
+  d = min(d, ell(q - vec3(.6, .38, -.02), vec3(.08, .16, .1)));
+  d = smin(d, cap(p, vec3(0, -.2, -.08), vec3(0, -.85, -.1), .22, .27), .1);
+  vec3 tone = skin;
+  if (p.z > .3) {
+    tone = mix(tone, vec3(.72, .2, .13), .22 * smoothstep(.2, .02, length(q.xy - vec2(.33, .2))));
+    // the mouth is painted on the face; a smile lifts its ends
+    vec2 m = vec2(p.x, p.y - .045 - p.x * p.x * 1.1);
+    vec2 r = MOUTH == 0 ? vec2(.17, .012) : MOUTH == 1 ? vec2(.16, .045) : MOUTH == 2 ? vec2(.155, .092) : vec2(.09, .085);
+    float o = length(m / r) - 1.;
+    vec3 lip = man ? skin * vec3(.72, .5, .5) : vec3(.6, .1, .09);
+    float rim = length(m / (r + .034)) - 1.;
+    if (rim < 0.) tone = lip;
+    if (o < 0.) tone = MOUTH == 0 ? lip * .35 : m.y > r.y * .28 ? vec3(.93, .9, .84) : m.y < -r.y * .45 ? vec3(.62, .17, .15) : vec3(.12, .015, .015);
+  }
+  Hit h = Hit(d * .9, tone, .12);
+  // eyes and brows
+#if BLINK == 1
+  vec3 e = q - vec3(.225, .47, .59); e.y -= -.05 + e.x * e.x * 3.2;
+  h = both(h, Hit(cap(e, vec3(-.095, 0, 0), vec3(.095, 0, -.03), .02, .018) * .8, hair, .1));
+#else
+  h = both(h, Hit(ell(q - vec3(.225, .47, .5), vec3(.112, .1, .085)), vec3(.95, .94, .91), .6));
+  h = both(h, Hit(ell(p - vec3(sign(p.x) * .22, .475, .545), vec3(.066, .07, .052)), vec3(.05, .02, .01), 1.));
+  vec3 e = q - vec3(.225, .565, .54); e.y += e.x * e.x * 3.4;
+  h = both(h, Hit(cap(e, vec3(-.1, 0, 0), vec3(.115, 0, -.04), .017, .02) * .8, hair, .2));
+  h = both(h, Hit(ball(p - vec3(sign(p.x) * .22 - .022, .5, .592), .013), vec3(3.), 0.));
+#endif
+  vec3 b = q - vec3(.235, .69, .53); b.y += b.x * b.x * 1.6;
+  h = both(h, Hit(cap(b, vec3(-.12, 0, .03), vec3(.14, -.005, -.06), man ? .036 : .023, man ? .024 : .014) * .85, hair, .1));
+  // clothes
+  float body = ell(p - vec3(0, -1.36, -.1), vec3(1.18, .92, .58));
+  body = smin(body, ell(p - vec3(0, -.74, -.12), vec3(.62, .3, .38)), .25);
+  float neck = ell(p - vec3(0, -.46, .22), man ? vec3(.26, .42, .4) : vec3(.36, .46, .42));
+  h = both(h, Hit(max(body, -neck) * .85, cloth, .06));
+  if (man) {
+    // turban, moustache, a cloth round the neck
+    vec3 t = p - vec3(0, 1.0, -.06); t.xy = rot(.1) * t.xy;
+    float fold = .022 * sin(t.y * 34. + t.x * 9. * sign(t.x + .001));
+    float tur = smin(ell(t, vec3(.73, .4, .7)), ell(t - vec3(.05, .16, .02), vec3(.55, .36, .55)), .14) + fold;
+    h = both(h, Hit(tur * .7, vec3(.86, .2, .05), .1));
+    h = both(h, Hit(max(ell(p - vec3(0, .5, -.12), vec3(.645, .66, .6)), p.z - .12) , hair, .1));
+    vec3 m = q - vec3(.0, .135, .66); m.y += m.x * m.x * 1.3 - m.x * .12;
+    h = both(h, Hit(cap(m, vec3(.02, 0, 0), vec3(.24, .02, -.12), .05, .018) * .8, hair, .15));
+    float g = max(abs(body - .05) - .045, abs(q.x - .42 - (p.y + .59) * -.12) - .17);
+    h = both(h, Hit(g * .7, abs(fract(p.y * 3.2) - .5) < .09 ? GREEN * 1.3 : YOLK, .05));
+  } else {
+    // parted hair with a plait over one shoulder, a bindi, earrings, a yellow scarf
+    float part = .03 * smoothstep(.05, 0., abs(p.x)) * step(.3, p.y);
+    float wig = ell(p - vec3(0, .53, -.1), vec3(.68, .75, .68)) + part;
+    wig = max(wig, -ell(q - vec3(.0, .27, .62), vec3(.545, .6, .62)));
+    float pl = 9.;
+    for (int i = 0; i < 8; i++) { float f = float(i); pl = smin(pl, ell(p - vec3(.6 + .1 * sin(f * .5) + .035 * mod(f, 2.), .1 - f * .17, -.1 + .52 * smoothstep(0., 5., f)), vec3(.135 - f * .006, .13, .12)), .05); }
+    h = both(h, Hit(min(wig, pl) * .8, hair, .35));
+    h = both(h, Hit(ell(p - vec3(0, .765, .535), vec3(.034, .034, .025)), RED, .4));
+    h = both(h, Hit(ball(q - vec3(.62, .17, .03), .055), YOLK, .9));
+    float g = max(abs(body - .05) - .05, abs(p.x * .8 + p.y + 1.07 + .02 * sin(p.x * 30.)) - .22);
+    h = both(h, Hit(g * .6, YOLK, .08));
+  }
+  return h;
+}
+
 float rupee(vec2 p) {
   p /= .5; float w = .085;
   float d = max(abs(p.y - .62) - w, abs(p.x) - .5);
@@ -96,6 +169,10 @@ Hit map(vec3 p) {
   return both(h, Hit(egg(e, .24), SHELL * vec3(1.04, 1.12, 1.2), .35));
 #elif OBJ == 1
   return hen(p, 1);
+#elif OBJ == 11
+  return person(p, false);
+#elif OBJ == 12
+  return person(p, true);
 #elif OBJ == 2
   return hen(p - vec3(.1, 0, 0), 2);
 #elif OBJ == 3
@@ -219,7 +296,7 @@ float open(vec3 p, vec3 n) { float o = 0., k = 1.; for (int i = 1; i < 7; i++) {
 
 void main() {
   vec2 uv = (gl_FragCoord.xy * 2. - size) / size.y;
-  float yaw = YAW, pitch = .2;
+  float yaw = YAW, pitch = PITCH;
   vec3 dir = vec3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch));
   vec3 aim = vec3(AIMX, AIMY, 0.), ro = aim + dir * 9.;
   vec3 f = -dir, r = normalize(cross(f, vec3(0, 1, 0))), u = cross(r, f);

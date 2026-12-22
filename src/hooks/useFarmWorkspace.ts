@@ -6,7 +6,7 @@ import { toast } from '@/components/ui/sonner';
 import type { FarmBase } from '@/context/FarmWorkspaceContext';
 import { useAuth } from '@/context/AuthContext';
 import { useI18n } from '@/context/I18nContext';
-import { useAiAssistant, type AiAssistant } from '@/hooks/useAiAssistant';
+import { newChat, useAiAssistant, type AiAssistant } from '@/hooks/useAiAssistant';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useFarmAutosave, type FarmAutosave } from '@/hooks/useFarmAutosave';
 import { closeOpenFarm, sendLeftover } from '@/lib/farmSync';
@@ -418,7 +418,8 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
     [replaceConfig]
   );
 
-  const ai = useAiAssistant({ token, config, assumptions, locale: language });
+  const [farmKey] = useState(newChat);
+  const ai = useAiAssistant({ token, config, assumptions, locale: language, farmKey });
 
   // Every figure comes from the server's calculation for this setup and these assumptions.
   const financials = displayedResult?.returns ?? null;

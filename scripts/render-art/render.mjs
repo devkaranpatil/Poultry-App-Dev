@@ -19,15 +19,21 @@ const PICTURES = {
   report: { obj: 9, yaw: -0.25, aim: [0.05, 0], focal: 6.0, floor: 0 },
   eggs: { obj: 10, yaw: 0.45, aim: [0, -0.72], focal: 5.1 },
 };
+// The guide, two people: a picture for each shape of the mouth, and one with the eyes shut.
+for (const [person, obj] of [['asha', 11], ['ravi', 12]]) {
+  for (const [face, mouth, blink] of [['rest', 0, 0], ['small', 1, 0], ['open', 2, 0], ['round', 3, 0], ['blink', 0, 1]]) {
+    PICTURES[`guide-${person}-${face}`] = { obj, yaw: person === 'asha' ? -0.16 : 0.16, aim: [0, person === 'asha' ? 0.06 : 0.17], focal: person === 'asha' ? 6.3 : 5.9, floor: 0, pitch: 0.04, mouth, blink, sizes: [320] };
+  }
+}
 
 const wanted = process.argv.slice(2);
 const source = readFileSync(new URL('scene.glsl', import.meta.url), 'utf8');
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-gpu', '--ignore-gpu-blocklist', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : [])] });
 const page = await browser.newPage();
-for (const [name, { obj, yaw, aim, focal, floor = 1 }] of Object.entries(PICTURES)) {
+for (const [name, { obj, yaw, aim, focal, floor = 1, pitch = 0.2, mouth = 0, blink = 0, sizes = SIZES }] of Object.entries(PICTURES)) {
   if (wanted.length && !wanted.includes(name)) continue;
-  const defines = `#define OBJ ${obj}\n#define YAW ${yaw.toFixed(3)}\n#define AIMX ${aim[0].toFixed(3)}\n#define AIMY ${aim[1].toFixed(3)}\n#define FOCAL ${focal.toFixed(3)}\n#define FLOOR ${floor}\n`;
+  const defines = `#define OBJ ${obj}\n#define YAW ${yaw.toFixed(3)}\n#define AIMX ${aim[0].toFixed(3)}\n#define AIMY ${aim[1].toFixed(3)}\n#define FOCAL ${focal.toFixed(3)}\n#define FLOOR ${floor}\n#define PITCH ${pitch.toFixed(3)}\n#define MOUTH ${mouth}\n#define BLINK ${blink}\n`;
   const files = await page.evaluate(
     async ({ fragment, sizes }) => {
       const N = 1920; // three samples a pixel each way at the largest size
@@ -67,7 +73,7 @@ for (const [name, { obj, yaw, aim, focal, floor = 1 }] of Object.entries(PICTURE
       }
       return out;
     },
-    { fragment: source.replace('#version 300 es\n', `#version 300 es\n${defines}`), sizes: SIZES }
+    { fragment: source.replace('#version 300 es\n', `#version 300 es\n${defines}`), sizes }
   );
   for (const [size, data] of files) writeFileSync(new URL(`${name}-${size}.webp`, OUT), Buffer.from(data, 'base64'));
   console.log(name, files.map(([size, data]) => `${size}: ${Math.round((data.length * 0.75) / 1024)} KB`).join(', '));

@@ -34,6 +34,8 @@ test.describe("setup questions to suggested farm", () => {
     await page.getByRole("button", { name: "Next" }).click();
     await page.getByLabel("Money to invest (₹)").fill("2500000");
     await page.getByRole("button", { name: "Next" }).click();
+    // Each question starts at the top, with the guide asking it.
+    await expect(page.getByTestId("guide-line")).toBeInViewport();
     await page.getByRole("radio", { name: /Not sure/ }).check({ force: true });
     await page.getByRole("button", { name: "Next" }).click();
     await page.getByLabel("State").selectOption("Maharashtra");

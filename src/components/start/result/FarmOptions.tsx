@@ -2,13 +2,16 @@ import { useState } from 'react';
 import { ArrowRight, Check } from 'lucide-react';
 import { Art, type ArtName } from '@/app/art/Art';
 import { AssistantPanel } from '@/components/assistant/AssistantPanel';
-import { useFarmAssistant, type AssistantFarm } from '@/components/assistant/useFarmAssistant';
+import { newVisit, useFarmAssistant, type AssistantFarm } from '@/components/assistant/useFarmAssistant';
+import { GuidePerson } from '@/components/guide/GuidePerson';
+import { GuideSettings } from '@/components/guide/GuideSettings';
 import { compromise, optionTitle, optionsSpeech, rupees } from '@/components/assistant/words';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/context/AuthContext';
 import { useI18n } from '@/context/I18nContext';
 import { useAiAssistant } from '@/hooks/useAiAssistant';
 import { formatNumber } from '@/lib/format';
+import { getChoice, voiceChoice } from '@/lib/guideVoice';
 import { planToFarmConfig } from '@/lib/planConfig';
 import { cn } from '@/lib/utils';
 import type { FarmFigures, PlanLand, PlanOption } from '@/types/plan';
@@ -97,11 +100,14 @@ function OptionCard({ option, changed, asked, active, picked, onPoint, onPick, o
 export function FarmOptions({ options, land, onOpen }: { options: PlanOption[]; land?: PlanLand; onOpen: (option: PlanOption, changed?: ChangedFarm) => void }) {
   const { t, language } = useI18n();
   const { token, isAuthenticated } = useAuth();
+  const { person } = voiceChoice.use() ?? getChoice();
+  const [listening, setListening] = useState(false);
   const [picked, setPicked] = useState(0);
   const [pointed, setPointed] = useState<number | null>(null);
   const [changes, setChanges] = useState<Record<string, ChangedFarm>>({});
   const option = options[picked];
-  const farm: AssistantFarm = changes[option.kind] ?? { key: option.kind, config: planToFarmConfig(option.plan.config), assumptions: {} };
+  const [visit] = useState(newVisit);
+  const farm: AssistantFarm = { ...(changes[option.kind] ?? { config: planToFarmConfig(option.plan.config), assumptions: {} }), key: `${visit}:${option.kind}` };
   const ai = useAiAssistant({ token, config: farm.config, assumptions: farm.assumptions, locale: language });
   const state = useFarmAssistant({
     farm,
@@ -109,7 +115,7 @@ export function FarmOptions({ options, land, onOpen }: { options: PlanOption[]; 
     ai,
     canAskAdvisor: isAuthenticated && ai.status?.enabled === true,
     onTake: (next) => {
-      const key = next.key ?? option.kind;
+      const key = next.key?.split(':')[1] ?? option.kind;
       const { figures } = next;
       // Without figures it is the option as it was first offered, so there is no change left to keep.
       setChanges((all) => (figures ? { ...all, [key]: { ...next, figures } } : Object.fromEntries(Object.entries(all).filter(([kind]) => kind !== key))));
@@ -135,11 +141,15 @@ export function FarmOptions({ options, land, onOpen }: { options: PlanOption[]; 
         ))}
       </div>
       <section aria-label={t('assist.title')} className="mt-12 overflow-hidden rounded-3xl border border-border bg-card lg:mt-16">
-        <header className="border-b border-border bg-secondary px-5 py-4">
+        <header className="flex items-center gap-4 border-b border-border bg-secondary px-5 py-4">
+          <GuidePerson person={person} mood={listening ? 'listening' : state.busy ? 'thinking' : 'idle'} className="w-20 shrink-0 sm:w-24" />
+          <div className="min-w-0 flex-1">
           <h2 className="font-display text-2xl font-bold">{t('choose.askTitle')}</h2>
           <p className="mt-1 text-copy-16" aria-live="polite">{t('choose.changing', { name: optionTitle(option, t) })}</p>
+          </div>
+          <GuideSettings />
         </header>
-        <AssistantPanel state={state} greeting={optionsSpeech(options, t)} className="max-h-[42rem]" />
+        <AssistantPanel state={state} greeting={optionsSpeech(options, t)} onListening={setListening} className="max-h-[42rem]" />
       </section>
     </>
   );

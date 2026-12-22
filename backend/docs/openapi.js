@@ -5,6 +5,7 @@ const { z } = require("zod");
 const schemas = require("../validators/requestSchemas");
 const { schema: feedbackBody } = require("../routes/feedback");
 const { feedbackSchema: aiFeedbackBody } = require("../routes/ai");
+const { schema: speakBody } = require("../routes/voice");
 const pkg = require("../package.json");
 
 function fromZod(schema) {
@@ -41,6 +42,7 @@ const projectBody = {
     config: shed,
     assumptions: { $ref: "#/components/schemas/Assumptions" },
     locale: { type: "string", enum: ["en", "hi", "mr"], description: "The answer's language; unknown values mean English." },
+    noFarm: { type: "boolean", description: "Chat only: the question is asked with no farm open, so config is not read." },
   },
 };
 
@@ -85,6 +87,7 @@ function buildOpenApi() {
         PlanRequest: fromZod(schemas.farmPlanRequest),
         RiskRequest: fromZod(schemas.poultryRiskRequest),
         Feedback: fromZod(feedbackBody),
+        Speak: fromZod(speakBody),
         AnswerVote: fromZod(aiFeedbackBody),
         ChatMessage: {
           type: "object",
@@ -292,6 +295,29 @@ function buildOpenApi() {
           security: signedIn,
           requestBody: body({ $ref: "#/components/schemas/AnswerVote" }),
           responses: { 200: ok("Recorded", { updated: { type: "boolean" } }), 400: errorResponse("Invalid"), 401: errorResponse("Not signed in") },
+        },
+      },
+      "/api/voice": {
+        get: {
+          tags: ["AI"],
+          summary: "The guide's voices for a language (none when no voice service is set up)",
+          parameters: [{ name: "language", in: "query", schema: { type: "string", enum: ["en", "hi", "mr"] } }],
+          responses: { 200: ok("Voices", { enabled: { type: "boolean" }, voices: { type: "array", items: { type: "object" } } }) },
+        },
+      },
+      "/api/voice/speak": {
+        post: {
+          tags: ["AI"],
+          summary: "A line read out by one of the guide's voices, as MP3",
+          security: signedIn,
+          requestBody: body({ $ref: "#/components/schemas/Speak" }),
+          responses: {
+            200: { description: "The audio", content: { "audio/mpeg": { schema: { type: "string", format: "binary" } } } },
+            400: errorResponse("Invalid"),
+            401: errorResponse("Not signed in"),
+            429: errorResponse("Too many lines"),
+            503: errorResponse("No voice set up, its allowance used up, or the service is down"),
+          },
         },
       },
       "/api/auth/me": {

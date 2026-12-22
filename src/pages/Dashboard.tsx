@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BarChart3, Bird, Box, Copy, FolderOpen, MapPin, Pencil, Ruler, Shovel, Sparkles, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { HomeGuide } from '@/components/guide/HomeGuide';
 import { FarmDetailsDialog } from '@/components/farm/FarmDetailsDialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -36,6 +37,7 @@ import { loadOpenFarm, newId } from '@/lib/openFarm';
 import { SAVED_FARMS_KEY, useSavedFarms } from '@/hooks/useMyFarms';
 import { isBlankConfig } from '@/hooks/useFarmWorkspace';
 import { formatINRCompact, formatNumber } from '@/lib/format';
+import { startTalking } from '@/lib/guideVoice';
 import { flockSize } from '@/lib/flock';
 import { cn } from '@/lib/utils';
 import { normalizeFarmConfig, optionKey, type FarmConfig } from '@/types/farm';
@@ -239,7 +241,7 @@ export default function Dashboard() {
         {t('dashboard.newDesign')}
       </Button>
       <Button asChild size="lg" className="gap-2">
-        <Link to="/start">
+        <Link to="/start" onClick={startTalking}>
           <Sparkles className="h-5 w-5" aria-hidden />
           {t('dashboard.planWithMe')}
         </Link>
@@ -376,6 +378,8 @@ export default function Dashboard() {
         </section>
         </div>
       </main>
+
+      <HomeGuide actions={newFarm} />
 
       {editing ? <FarmDetailsDialog farm={editing} onClose={() => setEditing(null)} /> : null}
 

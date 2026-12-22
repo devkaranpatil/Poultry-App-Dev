@@ -118,6 +118,8 @@ export interface AiProjectContext {
   locale: Locale;
   /** The farm section the farmer is reading, so the answer starts there. */
   section?: SectionId;
+  /** Asked with no farm open: the answer is general and the setup is not read. */
+  noFarm?: boolean;
 }
 
 export class AiRequestError extends Error {
@@ -136,6 +138,7 @@ function buildBody(context: AiProjectContext, extra: Record<string, unknown> = {
     locale: context.locale,
     assumptions: context.assumptions ?? {},
     section: context.section,
+    noFarm: context.noFarm || undefined,
     ...extra,
   });
 }

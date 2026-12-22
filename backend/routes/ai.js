@@ -77,6 +77,9 @@ const resolveLanguage = (locale) => LANGUAGES[schemas.locale.parse(locale)];
 
 const withSection = (facts, section) => (section ? { ...facts, focusSection: section } : facts);
 
+/** What the model is told when the farmer asks from a page without a farm, so it does not talk about a made-up one. */
+const NO_FARM_FACTS = { farm: "No farm is open. Answer in general, and do not state figures for the farmer's own farm; suggest planning one for those." };
+
 function prepareProject(req, res) {
   const assumptions = sanitizeAssumptions(req.body?.assumptions);
   const calculation = runCalculation(req.body?.config || {}, assumptions);
@@ -193,6 +196,7 @@ const WHAT_IF_MAX_TOKENS = 400;
 async function planWhatIf(req, project, question) {
   if (!whatIfService.looksLikeWhatIf(question)) return null;
   const facts = project.facts;
+  if (!facts.flock) return null; // no farm open, so nothing to change
   const a = facts.assumptions || {};
   const now = compact({
     birds: facts.flock.birds,
@@ -255,7 +259,10 @@ const INSTRUCTIONS_REPLY = "I can't share or change my instructions, but I'm hap
 router.post("/chat", requireAuth, aiRateLimiter, requireAiConfigured, async (req, res) => {
   const turns = parseChatTurns(req.body?.messages);
   if (!turns) return failure(res, "A conversation ending with a user message is required", 400, undefined, req);
-  const project = prepareProject(req, res);
+  const project =
+    req.body?.noFarm === true
+      ? { config: {}, assumptions: {}, facts: NO_FARM_FACTS, language: resolveLanguage(req.body?.locale) }
+      : prepareProject(req, res);
   if (!project) return undefined;
   project.facts = withSection(project.facts, schemas.sectionId.parse(req.body?.section));
   // The answer is written in the language of the question (Hindi, Marathi, Hinglish or English), not in the
