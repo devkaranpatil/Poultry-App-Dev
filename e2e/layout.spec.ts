@@ -32,11 +32,11 @@ test.describe("layout", () => {
       await page.screenshot({ path: `${SHOTS}/step-${step.replace(/\W+/g, "-").toLowerCase()}.png` });
     }
 
-    // Asking the AI lives on each section; it opens in the page, not over it.
+    // The guide with its typing box open.
     await goToPath(page, "/farm/sheds");
-    await page.getByRole("button", { name: "Ask AI about this" }).click();
+    await page.getByRole("button", { name: "Talk to Asha" }).click();
     await noHorizontalOverflow(page);
-    await page.screenshot({ path: `${SHOTS}/ask-ai.png` });
+    await page.screenshot({ path: `${SHOTS}/guide.png` });
 
     await goToStep(page, "Design");
     await openSavedSetups(page);

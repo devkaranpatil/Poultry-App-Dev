@@ -379,7 +379,7 @@ export default function Dashboard() {
         </div>
       </main>
 
-      <HomeGuide actions={newFarm} />
+      <HomeGuide />
 
       {editing ? <FarmDetailsDialog farm={editing} onClose={() => setEditing(null)} /> : null}
 

@@ -5,17 +5,20 @@ import { Button } from '@/components/ui/button';
 import { fieldControlClass } from '@/components/system/Field';
 import { useI18n } from '@/context/I18nContext';
 import { useSpeechInput } from '@/hooks/useSpeechInput';
-import { useSpeechOutput } from '@/hooks/useSpeechOutput';
-import { getChoice, getSound, readToEnd, sentencesOf, setSound, soundBlocked, speakingId, startTalking, unlockSound, voiceChoice, voiceSound } from '@/lib/guideVoice';
+import { useFirstTap, useSpeechOutput } from '@/hooks/useSpeechOutput';
+import { getChoice, getSound, readToEnd, sentencesOf, setSound, startTalking, unlockSound, voiceChoice, voiceSound } from '@/lib/guideVoice';
 import { cn } from '@/lib/utils';
-import { GuideOrb } from './GuideOrb';
+import { GuidePerson } from './GuidePerson';
 import { GuideSettings } from './GuideSettings';
+import { SoundWave } from './SoundWave';
+import { SpokenText } from './SpokenText';
 
 const LINE = 'setup-line';
 const WORD_MS = 55;
 
 /**
- * The guide leading the setup: says each question from the start, shows it word by word, and takes a tapped, spoken
+ * The guide leading the setup: says each question from the start, shows it word by word, lights up each word as it is
+ * said, and takes a tapped, spoken
  * or typed answer. After a spoken answer the microphone opens again once the next question has been asked, so the
  * whole setup can be done by talking.
  */
@@ -35,7 +38,6 @@ export function StartGuide({ lead, question, turn, index, total, onBack, onAnswe
   const { t, language } = useI18n();
   const { person } = voiceChoice.use() ?? getChoice();
   const sound = voiceSound.use() ?? getSound();
-  const blocked = soundBlocked.use();
   const voice = useSpeechOutput(language);
   const { speak, stop, supported } = voice;
   const [draft, setDraft] = useState('');
@@ -63,24 +65,7 @@ export function StartGuide({ lead, question, turn, index, total, onBack, onAnswe
     if (sound) speak(LINE, line);
   }, [line, turn, sound, speak, cancel]);
 
-  // A browser may refuse sound until something is tapped or typed: then the first tap anywhere starts the voice.
-  const now = useRef({ line, listening: speech.listening });
-  now.current = { line, listening: speech.listening };
-  useEffect(() => {
-    if (!blocked || !sound) return;
-    const start = () => {
-      unlockSound();
-      window.setTimeout(() => {
-        if (getSound() && !now.current.listening && speakingId.get() === null) speak(LINE, now.current.line);
-      });
-    };
-    document.addEventListener('click', start, { once: true });
-    document.addEventListener('keydown', start, { once: true });
-    return () => {
-      document.removeEventListener('click', start);
-      document.removeEventListener('keydown', start);
-    };
-  }, [blocked, sound, speak]);
+  const blocked = useFirstTap(() => !speech.listening && speak(LINE, line));
 
   const finished = readToEnd.use();
   const lastFinished = useRef(finished);
@@ -104,7 +89,10 @@ export function StartGuide({ lead, question, turn, index, total, onBack, onAnswe
 
   const name = t(`guide.${person}`);
   const [main, ...rest] = sentencesOf(question);
-  const words = (main ?? question).split(/\s+/);
+  const asking = main ?? question;
+  const more = rest.join(' ');
+  const from = lead ? lead.length + 1 : 0;
+  const words = asking.split(/\s+/);
   // The answer said back is read first; the question follows it.
   const wait = lead ? 700 : 100;
   const after = wait + words.length * WORD_MS;
@@ -151,23 +139,20 @@ export function StartGuide({ lead, question, turn, index, total, onBack, onAnswe
       </div>
 
       <div className="flex flex-1 flex-col items-center justify-center py-4 text-center">
-        <GuideOrb person={person} mood={speech.listening ? 'listening' : 'idle'} className="w-36 shrink-0 sm:w-48" />
+        <GuidePerson person={person} mood={speech.listening ? 'listening' : 'idle'} className="setup-person w-28 shrink-0 sm:w-36" />
+        <SoundWave listening={speech.listening} className="mt-4 w-56" />
         <p className="mt-1 text-label-13 font-semibold text-muted-foreground" aria-live="off">
           {name} · {t(doing)}
         </p>
         <div key={turn} data-testid="guide-line" className="mt-3 w-full max-w-2xl">
-          {lead ? <p className="setup-after text-copy-17 font-semibold text-primary">{lead}</p> : null}{' '}
+          {lead ? <p className="setup-after text-copy-17 font-semibold text-primary"><SpokenText text={lead} line={line} /></p> : null}{' '}
           <h1 ref={heading} tabIndex={-1} className="mt-1 font-display text-3xl font-bold leading-tight outline-none sm:text-4xl">
-            {words.map((word, at) => (
-              <span key={`${at}${word}`} className="setup-word" style={{ animationDelay: `${wait + at * WORD_MS}ms` }}>
-                {at < words.length - 1 ? `${word} ` : word}
-              </span>
-            ))}
+            <SpokenText text={asking} line={line} from={from} wordClass="setup-word" wordStyle={(at) => ({ animationDelay: `${wait + at * WORD_MS}ms` })} />
           </h1>
           {rest.length > 0 ? ' ' : null}
           {rest.length > 0 ? (
             <p className="setup-after mx-auto mt-2 max-w-xl text-copy-15 text-muted-foreground" style={{ animationDelay: `${after}ms` }}>
-              {rest.join(' ')}
+              <SpokenText text={more} line={line} from={from + Math.max(0, question.indexOf(rest[0]))} />
             </p>
           ) : null}
         </div>

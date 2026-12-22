@@ -18,7 +18,7 @@ interface MiddlePanelProps extends SceneControllerProps {
 }
 
 export function MiddlePanel({ onOpenPart, openedPart = null, ...props }: MiddlePanelProps) {
-  const { config, isReady = false, missingItems = [], onConfigChange } = props;
+  const { config, isReady = false, missingItems = [], onConfigChange, preview = false } = props;
   const { t } = useI18n();
   const controller = useSceneController(props);
   const {
@@ -191,7 +191,12 @@ export function MiddlePanel({ onOpenPart, openedPart = null, ...props }: MiddleP
           {/* Status bar: what is selected and what the pointer can do now. */}
           {!showPartSheet ? (
             <div className="absolute bottom-3 left-3 flex w-[calc(100%-8rem)] flex-col items-start gap-2 sm:left-4">
-              {!isMobile ? <SkyBar clock={clock} state={config.state} district={config.district} floating /> : null}
+              {!isMobile && !preview ? (
+                // In a short window it would cover the shed.
+                <div className="[@media(max-height:680px)]:hidden">
+                  <SkyBar clock={clock} state={config.state} district={config.district} floating />
+                </div>
+              ) : null}
               <div className="flex max-w-full items-center gap-2">
               {editing && selectedPart ? (
                 <span
@@ -211,7 +216,7 @@ export function MiddlePanel({ onOpenPart, openedPart = null, ...props }: MiddleP
                 </span>
               ) : null}
               {/* On a phone the open part's hint would cover the shed; its controls are right below. */}
-              {isMobile && selectedPart && onOpenPart ? null : (
+              {preview || (isMobile && selectedPart && onOpenPart) ? null : (
                 <p className="glass rounded-full px-3 py-1 text-label-12 text-muted-foreground shadow-soft" data-testid="viewport-status">
                   {statusText}
                 </p>

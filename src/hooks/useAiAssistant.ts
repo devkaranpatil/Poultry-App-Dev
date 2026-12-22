@@ -115,7 +115,7 @@ export function useAiAssistant({ token, config, assumptions, locale, section, no
   }, [token, configKey, assumptions, locale]);
 
   const sendChat = useCallback(
-    async (text: string) => {
+    async (text: string, asked: SectionId | undefined = section) => {
       const content = text.trim();
       if (!token || !content || chatStreaming) return;
       const history: ChatMessage[] = [...messages, { role: 'user', content }];
@@ -135,7 +135,7 @@ export function useAiAssistant({ token, config, assumptions, locale, section, no
         setMessages((prev) => [...prev.slice(0, -1), { role: 'assistant', content: reply, sources, unverified, scenario, ...meta }]);
 
       try {
-        await streamChat(token, { ...context, section }, history.slice(from), updateReply, controller.signal, (found, unsupported, whatIf, details) => {
+        await streamChat(token, { ...context, section: asked }, history.slice(from), updateReply, controller.signal, (found, unsupported, whatIf, details) => {
           sources = found;
           unverified = unsupported;
           scenario = whatIf;

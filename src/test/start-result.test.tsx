@@ -83,7 +83,14 @@ const options: PlanOption[] = [
   { kind: 'asked', plan: guestPlan, figures },
   { kind: 'contract', plan: guestPlan, figures: { ...figures, annualProfitInr: 90000, paybackYears: 6 } },
 ];
-const open = async (name: string) => fireEvent.click(await screen.findByRole('button', { name: `Open this farm: ${name}` }));
+/** All that one farm's column says. */
+const column = (kind: string) => [...document.querySelectorAll(`[data-farm="${kind}"]`)].map((cell) => cell.textContent).join(' ');
+/** Puts a farm on the stage by its button, then opens it. */
+const choose = async (name: string) => fireEvent.click((await screen.findAllByTestId('farm-option')).find((button) => button.textContent!.startsWith(name))!);
+const open = async (name: string) => {
+  await choose(name);
+  fireEvent.click(screen.getByRole('button', { name: `Open this farm: ${name}` }));
+};
 const asked = () => guestFarmFromPlan({ plan: guestPlan, goal: reached, showGoal: false, request: expectedRequest, loan: null });
 const other = () => guestFarmFromPlan({ plan: guestPlan, goal: reached, showGoal: false, request: { ...expectedRequest, district: 'Nashik' }, loan: null });
 
@@ -107,8 +114,10 @@ describe('suggested farm', () => {
     const { router } = renderResult(['/start', '/start/result'], 1);
     expect(await screen.findByRole('heading', { level: 1, name: 'Choose your farm' })).toBeInTheDocument();
     expect(plan).toHaveBeenCalledWith(expectedRequest, expect.any(AbortSignal));
-    expect(screen.getByRole('article', { name: 'What you asked for' })).toHaveTextContent(/Loss a year₹2 lakh.*below ₹118 a kg you lose money/);
-    expect(screen.getByRole('article', { name: 'Safer income' })).toHaveTextContent(/Profit a year₹90,000.*A company pays you a fixed rate/);
+    // Side by side: each farm's figures, how it differs from the one asked for, and which is best.
+    expect(column('asked')).toMatch(/₹2 lakhloss.*below ₹118 a kg you lose money/);
+    expect(column('contract')).toMatch(/₹90,000profitMost profit.*6 yrsFastest.*A company pays you a fixed rate/);
+    expect(column('contract')).toContain('about the same');
     expect(loadGuestFarm()).toBeNull();
 
     await open('Safer income');
@@ -146,39 +155,59 @@ describe('suggested farm', () => {
       proposals: [{ kind: 'smaller', changes: [], config, assumptions: defaultPoultryAssumptions('broiler'), figures: smaller, land: null }],
     });
     const { router } = renderResult();
-    const card = await screen.findByRole('article', { name: 'What you asked for' });
+    await screen.findByTestId('compare');
+    fireEvent.click(screen.getByRole('button', { name: 'Talk to Asha' }));
     const box = screen.getByRole('textbox', { name: 'What should change?' });
     fireEvent.change(box, { target: { value: 'fewer birds' } });
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     const take = await screen.findByRole('button', { name: 'Use this: Fewer birds' });
     expect(bargain).toHaveBeenCalledWith('fewer birds', expect.objectContaining({ assumptions: {} }), expect.any(AbortSignal));
-    expect(card).toHaveTextContent('1,000');
+    expect(column('asked')).toContain('1,000');
 
     fireEvent.click(take);
-    expect(card).toHaveTextContent('640');
-    expect(card).toHaveTextContent('Changed the way you asked');
+    expect(column('asked')).toContain('640');
+    expect(column('asked')).toContain('Changed the way you asked');
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
-    expect(card).toHaveTextContent('1,000');
+    expect(column('asked')).toContain('1,000');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Use this: Fewer birds' }));
+    fireEvent.change(box, { target: { value: 'fewer birds' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Use this: Fewer birds' }));
     await open('What you asked for');
     await waitFor(() => expect(router.state.location.pathname).toBe('/farm'));
     expect(takeEstimateHandoff()).toMatchObject({ config: { length: 20 }, welcome: { birds: 640 } });
+  });
+
+  it('shows the next farm and opens it when told to, without asking the planner', async () => {
+    mockPlan({ kind: 'plan', plan: guestPlan, goal: reached, options });
+    const { router } = renderResult();
+    fireEvent.click(await screen.findByRole('button', { name: 'Talk to Asha' }));
+    const say = (value: string) => {
+      fireEvent.change(screen.getByRole('textbox', { name: 'What should change?' }), { target: { value } });
+      fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    };
+    say('next');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Safer income' })).toHaveAttribute('aria-pressed', 'true'));
+    expect(screen.getByTestId('guide-line')).toHaveTextContent('Safer income');
+    say('open this farm');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/farm'));
+    expect(bargain).not.toHaveBeenCalled();
   });
 
   it('says so when the assistant cannot read a wish or the figures do not arrive', async () => {
     mockPlan({ kind: 'plan', plan: guestPlan, goal: reached, options });
     bargain.mockResolvedValueOnce({ kind: 'unclear' }).mockRejectedValueOnce(new Error('network'));
     renderResult();
-    const box = await screen.findByRole('textbox', { name: 'What should change?' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Talk to Asha' }));
+    const box = screen.getByRole('textbox', { name: 'What should change?' });
     const send = (value: string) => {
       fireEvent.change(box, { target: { value } });
       fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     };
     send('hello');
-    expect(await screen.findByText(/I did not understand what to change/)).toBeInTheDocument();
+    expect(await screen.findAllByText(/I did not understand what to change/)).not.toHaveLength(0);
     send('fewer birds');
-    expect(await screen.findByText(/I could not work that out/)).toBeInTheDocument();
+    expect(await screen.findAllByText(/I could not work that out/)).not.toHaveLength(0);
   });
 
   it('still shows the two-plan comparison on its own screen, and writes no guest farm', async () => {

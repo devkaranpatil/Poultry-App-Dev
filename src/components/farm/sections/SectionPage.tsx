@@ -21,11 +21,11 @@ function Part({ id, title, children }: { id: string; title: string; children: Re
 }
 
 /**
- * One section of the farm (spec section 6): in short, what you need, cost, how to do it, sources, ask AI.
+ * One section of the farm (spec section 6): in short, what you need, cost, how to do it, sources.
  * In the panel, `plan` is null until the figures are ready: the title, `lead` (in place of In short) and `controls`
  * keep their places and `fallback` stands in for the rest, so the controls are not remounted when the figures arrive.
  */
-export function SectionPage({ plan, sectionId, basePath, askSlot, extra, variant = 'page', controls, lead, fallback }: { plan: FarmFacts | null; sectionId: SectionId; basePath: string; askSlot?: ReactNode; extra?: ReactNode; variant?: 'page' | 'panel'; controls?: ReactNode; lead?: ReactNode; fallback?: ReactNode }) {
+export function SectionPage({ plan, sectionId, basePath, extra, variant = 'page', controls, lead, fallback }: { plan: FarmFacts | null; sectionId: SectionId; basePath: string; extra?: ReactNode; variant?: 'page' | 'panel'; controls?: ReactNode; lead?: ReactNode; fallback?: ReactNode }) {
   const { t } = useI18n();
   const panel = variant === 'panel';
   const section = plan?.sections.find((s) => s.id === sectionId);
@@ -57,13 +57,13 @@ export function SectionPage({ plan, sectionId, basePath, askSlot, extra, variant
 
       {controls}
 
-      {plan && section ? <SectionFigures plan={plan} section={section} sectionId={sectionId} extra={extra} askSlot={askSlot} /> : fallback}
+      {plan && section ? <SectionFigures plan={plan} section={section} sectionId={sectionId} extra={extra} /> : fallback}
     </article>
   );
 }
 
-/** Everything below the controls once the figures are ready: what you need, cost, how to do it, sources, ask AI. */
-function SectionFigures({ plan, section, sectionId, extra, askSlot }: { plan: FarmFacts; section: FarmFacts['sections'][number]; sectionId: SectionId; extra?: ReactNode; askSlot?: ReactNode }) {
+/** Everything below the controls once the figures are ready: what you need, cost, how to do it, sources. */
+function SectionFigures({ plan, section, sectionId, extra }: { plan: FarmFacts; section: FarmFacts['sections'][number]; sectionId: SectionId; extra?: ReactNode }) {
   const { t } = useI18n();
   const total = plan.sections.reduce((sum, s) => sum + s.totalInr, 0);
   const isMoney = sectionId === 'money';
@@ -135,7 +135,6 @@ function SectionFigures({ plan, section, sectionId, extra, askSlot }: { plan: Fa
         </details>
       )}
 
-      {askSlot}
     </>
   );
 }

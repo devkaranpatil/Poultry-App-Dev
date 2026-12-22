@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Locale } from '@/i18n/messages';
-import { canSpeak, loadHostedVoices, speak as say, speakingId, stopSpeaking, synth, useHostedVoices, voiceChoice, voiceToken } from '@/lib/guideVoice';
+import { canSpeak, getSound, loadHostedVoices, soundBlocked, speak as say, speakingId, stopSpeaking, synth, unlockSound, useHostedVoices, voiceChoice, voiceToken } from '@/lib/guideVoice';
 
 /**
  * Reading aloud in the guide's voice (src/lib/guideVoice.ts). `supported` is false until there is a voice for the app
@@ -47,3 +47,25 @@ export function useSpeechOutput(locale: Locale) {
 }
 
 export type SpeechOutput = ReturnType<typeof useSpeechOutput>;
+
+/** A browser may refuse sound until something is tapped or typed: then the first tap anywhere says it again. True while refused. */
+export function useFirstTap(again: () => void): boolean {
+  const blocked = soundBlocked.use();
+  const latest = useRef(again);
+  latest.current = again;
+  useEffect(() => {
+    if (!blocked) return;
+    const start = () => {
+      unlockSound();
+      // After the tapped button has done its own work, which may have been to speak or to turn the voice off.
+      window.setTimeout(() => getSound() && speakingId.get() === null && latest.current());
+    };
+    document.addEventListener('click', start, { once: true });
+    document.addEventListener('keydown', start, { once: true });
+    return () => {
+      document.removeEventListener('click', start);
+      document.removeEventListener('keydown', start);
+    };
+  }, [blocked]);
+  return blocked;
+}

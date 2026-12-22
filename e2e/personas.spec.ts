@@ -4,7 +4,7 @@ import { goToPath, goToStep, openSection, signUp, trackPageErrors } from "./help
 /**
  * Journeys for the people the planner is for (docs/migration/implementation-plan.md, Phase 7): a first-time broiler
  * farmer on contract, a layer entrepreneur with cages, and a rural parent farm that may qualify for NLM. Each one uses
- * only what is on the screen: the designer, the farm's sections, the Next buttons, the "?" explanations and Ask AI.
+ * only what is on the screen: the designer, the farm's sections, the Next buttons, the "?" explanations and the guide.
  */
 
 const ANSWER = "Show the bank your project report, the land papers and the integrator agreement [1].";
@@ -116,11 +116,11 @@ test.describe("personas", () => {
     const [pdf] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download PDF" }).click()]);
     expect(pdf.suggestedFilename()).toMatch(/^farm-pune-.*\.pdf$/);
 
-    // The question goes to the AI from the Ask AI tab and shows where its answer came from.
-    await page.getByRole("navigation", { name: "Farm tabs" }).getByRole("link", { name: "Ask AI" }).click();
-    await expect(page.getByRole("heading", { level: 1, name: "Ask AI" })).toBeVisible();
-    await page.getByRole("button", { name: "What should I tell the bank about this project?" }).click();
-    await expect(page.getByText(ANSWER)).toBeVisible();
+    // The question goes to the AI through the guide and shows where its answer came from.
+    await page.getByRole("button", { name: "Talk to Asha" }).click();
+    await page.getByRole("textbox", { name: "What should change?" }).fill("What should I tell the bank about this project?");
+    await page.getByRole("button", { name: "Send" }).click();
+    await expect(page.getByTestId("guide-answer").getByText(ANSWER)).toBeVisible();
     await page.getByText("Sources (1)").click();
     await expect(page.getByRole("link", { name: "NABARD unit costs 2023-24" })).toHaveAttribute("href", /nabard\.org/);
     expect(errors).toEqual([]);

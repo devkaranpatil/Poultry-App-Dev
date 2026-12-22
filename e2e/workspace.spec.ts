@@ -49,10 +49,11 @@ test.describe("workspace", () => {
     await openSection(page, "Climate");
     await expect(page.getByTestId("heat-stress")).toBeVisible();
 
-    // Questions go to the AI from the section they are about; the e2e backend has no model, so it says so.
+    // Questions go to the AI through the guide; the e2e backend has no model, so it says so.
     await openSection(page, "Sheds & land");
-    await page.getByRole("button", { name: "Ask AI about this" }).click();
-    await expect(page.getByText("AI advisor isn't set up yet")).toBeVisible();
+    await page.getByRole("button", { name: "Talk to Asha" }).click();
+    await page.getByRole("button", { name: "How wide should my shed be?" }).click();
+    await expect(page.getByTestId("guide-line")).toContainText("The AI advisor is not available right now");
 
     expect(errors).toEqual([]);
   });

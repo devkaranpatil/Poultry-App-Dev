@@ -53,6 +53,8 @@ export const speakingId = createShared<string | null>(null);
 export const readToEnd = createShared<{ id: string } | null>(null);
 /** The browser refused sound because nothing has been tapped on this page yet. */
 export const soundBlocked = createShared(false);
+/** What is being heard: the whole line, and how many of its letters have been reached, so its words can light up. */
+export const spokenNow = createShared<{ line: string; at: number } | null>(null);
 const hosted = createShared<{ locale: Locale; voices: HostedVoice[] } | null>(null);
 export const useHostedVoices = (locale: Locale) => {
   const now = hosted.use();
@@ -164,6 +166,7 @@ let context: AudioContext | null = null;
 let analyser: AnalyserNode | null = null;
 let playing: AudioBufferSourceNode | null = null;
 let deviceTalking = false;
+let pacer: number | undefined;
 const heard = new Map<string, Promise<AudioBuffer>>();
 
 function audio(): AudioContext | null {
@@ -183,6 +186,20 @@ export function unlockSound() {
   void audio()?.resume().catch(() => {});
 }
 
+/** Moves through a stretch of the line at the pace of the voice, for voices that do not say where they are. */
+function follow(line: string, from: number, length: number, ms: number) {
+  window.clearInterval(pacer);
+  const began = performance.now();
+  const step = () => spokenNow.set({ line, at: from + Math.floor(length * Math.min(0.999, (performance.now() - began) / ms)) });
+  step();
+  pacer = window.setInterval(step, 90);
+}
+
+function quiet() {
+  window.clearInterval(pacer);
+  spokenNow.set(null);
+}
+
 export function stopSpeaking() {
   run += 1;
   synth()?.cancel();
@@ -194,6 +211,7 @@ export function stopSpeaking() {
   }
   playing = null;
   speakingId.set(null);
+  quiet();
   finish?.(false);
   finish = null;
 }
@@ -204,25 +222,37 @@ function end(mine: number, done: boolean) {
   playing = null;
   const id = speakingId.get();
   speakingId.set(null);
+  quiet();
   if (done && id) readToEnd.set({ id });
   const tell = finish;
   finish = null;
   tell?.(done);
 }
 
-function speakWithDevice(text: string, locale: Locale, mine: number) {
+function speakWithDevice(text: string, locale: Locale, mine: number, line = text, start = 0) {
   const engine = synth();
   const voice = deviceVoiceFor(locale);
   const sentences = sentencesOf(text);
   if (!engine || !voice || sentences.length === 0) return end(mine, false);
   // Chrome stops a long reading after about 15 seconds, so it is read a sentence at a time.
+  let reached = start;
   sentences.forEach((sentence, index) => {
+    const from = Math.max(0, line.indexOf(sentence, reached));
+    reached = from + sentence.length;
     const utterance = new SpeechSynthesisUtterance(sentence);
     utterance.voice = voice;
     utterance.lang = voice.lang;
     utterance.rate = getChoice().slow ? 0.8 : 0.97;
     utterance.onstart = () => {
-      if (mine === run) deviceTalking = true;
+      if (mine !== run) return;
+      deviceTalking = true;
+      // About 14 letters a second, until the voice itself says which word it is at.
+      follow(line, from, sentence.length, (sentence.length * 70) / utterance.rate);
+    };
+    utterance.onboundary = (event) => {
+      if (mine !== run || event.name !== 'word') return;
+      window.clearInterval(pacer);
+      spokenNow.set({ line, at: from + event.charIndex });
     };
     utterance.onerror = (event) => {
       if (mine !== run) return;
@@ -262,11 +292,12 @@ async function speakHosted(text: string, voice: HostedVoice, locale: Locale, min
   const pieces = piecesOf(text);
   const get = (index: number) => (index < pieces.length ? fetchPiece(pieces[index], voice, locale).catch(() => null) : null);
   let next = get(0);
+  let reached = 0;
   for (let index = 0; index < pieces.length; index += 1) {
     const buffer = await next;
     if (mine !== run) return;
     // The service failed part way: the device reads the rest.
-    if (!buffer) return speakWithDevice(pieces.slice(index).join('\n'), locale, mine);
+    if (!buffer) return speakWithDevice(pieces.slice(index).join('\n'), locale, mine, text, reached);
     next = get(index + 1);
     await new Promise<void>((resolve) => {
       const source = ctx.createBufferSource();
@@ -274,6 +305,9 @@ async function speakHosted(text: string, voice: HostedVoice, locale: Locale, min
       source.connect(analyser!);
       source.onended = () => resolve();
       playing = source;
+      const from = Math.max(reached, text.indexOf(sentencesOf(pieces[index])[0] ?? pieces[index], reached));
+      reached = from + pieces[index].length;
+      follow(text, from, pieces[index].length, (buffer.duration || 1) * 1000);
       source.start();
     });
     if (mine !== run) return;
@@ -320,6 +354,20 @@ function loudness(from: AnalyserNode): number {
 export function voiceLevel(now: number): number {
   if (playing && analyser) return Math.min(1, loudness(analyser) * 5);
   return deviceTalking ? 0.35 + 0.35 * Math.abs(Math.sin(now / 130)) * Math.abs(Math.sin(now / 410)) : 0;
+}
+
+/** The voice spread over `count` bars, each 0 to 1. The device's voice is drawn at the pace of speech. */
+export function voiceBands(count: number, now: number): number[] {
+  if (playing && analyser) {
+    analyser.getByteFrequencyData(bands);
+    // Speech sits in the lower third; the strongest part is drawn in the middle.
+    return Array.from({ length: count }, (_, at) => {
+      const from = 2 + Math.floor((Math.abs(at - (count - 1) / 2) / (count / 2)) * 70);
+      return Math.min(1, ((bands[from] + bands[from + 1]) / 510) * 1.15);
+    });
+  }
+  const level = voiceLevel(now);
+  return Array.from({ length: count }, (_, at) => level * (1.25 - Math.abs(at - (count - 1) / 2) / (count * 0.6)) * (0.45 + 0.55 * Math.abs(Math.sin(now / 95 + at * 1.7) * Math.cos(now / 170 + at * 0.6))) * 1.3);
 }
 
 /** The shape of the mouth for the sound being heard at this moment. */

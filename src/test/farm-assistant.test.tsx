@@ -4,7 +4,8 @@ import { defaultPoultryAssumptions } from '@/lib/poultryFinance';
 import { lengthForBirds, flockSize } from '@/lib/flock';
 import { normalizeFarmConfig } from '@/types/farm';
 import { useSpeechOutput } from '@/hooks/useSpeechOutput';
-import { PUNE, renderFarm } from './helpers/renderFarm';
+import { readPlace, readReply, wantsNewFarm } from '@/lib/spokenAnswers';
+import { PUNE, middle, renderFarm } from './helpers/renderFarm';
 // After the helper, which mocks the service.
 import * as calculationService from '@/services/calculation.service';
 
@@ -13,7 +14,7 @@ const figures = { birds: 5000, capitalCostInr: 1, financedCostInr: 2_800_000, su
 beforeEach(() => window.localStorage.clear());
 afterEach(() => vi.restoreAllMocks());
 
-describe('the assistant inside a farm', () => {
+describe('the guide inside a farm', () => {
   it('takes a whole design with its own prices, and puts the farm back on Undo', async () => {
     const layers = normalizeFarmConfig({ ...PUNE, birdType: 'layer-cage', length: 33 });
     const own = { ...defaultPoultryAssumptions('layer-cage', 'independent', PUNE.state), eggInr: 7.77 };
@@ -24,26 +25,47 @@ describe('the assistant inside a farm', () => {
       proposals: [{ kind: 'bird', changes: [{ field: 'birdType', from: 'broiler', to: 'layer' }], config: layers, assumptions: own, figures: { ...figures, annualProfitInr: 700000 }, land: null }],
     });
     renderFarm('/demo');
-    fireEvent.click(await screen.findByRole('button', { name: 'Ask and change' }));
-    const panel = screen.getByRole('region', { name: 'Farm assistant' });
+    const bar = await screen.findByTestId('voice-bar');
+    fireEvent.click(within(bar).getByRole('button', { name: 'Talk to Asha' }));
     const ask = (text: string) => {
-      fireEvent.change(within(panel).getByRole('textbox'), { target: { value: text } });
-      fireEvent.click(within(panel).getByRole('button', { name: 'Send' }));
+      fireEvent.change(within(bar).getByRole('textbox'), { target: { value: text } });
+      fireEvent.click(within(bar).getByRole('button', { name: 'Send' }));
     };
     ask('other bird');
     const before = bargain.mock.calls[0][1];
-    fireEvent.click(await within(panel).findByRole('button', { name: /^Use this/ }));
+    expect(before.config.birdType).toBe('broiler');
+    // The farm on offer is the one drawn, and nothing is taken yet.
+    await within(bar).findByTestId('proposal');
+    expect(middle.config).toMatchObject({ birdType: 'layer-cage', length: 33 });
+    ask('no');
+    await waitFor(() => expect(within(bar).queryByTestId('proposal')).toBeNull());
+    expect(middle.config?.birdType).toBe('broiler');
+    expect(bargain).toHaveBeenCalledTimes(1);
+
+    ask('other bird');
+    await within(bar).findByTestId('proposal');
+    ask('yes');
+    await waitFor(() => expect(within(bar).queryByTestId('proposal')).toBeNull());
     ask('again');
-    await waitFor(() => expect(bargain).toHaveBeenCalledTimes(2));
-    // The bird changed, and its usual egg price did not replace the one the offer was worked out with.
-    expect(bargain.mock.calls[1][1].config).toMatchObject({ birdType: 'layer-cage', length: 33 });
-    expect(bargain.mock.calls[1][1].assumptions).toMatchObject({ eggInr: 7.77 });
-    fireEvent.click(within(panel).getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(within(panel).queryByRole('status')).toBeNull());
-    ask('and again');
     await waitFor(() => expect(bargain).toHaveBeenCalledTimes(3));
-    expect(bargain.mock.calls[2][1].config).toEqual(before.config);
-    expect(bargain.mock.calls[2][1].assumptions).toEqual(before.assumptions);
+    // The bird changed, and its usual egg price did not replace the one the offer was worked out with.
+    expect(bargain.mock.calls[2][1].config).toMatchObject({ birdType: 'layer-cage', length: 33 });
+    expect(bargain.mock.calls[2][1].assumptions).toMatchObject({ eggInr: 7.77 });
+    fireEvent.click(await within(bar).findByRole('button', { name: 'Undo' }));
+    ask('and again');
+    await waitFor(() => expect(bargain).toHaveBeenCalledTimes(4));
+    expect(bargain.mock.calls[3][1].config).toEqual(before.config);
+    expect(bargain.mock.calls[3][1].assumptions).toEqual(before.assumptions);
+  });
+
+  it('opens a screen when asked, and has no chat window', async () => {
+    renderFarm('/demo');
+    const bar = await screen.findByTestId('voice-bar');
+    fireEvent.click(within(bar).getByRole('button', { name: 'Talk to Asha' }));
+    fireEvent.change(within(bar).getByRole('textbox'), { target: { value: 'Show me the water' } });
+    fireEvent.click(within(bar).getByRole('button', { name: 'Send' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Water' })).toBeInTheDocument();
+    expect(screen.queryByRole('log')).toBeNull();
   });
 
   it('adds and takes away birds with big buttons', async () => {
@@ -93,4 +115,21 @@ describe('reading aloud', () => {
     unmount();
     expect(engine.cancel).toHaveBeenCalled();
   });
+});
+
+describe('short spoken words', () => {
+  it.each([
+    ['Yes.', 'yes'], ['use this one', 'yes'], ['हाँ', 'yes'], ['हो', 'yes'],
+    ['Next one', 'next'], ['दूसरा दिखाओ', 'next'], ['पुढचा', 'next'],
+    ['no thanks', 'no'], ['नहीं', 'no'], ['नको', 'no'],
+    ['put it back', 'undo'],
+    ['no contract farming', null], ['yes but cheaper', null], ['fewer birds', null],
+  ])('%s', (said, reply) => expect(readReply(said)).toBe(reply));
+
+  it.each([
+    ['Show me the water', 'water'], ['open the loan', 'loan'], ['पानी दिखाओ', 'water'], ['कर्ज दाखवा', 'loan'], ['show me the farm', 'home'],
+    ['show me a cheaper farm', null], ['show me a farm with fewer birds', null], ['how much water do they need', null],
+  ])('%s', (said, place) => expect(readPlace(said)).toBe(place));
+
+  it.each([['Plan a new farm', true], ['नया फार्म बनाना है', true], ['नवीन फार्म बनवायचा आहे', true], ['How do I start a farm?', false], ['What is a broiler?', false]])('%s', (said, wants) => expect(wantsNewFarm(said)).toBe(wants));
 });

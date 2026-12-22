@@ -146,68 +146,6 @@
   }
 }
 
-/* The guide leading the setup: rings of light round the person. --level is how loud the voice is now, 0 to 1. */
-.orb {
-  --level: 0;
-  --orb: 44 100% 56%;
-  position: relative;
-  aspect-ratio: 1;
-  isolation: isolate;
-}
-.orb[data-state='listening'] {
-  --orb: 8 92% 70%;
-}
-.orb .guide {
-  position: absolute;
-}
-.orb-glow,
-.orb-ticks,
-.orb-arc {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: 9999px;
-}
-.orb-glow {
-  inset: 4%;
-  background: radial-gradient(circle, hsl(var(--orb) / 0.55) 45%, transparent 70%);
-  opacity: calc(0.25 + var(--level) * 0.75);
-  transform: scale(calc(1 + var(--level) * 0.22));
-}
-.orb-ticks {
-  inset: 5%;
-  background: repeating-conic-gradient(hsl(var(--orb)) 0 1.6deg, transparent 1.6deg 6deg);
-  mask: radial-gradient(circle, transparent 64%, #000 64.5% 69.5%, transparent 70%);
-  opacity: calc(0.35 + var(--level) * 0.65);
-  transform: scale(calc(1 + var(--level) * 0.1));
-}
-.orb-arc {
-  background: conic-gradient(hsl(var(--orb)) 0 18%, transparent 18% 50%, hsl(var(--orb)) 50% 62%, transparent 62%);
-  mask: radial-gradient(circle, transparent 67.5%, #000 68% 69.5%, transparent 70%);
-  opacity: 0.8;
-  animation: orb-turn 14s linear infinite;
-}
-.orb-arc-2 {
-  inset: 9%;
-  opacity: 0.45;
-  animation-duration: 9s;
-  animation-direction: reverse;
-}
-.orb[data-state='listening'] .orb-glow {
-  animation: orb-listen 1.4s ease-in-out infinite;
-}
-@keyframes orb-turn {
-  to {
-    transform: rotate(1turn);
-  }
-}
-@keyframes orb-listen {
-  50% {
-    opacity: 0.8;
-    transform: scale(1.12);
-  }
-}
-
 /* One question at a time: the answer said back, then the question word by word, then the ways to answer. */
 .setup-word {
   display: inline-block;
@@ -251,12 +189,60 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .orb-arc,
-  .orb-glow,
   .setup-word,
   .setup-after,
   .setup-land,
   .setup-now {
     animation: none !important;
   }
+}
+
+/* The sound bar. */
+.sound-wave {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+  height: 2.5rem;
+  color: hsl(44 100% 56%);
+}
+.sound-wave[data-state='listening'] {
+  color: hsl(8 92% 70%);
+}
+.sound-wave[data-state='idle'] {
+  opacity: 0.45;
+}
+.sound-wave i {
+  flex: 1;
+  max-width: 5px;
+  height: 100%;
+  border-radius: 9999px;
+  background: currentColor;
+  transform: scaleY(0.08);
+}
+/* A short window keeps the question and the microphone on one screen. */
+@media (max-height: 760px) and (min-width: 640px) {
+  .setup-person {
+    width: 6rem;
+  }
+}
+
+/* Words light up as they are said: the one being said, then settled; the ones to come stand back. */
+.spoken {
+  border-radius: 0.3em;
+  transition: color 0.12s, opacity 0.25s, background-color 0.12s;
+}
+.spoken[data-said='next'] {
+  opacity: 0.45;
+}
+.spoken[data-said='now'] {
+  color: hsl(44 100% 60%);
+  background: hsl(44 100% 56% / 0.16);
+  box-shadow: 0 0 0 0.12em hsl(44 100% 56% / 0.16);
+}
+
+/* The guide's button and window: the page shows through. */
+.on-field.glass-field {
+  background-color: hsl(var(--background) / 0.88);
+  backdrop-filter: blur(14px) saturate(1.3);
 }

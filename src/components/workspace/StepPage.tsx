@@ -25,8 +25,8 @@ export function StepPage({ step, onNavigate, inShort, refreshing = false, childr
 
   return (
     <div className="custom-scrollbar h-full overflow-y-auto" data-testid={`step-${step}`}>
-      {/* Bottom room on larger screens lets the last figures scroll clear of the ask box in the corner. */}
-      <div className="mx-auto w-full max-w-3xl space-y-7 px-4 pt-6 sm:px-6 sm:pt-10 md:pb-44">
+      {/* Bottom room lets the last figures scroll clear of the guide in the corner. */}
+      <div className="mx-auto w-full max-w-3xl space-y-7 px-4 pt-6 sm:px-6 sm:pt-10 md:pb-40">
         <header className="flex items-start gap-4">
           <span className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-card bg-accent text-accent-foreground sm:flex">
             <Icon className="h-6 w-6" strokeWidth={1.75} />
@@ -58,7 +58,7 @@ export function StepPage({ step, onNavigate, inShort, refreshing = false, childr
           </section>
         ) : null}
 
-        <div className={cn('space-y-8 transition-opacity', refreshing && 'opacity-60')}>{children}</div>
+        <div className={cn('space-y-8 pb-14 transition-opacity md:pb-0', refreshing && 'opacity-60')}>{children}</div>
 
         {/* On a phone Back and Next stay at the bottom of the screen, where the thumb is. */}
         <nav

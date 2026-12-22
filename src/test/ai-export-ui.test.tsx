@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '@/context/I18nContext';
-import { AdvisorChat } from '@/components/advisor/AdvisorChat';
 import { SummaryStep } from '@/components/workspace/SummaryStep';
 import { ExportPanel } from '@/components/farm/ExportPanel';
 import { useAiAssistant } from '@/hooks/useAiAssistant';
@@ -18,7 +17,6 @@ vi.mock('@/services/ai.service', async (importOriginal) => {
     ...actual,
     getAiStatus: vi.fn(),
     requestAdvisorReport: vi.fn(),
-    streamChat: vi.fn(),
   };
 });
 
@@ -49,12 +47,11 @@ const exportResult = sampleResult();
 
 const onNavigate = vi.fn();
 
-/** Mounts the real hook so the summary step, the chat and the export are tested with its actual state machine. */
+/** Mounts the real hook so the summary step and the export are tested with its actual state machine. */
 function AdvisorHarness({ signedIn = true }: { signedIn?: boolean }) {
   const [current, setCurrent] = useState(config);
   // The workspace keeps this one setting for both the summary step and the export options.
   const [include, setInclude] = useState(true);
-  const [draft, setDraft] = useState('');
   const ai = useAiAssistant({
     token: signedIn ? 'tok' : null,
     config: current,
@@ -68,9 +65,6 @@ function AdvisorHarness({ signedIn = true }: { signedIn?: boolean }) {
         change-setup
       </button>
       <SummaryStep step="summary" onNavigate={onNavigate} ai={shared} includeAiSummary={include} onIncludeAiSummaryChange={setInclude} />
-      <div data-testid="chat">
-        <AdvisorChat ai={shared} ready suggestions={['How can I cut the project cost?']} draft={draft} onDraftChange={setDraft} />
-      </div>
       <ExportPanel
         config={current}
         result={exportResult}
@@ -104,7 +98,7 @@ describe('AI summary step', () => {
   it('explains how to enable AI when the server has no model, and still lets you skip', async () => {
     mocked.getAiStatus.mockResolvedValue({ enabled: false, model: null });
     renderWithI18n(<AdvisorHarness />);
-    expect((await screen.findAllByText("AI advisor isn't set up yet")).length).toBeGreaterThan(0);
+    expect(await screen.findByText("AI advisor isn't set up yet")).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('summary-skip'));
     expect(onNavigate).toHaveBeenCalledWith('report');
   });
@@ -179,38 +173,6 @@ describe('AI summary step', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('A viable project with summer heat risk.')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-  });
-});
-
-describe('Advisor chat', () => {
-  it('streams a chat reply into the conversation', async () => {
-    mocked.streamChat.mockImplementation(async (_token, _context, _messages, onText) => {
-      onText('Use a gothic ');
-      onText('Use a gothic roof.');
-      return 'Use a gothic roof.';
-    });
-    renderWithI18n(<AdvisorHarness />);
-
-    const box = await screen.findByLabelText(/Ask about your shed/);
-    fireEvent.change(box, { target: { value: 'Which roof?' } });
-    fireEvent.keyDown(box, { key: 'Enter' });
-
-    expect(await screen.findByText('Which roof?')).toBeInTheDocument();
-    expect(await screen.findByText('Use a gothic roof.')).toBeInTheDocument();
-    const sentHistory = mocked.streamChat.mock.calls[0][2];
-    expect(sentHistory).toEqual([{ role: 'user', content: 'Which roof?' }]);
-  });
-
-  it('sends a suggested question with one click', async () => {
-    mocked.streamChat.mockResolvedValue('Fine.');
-    renderWithI18n(<AdvisorHarness />);
-    fireEvent.click(await screen.findByRole('button', { name: 'How can I cut the project cost?' }));
-    await waitFor(() => expect(mocked.streamChat).toHaveBeenCalled());
-  });
-
-  it('asks a signed-out user to log in', () => {
-    renderWithI18n(<AdvisorHarness signedIn={false} />);
-    expect(within(screen.getByTestId('chat')).getByText('Log in to use the AI advisor.')).toBeInTheDocument();
   });
 });
 

@@ -1,6 +1,6 @@
 import type { useI18n } from '@/context/I18nContext';
 import { formatINR, formatNumber } from '@/lib/format';
-import type { BargainAnswer, BargainProposal } from '@/services/calculation.service';
+import type { BargainNote, BargainProposal } from '@/services/calculation.service';
 import type { FarmFigures, PlanOption } from '@/types/plan';
 import { optionKey } from '@/types/farm';
 
@@ -47,14 +47,11 @@ export function effect(now: FarmFigures, after: FarmFigures, t: TranslateFn): st
 
 const NOTES_IN_FRONT = new Set(['cannot-have-both', 'asked-costs-profit']);
 
-/** The assistant's reply, for the screen and for the voice. */
-export function replyText(answer: Extract<BargainAnswer, { kind: 'answer' }>, t: TranslateFn): string {
-  const { note, proposals, now } = answer;
-  if (proposals.length === 0) return t(`assist.note.${note ?? 'nothing-better'}`);
-  const lead = note && NOTES_IN_FRONT.has(note) ? t(`assist.note.${note}`) : t(proposals.length === 1 ? 'assist.foundOne' : 'assist.found');
-  const each = proposals.map((p) => `${proposalTitle(p, t)}: ${t('assist.birds', { n: formatNumber(p.figures.birds) })}. ${effect(now, p.figures, t)}`);
-  return [lead, ...each].join('\n');
-}
+/** Said before the farms worked out for a wish. */
+export const leadText = (note: BargainNote | null, count: number, t: TranslateFn) => (note && NOTES_IN_FRONT.has(note) ? t(`assist.note.${note}`) : t(count === 1 ? 'assist.foundOne' : 'assist.found'));
+
+/** One farm on offer, as the guide says it. */
+export const proposalText = (p: BargainProposal, now: FarmFigures, t: TranslateFn) => `${proposalTitle(p, t)}: ${t('assist.birds', { n: formatNumber(p.figures.birds) })}. ${effect(now, p.figures, t)}`;
 
 /** What a farm option gives up; `asked` is the farm the answers led to. */
 export function compromise(option: Pick<PlanOption, 'kind' | 'figures'>, asked: FarmFigures, t: TranslateFn): string {
@@ -80,17 +77,13 @@ export function optionTitle(option: Pick<PlanOption, 'kind' | 'plan'>, t: Transl
   return option.kind === 'bird' ? t('choose.kind.bird', { bird: t(optionKey('bird', String(option.plan.config.birdType))) }) : t(`choose.kind.${option.kind}`);
 }
 
-/** The options read out one after another. */
-export function optionsSpeech(options: PlanOption[], t: TranslateFn): string {
-  const each = options.map((option, index) =>
-    t('choose.speech', {
-      n: index + 1,
-      title: optionTitle(option, t),
-      birds: formatNumber(option.figures.birds),
-      cost: rupees(option.figures.financedCostInr, t),
-      result: yearly(option.figures, t),
-      giveUp: compromise(option, options[0].figures, t),
-    })
-  );
-  return [t('choose.speechIntro', { n: options.length }), ...each, t('choose.speechEnd')].join('\n');
-}
+/** One of the farms to choose from, as the guide says it; `asked` is the farm the answers led to. */
+export const optionSpeech = (option: PlanOption, index: number, asked: FarmFigures, t: TranslateFn) =>
+  t('choose.speech', {
+    n: index + 1,
+    title: optionTitle(option, t),
+    birds: formatNumber(option.figures.birds),
+    cost: rupees(option.figures.financedCostInr, t),
+    result: yearly(option.figures, t),
+    giveUp: compromise(option, asked, t),
+  });

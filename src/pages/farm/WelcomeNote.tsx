@@ -8,7 +8,7 @@ import { useI18n } from '@/context/I18nContext';
 import { formatNumber } from '@/lib/format';
 import poultryLimits from '../../../shared/poultry-limits.json';
 
-/** The greeting over the 3D model on the guest farm: what was suggested, how it met the goal and the land. Close hides it for good. */
+/** The greeting beside the 3D model, which it never covers: what was suggested, how it met the goal and the land. Close hides it for good. */
 export function WelcomeNote() {
   const { t } = useI18n();
   const farm = useFarm();
@@ -19,9 +19,9 @@ export function WelcomeNote() {
   return (
     <section
       aria-labelledby={id}
-      className="absolute inset-x-3 top-3 z-40 mx-auto flex max-h-[calc(100%-1.5rem)] max-w-md flex-col rounded-card border border-border bg-card/95 p-4 text-copy-15 shadow-lg"
+      className="mb-5 rounded-card border border-border bg-card p-4 text-copy-15"
     >
-      <div className="flex shrink-0 items-start justify-between gap-2">
+      <div className="flex items-start justify-between gap-2">
         <h2 id={id} className="font-display text-lg font-extrabold">
           {t('farm.welcome.title')}
         </h2>
@@ -29,7 +29,7 @@ export function WelcomeNote() {
           {t('farm.welcome.close')}
         </Button>
       </div>
-      <div data-testid="welcome-body" className="min-h-0 overflow-y-auto">
+      <div data-testid="welcome-body">
         <p className="mt-1">
           {welcome.shedCount === 1
             ? t('farm.welcome.summaryOne', { birds: formatNumber(welcome.birds) })

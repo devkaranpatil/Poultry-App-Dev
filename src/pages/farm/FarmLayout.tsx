@@ -1,9 +1,9 @@
 import { APP_NAME } from '@/config/app';
-import { Link, Navigate, Outlet, useLocation } from 'react-router-dom';
+import { Link, Navigate, Outlet } from 'react-router-dom';
 import { FolderOpen, Share2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Logo, LogoMark } from '@/components/brand/Logo';
-import { FarmAssistantDock } from '@/components/assistant/FarmAssistantDock';
+import { FarmVoice } from '@/components/assistant/FarmVoice';
 import { TopRightMenu } from '@/components/TopRightMenu';
 import { SaveConflict, SaveState } from '@/pages/farm/SaveState';
 import { SaveToAccount } from '@/pages/farm/SaveToAccount';
@@ -36,12 +36,9 @@ function FarmChrome({ base }: { base: FarmBase }) {
   const { t, language } = useI18n();
   const { token } = useAuth();
   const farm = useFarm();
-  const { pathname } = useLocation();
-  // Every farm page fills the screen at every width, except Ask AI, which reads as a page.
-  const fullScreen = pathname !== `${base}/ask`;
   return (
-    <div className={cn('bg-background text-foreground', fullScreen ? 'flex h-dvh flex-col' : 'min-h-screen')}>
-      <header className={cn('z-30', fullScreen ? 'shrink-0' : 'sticky top-0')}>
+    <div className="flex h-dvh flex-col bg-background text-foreground">
+      <header className="z-30 shrink-0">
         <div className="on-field">
         <div className="flex h-14 items-center justify-between gap-3 px-3 sm:px-4">
           <div className="flex min-w-0 items-center gap-3">
@@ -99,10 +96,10 @@ function FarmChrome({ base }: { base: FarmBase }) {
           </div>
         ) : null}
       </header>
-      <main className={fullScreen ? 'min-h-0 flex-1' : 'mx-auto max-w-5xl px-4 pb-24 pt-6 sm:px-6 lg:pt-10'}>
+      <main className="min-h-0 flex-1">
         <Outlet />
       </main>
-      <FarmAssistantDock />
+      <FarmVoice />
       <SavedSetupsDialog
         open={farm.savedOpen}
         onOpenChange={farm.setSavedOpen}

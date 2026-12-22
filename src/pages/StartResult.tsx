@@ -88,32 +88,51 @@ export default function StartResult() {
         </Button>
       </div>
     );
-  } else if (single) {
-    body = <FarmOptions options={single.options} land={request.land} onOpen={choose} />;
-  } else {
+  } else if (status.kind === 'done' && !single) {
     const data = status.data;
     if (data.kind === 'examples') body = <ExamplesView examples={data.examples} onPick={(birds) => update({ birds: String(birds), birdsFromExample: true })} />;
     else if (data.kind === 'compare') body = <CompareView withLoan={data.withLoan} withoutLoan={data.withoutLoan} onUse={(loan) => update({ loan })} />;
     else if (data.kind === 'none') body = <NoPlanView limits={data.limits} onSmallest={(birds) => update({ birds: String(birds), budget: '', loan: null, birdsFromExample: true })} />;
   }
 
+  const change = (
+    <Button type="button" variant="outline" size="lg" onClick={() => navigate('/start')}>
+      <ArrowLeft />
+      {t('start.result.change')}
+    </Button>
+  );
+
+  // The farms take the whole screen: a stage, not a page to scroll.
+  if (single)
+    return (
+      <div className="flex h-dvh flex-col bg-background text-foreground">
+        <SiteHeader />
+        <FarmOptions
+          options={single.options}
+          land={request.land}
+          onOpen={choose}
+          links={
+            <>
+              {change}
+              {loadGuestFarm() ? (
+                <Button type="button" variant="ghost" size="lg" onClick={() => navigate('/start/farm')}>
+                  {t('choose.keepOld')}
+                </Button>
+              ) : null}
+            </>
+          }
+        />
+      </div>
+    );
+
   return (
     <div className="min-h-screen bg-background text-foreground">
       <SiteHeader />
       <main className="mx-auto max-w-7xl px-4 pb-24 pt-8 sm:px-8 lg:pt-14">
-        <h1 className="display-text font-display text-heading-45 font-extrabold leading-tight sm:text-heading-52">{t(single ? 'choose.title' : 'start.result.title')}</h1>
-        {single ? <p className="mt-3 max-w-2xl text-copy-18 text-muted-foreground">{t('choose.hint')}</p> : null}
+        <h1 className="display-text font-display text-heading-45 font-extrabold leading-tight sm:text-heading-52">{t('start.result.title')}</h1>
         <div className="mt-8 lg:mt-12">{body}</div>
         <div className="mt-8 flex flex-wrap gap-3">
-          <Button type="button" variant="outline" size="lg" onClick={() => navigate('/start')}>
-            <ArrowLeft />
-            {t('start.result.change')}
-          </Button>
-          {single && loadGuestFarm() ? (
-            <Button type="button" variant="ghost" size="lg" onClick={() => navigate('/start/farm')}>
-              {t('choose.keepOld')}
-            </Button>
-          ) : null}
+          {change}
         </div>
       </main>
       <SiteFooter />

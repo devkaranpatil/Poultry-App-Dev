@@ -39,6 +39,8 @@ export interface SceneControllerProps {
    * itself (the Farm tab's section panel) turns it off, so each control exists once.
    */
   partSheet?: boolean;
+  /** `config` is a farm being offered: it is only looked at, and kept out of undo. */
+  preview?: boolean;
   /**
    * To look at and tap only (the home page): no keyboard shortcuts, no zoom that would trap the page's scroll. Always a clear
    * green morning, seen from the entry corner, whatever landscape and hour the visitor last picked on their own farm.
@@ -83,6 +85,7 @@ export function useSceneController({
   onSelectedPartChange,
   view,
   partSheet = true,
+  preview = false,
   showcase = false,
 }: Omit<SceneControllerProps, 'missingItems'>) {
   const { t } = useI18n();
@@ -168,10 +171,10 @@ export function useSceneController({
   const targetBuildStage: BuildStage = !hasSize ? 1 : !hasShed ? 3 : !hasBirds ? 5 : 6;
   const focusLabel = focusHighlight ? t(`middle.focus.${focusHighlight}`) : null;
 
-  const canEdit = isReady && (Boolean(onConfigChange) || showcase);
+  const canEdit = isReady && !preview && (Boolean(onConfigChange) || showcase);
   const editing = canEdit && editMode && buildStage >= 2;
   const showPartSheet = editing && isMobile && partSheet;
-  const history = useEditHistory(config, onConfigChange, isReady);
+  const history = useEditHistory(config, onConfigChange, isReady, preview);
 
   const requestCamera = useCallback((input: CameraRequestInput) => {
     requestId.current += 1;
@@ -189,9 +192,12 @@ export function useSceneController({
   );
 
   // A farm section points the camera at its part of the model: once per change, so the farmer can still look around.
+  // A farm on offer is seen whole, and the view goes back with the farmer's own.
+  const offered = preview ? config : null;
   useEffect(() => {
-    if (view) goToView(view);
-  }, [view, goToView]);
+    if (offered) goToView('auto');
+    else if (view) goToView(view);
+  }, [view, goToView, offered]);
   useEffect(() => {
     if (showcase) requestCamera({ kind: 'preset', preset: 'welcome' });
   }, [showcase, requestCamera]);

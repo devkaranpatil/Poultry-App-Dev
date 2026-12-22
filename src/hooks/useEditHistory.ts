@@ -14,9 +14,9 @@ import {
 /**
  * Undo and redo for the model. It watches the config, so changes from the setup form, the
  * properties panel and drags in the 3D view are all undoable; the view only needs a way to apply
- * a patch. Changes made between beginGroup and endGroup (one drag) undo as a single step.
+ * a patch. While `paused` the config is somebody's suggestion and is left out. Changes made between beginGroup and endGroup (one drag) undo as a single step.
  */
-export function useEditHistory(config: FarmConfig, apply: ((patch: ConfigPatch) => void) | undefined, enabled: boolean) {
+export function useEditHistory(config: FarmConfig, apply: ((patch: ConfigPatch) => void) | undefined, enabled: boolean, paused = false) {
   const historyRef = useRef<HistoryState>(EMPTY_HISTORY);
   const lastConfigRef = useRef<FarmConfig | null>(null);
   const expectedRef = useRef<ConfigPatch | null>(null);
@@ -26,6 +26,7 @@ export function useEditHistory(config: FarmConfig, apply: ((patch: ConfigPatch) 
   const bump = () => setVersion((value) => value + 1);
 
   useEffect(() => {
+    if (paused) return;
     const previous = lastConfigRef.current;
     lastConfigRef.current = config;
     // The first config seen (and anything before the model is shown) is the starting point.
@@ -37,7 +38,7 @@ export function useEditHistory(config: FarmConfig, apply: ((patch: ConfigPatch) 
     if (!entry) return;
     historyRef.current = record(historyRef.current, groupRef.current ? { ...entry, group: groupRef.current } : entry);
     bump();
-  }, [config, enabled]);
+  }, [config, enabled, paused]);
 
   const run = useCallback(
     (step: typeof undoStep) => {

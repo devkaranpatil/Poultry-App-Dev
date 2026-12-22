@@ -5,10 +5,9 @@ import { I18nProvider } from '@/context/I18nContext';
 import type { ReactNode } from 'react';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import FarmLayout from '@/pages/farm/FarmLayout';
-import FarmAsk from '@/pages/farm/FarmAsk';
 import FarmStep from '@/pages/farm/FarmStep';
 import FarmWorkspace, { ShedsRedirect } from '@/pages/farm/FarmWorkspace';
-import { DEFAULT_CONFIG, normalizeFarmConfig } from '@/types/farm';
+import { DEFAULT_CONFIG, normalizeFarmConfig, type FarmConfig } from '@/types/farm';
 import { LocationProbe } from './LocationProbe';
 import { authMock, makeSession } from './mockSupabase';
 import * as calculationService from '@/services/calculation.service';
@@ -23,11 +22,12 @@ export const calc = vi.mocked(calculationService.calculateFarm);
 
 export const PUNE = normalizeFarmConfig({ ...DEFAULT_CONFIG, state: 'Maharashtra', district: 'Pune' });
 
-/** What the 3D model was last given: the camera view, and the callback a click on a part calls. */
-const hoistedMiddle = vi.hoisted(() => ({ view: undefined as string | undefined, select: null as null | ((part: string | null) => void) }));
+/** What the 3D model was last given: the farm, the camera view, and the callback a click on a part calls. */
+const hoistedMiddle = vi.hoisted(() => ({ config: null as FarmConfig | null, view: undefined as string | undefined, select: null as null | ((part: string | null) => void) }));
 export const middle = hoistedMiddle;
 vi.mock('@/components/farm/MiddlePanel', () => ({
-  MiddlePanel: (props: { view?: string; onSelectedPartChange?: (part: string | null) => void }) => {
+  MiddlePanel: (props: { config: FarmConfig; view?: string; onSelectedPartChange?: (part: string | null) => void }) => {
+    hoistedMiddle.config = props.config;
     hoistedMiddle.view = props.view;
     hoistedMiddle.select = props.onSelectedPartChange ?? null;
     return <div data-testid="viewer" />;
@@ -37,7 +37,6 @@ vi.mock('@/components/farm/MiddlePanel', () => ({
 export const farmPages = (
   <>
     <Route index element={<FarmWorkspace />} />
-    <Route path="ask" element={<FarmAsk />} />
     <Route path="design" element={<ShedsRedirect />} />
     <Route path="sheds/site" element={<ShedsRedirect />} />
     <Route path="money/:step" element={<FarmStep />} />

@@ -1,8 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createAccount, expectSaved, openDeviceFarm, openSection, planFarm, trackPageErrors } from "./helpers";
-
-// English text of the locale key summary.signIn.
-const SIGN_IN_LABEL = "Log in";
+import { createAccount, expectSaved, openSection, planFarm, trackPageErrors } from "./helpers";
 
 test("questions → 3D farm → change length → cost updates → Earnings → back → reload keeps it", async ({ page }) => {
   const errors = trackPageErrors(page);
@@ -65,18 +62,11 @@ test("Back from the chosen farm returns to the farms offered", async ({ page }) 
   await expect(page).toHaveURL(/\/start\/result$/);
 });
 
-test("Ask AI on a farm kept on the device asks the visitor to sign in", async ({ page }) => {
-  await openDeviceFarm(page);
-  await page.getByRole("navigation", { name: "Farm tabs" }).getByRole("link", { name: "Ask AI" }).click();
-  await expect(page).toHaveURL(/\/start\/farm\/ask$/);
-  await expect(page.getByRole("link", { name: SIGN_IN_LABEL })).toBeVisible();
-});
-
 test("the current tab is scrolled into view in the phone's tab bar (audit F12)", async ({ page }) => {
-  await page.goto("/demo/ask");
+  await page.goto("/demo/money/report");
   const nav = page.getByRole("navigation", { name: "Farm tabs" });
   const current = nav.locator('[aria-current="page"]');
-  await expect(current).toHaveText("Ask AI");
+  await expect(current).toHaveText("Report");
   await expect
     .poll(async () => {
       const [bar, tab] = await Promise.all([nav.boundingBox(), current.boundingBox()]);

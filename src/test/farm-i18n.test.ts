@@ -8,7 +8,7 @@ const keys = [...Object.keys(messages.en).filter((key) => key.startsWith('farm.'
 const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
 
 describe('farm sections wording', () => {
-  it('covers the home, the sections and Ask AI', () => {
+  it('covers the home, the sections and their questions', () => {
     expect(keys.length).toBeGreaterThan(90);
   });
 

@@ -11,7 +11,7 @@ import Start from '@/pages/Start';
 
 vi.mock('@/lib/supabase', async () => (await import('./helpers/mockSupabase')).supabaseModule);
 
-type Said = { text: string; voice: { name: string }; onend?: () => void; onstart?: () => void; onerror?: (e: { error: string }) => void };
+type Said = { onboundary?: (e: { name: string; charIndex: number }) => void; text: string; voice: { name: string }; onend?: () => void; onstart?: () => void; onerror?: (e: { error: string }) => void };
 /** A device that finishes each sentence only when told to. */
 const spoken: Said[] = [];
 const engine = {
@@ -174,17 +174,66 @@ describe('the guide in the setup questions', () => {
 });
 
 describe('the guide on pages without a farm', () => {
-  it('opens in the corner, offers the ways to start, and gives focus back when closed', async () => {
-    show(<HomeGuide actions={<a href="/start">Plan it with me</a>} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Talk to Asha' }));
-    const panel = screen.getByRole('region', { name: 'Farm assistant' });
-    expect(within(panel).getByRole('link', { name: 'Plan it with me' })).toBeInTheDocument();
-    expect(within(panel).getByTestId('guide-doing')).toHaveTextContent('Here to help');
-    fireEvent.change(within(panel).getByRole('textbox'), { target: { value: 'What is a broiler?' } });
-    fireEvent.click(within(panel).getByRole('button', { name: 'Send' }));
-    expect(await within(panel).findByText(/I cannot answer questions right now/)).toBeInTheDocument();
-    fireEvent.click(within(panel).getByRole('button', { name: 'Close the assistant' }));
-    expect(screen.getByRole('button', { name: 'Talk to Asha' })).toHaveFocus();
+  const open = async () => {
+    show(<HomeGuide />);
+    return screen.findByTestId('voice-bar');
+  };
+  const type = (bar: HTMLElement, text: string) => {
+    if (!within(bar).queryByRole('textbox')) fireEvent.click(within(bar).getByRole('button', { name: 'Talk to Asha' }));
+    fireEvent.change(within(bar).getByRole('textbox'), { target: { value: text } });
+    fireEvent.click(within(bar).getByRole('button', { name: 'Send' }));
+  };
+
+  it('is a voice with a sound bar and one line, not a chat', async () => {
+    const bar = await open();
+    expect(within(bar).getByTestId('sound-wave')).toHaveAttribute('data-state', 'idle');
+    // Small until it is pointed at; it goes again when the pointer leaves.
+    expect(within(bar).queryByTestId('guide-window')).toBeNull();
+    fireEvent.pointerEnter(bar, { pointerType: 'mouse' });
+    expect(within(bar).getByTestId('guide-line')).toHaveTextContent(/I am Asha/);
+    fireEvent.pointerLeave(bar, { pointerType: 'mouse' });
+    await waitFor(() => expect(within(bar).queryByTestId('guide-window')).toBeNull());
+    type(bar, 'What is a broiler?');
+    await waitFor(() => expect(within(bar).getByTestId('guide-line')).toHaveTextContent(/I cannot answer questions right now/));
+    // Only the latest line: the first one and the question are gone.
+    const window = within(bar).getByTestId('guide-window');
+    expect(window).not.toHaveTextContent(/I am Asha/);
+    expect(window).not.toHaveTextContent(/What is a broiler\?/);
+    fireEvent.pointerDown(window);
+    fireEvent.pointerDown(document.body);
+    expect(within(bar).queryByTestId('guide-window')).toBeNull();
+    fireEvent.click(within(bar).getByRole('button', { name: 'Talk to Asha' }));
+    fireEvent.keyDown(within(bar).getByTestId('guide-window'), { key: 'Escape' });
+    expect(within(bar).queryByTestId('guide-window')).toBeNull();
+  });
+
+  it('listens again after answering a spoken question, with the sound bar showing it', async () => {
+    setSound(true);
+    const bar = await open();
+    fireEvent.click(within(bar).getByRole('button', { name: 'Speak' }));
+    expect(within(bar).getByTestId('sound-wave')).toHaveAttribute('data-state', 'listening');
+    hear('What is a broiler?');
+    await waitFor(() => expect(within(bar).getByTestId('sound-wave')).toHaveAttribute('data-state', 'speaking'));
+    expect(FakeRecognition.starts).toBe(1);
+    finishTalking();
+    await waitFor(() => expect(FakeRecognition.starts).toBe(2));
+  });
+});
+
+describe('words that light up', () => {
+  const marks = () => [...document.querySelectorAll('[data-said]')].map((word) => `${word.textContent}:${word.getAttribute('data-said')}`);
+  it('follows the voice through the question, and lets go when it ends', async () => {
+    setSound(true);
+    show(<Start />);
+    await waitFor(() => expect(spoken.length).toBeGreaterThan(1));
+    const at = spoken.findIndex((each) => each.text.startsWith('Which district'));
+    act(() => spoken[at].onstart?.());
+    act(() => spoken[at].onboundary?.({ name: 'word', charIndex: 'Which district and '.length }));
+    expect(marks()).toEqual(expect.arrayContaining(['district:past', 'state:now', 'farm:next']));
+    // The hello before it has been said.
+    expect(marks()[0]).toBe('Namaste!:past');
+    finishTalking();
+    expect(marks()).toEqual([]);
   });
 });
 

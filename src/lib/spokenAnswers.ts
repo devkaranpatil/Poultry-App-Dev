@@ -273,3 +273,52 @@ export function readAnswer(ask: AskId, said: string, now: StartAnswers): Heard {
     }
   }
 }
+
+/* ------------------------- talking about an open farm ------------------------ */
+
+const REPLIES: Array<['yes' | 'next' | 'back' | 'no' | 'undo', RegExp]> = [
+  ['undo', /^(undo( (it|that))?|put it back|change it back|वापस करो|पहले जैसा( करो)?|परत करा|आधीसारखं? ?(करा)?|पूर्वीसारखे करा)$/],
+  ['next', /^((the )?next( one)?|another( one)?|show( me)? (another|the next)( one)?|other|अगला|दूसरा( दिखाओ)?|और दिखाओ|पुढचा|दुसरा( दाखवा)?|आणखी दाखवा)$/],
+  ['back', /^((go )?back|(the )?previous( one)?|पिछला|मागचा|मागे)$/],
+  ['yes', /^((yes|yeah|yep|ok|okay|sure)( please)?( (use|take) (it|this|that)( one)?)?|(use|take) (it|this|that)( one)?|do it|हां|हां जी|जी हां|जी|ठीक है|यही (लो|चाहिए|रखो)|हो|होय|चालेल|ठीक आहे|हेच (घ्या|हवे|ठेवा))$/],
+  ['no', /^(no( thanks| thank you)?|nope|keep (mine|my farm)|cancel|नहीं|नही|रहने दो|मेरा ही रखो|नाही|नको|राहू दे|माझाच ठेवा)$/],
+];
+const spoken = (said: string) => tidy(said).replace(/[.!?।,]+/g, ' ').replace(/\s+/g, ' ').trim();
+
+/** A short reply to a farm that is being offered; null for anything longer, which is a new wish. */
+export function readReply(said: string) {
+  const text = spoken(said);
+  return REPLIES.find(([, pattern]) => pattern.test(text))?.[0] ?? null;
+}
+
+const SHOW = /^(show|open|go to|take me to|see)\b|दिखाओ|दिखाइए|दिखा|खोलो|दाखव|दाखवा|उघड/;
+const PLACES: Array<[string, RegExp]> = [
+  ['water', /water|पानी|पाणी/],
+  ['feed', /\bfeed(ing)?\b|दाना|खाद्य/],
+  ['chickens', /chicken|\bbirds?\b|\bhens?\b|मुर्ग|कोंबड/],
+  ['manure', /manure|litter|खाद$|खत/],
+  ['climate', /climate|weather|heat|मौसम|हवामान/],
+  ['cost', /\bcosts?\b|खर्च|लागत/],
+  ['earnings', /earning|income|profit|कमाई|उत्पन्न|नफा|मुनाफ/],
+  ['loan', /\bloan\b|कर्ज|लोन/],
+  ['risk', /\brisks?\b|जोखिम|जोखीम/],
+  ['report', /report|रिपोर्ट|अहवाल/],
+  ['sheds', /\bsheds?\b|\bland\b|शेड/],
+  ['home', /\bfarm\b|3d|फार्म/],
+];
+
+/** "Show me the water": a screen of the farm to open. Only short requests, so "show me a farm that costs less" is a wish. */
+export function readPlace(said: string): string | null {
+  const text = spoken(said);
+  if (!SHOW.test(text) || text.split(' ').length > 5 || /\b(less|more|fewer|cheaper|lower|higher|another|other)\b|कम|ज्यादा|अधिक|कमी|जास्त/.test(text)) return null;
+  return PLACES.find(([, pattern]) => pattern.test(text))?.[0] ?? null;
+}
+
+/** "Plan a new farm", said on a page without one. */
+export function wantsNewFarm(said: string): boolean {
+  const text = spoken(said);
+  return /\b(plan|start|create|make|build|design)\b.*\b(farm|shed)\b|फार्म.*(बनाओ|बनाना|बनाएं|शुरू|प्लान)|(नया|नवीन|नवा) फार्म|फार्म.*(बनवा|बनवाय|सुरू|आखा)/.test(text) && !/\b(how|what|why|when|should|which)\b|कैसे|कसे|कसा|क्या|काय/.test(text);
+}
+
+/** "Open this farm", said to the farm on the screen. */
+export const wantsToOpen = (said: string) => /^((i )?(open|choose|pick|want|like) (it|this|that)( (farm|one))?|(यह|यही|ये)( फार्म)? (खोलो|खोलें|खोल दो)|(हा|हे|हाच)( फार्म)? (उघडा|उघड))$/.test(spoken(said));

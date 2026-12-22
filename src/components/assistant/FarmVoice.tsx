@@ -1,0 +1,87 @@
+import { useMemo, useState } from 'react';
+import { Box } from 'lucide-react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { isSectionId, shortSentence } from '@/components/farm/sections/sectionContent';
+import { VoiceBar } from '@/components/guide/VoiceBar';
+import { useAuth } from '@/context/AuthContext';
+import { useFarm, useFarmBase } from '@/context/FarmWorkspaceContext';
+import { useI18n } from '@/context/I18nContext';
+import { formatNumber } from '@/lib/format';
+import { isMoneySubstep } from '@/lib/farmPaths';
+import { ownMoneyAfterLoan } from '@/lib/loan';
+import { calcToFacts } from '@/lib/planConfig';
+import { defaultPoultryAssumptions } from '@/lib/poultryFinance';
+import { readPlace } from '@/lib/spokenAnswers';
+import { optionKey } from '@/types/farm';
+import { useVoiceGuide } from './useVoiceGuide';
+import { rupees } from './words';
+
+const TRY = ['assist.try.1', 'assist.try.2', 'assist.try.3', 'assist.try.4'];
+let visits = 0;
+
+/** The guide on every farm screen: tells what each one shows, opens them on request, and shows changed farms on the 3D model. */
+export function FarmVoice() {
+  const { t } = useI18n();
+  const { isAuthenticated } = useAuth();
+  const farm = useFarm();
+  const base = useFarmBase();
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  // Each opening of a farm is its own talk.
+  const [key] = useState(() => `farm${(visits += 1)}`);
+  const page = pathname.slice(base.length + 1).replace(/^money\//, '') || 'home';
+  const onModel = page === 'home' || isSectionId(page);
+
+  const guide = useVoiceGuide({
+    farm: farm.isVisualizerReady ? { key, config: farm.config, assumptions: farm.assumptions, loanTerms: farm.loanTerms } : null,
+    onTake: (next) => farm.takeDesign({ config: next.config, assumptions: { ...defaultPoultryAssumptions(next.config.birdType, next.config.farmingModel, next.config.state), ...next.assumptions }, loanTerms: next.loanTerms }),
+    onPreview: farm.setPreview,
+    onCommand: (said) => {
+      const place = readPlace(said);
+      if (!place) return false;
+      navigate(place === 'home' ? base : isMoneySubstep(place) ? `${base}/money/${place}` : `${base}/${place}`);
+      return true;
+    },
+    section: isSectionId(page) ? page : undefined,
+    ai: farm.ai,
+    canAskAdvisor: isAuthenticated && farm.ai.status?.enabled === true,
+  });
+
+  const { displayedResult: result, financials, config } = farm;
+  const story = useMemo(() => {
+    if (!farm.isVisualizerReady || !result || farm.busy) return null;
+    const year = t(result.returns.annualProfit < 0 ? 'assist.loss' : 'assist.profit', { amount: rupees(result.returns.annualProfit, t) });
+    const cost = rupees(result.financedCost, t);
+    if (page === 'home') return t('voice.farm', { birds: formatNumber(result.flock.birds), bird: t(optionKey('bird', config.birdType)), place: config.district, cost, year });
+    if (page === 'cost') return t('voice.cost', { cost });
+    if (page === 'earnings') return t('voice.earnings', { year });
+    if (page === 'loan') return financials ? t('voice.loan', { own: rupees(ownMoneyAfterLoan(financials, farm.loanTerms), t) }) : null;
+    if (page === 'risk' || page === 'report') return t(`voice.${page}`);
+    if (!isSectionId(page)) return null;
+    const facts = calcToFacts(config, result);
+    const section = facts.sections.find((each) => each.id === page);
+    return section ? shortSentence(section, facts, t) : null;
+  }, [farm.isVisualizerReady, farm.busy, farm.loanTerms, result, financials, config, page, t]);
+
+  // Nothing to talk about until the farm has a size and a place.
+  if (!farm.isVisualizerReady) return null;
+  return (
+    <VoiceBar raised
+      guide={guide}
+      story={story}
+      storyKey={`${key}:${page}`}
+      leads={base !== '/demo'}
+      examples={isSectionId(page) ? [`farm.ask.${page}.1`, ...TRY, `farm.ask.${page}.2`] : TRY}
+      where={
+        onModel ? (
+          t('voice.onModel')
+        ) : (
+          <Link to={base} className="inline-flex min-h-11 items-center gap-1.5 underline-offset-4 hover:underline">
+            <Box className="h-4 w-4" aria-hidden />
+            {t('voice.seeOnModel')}
+          </Link>
+        )
+      }
+    />
+  );
+}

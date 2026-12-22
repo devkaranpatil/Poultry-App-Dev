@@ -5,8 +5,8 @@ async function noSideScroll(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 }
 
-// A signed-in farmer's own farm on a phone: the 3D model, the sections, a money tab and Ask AI. Real backend.
-test("the farm screen: sections beside the 3D model, money tabs and Ask AI", async ({ page }) => {
+// A signed-in farmer's own farm on a phone: the 3D model, the sections, and a money tab. Real backend.
+test("the farm screen: sections beside the 3D model, and money tabs", async ({ page }) => {
   const errors = trackPageErrors(page);
   await signUp(page);
   await configureSetup(page, "Maharashtra", "Pune");
@@ -32,8 +32,6 @@ test("the farm screen: sections beside the 3D model, money tabs and Ask AI", asy
   await expect(page).toHaveURL(/\/farm\/money\/earnings$/);
   await expect(page.getByTestId("step-earnings")).toBeVisible();
   await noSideScroll(page);
-  await tabs.getByRole("link", { name: "Ask AI" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Ask AI" })).toBeVisible();
   await tabs.getByRole("link", { name: "Farm" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Sheds & land" })).toBeVisible();
   expect(errors).toEqual([]);

@@ -23,7 +23,8 @@ describe('the farm tab bar', () => {
     expect(href('Earnings')).toBe('/demo/money/earnings');
     expect(href('Loan & schemes')).toBe('/demo/money/loan');
     expect(href('Risk')).toBe('/demo/money/risk');
-    expect(href('Ask AI')).toBe('/demo/ask');
+    // The guide answers questions on every page; there is no chat page.
+    expect(within(tabs).queryByRole('link', { name: 'Ask AI' })).toBeNull();
     expect(href('Report')).toBe('/demo/money/report');
     expect(within(tabs).getByRole('link', { name: 'Farm' })).toHaveAttribute('aria-current', 'page');
     expect(await screen.findByTestId('top-figures', {}, { timeout: 3000 })).toHaveTextContent(/Total cost/);
@@ -37,10 +38,10 @@ describe('the farm tab bar', () => {
     expect(within(tabs).getByRole('link', { name: 'Farm' })).not.toHaveAttribute('aria-current');
   });
 
-  it('opens Ask AI as a page of its own', async () => {
+  it('opens the farm for an old Ask AI address', async () => {
     saveDraft(PUNE);
     renderFarm('/demo/ask');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Ask AI' }, { timeout: 3000 })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sheds & land' }, { timeout: 3000 })).toBeInTheDocument();
   });
 
   it('works out own money after the loan the same way as the Loan screen', () => {

@@ -89,6 +89,9 @@ export interface FarmWorkspace {
   takeDesign: (next: { config: FarmConfig; assumptions: PoultryAssumptions; loanTerms?: LoanTerms }) => void;
   restoredConfigVersion: number;
   modelConfig: FarmConfig;
+  /** The model shows a farm the guide offers, not the farmer's own. */
+  previewing: boolean;
+  setPreview: (config: FarmConfig | null) => void;
   isModelRenderable: boolean;
   isVisualizerReady: boolean;
   setIsConfigValid: (valid: boolean) => void;
@@ -295,16 +298,18 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
 
   // The 3D scene's geometry scales with the dimensions, so never hand it values
   // beyond the supported limits even while the user is mid-way through typing.
-  const modelConfig = useMemo<FarmConfig>(
-    () => ({
-      ...config,
-      length: clampDimension('length', config.length),
-      width: clampDimension('width', config.width),
-      eavesHeight: clampDimension('eavesHeight', config.eavesHeight),
-      ridgeHeight: clampDimension('ridgeHeight', config.ridgeHeight),
-    }),
-    [config]
-  );
+  // A farm the guide offers stands in for the farmer's own until they answer; nothing else changes meanwhile.
+  const [preview, setPreview] = useState<FarmConfig | null>(null);
+  const modelConfig = useMemo<FarmConfig>(() => {
+    const shown = preview ?? config;
+    return {
+      ...shown,
+      length: clampDimension('length', shown.length),
+      width: clampDimension('width', shown.width),
+      eavesHeight: clampDimension('eavesHeight', shown.eavesHeight),
+      ridgeHeight: clampDimension('ridgeHeight', shown.ridgeHeight),
+    };
+  }, [config, preview]);
   const hasValidHeightRelation = config.ridgeHeight > config.eavesHeight;
   const isModelRenderable = config.length > 0 && config.width > 0;
   const isVisualizerReady =
@@ -432,6 +437,8 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
     takeDesign,
     restoredConfigVersion,
     modelConfig,
+    previewing: preview !== null,
+    setPreview,
     isModelRenderable,
     isVisualizerReady,
     setIsConfigValid,

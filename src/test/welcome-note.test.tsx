@@ -26,7 +26,7 @@ afterEach(() => {
 });
 
 describe('WelcomeNote', () => {
-  it('greets the visitor over the model with the suggested farm, and Close hides it for good', async () => {
+  it('greets the visitor beside the model with the suggested farm, and Close hides it for good', async () => {
     saveGuestFarm(guest());
     renderFarm('/start/farm');
     const note = await openNote();
@@ -36,14 +36,14 @@ describe('WelcomeNote', () => {
     expect(loadGuestFarm()?.welcome).toBeNull();
   });
 
-  it('keeps Close outside the scrolling body, ahead of it, so it never scrolls out of sight', async () => {
+  it('keeps Close ahead of the words, easy to tap, and the 3D farm uncovered', async () => {
     saveGuestFarm(guest({ showGoal: true, goal: { reached: false, limits: [{ code: 'income-short', monthlyProfitInr: 12000, incomeMonthlyInr: 20000 }] } }));
     renderFarm('/start/farm');
     const note = await openNote();
     const close = within(note).getByRole('button', { name: 'Close' });
     const body = within(note).getByTestId('welcome-body');
     expect(body.contains(close)).toBe(false);
-    expect(body).toHaveClass('overflow-y-auto');
+    expect(screen.getByRole('region', { name: '3D view' }).contains(note)).toBe(false);
     expect(close.compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(close).toHaveClass('h-11', 'min-w-11');
   });

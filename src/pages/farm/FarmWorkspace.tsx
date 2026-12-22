@@ -3,7 +3,6 @@ import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from '
 import { DesignSidebar, type DesignTab } from '@/components/farm/DesignSidebar';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { HeatStressCard, SitingChecklist } from '@/components/farm/ReferenceCards';
-import { AskAiSection } from '@/components/farm/sections/AskAiSection';
 import { SectionPage } from '@/components/farm/sections/SectionPage';
 import { SectionRail } from '@/components/farm/sections/SectionRail';
 import { isSectionId } from '@/components/farm/sections/sectionContent';
@@ -145,7 +144,6 @@ function FarmTab({ sectionId }: { sectionId: SectionId }) {
           controls={controls}
           fallback={farm.calculationError ? null : fallback}
           extra={extra}
-          askSlot={f ? <AskAiSection plan={f} sectionId={sectionId} assumptions={farm.assumptions} /> : null}
         />
       )}
     </FarmStatus>
@@ -168,6 +166,7 @@ function FarmTab({ sectionId }: { sectionId: SectionId }) {
           isReady={farm.isModelRenderable}
           missingItems={farm.modelMissingItems}
           onConfigChange={farm.patchConfig}
+          preview={farm.previewing}
           selectedPart={selectedPart}
           onSelectedPartChange={selectOnModel}
           view={SECTION_VIEW[sectionId]}
@@ -186,13 +185,15 @@ function FarmTab({ sectionId }: { sectionId: SectionId }) {
       <div className="flex h-full flex-col">
         <section className="relative h-[40dvh] shrink-0" aria-label={t('app.tab3d')}>
           {model}
-          <WelcomeNote />
         </section>
         <div className="shrink-0 border-b border-border bg-card">
           <QuickSteps />
           <SectionRail facts={facts} base={base} active={sectionId} layout="chips" />
         </div>
-        <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto p-4 pb-20">{panel}</div>
+        <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto p-4 pb-40">
+          <WelcomeNote />
+          {panel}
+        </div>
       </div>
     );
   }
@@ -204,13 +205,15 @@ function FarmTab({ sectionId }: { sectionId: SectionId }) {
       <div className="flex min-h-0 min-w-0 flex-col">
         <section className="relative min-h-0 flex-1" aria-label={t('app.tab3d')}>
           {model}
-          <WelcomeNote />
         </section>
         <div className="shrink-0 border-t border-border bg-card">
           <QuickSteps />
         </div>
       </div>
-      <div className="custom-scrollbar min-h-0 overflow-y-auto border-l border-border p-4 pb-20">{panel}</div>
+      <div className="custom-scrollbar min-h-0 overflow-y-auto border-l border-border p-4 pb-40">
+        <WelcomeNote />
+        {panel}
+      </div>
     </div>
   );
 }

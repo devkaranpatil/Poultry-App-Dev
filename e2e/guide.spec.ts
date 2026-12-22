@@ -5,7 +5,7 @@ test("the guide plans a farm from typed answers and stays on the next pages", as
   const errors = trackPageErrors(page);
   await createAccount(page);
   await page.goto("/dashboard");
-  await expect(page.getByRole("button", { name: "Talk to Asha" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Asha, your guide" })).toContainText("I am Asha");
   await page.getByRole("link", { name: "Plan it with me" }).first().click();
   const line = page.getByTestId("guide-line");
   await expect(line).toContainText("Which district and state is your farm in?");
@@ -31,11 +31,11 @@ test("the guide plans a farm from typed answers and stays on the next pages", as
   await expect(page.getByTestId("farm-option").first()).toBeVisible();
 
   // Choosing another guide lasts.
+  await page.getByRole("button", { name: "Talk to Asha" }).click();
   await page.getByRole("button", { name: "Guide and voice" }).click();
   await page.getByRole("button", { name: "Ravi" }).click();
   await page.keyboard.press("Escape");
   await page.goto("/dashboard");
-  await page.getByRole("button", { name: "Talk to Ravi" }).click();
-  await expect(page.getByRole("region", { name: "Farm assistant" })).toContainText("I am Ravi");
+  await expect(page.getByRole("region", { name: "Ravi, your guide" })).toContainText("I am Ravi");
   expect(errors).toEqual([]);
 });
