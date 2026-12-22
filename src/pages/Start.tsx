@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { SiteFooter, SiteHeader } from '@/components/layout/SiteChrome';
+import { AnswersSoFar } from '@/components/start/AnswersSoFar';
 import { WizardFrame } from '@/components/start/WizardFrame';
 import { BirdStep, GoalsStep, LandStep, LoanStep, PlaceStep } from '@/components/start/steps';
 import { useI18n } from '@/context/I18nContext';
+import { cn } from '@/lib/utils';
 import { EMPTY_ANSWERS, canLeave, loadStartAnswers, saveStartAnswers, stepsFor, type StartAnswers, type StepId } from '@/lib/startAnswers';
 
 const QUESTION: Record<StepId, string> = {
@@ -95,7 +97,7 @@ export default function Start() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <SiteHeader />
-      <main className="px-4 pb-24 pt-8 sm:px-6 lg:pt-14">
+      <main className={cn('mx-auto grid min-h-[calc(100svh-4rem)] max-w-6xl content-start gap-16 px-4 pb-24 pt-8 sm:px-6 lg:px-8 lg:pt-16', safeIndex > 0 && 'lg:grid-cols-[minmax(0,1fr)_18rem]')}>
         <WizardFrame
           index={safeIndex}
           total={steps.length}
@@ -108,6 +110,7 @@ export default function Start() {
         >
           {screens[step]}
         </WizardFrame>
+        <AnswersSoFar answers={answers} done={steps.slice(0, safeIndex)} />
       </main>
       <SiteFooter />
     </div>

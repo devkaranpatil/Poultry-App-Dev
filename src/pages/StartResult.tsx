@@ -56,12 +56,15 @@ export default function StartResult() {
   let body: ReactNode = null;
   if (status.kind === 'loading' || single) {
     body = (
+      <>
+      <p aria-hidden="true" className="mb-5 text-copy-17 text-muted-foreground">{t('start.result.loading')}</p>
       <div className="grid gap-5 md:grid-cols-2" aria-busy="true" aria-label={t('start.result.loading')}>
         <Skeleton className="h-56 rounded-card" />
         <Skeleton className="h-56 rounded-card" />
         <Skeleton className="h-40 rounded-card" />
         <Skeleton className="h-40 rounded-card" />
       </div>
+      </>
     );
   } else if (status.kind === 'error') {
     body = status.invalid ? (

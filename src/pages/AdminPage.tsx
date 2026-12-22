@@ -17,9 +17,9 @@ const day = (value: string | null) => (value ? new Date(value).toLocaleDateStrin
 
 function Stat({ label, value, note }: { label: string; value: ReactNode; note?: string }) {
   return (
-    <Card className="rounded-card p-4">
-      <p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p>
-      <p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p>
+    <Card className="rounded-card p-5">
+      <p className="text-label-13 text-muted-foreground">{label}</p>
+      <p className="mt-1 font-display text-3xl font-extrabold tabular-nums">{value}</p>
       {note ? <p className="mt-1 text-xs text-muted-foreground">{note}</p> : null}
     </Card>
   );
@@ -28,7 +28,7 @@ function Stat({ label, value, note }: { label: string; value: ReactNode; note?: 
 function Section({ title, children, empty }: { title: string; children: ReactNode; empty?: boolean }) {
   return (
     <Card className="rounded-card p-5">
-      <h2 className="text-base font-semibold">{title}</h2>
+      <h2 className="font-display text-xl font-extrabold">{title}</h2>
       <div className="mt-3">{empty ? <p className="text-sm text-muted-foreground">Nothing yet.</p> : children}</div>
     </Card>
   );

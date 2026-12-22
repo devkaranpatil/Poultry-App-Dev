@@ -89,3 +89,20 @@ shed for screen readers.
 - Birds stand on a jittered grid; real flocks bunch at feeders and drinkers and away from the walls in heat.
 - Cages are drawn as translucent boxes with cell dividers, not individual wires.
 - The feed store, generator shed and lighting are not drawn; the generator is a plain box beside a controlled shed.
+
+## The home page's scene
+
+Separate from the visualizer: `src/components/landing/dawn/`, shown by `DawnStory.tsx`. It shares only the bird flock and
+a few geometry helpers.
+
+| File | What it does |
+|---|---|
+| `DawnScene.tsx` | canvas, camera path along the scroll (`SHOTS`), speed control |
+| `DawnLand.tsx`, `dawnSky.ts` | hills, rocks, grass, trees and sky |
+| `DawnShed.tsx` | blocks, frame, curtains, roof sheets that lift, bulbs, flock |
+| `DawnAir.tsx`, `dawnLens.ts` | light beams, mist and dust; glow, haze, lens and grain |
+| `dawnCapable.ts` | who gets the live scene; everyone else sees the still picture |
+
+- One invalid pixel becomes a black screen once the glow spreads it. `dawnLens.ts` clears such pixels first.
+- The stills `public/images/dawn-shed*.webp` are pictures of the scene. Render them again if its first view changes.
+- The automated browser has no GPU, so tests cover the still picture. Check the live scene by hand on a real GPU.

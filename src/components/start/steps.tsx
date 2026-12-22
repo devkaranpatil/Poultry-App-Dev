@@ -86,9 +86,9 @@ export function BirdStep({ answers, onChange }: { answers: StartAnswers; onChang
         value={answers.goal}
         onChange={(goal) => onChange({ goal, layerHousing: goal === 'eggs' ? answers.layerHousing : null })}
         choices={[
-          { value: 'eggs', label: t('start.bird.eggs'), hint: t('start.bird.eggsHint') },
-          { value: 'meat', label: t('start.bird.meat'), hint: t('start.bird.meatHint') },
-          { value: 'desi', label: t('start.bird.desi'), hint: t('start.bird.desiHint') },
+          { value: 'eggs', label: t('start.bird.eggs'), hint: t('start.bird.eggsHint'), photo: 'layers-litter' },
+          { value: 'meat', label: t('start.bird.meat'), hint: t('start.bird.meatHint'), photo: 'broilers-close' },
+          { value: 'desi', label: t('start.bird.desi'), hint: t('start.bird.desiHint'), photo: 'desi-yard' },
         ]}
       />
       {answers.goal === 'eggs' && (
@@ -101,8 +101,8 @@ export function BirdStep({ answers, onChange }: { answers: StartAnswers; onChang
             value={answers.layerHousing}
             onChange={(layerHousing) => onChange({ layerHousing })}
             choices={[
-              { value: 'cage', label: t('start.bird.cage') },
-              { value: 'floor', label: t('start.bird.floor') },
+              { value: 'cage', label: t('start.bird.cage'), photo: 'layer-cages' },
+              { value: 'floor', label: t('start.bird.floor'), photo: 'layers-litter' },
             ]}
           />
         </div>
