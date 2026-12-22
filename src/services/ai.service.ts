@@ -69,6 +69,8 @@ const scenarioSchema = z.object({
   scenario: scenarioFigures.optional(),
   note: z.string().nullable().optional(),
   error: z.string().optional(),
+  /** The changed farm, ready to take. */
+  design: z.object({ config: z.record(z.string(), z.unknown()), assumptions: z.record(z.string(), z.unknown()) }).optional().catch(undefined),
 });
 
 export type AiScenario = z.infer<typeof scenarioSchema>;

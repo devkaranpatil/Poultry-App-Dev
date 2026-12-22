@@ -7,10 +7,17 @@ import { ViewGizmo } from './ViewGizmo';
 import { PropertiesPanel } from './PropertiesPanel';
 import { ModeSwitch, NavigationTools, UndoRedo } from './ViewportTools';
 import { ShedTabIcon } from './ShedControls';
+import type { ModelPart } from './scene/PartLabels';
 import { SceneCanvas } from './scene/SceneCanvas';
 import { useSceneController, type QualityMode, type SceneControllerProps } from './scene/useSceneController';
 
-export function MiddlePanel(props: SceneControllerProps) {
+interface MiddlePanelProps extends SceneControllerProps {
+  /** Named buttons on the shed that open its main parts, so nobody has to guess where to tap. */
+  onOpenPart?: (part: ModelPart) => void;
+  openedPart?: ModelPart | null;
+}
+
+export function MiddlePanel({ onOpenPart, openedPart = null, ...props }: MiddlePanelProps) {
   const { config, isReady = false, missingItems = [], onConfigChange } = props;
   const { t } = useI18n();
   const controller = useSceneController(props);
@@ -59,7 +66,7 @@ export function MiddlePanel(props: SceneControllerProps) {
       {/* isolate: the labels drawn into the scene stay under the panels floating over it. */}
       <div className="absolute inset-0 isolate canvas-container">
         {isReady ? (
-          <SceneCanvas controller={controller} />
+          <SceneCanvas controller={controller} openedPart={openedPart} onOpenPart={onOpenPart} />
         ) : (
           <div className="flex h-full w-full items-center justify-center p-6 text-center">
             <div className="max-w-md">
@@ -203,9 +210,12 @@ export function MiddlePanel(props: SceneControllerProps) {
                   </button>
                 </span>
               ) : null}
-              <p className="glass rounded-full px-3 py-1 text-label-12 text-muted-foreground shadow-soft" data-testid="viewport-status">
-                {statusText}
-              </p>
+              {/* On a phone the open part's hint would cover the shed; its controls are right below. */}
+              {isMobile && selectedPart && onOpenPart ? null : (
+                <p className="glass rounded-full px-3 py-1 text-label-12 text-muted-foreground shadow-soft" data-testid="viewport-status">
+                  {statusText}
+                </p>
+              )}
               </div>
             </div>
           ) : null}

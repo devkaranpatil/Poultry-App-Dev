@@ -312,7 +312,8 @@ router.post("/chat", requireAuth, aiRateLimiter, requireAiConfigured, async (req
 
   const planned = await planWhatIf(req, project, standalone || turns[turns.length - 1].content);
   const whatIfFailed = planned === WHAT_IF_FAILED;
-  const whatIf = whatIfFailed ? null : planned;
+  const { design: whatIfDesign, ...whatIfFigures } = whatIfFailed || !planned ? {} : planned;
+  const whatIf = whatIfFailed || !planned ? null : whatIfFigures;
   timing.whatIf = Date.now();
 
   // The system message is the same for every question about this project, so the model keeps it warm; the
@@ -387,7 +388,7 @@ router.post("/chat", requireAuth, aiRateLimiter, requireAiConfigured, async (req
         sources: clientSources(retrieved.passages, citedNumbers(answer)),
         // The planner's what-if figures are as trustworthy as the project facts.
         unverified: unverifiedFigures(answer, retrieved.passages, whatIf ? { ...project.facts, whatIf } : project.facts),
-        ...(whatIf ? { scenario: whatIf } : {}),
+        ...(whatIf ? { scenario: { ...whatIf, ...(whatIfDesign ? { design: whatIfDesign } : {}) } } : {}),
       };
       let cacheId = null;
       // Stored only when the model, on this server or hosted, wrote it to the end (not cut off at the token limit)

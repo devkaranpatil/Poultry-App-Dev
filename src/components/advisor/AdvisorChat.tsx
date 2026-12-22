@@ -138,7 +138,7 @@ function AnswerFooter({ message, onVote }: { message: ChatMessage; onVote?: (vot
   );
 }
 
-function MessageBubble({ message, pending, onVote }: { message: ChatMessage; pending: boolean; onVote?: (vote: AiVote) => void }) {
+export function MessageBubble({ message, pending, onVote }: { message: ChatMessage; pending: boolean; onVote?: (vote: AiVote) => void }) {
   const { t } = useI18n();
   if (message.role === 'user') {
     return (

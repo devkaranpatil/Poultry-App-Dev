@@ -7,6 +7,7 @@ import { useI18n } from '@/context/I18nContext';
 import { optionKey } from '@/types/farm';
 import { FrameRateCap, ModalProjectorRegistrar, SnapshotRegistrar } from './canvasHelpers';
 import { LiveViewRegistrar } from './LiveViewRegistrar';
+import { PartLabels, type ModelPart } from './PartLabels';
 import { LoadingFallback, Scene } from './ShedScene';
 import type { SceneController } from './useSceneController';
 
@@ -15,7 +16,15 @@ import type { SceneController } from './useSceneController';
 const DevPerf = import.meta.env.DEV ? lazy(async () => ({ default: (await import('r3f-perf')).Perf })) : () => null;
 const showPerf = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('perf');
 
-export function SceneCanvas({ controller, resting = false }: { controller: SceneController; /** Out of sight: nothing is drawn. */ resting?: boolean }) {
+interface SceneCanvasProps {
+  controller: SceneController;
+  /** Out of sight: nothing is drawn. */
+  resting?: boolean;
+  onOpenPart?: (part: ModelPart) => void;
+  openedPart?: ModelPart | null;
+}
+
+export function SceneCanvas({ controller, resting = false, onOpenPart, openedPart = null }: SceneCanvasProps) {
   const { t } = useI18n();
   const {
     buildStage,
@@ -140,6 +149,7 @@ export function SceneCanvas({ controller, resting = false }: { controller: Scene
             clock={clock}
             movable={!showcase}
           />
+          {onOpenPart && editMode && !dragState && !photoOpen ? <PartLabels config={config} opened={openedPart} onOpen={onOpenPart} /> : null}
         </Suspense>
       </Canvas>
     </div>

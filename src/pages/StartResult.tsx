@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { ArrowLeft, RotateCcw } from 'lucide-react';
 import {
@@ -13,48 +13,60 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { PageHeader } from '@/components/system/Display';
-import { SiteFooter, SiteHeader } from '@/components/layout/SiteChrome';
+import { SiteFooter, SiteHeader } from '@/app/shell/SiteShell';
+import { useNewLook } from '@/app/theme/useNewLook';
+import { FarmOptions, type ChangedFarm } from '@/components/start/result/FarmOptions';
 import { CompareView, ExamplesView, NoPlanView } from '@/components/start/result/ResultViews';
 import { useI18n } from '@/context/I18nContext';
-import { guestFarmFromPlan, loadGuestFarm, saveGuestFarm, type GuestFarm } from '@/lib/guestFarm';
+import { guestFarmFromPlan, loadGuestFarm, numbersOnly, saveGuestFarm, type GuestFarm } from '@/lib/guestFarm';
 import { singlePlanOf } from '@/lib/planConfig';
 import { useStartPlan } from '@/lib/useStartPlan';
+import type { PlanOption } from '@/types/plan';
 
-/** "Your suggested farm" (spec section 5): the planner's answer to the setup questions. A single farm goes on to /start/farm. */
+/** The planner's answer to the setup questions: farms to choose from, each with its compromise, and the assistant to bargain with. */
 export default function StartResult() {
+  useNewLook();
   const { t } = useI18n();
   const navigate = useNavigate();
   const { answers, request, status, retry, update } = useStartPlan();
   const [pending, setPending] = useState<GuestFarm | null>(null);
   const single = status.kind === 'done' ? singlePlanOf(status.data) : null;
   const gaveGoal = Boolean(request && answers && ((request.birds && !answers.birdsFromExample) || request.budgetInr || request.incomeMonthlyInr));
-  const openFarm = () => navigate('/start/farm', { replace: true });
+  const openFarm = () => navigate('/start/farm');
 
-  // A single suggested farm goes straight to the farm screen (spec section 3); this page replaces itself, so Back
-  // from the farm returns to the questions.
-  useEffect(() => {
-    if (status.kind !== 'done' || !single || !request) return;
-    const next = guestFarmFromPlan({ plan: single.plan, goal: single.goal, showGoal: gaveGoal, request, loan: answers?.loan ?? null });
-    const current = loadGuestFarm();
-    if (current?.requestKey === next.requestKey) {
-      openFarm();
-      return;
-    }
-    if (current?.edited) {
+  /** The chosen farm becomes the guest farm; one the farmer has already worked on is only replaced if they say so. */
+  const choose = (option: PlanOption, changed?: ChangedFarm) => {
+    if (!single || !request) return;
+    const asked = option.kind === 'asked';
+    const planned = guestFarmFromPlan({
+      plan: option.plan,
+      goal: asked ? single.goal : { reached: true, limits: [] },
+      // Only the farm the answers led to was measured against the goal.
+      showGoal: asked && gaveGoal && !changed,
+      request,
+      loan: answers?.loan ?? null,
+    });
+    const next: GuestFarm = changed
+      ? {
+          ...planned,
+          config: changed.config,
+          assumptions: numbersOnly(changed.assumptions),
+          edited: true,
+          welcome: planned.welcome && { ...planned.welcome, birds: changed.figures.birds, shedCount: changed.config.shedCount, limits: [], land: null, showGoal: false },
+        }
+      : planned;
+    if (loadGuestFarm()?.edited) {
       setPending(next);
       return;
     }
     saveGuestFarm(next);
     openFarm();
-    // Runs when the planner's answer arrives; `single` is derived from it.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status]);
+  };
 
   if (!answers || !request) return <Navigate to="/start" replace />;
 
   let body: ReactNode = null;
-  if (status.kind === 'loading' || single) {
+  if (status.kind === 'loading') {
     body = (
       <>
       <p aria-hidden="true" className="mb-5 text-copy-17 text-muted-foreground">{t('start.result.loading')}</p>
@@ -80,6 +92,8 @@ export default function StartResult() {
         </Button>
       </div>
     );
+  } else if (single) {
+    body = <FarmOptions options={single.options} land={request.land} onOpen={choose} />;
   } else {
     const data = status.data;
     if (data.kind === 'examples') body = <ExamplesView examples={data.examples} onPick={(birds) => update({ birds: String(birds), birdsFromExample: true })} />;
@@ -90,14 +104,20 @@ export default function StartResult() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <SiteHeader />
-      <main className="mx-auto max-w-5xl px-4 pb-24 pt-8 sm:px-6 lg:pt-14">
-        <PageHeader title={t('start.result.title')} />
-        <div className="mt-8">{body}</div>
+      <main className="mx-auto max-w-7xl px-4 pb-24 pt-8 sm:px-8 lg:pt-14">
+        <h1 className="display-text font-display text-heading-45 font-extrabold leading-tight sm:text-heading-52">{t(single ? 'choose.title' : 'start.result.title')}</h1>
+        {single ? <p className="mt-3 max-w-2xl text-copy-18 text-muted-foreground">{t('choose.hint')}</p> : null}
+        <div className="mt-8 lg:mt-12">{body}</div>
         <div className="mt-8 flex flex-wrap gap-3">
           <Button type="button" variant="outline" size="lg" onClick={() => navigate('/start')}>
             <ArrowLeft />
             {t('start.result.change')}
           </Button>
+          {single && loadGuestFarm() ? (
+            <Button type="button" variant="ghost" size="lg" onClick={openFarm}>
+              {t('choose.keepOld')}
+            </Button>
+          ) : null}
         </div>
         <AlertDialog open={pending !== null}>
           <AlertDialogContent>

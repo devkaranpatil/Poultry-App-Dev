@@ -1,15 +1,15 @@
 import { toFarmPayload } from '@/services/calculation.service';
 import { normalizeFarmConfig, type CalculationResult, type FarmConfig } from '@/types/farm';
-import type { PlanResponse, PlanResult, PlanSummary } from '@/types/plan';
+import type { PlanOption, PlanResponse, PlanResult, PlanSummary } from '@/types/plan';
 
 /**
  * The one plan a farmer can open and save: the planner's single plan, or the one plan shown for a backyard flock
  * answered as a comparison (a backyard flock has no loan, so both sides are the same). Otherwise null.
  */
-export function singlePlanOf(data: PlanResponse): { plan: PlanSummary; goal: Extract<PlanResult, { kind: 'plan' }>['goal'] } | null {
-  if (data.kind === 'plan') return { plan: data.plan, goal: data.goal };
+export function singlePlanOf(data: PlanResponse): { plan: PlanSummary; goal: Extract<PlanResult, { kind: 'plan' }>['goal']; options: PlanOption[] } | null {
+  if (data.kind === 'plan') return { plan: data.plan, goal: data.goal, options: data.options };
   if (data.kind === 'compare' && data.withLoan.kind === 'plan' && data.withLoan.plan.housingSystem === 'backyard') {
-    return { plan: data.withLoan.plan, goal: data.withLoan.goal };
+    return { plan: data.withLoan.plan, goal: data.withLoan.goal, options: data.withLoan.options };
   }
   return null;
 }

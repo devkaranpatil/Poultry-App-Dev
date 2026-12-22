@@ -130,3 +130,9 @@ export async function answerQuestions(
   await page.getByRole("button", { name: "Next" }).click();
   await page.getByRole("button", { name: "Skip, I don't know yet" }).click();
 }
+
+/** The questions answered and the farm they led to opened, from the farms offered. */
+export async function planFarm(page: Page, answers?: Parameters<typeof answerQuestions>[1]) {
+  await answerQuestions(page, answers);
+  await page.getByRole("button", { name: "Open this farm: What you asked for" }).click();
+}

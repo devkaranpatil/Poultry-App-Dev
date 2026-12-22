@@ -5,6 +5,8 @@ const LOAN = require("../../../shared/poultry-loan.json");
 const { runPoultryCalculation } = require("./calculator");
 const { layoutSheds, landAreaSqm } = require("./shedLayout");
 const { buildSections } = require("./sections");
+const { figures } = require("../whatIf");
+const { NORMS } = require("../../data/poultry/norms");
 
 const MIN_BIRDS = 20;
 const MAX_BIRDS = 50000;
@@ -30,6 +32,7 @@ function evaluate(input, birds) {
   if (!layout) return null;
   const calc = runPoultryCalculation({
     ...SHED_DEFAULTS,
+    farmingModel: input.farmingModel ?? SHED_DEFAULTS.farmingModel,
     feedingSystem: feedingSystemFor(input.birdType),
     birdType: input.birdType,
     housingSystem,
@@ -119,6 +122,46 @@ function memo(input) {
 
 function lossLimit(e) {
   return { code: "loss-making", breakEvenPrice: e.result.returns.breakEvenPrice, product: e.result.returns.product, monthlyProfitInr: e.monthlyProfitInr };
+}
+
+/** Another way counts as better only when it earns clearly more, not a rounding difference. */
+const CLEARLY_MORE = 1.1;
+const BIGGER = 1.5;
+
+/**
+ * Up to three farms to choose from: what the farmer asked for, a steadier or smaller one, and one that earns more.
+ * Each is the calculator's own answer. An option that does not fit the money or the land, or is no real gain, is
+ * left out, so there can be fewer than three.
+ */
+function planOptions(input, plan, loan) {
+  const affordable = (e) => !(input.budgetInr > 0) || ownMoney(e, loan) <= input.budgetInr;
+  const fits = (e) => e !== null && e.layout.land?.fits !== false && affordable(e);
+  const profit = (e) => e.result.returns.annualProfit;
+  const variant = (change, birds = plan.birds) => {
+    const e = birds >= MIN_BIRDS && birds <= MAX_BIRDS ? evaluate({ ...input, ...change }, birds) : null;
+    return fits(e) ? e : null;
+  };
+  const options = [{ kind: "asked", e: plan }];
+
+  // Steadier: a company's growing charge instead of the market price (meat birds only), else half the flock.
+  const contract = NORMS.birdTypes[input.birdType]?.product === "meat" ? variant({ farmingModel: "contract" }) : null;
+  const smaller = variant({}, Math.round(plan.birds / 2));
+  if (contract && profit(contract) > 0) options.push({ kind: "contract", e: contract });
+  else if (smaller) options.push({ kind: "smaller", e: smaller });
+
+  // Earns more: another bird for about the same money, else a bigger farm of the same bird.
+  const target = Math.max(profit(plan) * CLEARLY_MORE, 1);
+  const otherBird = Object.keys(NORMS.birdTypes)
+    .filter((birdType) => birdType !== input.birdType)
+    .map((birdType) => variant({ birdType }))
+    .filter((e) => e && profit(e) >= target && e.ownMoneyWithoutLoanInr <= plan.ownMoneyWithoutLoanInr * 1.25)
+    .sort((a, b) => profit(b) - profit(a))[0];
+  const bigger = profit(plan) > 0 ? variant({}, Math.round(plan.birds * BIGGER)) : null;
+  if (otherBird) options.push({ kind: "bird", e: otherBird });
+  else if (bigger && profit(bigger) >= target) options.push({ kind: "bigger", e: bigger });
+  else if (smaller && !options.some((o) => o.kind === "smaller")) options.push({ kind: "smaller", e: smaller });
+
+  return options.map(({ kind, e }) => ({ kind, plan: summarise(e, loan), figures: figures(e.result) }));
 }
 
 const UNSUPPORTED = { kind: "none", limits: [{ code: "unsupported-setup" }] };
@@ -215,7 +258,7 @@ function planFarm(rawInput) {
   // Birds asked with no income goal: still planned if it loses money, and said so.
   if (!hasIncome && plan.monthlyProfitInr < 0) limits.push(lossLimit(plan));
 
-  return { kind: "plan", plan: summarise(plan, loan), goal: { reached: limits.length === 0, limits } };
+  return { kind: "plan", plan: summarise(plan, loan), goal: { reached: limits.length === 0, limits }, options: planOptions(input, plan, loan) };
 }
 
 module.exports = { MIN_BIRDS, MAX_BIRDS, housingFor, evaluate, ownMoney, planFarm, summarise };

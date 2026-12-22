@@ -31,7 +31,7 @@ import {
   type FarmConfig,
   type SetupSectionProgress,
 } from '@/types/farm';
-import { flockSize, floorAreaFor, sqftPerBird, SQFT_PER_SQM } from '@/lib/flock';
+import { flockSize, lengthForBirds, sqftPerBird, SQFT_PER_SQM } from '@/lib/flock';
 import { useI18n } from '@/context/I18nContext';
 import { formatNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -309,11 +309,8 @@ export function DesignSidebar({
             unit={t('design.birdsUnit')}
             onCommit={(wanted) => {
               // "I want 5,000 birds": keep the width and lengthen the shed to hold them.
-              const area = floorAreaFor({ birds: wanted / config.shedCount, birdType: config.birdType, housing: config.housingSystem, stockingDensity: config.stockingDensity });
-              if (area && config.width > 0) {
-                const length = Math.min(DIMENSION_LIMITS.length.max, Math.max(DIMENSION_LIMITS.length.min, Math.ceil((area / config.width) * 2) / 2));
-                apply({ length });
-              }
+              const length = lengthForBirds(wanted, config);
+              if (length !== null) apply({ length });
             }}
           />
           <SizeRow

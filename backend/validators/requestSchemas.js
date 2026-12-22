@@ -135,7 +135,15 @@ const poultryCalculateRequest = z.object({
 });
 
 // Item 13: the farm and one change to compare it with. Options are checked by the calculation itself.
+const amountOfLand = z.number().finite().positive().max(40_000_000).optional();
 const designOption = z.string().trim().min(1).max(40).optional();
+const farmBargainRequest = z.object({
+  text: z.string({ error: "Say what you would like to change" }).trim().min(1, "Say what you would like to change").max(500),
+  config: z.record(z.string(), z.unknown(), { error: "A shed configuration is required" }),
+  assumptions: poultryAssumptions,
+  land: z.object({ acres: amountOfLand, guntha: amountOfLand, areaSqm: amountOfLand, lengthM: amountOfLand, widthM: amountOfLand }).nullable().optional(),
+});
+
 const farmCompareRequest = z.object({
   config: z.record(z.string(), z.unknown(), { error: "A shed configuration is required" }),
   assumptions: poultryAssumptions,
@@ -225,6 +233,7 @@ module.exports = {
   poultryCalculateRequest,
   poultryRiskRequest,
   farmPlanRequest,
+  farmBargainRequest,
   farmCompareRequest,
   batchLogBody,
   saveConfigurationBody,

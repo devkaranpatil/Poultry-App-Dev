@@ -73,6 +73,8 @@ export interface FarmWorkspace {
   patchConfig: (patch: Partial<FarmConfig>) => void;
   /** Replace the whole farm (a loaded or recommended setup) and tell the form to re-read it. */
   replaceConfig: (next: Partial<FarmConfig>) => void;
+  /** Take a whole design with its prices; the bird's usual loan terms follow a new bird unless terms are given. */
+  takeDesign: (next: { config: FarmConfig; assumptions: PoultryAssumptions; loanTerms?: LoanTerms }) => void;
   restoredConfigVersion: number;
   modelConfig: FarmConfig;
   isModelRenderable: boolean;
@@ -361,6 +363,21 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
     setRestoredConfigVersion((version) => version + 1);
   }, []);
 
+  // A whole design from the assistant, prices included. Marking its bird, farming model and state as seen keeps the
+  // effects above from putting their usual prices over the ones it came with.
+  const takeDesign = useCallback(
+    (next: { config: FarmConfig; assumptions: PoultryAssumptions; loanTerms?: LoanTerms }) => {
+      const birdChanged = lastFamilyRef.current.split('|')[0] !== next.config.birdType;
+      lastFamilyRef.current = `${next.config.birdType}|${next.config.farmingModel}`;
+      lastStateRef.current = next.config.state;
+      replaceConfig(next.config);
+      setAssumptions(next.assumptions);
+      if (next.loanTerms) setLoanTerms(next.loanTerms);
+      else if (birdChanged) setLoanTerms(poultryLoanTerms(next.config.birdType));
+    },
+    [replaceConfig]
+  );
+
   const ai = useAiAssistant({ token, config, assumptions, locale: language });
 
   // Every figure comes from the server's calculation for this setup and these assumptions.
@@ -371,6 +388,7 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
     config,
     patchConfig,
     replaceConfig,
+    takeDesign,
     restoredConfigVersion,
     modelConfig,
     isModelRenderable,

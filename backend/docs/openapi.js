@@ -125,6 +125,15 @@ function buildOpenApi() {
           responses: { 200: ok("The plan", { data: { type: "object" } }), 400: errorResponse("Invalid answers") },
         },
       },
+      "/api/farm/bargain": {
+        post: {
+          tags: ["Farm"],
+          summary: "What a wish in plain words does to the farm (\"fewer birds, but keep the profit\")",
+          description: "Reads the wish by rules, in English, Hindi or Marathi, and returns up to three changed farms with their figures. Words that ask for no change answer kind \"unclear\".",
+          requestBody: body({ type: "object", required: ["text", "config"], properties: { text: { type: "string", maxLength: 500 }, config: { type: "object" }, assumptions: { type: "object" }, land: { type: "object" } } }),
+          responses: { 200: ok("The changed farms"), 400: errorResponse("Invalid setup or text") },
+        },
+      },
       "/api/farm/compare": {
         post: {
           tags: ["Farm"],

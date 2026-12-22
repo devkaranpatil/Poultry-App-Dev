@@ -1,4 +1,5 @@
 import norms from '../../shared/poultry-norms.json';
+import { DIMENSION_LIMITS, type FarmConfig } from '@/types/farm';
 import type { BirdType, HousingSystem } from '@/types/poultry';
 
 /** Square feet in a square metre: the norms give floor space per bird in sq ft. */
@@ -36,6 +37,13 @@ export function flockSize(shed: {
   if (space === null) return null;
   const areaSqft = Math.max(0, Number(shed.length) || 0) * Math.max(0, Number(shed.width) || 0) * SQFT_PER_SQM;
   return Math.floor(areaSqft / space + 1e-9);
+}
+
+/** The shed length that holds a flock at the present width, in half metres and inside the limits; null when it cannot be told. */
+export function lengthForBirds(birds: number, shed: FarmConfig): number | null {
+  const area = floorAreaFor({ birds: birds / shed.shedCount, birdType: shed.birdType, housing: shed.housingSystem, stockingDensity: shed.stockingDensity });
+  if (!area || !(shed.width > 0)) return null;
+  return Math.min(DIMENSION_LIMITS.length.max, Math.max(DIMENSION_LIMITS.length.min, Math.ceil((area / shed.width) * 2) / 2));
 }
 
 /** The floor area in m2 a flock needs (the inverse, for "I want 5,000 birds"). */

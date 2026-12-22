@@ -26,13 +26,31 @@ function widthCap(housingSystem) {
   return housingSystem === "environment-controlled" ? LIMITS.width.max : LIMITS.openShedRecommendedWidth;
 }
 
+/** The ground a row of sheds takes, with the planner's gap between them and half of it to the plot's edge. */
+function footprintOf({ length, width, shedCount }) {
+  const gap = LIMITS.plannerShedGap;
+  const lengthM = length + gap;
+  const widthM = shedCount * width + shedCount * gap;
+  return { lengthM, widthM, areaSqm: lengthM * widthM };
+}
+
+/** Whether a footprint fits the farmer's land; null when the land is not known. */
+function checkLand(footprint, land) {
+  const availableSqm = land ? landAreaSqm(land) : null;
+  if (availableSqm === null) return null;
+  const fits =
+    land.lengthM > 0 && land.widthM > 0
+      ? (footprint.lengthM <= land.lengthM && footprint.widthM <= land.widthM) || (footprint.lengthM <= land.widthM && footprint.widthM <= land.lengthM)
+      : footprint.areaSqm <= availableSqm;
+  return { availableSqm, fits };
+}
+
 function layoutSheds({ birds, birdType, housingSystem, stockingDensity = null, land = null, maxShedLengthM = LIMITS.plannerMaxShedLength }) {
   const space = spaceFor(birdType, housingSystem, stockingDensity);
   if (space === null) return null;
   const wanted = Math.max(1, Math.floor(Number(birds) || 0));
   const areaSqm = (wanted * space) / SQFT_PER_SQM;
-  const gap = LIMITS.plannerShedGap;
-  const margin = gap / 2;
+  const margin = LIMITS.plannerShedGap / 2;
 
   const width = up1(Math.min(widthCap(housingSystem), Math.max(LIMITS.width.min, Math.sqrt(areaSqm / LENGTH_TO_WIDTH))));
   // The plot's long side sets the cap, so the order the sides are given in does not matter.
@@ -49,22 +67,10 @@ function layoutSheds({ birds, birdType, housingSystem, stockingDensity = null, l
   while (perShed() * shedCount < wanted && length < LIMITS.length.max) length = up1(length + 0.1);
   const birdsPerShed = perShed();
 
-  const footprint = {
-    lengthM: length + 2 * margin,
-    widthM: shedCount * width + (shedCount - 1) * gap + 2 * margin,
-  };
-  footprint.areaSqm = footprint.lengthM * footprint.widthM;
-
-  const availableSqm = land ? landAreaSqm(land) : null;
-  let landCheck = null;
-  if (availableSqm !== null) {
-    const fits = shaped
-      ? (footprint.lengthM <= land.lengthM && footprint.widthM <= land.widthM) || (footprint.lengthM <= land.widthM && footprint.widthM <= land.lengthM)
-      : footprint.areaSqm <= availableSqm;
-    landCheck = { availableSqm, fits };
-  }
+  const footprint = footprintOf({ length, width, shedCount });
+  const landCheck = checkLand(footprint, land);
 
   return { shedCount, length, width, birdsPerShed, birds: birdsPerShed * shedCount, footprint, land: landCheck, maxLengthSource, capped: birdsPerShed * shedCount < wanted };
 }
 
-module.exports = { layoutSheds, landAreaSqm, SQM_PER_ACRE, SQM_PER_GUNTHA };
+module.exports = { layoutSheds, footprintOf, checkLand, landAreaSqm, SQM_PER_ACRE, SQM_PER_GUNTHA };

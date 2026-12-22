@@ -1,7 +1,7 @@
 import type { FarmConfig } from '@/types/farm';
 import type { CalculationResult as FarmCalculationResult } from '@/types/farm';
 import type { PoultryAssumptions } from '@/lib/poultryFinance';
-import type { PlanRequest, PlanResponse } from '@/types/plan';
+import type { FarmFigures, PlanLand, PlanRequest, PlanResponse } from '@/types/plan';
 
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL?.trim() ||
@@ -109,6 +109,43 @@ export async function compareDesign(
   const response = await postJson<{ success: true; data: DesignComparison }>(
     '/api/farm/compare',
     { config: toFarmPayload(config), assumptions, change },
+    signal
+  );
+  return response.data;
+}
+
+/** A farm the assistant offers: its setup and prices, ready to take, and its figures. */
+export interface BargainProposal {
+  kind: 'asked' | 'contract' | 'independent' | 'bird' | 'housing' | 'roof' | 'feeding' | 'smaller' | 'bigger';
+  changes: Array<{ field: string; from: unknown; to: unknown }>;
+  config: FarmConfig;
+  assumptions: PoultryAssumptions;
+  figures: FarmFigures;
+  /** Whether it fits the farmer's land, when that is known. */
+  land: { availableSqm: number; fits: boolean } | null;
+}
+
+export type BargainNote =
+  | 'cannot-have-both'
+  | 'asked-costs-profit'
+  | 'nothing-better'
+  | 'within-budget'
+  | 'budget-too-small'
+  | 'profit-out-of-reach'
+  | 'no-change'
+  | 'not-possible';
+
+export type BargainAnswer = { kind: 'unclear' } | { kind: 'answer'; note: BargainNote | null; now: FarmFigures; proposals: BargainProposal[] };
+
+/** What a wish in the farmer's own words does to the farm, worked out by the server ("fewer birds, but keep the profit"). */
+export async function bargainFarm(
+  text: string,
+  { config, assumptions, land }: { config: FarmConfig; assumptions: Partial<PoultryAssumptions>; land?: PlanLand | null },
+  signal?: AbortSignal
+): Promise<BargainAnswer> {
+  const response = await postJson<{ success: true; data: BargainAnswer }>(
+    '/api/farm/bargain',
+    { text, config: toFarmPayload(config), assumptions, land: land ?? null },
     signal
   );
   return response.data;

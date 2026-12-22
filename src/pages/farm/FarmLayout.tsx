@@ -3,6 +3,7 @@ import { Link, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { FolderOpen, Share2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Logo } from '@/components/brand/Logo';
+import { FarmAssistantDock } from '@/components/assistant/FarmAssistantDock';
 import { TopRightMenu } from '@/components/TopRightMenu';
 import { SaveToAccount } from '@/pages/farm/SaveToAccount';
 import { FarmTabBar } from '@/pages/farm/FarmTabBar';
@@ -95,6 +96,7 @@ function FarmChrome({ base }: { base: FarmBase }) {
       <main className={fullScreen ? 'min-h-0 flex-1' : 'mx-auto max-w-5xl px-4 pb-24 pt-6 sm:px-6 lg:pt-10'}>
         <Outlet />
       </main>
+      <FarmAssistantDock />
       <SavedSetupsDialog
         open={farm.savedOpen}
         onOpenChange={farm.setSavedOpen}

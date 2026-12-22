@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '@/context/I18nContext';
@@ -8,7 +9,10 @@ import StartResult from '@/pages/StartResult';
 import { EMPTY_ANSWERS, saveStartAnswers } from '@/lib/startAnswers';
 import { clearGuestFarm, loadGuestFarm } from '@/lib/guestFarm';
 import * as calculationService from '@/services/calculation.service';
+import type { FarmFigures } from '@/types/plan';
 import { farmSummary } from './helpers/farmSummary';
+
+const FIGURES: FarmFigures = { birds: 100, capitalCostInr: 1, financedCostInr: 1, subsidyInr: 0, netInvestmentInr: 1, annualProfitInr: 1, paybackYears: 1, breakEvenPrice: null, product: 'meat' };
 
 vi.mock('@/lib/supabase', async () => (await import('./helpers/mockSupabase')).supabaseModule);
 vi.mock('@/services/calculation.service', async (importOriginal) => {
@@ -22,13 +26,13 @@ function renderAt(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <I18nProvider>
-        <AuthProvider>
+        <QueryClientProvider client={new QueryClient()}><AuthProvider>
           <Routes>
             <Route path="/start" element={<Start />} />
             <Route path="/start/result" element={<StartResult />} />
             <Route path="/start/farm" element={<p>guest farm</p>} />
           </Routes>
-        </AuthProvider>
+        </AuthProvider></QueryClientProvider>
       </I18nProvider>
     </MemoryRouter>
   );
@@ -53,10 +57,11 @@ describe('Plan 2 follow-ups', () => {
     const backyard = farmSummary({ housingSystem: 'backyard', shedCount: 1 });
     plan.mockResolvedValue({
       kind: 'compare',
-      withLoan: { kind: 'plan', plan: backyard, goal: { reached: true, limits: [] } },
-      withoutLoan: { kind: 'plan', plan: backyard, goal: { reached: true, limits: [] } },
+      withLoan: { kind: 'plan', plan: backyard, goal: { reached: true, limits: [] }, options: [{ kind: 'asked', plan: backyard, figures: FIGURES }] },
+      withoutLoan: { kind: 'plan', plan: backyard, goal: { reached: true, limits: [] }, options: [] },
     });
     renderAt('/start/result');
+    fireEvent.click(await screen.findByRole('button', { name: 'Open this farm: What you asked for' }));
     expect(await screen.findByText('guest farm')).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'With a loan or without' })).toBeNull();
     expect(loadGuestFarm()).not.toBeNull();
@@ -66,8 +71,8 @@ describe('Plan 2 follow-ups', () => {
     saveStartAnswers({ ...EMPTY_ANSWERS, goal: 'meat', state: 'Maharashtra', district: 'Pune', budget: '500000', loan: 'unsure', income: '50000' });
     plan.mockResolvedValue({
       kind: 'compare',
-      withLoan: { kind: 'plan', plan: farmSummary(), goal: { reached: true, limits: [] } },
-      withoutLoan: { kind: 'plan', plan: farmSummary(), goal: { reached: false, limits: [{ code: 'income-short', monthlyProfitInr: 20000, incomeMonthlyInr: 50000 }] } },
+      withLoan: { kind: 'plan', plan: farmSummary(), goal: { reached: true, limits: [] }, options: [] },
+      withoutLoan: { kind: 'plan', plan: farmSummary(), goal: { reached: false, limits: [{ code: 'income-short', monthlyProfitInr: 20000, incomeMonthlyInr: 50000 }] }, options: [] },
     });
     renderAt('/start/result');
     expect(await screen.findByRole('region', { name: 'With a bank loan' })).toHaveTextContent('This farm meets everything you asked for.');
