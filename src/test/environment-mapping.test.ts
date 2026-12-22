@@ -6,10 +6,8 @@ import {
   ENVIRONMENT_STORAGE_KEY,
   MAPPED_DISTRICTS,
   MAPPED_STATES,
-  SKY_STORAGE_KEY,
   environmentForLocation,
   readEnvironmentChoice,
-  readSkyChoice,
   resolveEnvironment,
   saveSceneChoice,
 } from '@/lib/sceneEnvironment';
@@ -56,11 +54,8 @@ describe('remembered picks', () => {
 
   it('reads back what was saved, and ignores anything unknown', () => {
     expect(readEnvironmentChoice()).toBe('auto');
-    expect(readSkyChoice()).toBe('day');
     saveSceneChoice(ENVIRONMENT_STORAGE_KEY, 'mountains', 'auto');
-    saveSceneChoice(SKY_STORAGE_KEY, 'night', 'day');
     expect(readEnvironmentChoice()).toBe('mountains');
-    expect(readSkyChoice()).toBe('night');
     window.localStorage.setItem(ENVIRONMENT_STORAGE_KEY, 'moon');
     expect(readEnvironmentChoice()).toBe('auto');
   });

@@ -117,7 +117,16 @@ export function treeShapes(kind: TreeKind): TreeShapes {
       // Neem or mango: a short trunk under a broad, lumpy round crown.
       return {
         wood: trunk(0.05, 0.035, 0.45, '#5e4634'),
-        leaves: merge([blob(0.3, 0, 0.62, 0, 0.78), blob(0.22, 0.17, 0.52, 0.06, 0.8), blob(0.21, -0.15, 0.55, -0.1, 0.8), blob(0.18, 0.02, 0.8, -0.04, 0.8)]),
+        leaves: merge([
+          blob(0.27, 0, 0.64, 0, 0.78),
+          blob(0.2, 0.2, 0.55, 0.08, 0.75),
+          blob(0.2, -0.18, 0.57, -0.11, 0.75),
+          blob(0.18, 0.04, 0.82, -0.04, 0.8),
+          blob(0.17, 0.03, 0.55, 0.22, 0.75),
+          blob(0.17, -0.06, 0.58, -0.24, 0.75),
+          blob(0.14, 0.17, 0.73, -0.13, 0.8),
+          blob(0.14, -0.17, 0.74, 0.12, 0.8),
+        ]),
       };
     case 'palm': {
       // Coconut: a slender, curving grey trunk and a crown of drooping fronds.

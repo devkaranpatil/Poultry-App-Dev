@@ -209,14 +209,9 @@ export interface SkyLook {
   fog: string;
   fogNear: number;
   fogFar: number;
-  /** drei <Sky> settings on high quality (with its own sun, which may sit lower than the light); null for a plain coloured sky. */
-  dome: { sun: [number, number, number]; turbidity: number; rayleigh: number; mieCoefficient: number; mieDirectionalG: number } | null;
-  stars: boolean;
   /** How much of the landscape's haze colour reaches the fog (0 at night). */
   hazeTint: number;
-  /** Shadows from the sun: off under a thick monsoon sky. */
-  shadows: boolean;
-  clouds: { color: string; opacity: number; count: number };
+  clouds: { color: string };
   /** Multiplies the foliage and ground colours (the dark is darker than any light setting gives). */
   shade: number;
 }
@@ -232,11 +227,8 @@ export const SKY_LOOKS: Record<SkyId, SkyLook> = {
     fog: '#dfe7ea',
     fogNear: 1,
     fogFar: 1,
-    dome: { sun: [0.58, 0.74, 0.35], turbidity: 8, rayleigh: 1.1, mieCoefficient: 0.004, mieDirectionalG: 0.8 },
-    stars: false,
     hazeTint: 1,
-    shadows: true,
-    clouds: { color: '#ffffff', opacity: 0.82, count: 1 },
+    clouds: { color: '#ffffff' },
     shade: 1,
   },
   // An hour before sunset: low warm sun from the west, long shadows, orange and pink horizon.
@@ -249,11 +241,8 @@ export const SKY_LOOKS: Record<SkyId, SkyLook> = {
     fog: '#eac4a4',
     fogNear: 1,
     fogFar: 1,
-    dome: { sun: [-0.86, 0.035, 0.46], turbidity: 12, rayleigh: 3.5, mieCoefficient: 0.006, mieDirectionalG: 0.93 },
-    stars: false,
     hazeTint: 0.35,
-    shadows: true,
-    clouds: { color: '#ffc4a0', opacity: 0.85, count: 1 },
+    clouds: { color: '#ffc4a0' },
     shade: 0.95,
   },
   // Monsoon: a low grey sky, flat light, weak shadows, thick haze.
@@ -266,11 +255,8 @@ export const SKY_LOOKS: Record<SkyId, SkyLook> = {
     fog: '#b9c1c6',
     fogNear: 0.55,
     fogFar: 0.72,
-    dome: null,
-    stars: false,
     hazeTint: 0.25,
-    shadows: false,
-    clouds: { color: '#9aa3ab', opacity: 0.9, count: 2.2 },
+    clouds: { color: '#9aa3ab' },
     shade: 0.92,
   },
   // Moonlit night: cool dim key, dark blue sky, stars; enough ambient to read the house.
@@ -283,38 +269,11 @@ export const SKY_LOOKS: Record<SkyId, SkyLook> = {
     fog: '#0d1528',
     fogNear: 0.8,
     fogFar: 0.95,
-    dome: null,
-    stars: true,
     hazeTint: 0,
-    shadows: true,
-    clouds: { color: '#2b3650', opacity: 0.55, count: 0.6 },
+    clouds: { color: '#2b3650' },
     shade: 0.8,
   },
 };
-
-const mixColor = (a: string, b: string, t: number) => `#${new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString()}`;
-
-/** Fog colour and distances for a landscape under a sky. Lite fogs in closer, as before. */
-export function sceneFog(environment: EnvironmentId, sky: SkyId, reach: SceneReach, quality: RenderQuality) {
-  const land = LANDSCAPE_LOOKS[environment];
-  const look = SKY_LOOKS[sky];
-  const lite = quality === 'lite';
-  return {
-    color: mixColor(look.fog, land.haze, land.hazeWeight * look.hazeTint),
-    near: reach.fogNear * land.fogScale * look.fogNear * (lite ? 0.77 : 1),
-    far: reach.fogFar * land.fogScale * look.fogFar * (lite ? 0.72 : 1),
-  };
-}
-
-/** The hemisphere light's ground colour picks up the landscape's soil. */
-export function hemisphereGround(environment: EnvironmentId, sky: SkyId) {
-  return mixColor(SKY_LOOKS[sky].hemisphere.ground, LANDSCAPE_LOOKS[environment].ground, sky === 'night' ? 0.15 : 0.45);
-}
-
-/** A colour darkened by the sky's shade (night foliage, monsoon ground). */
-export function shaded(color: string, shade: number) {
-  return shade === 1 ? color : `#${new THREE.Color(color).multiplyScalar(shade).getHexString()}`;
-}
 
 // ---------------------------------------------------------------------------------------------
 // Placement

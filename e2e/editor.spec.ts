@@ -168,7 +168,7 @@ test.describe("editing the model in 3D", () => {
     await expect.poll(async () => (await dimensions(page)).width).toBe(7);
   });
 
-  test("the surroundings follow the location, only landscapes found there can be picked, and a pick and sky stay after a reload", async ({ page }) => {
+  test("the surroundings follow the location, only landscapes found there can be picked, and a pick and the hour stay after a reload", async ({ page }) => {
     const picker = page.getByTestId("environment-picker");
     // Pune is on the Deccan plateau; Auto follows the location.
     await expect(picker).toHaveAttribute("data-environment", "deccan");
@@ -180,15 +180,18 @@ test.describe("editing the model in 3D", () => {
     // Desert is not found around Pune, so it cannot be picked; the green hills of the Ghats can.
     await expect(page.getByTestId("landscape-arid")).toBeDisabled();
     await page.getByTestId("landscape-hills").click();
-    await panel.getByRole("radio", { name: "Night" }).click();
     await expect(picker).toHaveAttribute("data-environment", "hills");
-    await expect(picker).toHaveAttribute("data-sky", "night");
     await expect(picker).not.toContainText("Auto");
+    await page.keyboard.press("Escape");
+    // The time slider: End is midnight.
+    const time = page.getByTestId("sky-bar").getByRole("slider", { name: "Time of day" });
+    await time.press("End");
+    await expect(picker).toHaveAttribute("data-phase", "night");
 
     await page.reload();
     await waitForScene(page);
     await expect(picker).toHaveAttribute("data-environment", "hills");
-    await expect(picker).toHaveAttribute("data-sky", "night");
+    await expect(picker).toHaveAttribute("data-phase", "night");
 
     await picker.click();
     await panel.getByRole("radio", { name: /^Auto/ }).click();

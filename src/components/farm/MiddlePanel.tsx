@@ -1,10 +1,10 @@
+import { Aperture } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { AdaptiveDpr, PerformanceMonitor } from '@react-three/drei';
 import * as THREE from 'three';
 import { optionKey, type FarmConfig, type SetupSectionProgress } from '@/types/farm';
 import { useI18n } from '@/context/I18nContext';
-import { useTheme } from 'next-themes';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useEditHistory } from '@/hooks/useEditHistory';
 import { hasSoftwareWebGL } from '@/lib/renderCapability';
@@ -21,20 +21,15 @@ import {
 import { isTypingTarget, resolveViewportKey, type ViewName } from '@/lib/viewportKeys';
 import {
   ENVIRONMENT_STORAGE_KEY,
-  SKY_STORAGE_KEY,
-  WEATHER_STORAGE_KEY,
-  DEFAULT_SKY,
-  DEFAULT_WEATHER,
   readEnvironmentChoice,
-  readSkyChoice,
-  readWeatherChoice,
   resolveEnvironment,
-  resolveWeather,
   saveSceneChoice,
+  weathersFor,
   type EnvironmentChoice,
-  type SkyId,
-  type WeatherId,
 } from '@/lib/sceneEnvironment';
+import { createDayClock } from '@/lib/dayClock';
+import { LiveViewRegistrar, RayPhotoDialog, type LiveView } from './RayPhotoDialog';
+import { SkyBar } from './SkyBar';
 import { EnvironmentPicker } from './EnvironmentPicker';
 import {
   formatModalLabel,
@@ -127,10 +122,8 @@ export function MiddlePanel({
   partSheet = true,
 }: MiddlePanelProps) {
   const { t } = useI18n();
-  const { resolvedTheme } = useTheme();
   const isMobile = useIsMobile();
   const reducedMotion = usePrefersReducedMotion();
-  const isDark = resolvedTheme === 'dark';
   const [buildStage, setBuildStage] = useState<BuildStage>(1);
   const [cameraRequest, setCameraRequest] = useState<CameraRequest | null>(null);
   const [lastView, setLastView] = useState<ViewName>('auto');
@@ -138,25 +131,22 @@ export function MiddlePanel({
   const [focusHighlight, setFocusHighlight] = useState<FocusTarget | null>(null);
   const [editMode, setEditMode] = useState(true);
   const [ownPart, setOwnPart] = useState<EditablePart | null>(null);
-  // The landscape follows the location unless the grower picks one; the sky is the grower's pick.
+  // The landscape follows the location unless the grower picks one.
   const [environmentChoice, setEnvironmentChoice] = useState<EnvironmentChoice>(readEnvironmentChoice);
-  const [sky, setSky] = useState<SkyId>(readSkyChoice);
   const environment = resolveEnvironment(environmentChoice, config.state, config.district);
   const chooseEnvironment = useCallback((choice: EnvironmentChoice) => {
     setEnvironmentChoice(choice);
     saveSceneChoice(ENVIRONMENT_STORAGE_KEY, choice, 'auto');
   }, []);
-  const chooseSky = useCallback((choice: SkyId) => {
-    setSky(choice);
-    saveSceneChoice(SKY_STORAGE_KEY, choice, DEFAULT_SKY);
-  }, []);
-  // Weather is the grower's pick too, but only weather the place gets: snow in the mountains, not in Pune.
-  const [weatherChoice, setWeatherChoice] = useState<WeatherId>(readWeatherChoice);
-  const weather = resolveWeather(weatherChoice, config.state, config.district);
-  const chooseWeather = useCallback((choice: WeatherId) => {
-    setWeatherChoice(choice);
-    saveSceneChoice(WEATHER_STORAGE_KEY, choice, DEFAULT_WEATHER);
-  }, []);
+  // The hour and the weather live outside React, so playing the day through does not re-render the page. Fog or snow
+  // the new place does not get is dropped when the location changes.
+  const [clock] = useState(() => createDayClock());
+  const liveView = useRef<LiveView | null>(null);
+  const [photoOpen, setPhotoOpen] = useState(false);
+  useEffect(() => {
+    const { veil } = clock.get();
+    if (veil !== 'none' && !weathersFor(config.state, config.district).includes(veil)) clock.set({ veil: 'none' });
+  }, [clock, config.state, config.district]);
   const selectedPart = controlledPart !== undefined ? controlledPart : ownPart;
   const setSelectedPart = onSelectedPartChange ?? setOwnPart;
   const [hoveredPart, setHoveredPart] = useState<EditablePart | null>(null);
@@ -555,7 +545,8 @@ export function MiddlePanel({
             data-mode={editMode ? 'edit' : 'view'}
           >
             <Canvas
-              frameloop={softwareWebGL ? 'demand' : 'always'}
+              // The live view rests while a photo is drawn, so the graphics chip works on one picture at a time.
+              frameloop={photoOpen ? 'never' : softwareWebGL ? 'demand' : 'always'}
               shadows={quality !== 'lite'}
               dpr={dprRange}
               performance={{ min: 0.55 }}
@@ -588,6 +579,7 @@ export function MiddlePanel({
               ) : null}
               {softwareWebGL && <FrameRateCap fps={6} />}
               <SnapshotRegistrar />
+              <LiveViewRegistrar view={liveView} />
               <ModalProjectorRegistrar projector={projectorRef} />
               <Suspense fallback={<LoadingFallback label={t('middle.loadingModel')} />}>
                 <Scene
@@ -596,7 +588,6 @@ export function MiddlePanel({
                   quality={quality}
                   cameraRequest={cameraRequest}
                   focusHighlight={focusHighlight}
-                  isDark={isDark}
                   editing={editing}
                   selected={editing ? selectedPart : null}
                   hovered={hoveredPart}
@@ -614,8 +605,7 @@ export function MiddlePanel({
                   orientation={orientation}
                   guides={guides}
                   environment={environment}
-                  sky={sky}
-                  weather={weather}
+                  clock={clock}
                 />
               </Suspense>
             </Canvas>
@@ -676,14 +666,13 @@ export function MiddlePanel({
             <EnvironmentPicker
               choice={environmentChoice}
               environment={environment}
-              sky={sky}
-              weather={weather}
+              clock={clock}
               state={config.state}
               district={config.district}
               onChoiceChange={chooseEnvironment}
-              onSkyChange={chooseSky}
-              onWeatherChange={chooseWeather}
-            />
+            >
+              {isMobile ? <SkyBar clock={clock} state={config.state} district={config.district} floating={false} /> : null}
+            </EnvironmentPicker>
 
             {/* While a grip is held the header reads out the change, as Blender does. */}
             {dragState ? (
@@ -716,6 +705,22 @@ export function MiddlePanel({
               onHelpOpenChange={setHelpOpen}
               frameLabel={frameLabel}
             />
+            {/* Ray tracing in shaders is heavy: only where the full-quality view already runs. */}
+            {quality === 'high' && !softwareWebGL && !isMobile ? (
+              <button
+                type="button"
+                className="glass pointer-events-auto flex h-9 w-9 items-center justify-center rounded-xl text-foreground shadow-soft transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                aria-label={t('scene.photo.title')}
+                title={t('scene.photo.title')}
+                data-testid="open-ray-photo"
+                onClick={() => {
+                  clock.set({ playing: false });
+                  setPhotoOpen(true);
+                }}
+              >
+                <Aperture className="h-4 w-4" />
+              </button>
+            ) : null}
           </div>
 
           {/* On a phone the part's options sit in a slim sheet under the model, unless the page shows them
@@ -728,7 +733,9 @@ export function MiddlePanel({
 
           {/* Status bar: what is selected and what the pointer can do now. */}
           {!showPartSheet ? (
-            <div className="absolute bottom-3 left-3 flex max-w-[calc(100%-8rem)] items-center gap-2 sm:left-4">
+            <div className="absolute bottom-3 left-3 flex w-[calc(100%-8rem)] flex-col items-start gap-2 sm:left-4">
+              {!isMobile ? <SkyBar clock={clock} state={config.state} district={config.district} floating /> : null}
+              <div className="flex max-w-full items-center gap-2">
               {editing && selectedPart ? (
                 <span
                   className="pointer-events-auto flex items-center gap-1.5 rounded-full bg-orange-500 py-1 pl-2 pr-1 text-xs font-medium text-white shadow-elevated animate-in fade-in-0 zoom-in-95 duration-150"
@@ -749,10 +756,12 @@ export function MiddlePanel({
               <p className="glass rounded-full px-3 py-1 text-label-12 text-muted-foreground shadow-soft" data-testid="viewport-status">
                 {statusText}
               </p>
+              </div>
             </div>
           ) : null}
         </div>
       )}
+      {photoOpen ? <RayPhotoDialog view={liveView} bird={config.birdType} onClose={() => setPhotoOpen(false)} /> : null}
     </div>
   );
 }

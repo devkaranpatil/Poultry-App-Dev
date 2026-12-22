@@ -203,9 +203,9 @@ test.describe("3D models for every option", { tag: "@scene" }, () => {
     await expect(page.getByTestId("landscape-coastal")).toBeDisabled();
     await expect(page.getByTestId("landscape-hills")).toBeEnabled();
     await expect(page.getByTestId("landscape-limited")).toContainText("Kinnaur");
+    await page.keyboard.press("Escape");
     await page.getByTestId("weather-snow").click();
     await expect(picker).toHaveAttribute("data-weather", "snow");
-    await page.keyboard.press("Escape");
     await page.waitForFunction(() =>
       Boolean((window as unknown as { __farmScene: { getObjectByName(name: string): unknown } }).__farmScene.getObjectByName("weather-snow-flakes"))
     );
@@ -219,8 +219,10 @@ test.describe("3D models for every option", { tag: "@scene" }, () => {
     await picker.click();
     await expect(page.getByTestId("weather-snow")).toBeDisabled();
     await expect(page.getByTestId("landscape-mountains")).toBeDisabled();
-    await page.getByTestId("weather-rain").click();
     await page.keyboard.press("Escape");
+    // The far end of the weather slider is a thunderstorm.
+    await page.getByTestId("sky-bar").getByRole("slider", { name: "Weather" }).press("End");
+    await expect(page.getByTestId("day-weather")).toHaveText("Thunderstorm");
     await page.waitForFunction(() =>
       Boolean((window as unknown as { __farmScene: { getObjectByName(name: string): unknown } }).__farmScene.getObjectByName("weather-rain-drops"))
     );

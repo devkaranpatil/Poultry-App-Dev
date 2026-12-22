@@ -1,8 +1,9 @@
 import { useMemo } from 'react';
-import { useThree } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
 import type { SceneReach, WeatherId } from '@/lib/sceneEnvironment';
+import { liveSky } from './liveSky';
 import { sceneTime, useSceneClock } from './sceneMaterials';
 import type { RenderQuality } from './shedLayout';
 import { useDisposal } from './structureHelpers';
@@ -18,8 +19,8 @@ const RAIN_COUNT: Record<RenderQuality, number> = { high: 9000, balanced: 5000, 
 const SNOW_COUNT: Record<RenderQuality, number> = { high: 6000, balanced: 3500, lite: 1400 };
 /** The column the weather falls through, metres up. */
 const HEIGHT = 28;
-/** Rain slants with the wind: metres sideways per metre fallen. */
-const WIND = 0.12;
+/** Rain slants with the wind: metres sideways per metre fallen, for each unit of wind. */
+const SLANT = 0.085;
 
 interface WeatherEffectsProps {
   weather: WeatherId;
@@ -85,7 +86,7 @@ void main() {
   float speed = 9.0 + fract( aSeed * 7.13 ) * 3.0;
   float fall = mod( aSeed * uHeight - uTime * speed, uHeight );
   float y = fall + aEnd * uLength;
-  vec3 p = vec3( position.x - uWind * y, y, position.z );
+  vec3 p = vec3( position.x - uWind * SLANT_PER_WIND * y, y, position.z );
   vec4 mv = modelViewMatrix * vec4( p, 1.0 );
   // The streak fades to its top, and with distance into the haze.
   vAlpha = ( 1.0 - aEnd * 0.85 ) * ( 1.0 - smoothstep( uNear, uFar, -mv.z ) );
@@ -170,12 +171,13 @@ export function WeatherEffects({ weather, quality, reach, halfWidth, halfLength 
           uTime: sceneTime,
           uHeight: { value: HEIGHT },
           uLength: { value: 0.55 },
-          uWind: { value: WIND },
+          uWind: liveSky.uWind,
           uNear: { value: half * 0.5 },
           uFar: { value: half * 1.4 },
           uColor: { value: new THREE.Color('#c9d4de') },
           uOpacity: { value: 0.55 },
         },
+        defines: { SLANT_PER_WIND: SLANT.toFixed(3) },
         vertexShader: RAIN_VERTEX,
         fragmentShader: RAIN_FRAGMENT,
         transparent: true,
@@ -231,6 +233,15 @@ export function WeatherEffects({ weather, quality, reach, halfWidth, halfLength 
     }
     return null;
   }, [weather, quality, half, hw, hl, viewHeight]);
+  // Drizzle is fewer, fainter drops of the same rain; the colour follows the sky so it does not glow at night.
+  useFrame(() => {
+    if (weather !== 'rain' || !(built?.object instanceof THREE.LineSegments)) return;
+    const heavy = liveSky.uRain.value;
+    built.object.geometry.setDrawRange(0, 2 * Math.round(RAIN_COUNT[quality] * (0.15 + 0.85 * heavy)));
+    const uniforms = (built.object.material as THREE.ShaderMaterial).uniforms;
+    uniforms.uOpacity.value = 0.25 + 0.35 * heavy;
+    uniforms.uColor.value.copy(liveSky.uSkyLow.value).multiplyScalar(1.25).addScalar(0.06 + liveSky.uFlash.value * 0.5);
+  });
   const items = useMemo(() => built?.items ?? [], [built]);
   useDisposal(items);
 
