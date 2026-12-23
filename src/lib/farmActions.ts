@@ -41,7 +41,7 @@ export interface FarmAction {
 
 export interface Refusal {
   action: FarmAction;
-  reason: 'unknown' | 'not-a-number' | 'outside-limits' | 'no-such-choice' | 'does-not-suit';
+  reason: 'unknown' | 'not-a-number' | 'whole-number' | 'outside-limits' | 'no-such-choice' | 'does-not-suit';
   /** What is allowed, for a number outside it. */
   limits?: Range;
   /** The choices that do suit this farm. */
@@ -108,6 +108,9 @@ function limitsFor(spec: ActionSpec, { config, loanTerms }: FarmState): Range {
   return spec.field === 'ridgeHeight' ? { min: Math.max(range.min, round(config.eavesHeight + 0.1, 2)), max: range.max } : range;
 }
 
+/** Counted in whole ones only. */
+const WHOLE = new Set(['shedCount', 'tenureYears', 'moratoriumMonths']);
+
 const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 
 /** The number an action asks for; null when it names none. */
@@ -125,10 +128,11 @@ function setNumber(farm: FarmState, spec: ActionSpec, action: FarmAction, refuse
   const asked = numberFrom(action, isNumber(now) ? now : NaN);
   if (asked === null) return refuse('not-a-number');
   const value = round(asked, spec.unit === 'm' ? 2 : 4);
-  if (spec.field === 'shedCount' && !Number.isInteger(value)) return refuse('not-a-number');
   if (value === now) return accept(farm);
   const range = limitsFor(spec, farm);
   if (value < range.min || value > range.max) return refuse('outside-limits', { limits: range });
+  // The loan is worked out in whole years, so 7.4 would quietly become 7.
+  if (WHOLE.has(spec.field) && !Number.isInteger(value)) return refuse('whole-number');
   return accept(put(farm, spec, value));
 }
 

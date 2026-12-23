@@ -67,8 +67,14 @@ describe('sizes and numbers', () => {
     expect(refused({ action: 'sheds', by: -1 })).toMatchObject({ reason: 'outside-limits', limits: { min: 1, max: 50 } });
   });
 
-  it('refuses half a shed, no number and an unknown action', () => {
-    expect(refused({ action: 'sheds', to: 1.5 }).reason).toBe('not-a-number');
+  it('refuses part of a shed, a year or a month, instead of rounding it', () => {
+    expect(refused({ action: 'sheds', to: 1.5 }).reason).toBe('whole-number');
+    expect(refused({ action: 'tenureYears', to: 7.4 }).reason).toBe('whole-number');
+    expect(refused({ action: 'moratoriumMonths', to: 2.5 }).reason).toBe('whole-number');
+    expect(done([{ action: 'tenureYears', to: 8 }]).loanTerms.tenureYears).toBe(8);
+  });
+
+  it('refuses no number and an unknown action', () => {
     expect(refused({ action: 'length', to: 'long' }).reason).toBe('not-a-number');
     expect(refused({ action: 'length' }).reason).toBe('not-a-number');
     expect(refused({ action: 'waterLines', to: 3 }).reason).toBe('unknown');
