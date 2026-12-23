@@ -134,6 +134,8 @@ export interface FarmWorkspace {
   activeResult: CalculationResult | null;
   displayedResult: CalculationResult | null;
   financials: PoultryReturns | null;
+  /** The yearly result when this farm was opened, to compare the present one with; null until it is known. */
+  openedYear: number | null;
   /** isLoading || isRefreshing */
   busy: boolean;
   calculationError: string | null;
@@ -422,6 +424,9 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
 
   // Every figure comes from the server's calculation for this setup and these assumptions.
   const financials = displayedResult?.returns ?? null;
+  const [openedYear, setOpenedYear] = useState<number | null>(null);
+  const freshYear = activeResult?.returns.annualProfit ?? null;
+  if (openedYear === null && freshYear !== null) setOpenedYear(freshYear);
 
   return {
     initialSource: initial.source,
@@ -455,6 +460,7 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
     activeResult,
     displayedResult,
     financials,
+    openedYear,
     busy: isLoading || isRefreshing,
     // What the page showed: only an error that belongs to the current setup.
     calculationError: activeCalculationError,

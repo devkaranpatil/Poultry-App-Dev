@@ -10,7 +10,8 @@ import {
   type EnvironmentId,
   type WeatherId,
 } from '@/lib/sceneEnvironment';
-import { dayPhase, stormStage, useDayClock, type DayClock, type DayPhase } from '@/lib/dayClock';
+import { useSkyWords } from '@/hooks/useSkyWords';
+import type { DayClock, DayPhase } from '@/lib/dayClock';
 import { cn } from '@/lib/utils';
 
 /** A small picture of each landscape for its tile: sky at the top, horizon, ground. */
@@ -49,6 +50,68 @@ interface EnvironmentPickerProps {
   children?: ReactNode;
 }
 
+const tile = (active: boolean, disabled = false) =>
+  cn(
+    'relative flex min-w-0 items-center gap-2 rounded-lg border p-1.5 text-left text-xs transition-colors duration-150',
+    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+    disabled
+      ? 'cursor-not-allowed border-dashed border-border text-muted-foreground opacity-45'
+      : active
+        ? 'border-primary bg-primary/10 text-foreground'
+        : 'border-border text-muted-foreground hover:border-foreground/30 hover:text-foreground'
+  );
+
+/** The landscapes around the shed. Those not found around the place stay in view, greyed, with the reason. */
+export function LandscapeChoices({ choice, environment, state, district, onChoiceChange }: Pick<EnvironmentPickerProps, 'choice' | 'environment' | 'state' | 'district' | 'onChoiceChange'>) {
+  const { t } = useI18n();
+  const place = district || state;
+  const local = environmentForLocation(state, district);
+  const allowedLand = landscapesFor(state, district);
+  return (
+    <>
+      <div role="radiogroup" aria-label={t('scene.landscape')} className="space-y-1.5">
+        <button type="button" role="radio" aria-checked={choice === 'auto'} onClick={() => onChoiceChange('auto')} className={cn(tile(choice === 'auto'), 'w-full')}>
+          <MapPin className="ml-1 h-4 w-4 shrink-0 text-primary" />
+          <span className="min-w-0 flex-1">
+            <span className="block font-medium text-foreground">{t('scene.auto')}</span>
+            <span className="block truncate text-label-12">
+              {place ? t('scene.autoFor', { environment: t(`scene.env.${local}`), place }) : t('scene.autoNoPlace')}
+            </span>
+          </span>
+          {choice === 'auto' ? <Check className="h-3.5 w-3.5 shrink-0 text-primary" /> : null}
+        </button>
+        <div className="grid grid-cols-2 gap-1.5">
+          {ENVIRONMENTS.map((id) => {
+            const off = !allowedLand.includes(id);
+            return (
+              <button
+                key={id}
+                type="button"
+                role="radio"
+                aria-checked={choice === id && !off}
+                disabled={off}
+                data-testid={`landscape-${id}`}
+                onClick={() => onChoiceChange(id)}
+                title={off ? t('scene.notHere', { place }) : t(`scene.envDesc.${id}`)}
+                className={tile(choice === id && !off, off)}
+              >
+                <Swatch id={id} className="h-7 w-9" />
+                <span className="min-w-0 truncate font-medium">{t(`scene.env.${id}`)}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <p className="mt-1.5 text-label-12 leading-snug text-muted-foreground">{t(`scene.envDesc.${environment}`)}</p>
+      {place && allowedLand.length < ENVIRONMENTS.length ? (
+        <p className="mt-1 text-label-12 leading-snug text-muted-foreground" data-testid="landscape-limited">
+          {t('scene.limited', { place, environment: t(`scene.env.${local}`) })}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
 /**
  * Where the shed stands: the landscape around it, with the time and weather shown on the button (SkyBar sets them).
  * Auto follows the location (each state, and some districts, has its own). Only landscapes found around the place can
@@ -56,24 +119,9 @@ interface EnvironmentPickerProps {
  */
 export function EnvironmentPicker({ choice, environment, clock, state, district, onChoiceChange, children }: EnvironmentPickerProps) {
   const { t } = useI18n();
-  const place = district || state;
-  const local = environmentForLocation(state, district);
-  const allowedLand = landscapesFor(state, district);
-  const phase = useDayClock(clock, (day) => dayPhase(day.hour));
-  const weather = useDayClock(clock, (day): WeatherId => (day.veil !== 'none' ? day.veil : ['clear', 'cloudy'].includes(stormStage(day.storm)) ? 'clear' : 'rain'));
+  const { phase, weather } = useSkyWords(clock);
   const PhaseIcon = PHASE_ICON[phase];
   const WeatherIcon = WEATHER_ICON[weather];
-
-  const tile = (active: boolean, disabled = false) =>
-    cn(
-      'relative flex min-w-0 items-center gap-2 rounded-lg border p-1.5 text-left text-xs transition-colors duration-150',
-      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-      disabled
-        ? 'cursor-not-allowed border-dashed border-border text-muted-foreground opacity-45'
-        : active
-          ? 'border-primary bg-primary/10 text-foreground'
-          : 'border-border text-muted-foreground hover:border-foreground/30 hover:text-foreground'
-    );
 
   return (
     <Popover>
@@ -104,45 +152,7 @@ export function EnvironmentPicker({ choice, environment, clock, state, district,
             <Mountain className="h-3.5 w-3.5" />
             {t('scene.landscape')}
           </h3>
-          <div role="radiogroup" aria-label={t('scene.landscape')} className="space-y-1.5">
-            <button type="button" role="radio" aria-checked={choice === 'auto'} onClick={() => onChoiceChange('auto')} className={cn(tile(choice === 'auto'), 'w-full')}>
-              <MapPin className="ml-1 h-4 w-4 shrink-0 text-primary" />
-              <span className="min-w-0 flex-1">
-                <span className="block font-medium text-foreground">{t('scene.auto')}</span>
-                <span className="block truncate text-label-12">
-                  {place ? t('scene.autoFor', { environment: t(`scene.env.${local}`), place }) : t('scene.autoNoPlace')}
-                </span>
-              </span>
-              {choice === 'auto' ? <Check className="h-3.5 w-3.5 shrink-0 text-primary" /> : null}
-            </button>
-            <div className="grid grid-cols-2 gap-1.5">
-              {ENVIRONMENTS.map((id) => {
-                const off = !allowedLand.includes(id);
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    role="radio"
-                    aria-checked={choice === id && !off}
-                    disabled={off}
-                    data-testid={`landscape-${id}`}
-                    onClick={() => onChoiceChange(id)}
-                    title={off ? t('scene.notHere', { place }) : t(`scene.envDesc.${id}`)}
-                    className={tile(choice === id && !off, off)}
-                  >
-                    <Swatch id={id} className="h-7 w-9" />
-                    <span className="min-w-0 truncate font-medium">{t(`scene.env.${id}`)}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-          <p className="mt-1.5 text-label-12 leading-snug text-muted-foreground">{t(`scene.envDesc.${environment}`)}</p>
-          {place && allowedLand.length < ENVIRONMENTS.length ? (
-            <p className="mt-1 text-label-12 leading-snug text-muted-foreground" data-testid="landscape-limited">
-              {t('scene.limited', { place, environment: t(`scene.env.${local}`) })}
-            </p>
-          ) : null}
+          <LandscapeChoices choice={choice} environment={environment} state={state} district={district} onChoiceChange={onChoiceChange} />
         </section>
 
         {children ? (

@@ -10,11 +10,16 @@ interface NumberStepperProps {
   step: number;
   min: number;
   max: number;
-  onCommit: (value: number) => void;
+  /** `direction` is given for a press on − or +, not for a typed number. */
+  onCommit: (value: number, direction?: 1 | -1) => void;
+  /** Where − and + lead, when that is not one step away. */
+  next?: (value: number, direction: 1 | -1) => number;
+  /** The name under the number, for a row of two on a phone. */
+  stacked?: boolean;
 }
 
 /** A number with large − and + buttons that can also be typed. It keeps to its limits, and a typed number is not lost if the panel closes. */
-export function NumberStepper({ id, label, value, step, min, max, onCommit }: NumberStepperProps) {
+export function NumberStepper({ id, label, value, step, min, max, onCommit, next: nextValue = (from, direction) => from + direction * step, stacked = false }: NumberStepperProps) {
   const { t } = useI18n();
   const [draft, setDraft] = useState(String(value));
   const pending = useRef<string | null>(null);
@@ -25,11 +30,12 @@ export function NumberStepper({ id, label, value, step, min, max, onCommit }: Nu
     setDraft(String(value));
   }, [value]);
 
-  const commit = (raw: number) => {
+  const commit = (raw: number, direction?: 1 | -1) => {
     pending.current = null;
     const next = Number((Math.round(Math.min(max, Math.max(min, raw)) / step) * step).toFixed(2));
-    if (next === value) setDraft(String(value));
-    else onCommit(next);
+    // The farm may settle on another number than the one typed: a shed grows by half metres.
+    setDraft(String(value));
+    if (next !== value) onCommit(next, direction);
   };
   const finish = () => {
     const typed = pending.current;
@@ -48,12 +54,12 @@ export function NumberStepper({ id, label, value, step, min, max, onCommit }: Nu
   useEffect(() => () => latestFinish.current(), []);
 
   return (
-    <div className="flex items-center justify-between gap-3">
-      <label htmlFor={id} className="min-w-0 text-copy-17">
+    <div className={stacked ? 'min-w-0' : 'flex items-center justify-between gap-3'}>
+      <label htmlFor={id} className={stacked ? 'mb-1 block text-center text-copy-14 font-semibold leading-tight text-muted-foreground' : 'min-w-0 text-copy-17'}>
         {label}
       </label>
       <div className="flex shrink-0 items-center gap-1.5">
-        <Button kind="plain" shape="icon" disabled={value <= min} onClick={() => commit(value - step)} aria-label={t('farm3d.less', { label })}>
+        <Button kind="plain" shape="icon" disabled={value <= min} onClick={() => commit(nextValue(value, -1), -1)} aria-label={t('farm3d.less', { label })}>
           <Minus aria-hidden />
         </Button>
         <input
@@ -72,9 +78,9 @@ export function NumberStepper({ id, label, value, step, min, max, onCommit }: Nu
           onKeyDown={(event) => {
             if (event.key === 'Enter') event.currentTarget.blur();
           }}
-          className="h-12 w-20 rounded-xl border border-input bg-background text-center text-copy-17 font-semibold tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
+          className="h-12 w-[4.25rem] rounded-xl sm:w-20 border border-input bg-background text-center text-copy-17 font-semibold tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
         />
-        <Button kind="plain" shape="icon" disabled={value >= max} onClick={() => commit(value + step)} aria-label={t('farm3d.more', { label })}>
+        <Button kind="plain" shape="icon" disabled={value >= max} onClick={() => commit(nextValue(value, 1), 1)} aria-label={t('farm3d.more', { label })}>
           <Plus aria-hidden />
         </Button>
       </div>

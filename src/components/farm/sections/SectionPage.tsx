@@ -63,7 +63,7 @@ export function SectionPage({ plan, sectionId, basePath, extra, variant = 'page'
 }
 
 /** Everything below the controls once the figures are ready: what you need, cost, how to do it, sources. */
-function SectionFigures({ plan, section, sectionId, extra }: { plan: FarmFacts; section: FarmFacts['sections'][number]; sectionId: SectionId; extra?: ReactNode }) {
+export function SectionFigures({ plan, section, sectionId, extra, unfolded = false }: { plan: FarmFacts; section: FarmFacts['sections'][number]; sectionId: SectionId; extra?: ReactNode; unfolded?: boolean }) {
   const { t } = useI18n();
   const total = plan.sections.reduce((sum, s) => sum + s.totalInr, 0);
   const isMoney = sectionId === 'money';
@@ -115,8 +115,9 @@ function SectionFigures({ plan, section, sectionId, extra }: { plan: FarmFacts; 
       {extra}
 
       {sources.length > 0 && (
-        <details className="surface p-5">
-          <summary className="min-h-11 cursor-pointer font-semibold">{t('farm.part.details')}</summary>
+        // Already inside opened details, the sources need no second tap.
+        <details className="surface p-5" open={unfolded || undefined}>
+          <summary className={unfolded ? 'hidden' : 'min-h-11 cursor-pointer font-semibold'}>{t('farm.part.details')}</summary>
           <h2 className="mt-3 text-label-13 font-semibold uppercase tracking-wide text-muted-foreground">{t('farm.part.sources')}</h2>
           <ul className="mt-2 space-y-1.5 text-copy-14">
             {sources.map((s) => (

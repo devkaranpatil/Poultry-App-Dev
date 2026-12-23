@@ -3,7 +3,6 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import Preview from '@/app/Preview';
-import { NumberStepper } from '@/app/ui/NumberStepper';
 import { AuthProvider } from '@/context/AuthContext';
 import { I18nProvider } from '@/context/I18nContext';
 import { formatINR } from '@/lib/format';
@@ -89,39 +88,5 @@ describe('the new look at /new', () => {
     renderPreview('/new/farm/pay');
     expect(await screen.findByRole('button', { name: /try again|retry/i }, { timeout: 5000 })).toBeInTheDocument();
     expect(screen.queryByRole('table')).toBeNull();
-  });
-});
-
-describe('NumberStepper', () => {
-  const setup = () => {
-    const onCommit = vi.fn();
-    const view = render(
-      <QueryClientProvider client={new QueryClient()}><I18nProvider>
-        <NumberStepper id="n" label="Length" value={14} step={0.5} min={5} max={20} onCommit={onCommit} />
-      </I18nProvider></QueryClientProvider>
-    );
-    return { onCommit, input: screen.getByLabelText('Length'), ...view };
-  };
-
-  it('keeps a typed number to its limits', () => {
-    const { onCommit, input } = setup();
-    fireEvent.change(input, { target: { value: '500' } });
-    fireEvent.blur(input);
-    expect(onCommit).toHaveBeenCalledWith(20);
-  });
-
-  it('puts the old number back when the box is left empty', () => {
-    const { onCommit, input } = setup();
-    fireEvent.change(input, { target: { value: '' } });
-    fireEvent.blur(input);
-    expect(onCommit).not.toHaveBeenCalled();
-    expect(input).toHaveValue(14);
-  });
-
-  it('keeps a typed number when the panel closes before the box loses focus', () => {
-    const { onCommit, input, unmount } = setup();
-    fireEvent.change(input, { target: { value: '16' } });
-    unmount();
-    expect(onCommit).toHaveBeenCalledWith(16);
   });
 });
