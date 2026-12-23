@@ -243,6 +243,23 @@ describe('one undo for the whole farm', () => {
     expect(farm.current.config.length).toBe(14);
     expect(farm.current.history.canUndo).toBe(false);
   });
+
+  it('does several actions as one step, and leaves the farm alone when one is refused', () => {
+    const farm = open();
+    const { config } = farm.current;
+    act(() => void farm.current.act([{ action: 'length', to: 20 }, { action: 'roof', to: 'monitor' }, { action: 'feedInrPerKg', to: 41 }]));
+    expect(farm.current).toMatchObject({ config: { length: 20, roofType: 'monitor' }, assumptions: { feedInrPerKg: 41 } });
+    act(() => void farm.current.history.undo());
+    expect(farm.current.config).toEqual(config);
+    expect(farm.current.history.canUndo).toBe(false);
+
+    let answer: ReturnType<typeof farm.current.act> | undefined;
+    act(() => {
+      answer = farm.current.act([{ action: 'length', to: 20 }, { action: 'width', to: 90 }]);
+    });
+    expect(answer).toMatchObject({ ok: false, refusal: { reason: 'outside-limits' } });
+    expect(farm.current.config).toEqual(config);
+  });
 });
 
 describe('saving the draft when the farm closes', () => {

@@ -42,7 +42,7 @@ export function QuickSteps() {
   const perShed = flockSize({ length: config.length, width: config.width, birdType: config.birdType, housing: config.housingSystem, stockingDensity: config.stockingDensity });
   const birds = perShed === null ? null : perShed * config.shedCount;
   const { min, max } = DIMENSION_LIMITS.length;
-  const setLength = (length: number) => farm.patchConfig({ length: Math.min(max, Math.max(min, length)) });
+  const setLength = (length: number) => farm.act([{ action: 'length', to: Math.min(max, Math.max(min, length)) }]);
 
   const stepBirds = (current: number, direction: 1 | -1) => {
     const step = birdStep(current);

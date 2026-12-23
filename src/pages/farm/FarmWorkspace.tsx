@@ -165,7 +165,7 @@ function FarmTab({ sectionId }: { sectionId: SectionId }) {
           config={farm.modelConfig}
           isReady={farm.isModelRenderable}
           missingItems={farm.modelMissingItems}
-          onConfigChange={farm.patchConfig}
+          onConfigChange={farm.editModel}
           history={farm.history}
           preview={farm.previewing}
           selectedPart={selectedPart}

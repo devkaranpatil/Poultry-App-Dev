@@ -15,7 +15,7 @@ const SIZE_LABEL: Record<ResizeKey, string> = { length: 'left.length', width: 'l
 export function PartPanel({ part, onClose }: { part: EditablePart; onClose: () => void }) {
   const { t } = useI18n();
   const farm = useFarm();
-  const { config, patchConfig } = farm;
+  const { config, act, editModel } = farm;
 
   const size = (key: ResizeKey) => (
     <NumberStepper
@@ -27,7 +27,7 @@ export function PartPanel({ part, onClose }: { part: EditablePart; onClose: () =
       min={DIMENSION_LIMITS[key].min}
       max={DIMENSION_LIMITS[key].max}
       // The same rule as dragging a grip: the ridge always stays above the eaves.
-      onCommit={(value) => patchConfig(resizePatch(config, key, value))}
+      onCommit={(value) => editModel(resizePatch(config, key, value))}
     />
   );
 
@@ -54,14 +54,14 @@ export function PartPanel({ part, onClose }: { part: EditablePart; onClose: () =
               step={1}
               min={limits.shedCount.min}
               max={limits.shedCount.max}
-              onCommit={(shedCount) => patchConfig({ shedCount })}
+              onCommit={(sheds) => act([{ action: 'sheds', to: sheds }])}
             />
           </div>
         ) : (
           <Choices
             label={t(partLabelKey(part))}
             value={String(config[CONFIG_FIELD[part]])}
-            onChange={(value) => patchConfig({ [CONFIG_FIELD[part]]: value } as Partial<FarmConfig>)}
+            onChange={(value) => editModel({ [CONFIG_FIELD[part]]: value } as Partial<FarmConfig>)}
             options={PART_VALUES[part].map((value) => {
               const locked = isOptionLocked(part, value, config);
               return {

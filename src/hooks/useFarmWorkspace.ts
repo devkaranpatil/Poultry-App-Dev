@@ -20,6 +20,7 @@ import { clearEstimateHandoff, peekEstimateHandoff } from '@/lib/estimateHandoff
 import { defaultPoultryAssumptions, type PoultryAssumptions, type PoultryReturns } from '@/lib/poultryFinance';
 import { poultryLoanTerms, type LoanTerms } from '@/lib/loan';
 import { clampAssumptions } from '@/lib/inputLimits';
+import { applyActions, patchActions, type ActionResult, type FarmAction } from '@/lib/farmActions';
 import { withConfig, type FarmState } from '@/lib/farmState';
 
 export const EMPTY_CONFIG: FarmConfig = normalizeFarmConfig({
@@ -95,11 +96,16 @@ function openingFarm({ config, overrides, loanTerms, loanSharePct }: InitialConf
 export interface FarmWorkspace {
   initialSource: InitialSource;
   config: FarmConfig;
+  /** The old setup form's way in; everything else uses act. */
   patchConfig: (patch: Partial<FarmConfig>) => void;
   /** Replace the whole farm (a loaded or recommended setup) and tell the form to re-read it. */
   replaceConfig: (next: Partial<FarmConfig>) => void;
   /** Take a whole design with its prices; the bird's usual loan terms follow a new bird unless terms are given. */
   takeDesign: (next: { config: FarmConfig; assumptions: PoultryAssumptions; loanTerms?: LoanTerms }) => void;
+  /** Changes the farm by the shared list of actions: all of them as one step, or none and the reason. */
+  act: (actions: FarmAction[]) => ActionResult;
+  /** A change made on the 3D model, through the same list. */
+  editModel: (patch: Partial<FarmConfig>) => void;
   /** The one undo: settings, prices and loan terms, however they were changed. */
   history: FarmUndo;
   restoredConfigVersion: number;
@@ -381,6 +387,15 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
     },
     [current, commit]
   );
+  const act = useCallback(
+    (actions: FarmAction[]) => {
+      const result = applyActions(current(), actions);
+      if (result.ok) commit(result.farm);
+      return result;
+    },
+    [current, commit]
+  );
+  const editModel = useCallback((patch: Partial<FarmConfig>) => void act(patchActions(patch)), [act]);
   const setAssumptions = useCallback((next: PoultryAssumptions) => void commit({ ...current(), assumptions: next }), [current, commit]);
   const setLoanTerms = useCallback((next: LoanTerms) => void commit({ ...current(), loanTerms: next }), [current, commit]);
 
@@ -419,6 +434,8 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
     patchConfig,
     replaceConfig,
     takeDesign,
+    act,
+    editModel,
     history,
     restoredConfigVersion,
     modelConfig,
