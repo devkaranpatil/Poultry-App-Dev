@@ -10,6 +10,8 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-23-farm-screen-and-asha-design.md`, sections 5.2, 5.3, 7 and step 2 of section 8.
 
+> **Built 2026-12-23.** The final review changed the rules after this was written: they now act only when every word of a sentence is known, and the checks on the model's reading are stricter. Where the code below differs from the repository, the repository is right.
+
 ## Where this plan sits
 
 Plan 1 (actions and one undo) is built. This is plan 2 of 5. **Nothing on the screen changes yet:** Asha starts using the new route in plan 4, when she acts at once. Until then the present window keeps `/api/farm/bargain`, which also gets the fix that "20 metres" is never 20 birds.
