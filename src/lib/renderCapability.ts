@@ -9,6 +9,26 @@ export function isSoftwareRendererName(renderer: string | null | undefined): boo
   return Boolean(renderer && SOFTWARE_RENDERER.test(renderer));
 }
 
+let canStart: boolean | undefined;
+
+/**
+ * Whether the 3D view can start here: a browser may know WebGL 2 and still refuse it, with graphics turned off or the
+ * driver blocked (Sentry KUKKUT-WEB-4). Cached, like the renderer below.
+ */
+export function canDraw3D(): boolean {
+  if (canStart !== undefined) return canStart;
+  canStart = false;
+  if (typeof document === 'undefined' || typeof WebGL2RenderingContext === 'undefined') return canStart;
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2');
+    canStart = Boolean(gl);
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+  } catch {
+    // Refused: the drawing stands in.
+  }
+  return canStart;
+}
+
 let cached: boolean | undefined;
 
 /** Asks a throwaway WebGL context which renderer it got. Cached: the answer cannot change in a session. */

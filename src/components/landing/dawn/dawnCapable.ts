@@ -1,4 +1,4 @@
-import { hasSoftwareWebGL } from '@/lib/renderCapability';
+import { canDraw3D, hasSoftwareWebGL } from '@/lib/renderCapability';
 
 /**
  * Whether this visitor gets the live 3D scene. Phones, tablets, data savers, small machines, software WebGL and people
@@ -11,6 +11,5 @@ export function dawnCapable(): boolean {
   const nav = window.navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean; effectiveType?: string } };
   if (nav.connection?.saveData || /2g|3g/.test(nav.connection?.effectiveType ?? '')) return false;
   if ((nav.deviceMemory ?? 8) < 4 || (nav.hardwareConcurrency ?? 8) < 4) return false;
-  if (typeof WebGL2RenderingContext === 'undefined') return false;
-  return !hasSoftwareWebGL();
+  return canDraw3D() && !hasSoftwareWebGL();
 }
