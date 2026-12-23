@@ -1,7 +1,9 @@
 import { screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { placeAt } from '@/app/shell/places';
 import { saveDraft } from '@/lib/configPersistence';
 import { computeLoanPlan, ownMoneyAfterLoan, poultryLoanTerms } from '@/lib/loan';
+import { currentPath } from './helpers/locationPath';
 import { farmSummary } from './helpers/farmSummary';
 import { sampleResult } from './helpers/poultryResult';
 import { calc, PUNE, renderFarm } from './helpers/renderFarm';
@@ -12,36 +14,40 @@ beforeEach(() => {
   calc.mockResolvedValue({ ...sampleResult(), shedCount: 2, sections: farmSummary().sections, monthlyProfitInr: -12000 });
 });
 
-describe('the farm tab bar', () => {
-  it('shows the tabs under the farm’s base, marks Farm, and shows the headline figures', async () => {
+describe('the places of a farm', () => {
+  it('shows four places under the farm’s base and marks the open one', async () => {
     saveDraft(PUNE);
     renderFarm('/demo/water');
-    const tabs = await screen.findByRole('navigation', { name: 'Farm tabs' }, { timeout: 3000 });
-    const href = (name: string) => within(tabs).getByRole('link', { name }).getAttribute('href');
-    expect(href('Farm')).toBe('/demo');
-    expect(href('Cost')).toBe('/demo/money/cost');
-    expect(href('Earnings')).toBe('/demo/money/earnings');
-    expect(href('Loan & schemes')).toBe('/demo/money/loan');
-    expect(href('Risk')).toBe('/demo/money/risk');
-    // The guide answers questions on every page; there is no chat page.
-    expect(within(tabs).queryByRole('link', { name: 'Ask AI' })).toBeNull();
-    expect(href('Report')).toBe('/demo/money/report');
-    expect(within(tabs).getByRole('link', { name: 'Farm' })).toHaveAttribute('aria-current', 'page');
-    expect(await screen.findByTestId('top-figures', {}, { timeout: 3000 })).toHaveTextContent(/Total cost/);
+    // The same four stand in the header of a laptop and at the bottom of a phone; CSS shows one of them.
+    const [nav] = await screen.findAllByRole('navigation', { name: 'Farm pages' }, { timeout: 3000 });
+    const links = within(nav).getAllByRole('link');
+    expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+      ['Farm', '/demo'],
+      ['Will it pay?', '/demo/pay'],
+      ['Loan', '/demo/money/loan'],
+      ['Report', '/demo/money/report'],
+    ]);
+    expect(links.map((link) => link.getAttribute('aria-current'))).toEqual(['page', null, null, null]);
   });
 
-  it('marks the money tab that is open', async () => {
-    saveDraft(PUNE);
-    renderFarm('/farm/money/loan');
-    const tabs = await screen.findByRole('navigation', { name: 'Farm tabs' }, { timeout: 3000 });
-    expect(within(tabs).getByRole('link', { name: 'Loan & schemes' })).toHaveAttribute('aria-current', 'page');
-    expect(within(tabs).getByRole('link', { name: 'Farm' })).not.toHaveAttribute('aria-current');
+  it.each([
+    ['', 'farm'],
+    ['/chickens', 'farm'],
+    ['/pay', 'pay'],
+    ['/money/cost', 'pay'],
+    ['/money/risk', 'pay'],
+    ['/money/loan', 'loan'],
+    ['/money/loan/', 'loan'],
+    ['/money/summary', 'report'],
+  ])('counts %s as the place %s', (path, place) => {
+    expect(placeAt(`/start/farm${path}`, '/start/farm').id).toBe(place);
   });
 
   it('opens the farm for an old Ask AI address', async () => {
     saveDraft(PUNE);
     renderFarm('/demo/ask');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Sheds & land' }, { timeout: 3000 })).toBeInTheDocument();
+    await screen.findByTestId('viewer', {}, { timeout: 3000 });
+    expect(currentPath()).toBe('/demo');
   });
 
   it('works out own money after the loan the same way as the Loan screen', () => {

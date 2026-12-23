@@ -1,4 +1,5 @@
 import { render } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { vi } from 'vitest';
 import { I18nProvider } from '@/context/I18nContext';
@@ -7,6 +8,7 @@ import { AuthProvider, useAuth } from '@/context/AuthContext';
 import type { FarmUndo } from '@/hooks/useFarmHistory';
 import FarmLayout from '@/pages/farm/FarmLayout';
 import FarmStep from '@/pages/farm/FarmStep';
+import PayPage from '@/pages/farm/PayPage';
 import FarmWorkspace, { ShedsRedirect } from '@/pages/farm/FarmWorkspace';
 import { DEFAULT_CONFIG, normalizeFarmConfig, type FarmConfig } from '@/types/farm';
 import { LocationProbe } from './LocationProbe';
@@ -40,6 +42,7 @@ vi.mock('@/components/farm/MiddlePanel', () => ({
 export const farmPages = (
   <>
     <Route index element={<FarmWorkspace />} />
+    <Route path="pay" element={<PayPage />} />
     <Route path="design" element={<ShedsRedirect />} />
     <Route path="sheds/site" element={<ShedsRedirect />} />
     <Route path="money/:step" element={<FarmStep />} />
@@ -61,6 +64,7 @@ export function renderFarm(path = '/farm', { signedIn = false }: { signedIn?: bo
   window.localStorage.setItem('farm.locale', 'en');
   return render(
     <MemoryRouter initialEntries={[path]}>
+      <QueryClientProvider client={new QueryClient()}>
       <I18nProvider>
         <AuthProvider>
           <LocationProbe />
@@ -81,6 +85,7 @@ export function renderFarm(path = '/farm', { signedIn = false }: { signedIn?: bo
           </AfterSignIn>
         </AuthProvider>
       </I18nProvider>
+      </QueryClientProvider>
     </MemoryRouter>
   );
 }

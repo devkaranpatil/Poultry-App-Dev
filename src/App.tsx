@@ -17,11 +17,10 @@ import { InstallAppPrompt } from "@/components/InstallAppPrompt";
 
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const HomeScreen = lazy(() => import("./app/screens/home/HomeScreen"));
-// Trial of the rebuilt interface (docs/superpowers/specs/2026-12-22-frontend-rebuild-design.md, part 1).
-const Preview = lazy(() => import("./app/Preview"));
 const Start = lazy(() => import("./pages/Start"));
 const StartResult = lazy(() => import("./pages/StartResult"));
 const FarmLayout = lazy(() => import("./pages/farm/FarmLayout"));
+const PayPage = lazy(() => import("./pages/farm/PayPage"));
 const FarmWorkspace = lazy(() => import("./pages/farm/FarmWorkspace"));
 const ShedsRedirect = lazy(() => import("./pages/farm/FarmWorkspace").then((m) => ({ default: m.ShedsRedirect })));
 const FarmOpen = lazy(() => import("./pages/farm/FarmOpen"));
@@ -49,6 +48,7 @@ const LegacyVisualizer = () => {
 const farmPages = (
   <>
     <Route index element={<FarmWorkspace />} />
+    <Route path="pay" element={<PayPage />} />
     <Route path="design" element={<ShedsRedirect />} />
     <Route path="sheds/site" element={<ShedsRedirect />} />
     <Route path="money/:step" element={<FarmStep />} />
@@ -154,7 +154,9 @@ const AppRoutes = ({ location }: { location: Location }) => {
       <Routes location={location}>
         <Route path="/" element={<HomeScreen startPath="/start" farmPath="/demo" />} />
         <Route path="/estimate" element={<Navigate to="/start" replace />} />
-        <Route path="/new/*" element={<Preview />} />
+        {/* The trial of the new look: its farm is the demo farm now. */}
+        <Route path="/new/farm/*" element={<Navigate to="/demo" replace />} />
+        <Route path="/new/*" element={<Navigate to="/" replace />} />
         {/* Planning a farm needs an account; the login page sends the farmer back here. */}
         <Route
           path="/start"

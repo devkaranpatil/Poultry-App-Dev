@@ -55,7 +55,7 @@ export function FarmVoice() {
     const cost = rupees(result.financedCost, t);
     if (page === 'home') return t('voice.farm', { birds: formatNumber(result.flock.birds), bird: t(optionKey('bird', config.birdType)), place: config.district, cost, year });
     if (page === 'cost') return t('voice.cost', { cost });
-    if (page === 'earnings') return t('voice.earnings', { year });
+    if (page === 'earnings' || page === 'pay') return t('voice.earnings', { year });
     if (page === 'loan') return financials ? t('voice.loan', { own: rupees(ownMoneyAfterLoan(financials, farm.loanTerms), t) }) : null;
     if (page === 'risk' || page === 'report') return t(`voice.${page}`);
     if (!isSectionId(page)) return null;
