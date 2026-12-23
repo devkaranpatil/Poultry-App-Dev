@@ -22,7 +22,8 @@ test.describe("authentication", () => {
   test("the session survives a reload and ends on sign out", async ({ page }) => {
     await signUp(page, uniqueEmail("session"));
     await page.reload();
-    await expect(page).toHaveURL(/\/farm\/sheds/);
+    await expect(page.getByRole("button", { name: /Use recommended/i })).toBeVisible();
+    await expect(page).toHaveURL(/\/farm$/);
 
     await page.goto("/account");
     await page.getByRole("button", { name: "Logout" }).first().click();

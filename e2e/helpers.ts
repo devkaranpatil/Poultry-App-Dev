@@ -27,10 +27,10 @@ export async function createAccount(page: Page, email = uniqueEmail()) {
   return email;
 }
 
-/** Creates an account and opens Sheds & land, the shed designer of the new farm. */
+/** Creates an account and opens the new, still empty farm. */
 export async function signUp(page: Page, email = uniqueEmail()) {
   await createAccount(page, email);
-  await page.goto("/farm/sheds");
+  await page.goto("/farm");
   return email;
 }
 
@@ -72,15 +72,30 @@ export async function goToStep(page: Page, name: string) {
   const path = STEP_PATHS[name];
   if (!path) throw new Error(`No farm path for the step "${name}"`);
   await goToPath(page, path);
-  if (name === "Design") await expect(page.getByTestId("properties-panel")).toBeVisible();
-  else if (name === "Site & rules") await expect(page.getByTestId("siting-checklist")).toBeVisible();
+  if (name === "Design") await expect(page.getByTestId("part-editor")).toBeVisible();
+  else if (name === "Site & rules") {
+    await openDetails(page);
+    await expect(page.getByTestId("siting-checklist")).toBeVisible();
+  }
   else await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
 }
 
-/** Opens a section of the Farm tab from its list (laptop) or chips (phone). */
-export async function openSection(page: Page, name: string) {
-  await page.getByRole("navigation", { name: "Farm sections" }).getByRole("link", { name: new RegExp(`^${escapeRegExp(name)}`) }).click();
-  if (name !== "Money") await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+/** Opens a part of the farm from the row under the shed; nothing happens when it is open already. */
+export async function openPart(page: Page, name: string) {
+  const button = page.getByRole("group", { name: "Parts of the farm" }).getByRole("button", { name, exact: true });
+  if ((await button.getAttribute("aria-pressed")) !== "true") await button.click();
+  await expect(page.getByTestId("part-editor").getByRole("heading", { level: 2, name, exact: true }).first()).toBeVisible();
+}
+
+/** Opens what the open part needs, costs and rests on. */
+export async function openDetails(page: Page) {
+  const details = page.getByTestId("part-editor").locator("details").first();
+  if ((await details.getAttribute("open")) === null) await details.locator("summary").first().click();
+}
+
+/** Opens the main menu of a farm page: the other pages, language, colours, signing out. */
+export async function openMenu(page: Page) {
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
 }
 
 /** Opens Saved setups from the farm header. */
@@ -101,10 +116,8 @@ export async function configureSetup(
   { waitForResults = true }: { waitForResults?: boolean } = {}
 ) {
   await page.getByRole("button", { name: /Use recommended/i }).click();
-  await page.getByRole("combobox", { name: "State" }).click();
-  await page.getByRole("option", { name: state, exact: true }).click();
-  await page.getByRole("combobox", { name: "District" }).click();
-  await page.getByRole("option", { name: district, exact: true }).click();
+  await page.getByRole("combobox", { name: "State" }).selectOption(state);
+  await page.getByRole("combobox", { name: "District" }).selectOption(district);
   // Results recalculate automatically once the setup is complete; the farm header says so.
   if (waitForResults) await expect(page.getByTestId("calc-status")).toHaveText(/Up to date/);
 }

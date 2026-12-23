@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { configureSetup, goToPath, goToStep, openSavedSetups, openSection, signUp, trackPageErrors } from "./helpers";
+import { configureSetup, goToPath, goToStep, openPart, openSavedSetups, signUp, trackPageErrors } from "./helpers";
 
 const SHOTS = "test-results/layout";
 
@@ -17,12 +17,11 @@ test.describe("layout", () => {
     await expect(page.getByTestId("scene-canvas")).toHaveAttribute("data-build-stage", "6", { timeout: 30_000 });
     await page.waitForTimeout(1500);
 
-    // The Farm tab: the sections, the model and the open section's panel side by side.
+    // The Farm tab: the model and the open part's panel side by side.
     await noHorizontalOverflow(page);
     await page.screenshot({ path: `${SHOTS}/design.png` });
 
-    await openSection(page, "Sheds & land");
-    await page.getByRole("button", { name: "Roof", exact: true }).click();
+    await openPart(page, "Roof");
     await page.waitForTimeout(400);
     await page.screenshot({ path: `${SHOTS}/design-editing.png` });
 
@@ -61,11 +60,10 @@ test.describe("layout", () => {
     await noHorizontalOverflow(page);
     await page.screenshot({ path: `${SHOTS}/mobile-design.png` });
 
-    // Tapping a part on the model (here through the editor hook) opens its section below, the only editor on screen.
+    // Tapping a part on the model (here through the editor hook) opens it below, the only editor on screen.
     await page.evaluate(() => (window as unknown as { __farmEditor: { select: (part: string) => void } }).__farmEditor.select("roof"));
-    await expect(page.getByRole("heading", { level: 1, name: "Sheds & land" })).toBeVisible();
     await expect(page.getByTestId("part-editor")).toHaveAttribute("data-part", "roof");
-    await expect(page.getByTestId("properties-panel")).toHaveCount(1);
+    await expect(page.getByTestId("part-editor")).toHaveCount(1);
     await noHorizontalOverflow(page);
     await page.screenshot({ path: `${SHOTS}/mobile-design-editing.png` });
 

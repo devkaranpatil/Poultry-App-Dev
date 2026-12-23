@@ -50,7 +50,7 @@ test.describe("home, start and public pages after the 2026-12 refresh", () => {
     await page.goto("/");
     await page.locator("#parts").getByRole("link", { name: /^Water/ }).click();
     await expect(page).toHaveURL(/\/demo\/water$/);
-    await expect(page.getByRole("heading", { level: 1, name: "Water" })).toBeVisible();
+    await expect(page.getByTestId("part-editor")).toHaveAttribute("data-part", "water");
   });
 
   test("the home page says who receives a question to the AI", async ({ page }) => {

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { configureSetup, goToStep, openSection, signUp, trackPageErrors } from "./helpers";
+import { configureSetup, goToStep, openPart, signUp, trackPageErrors } from "./helpers";
 
 type Project = (name: string, centre?: boolean) => { x: number; y: number } | null;
 
@@ -30,12 +30,6 @@ const hasHandle = (page: Page, name: string) =>
     name
   );
 
-/** Handles show for the selected part only, as in Blender; opening a sidebar tab selects its part. */
-async function selectPart(page: Page, name: string) {
-  await page.getByTestId("properties-panel").getByRole("button", { name, exact: true }).click();
-  await expect(page.getByTestId("part-editor")).toBeVisible();
-}
-
 /** Waits until the camera has finished moving: the model stays put on screen between two looks. */
 async function waitForCameraToSettle(page: Page) {
   let last = "";
@@ -50,9 +44,15 @@ async function waitForCameraToSettle(page: Page) {
     .toBe(true);
 }
 
+/** Handles show for the selected part only, as in Blender; opening a part selects it. The picture makes room for the panel first. */
+async function selectPart(page: Page, name: string) {
+  await openPart(page, name);
+  await waitForCameraToSettle(page);
+}
+
 const dimensions = async (page: Page) => {
-  const text = (await page.getByTestId("model-dimensions").textContent()) ?? "";
-  const [length, width, ridge] = text.split("×").map((part) => parseFloat(part));
+  const text = (await page.getByTestId("farm-picture").getAttribute("data-size")) ?? "";
+  const [length, width, ridge] = text.split("x").map((part) => parseFloat(part));
   return { length, width, ridge };
 };
 
@@ -75,10 +75,10 @@ test.describe("editing the model in 3D", () => {
   test.beforeEach(async ({ page }) => {
     await signUp(page);
     await configureSetup(page);
-    // Choosing the district left the farm on Climate; the shed's parts are in Sheds & land.
-    await openSection(page, "Sheds & land");
+    // Choosing the place left its panel open; the tests start with nothing open.
+    await page.getByTestId("part-editor").getByRole("button", { name: "Close" }).click();
     await waitForScene(page);
-    // Opening a section moves the camera to its view; measure the model on screen only once it has arrived.
+    // The camera moves as the picture gets its room; measure the model on screen only once it has arrived.
     await waitForCameraToSettle(page);
   });
 
@@ -144,11 +144,11 @@ test.describe("editing the model in 3D", () => {
   });
 
   test("the size editor steps and clamps dimensions", async ({ page }) => {
-    await page.getByRole("button", { name: "Size", exact: true }).click();
+    await openPart(page, "Size");
     const editor = page.getByTestId("part-editor");
     await expect(editor).toHaveAttribute("data-part", "size");
 
-    await editor.getByRole("button", { name: /Length.*\+/ }).click();
+    await editor.getByRole("button", { name: "More: Length (m)" }).click();
     await expect.poll(async () => (await dimensions(page)).length).toBe(14.5);
 
     const width = editor.getByRole("spinbutton", { name: /Width/ });
@@ -187,20 +187,19 @@ test.describe("editing the model in 3D", () => {
   });
 
   test("the surroundings follow the location, only landscapes found there can be picked, and a pick and the hour stay after a reload", async ({ page }) => {
-    const picker = page.getByTestId("environment-picker");
+    const picker = page.getByTestId("view-menu");
     // Pune is on the Deccan plateau; Auto follows the location.
     await expect(picker).toHaveAttribute("data-environment", "deccan");
-    await expect(picker).toContainText("Auto");
 
     await picker.click();
-    const panel = page.getByTestId("environment-panel");
+    const panel = page.getByTestId("view-panel");
+    await expect(panel.getByRole("radiogroup", { name: "Landscape" }).getByRole("radio", { name: /^Auto/ })).toBeChecked();
     await expect(panel).toContainText("Deccan plateau for Pune");
     // Desert is not found around Pune, so it cannot be picked; the green hills of the Ghats can.
     await expect(page.getByTestId("landscape-arid")).toBeDisabled();
     await page.getByTestId("landscape-hills").click();
     await expect(picker).toHaveAttribute("data-environment", "hills");
-    await expect(picker).not.toContainText("Auto");
-    await page.keyboard.press("Escape");
+    await expect(panel.getByRole("radiogroup", { name: "Landscape" }).getByRole("radio", { name: /^Auto/ })).not.toBeChecked();
     // The time slider: End is midnight.
     const time = page.getByTestId("sky-bar").getByRole("slider", { name: "Time of day" });
     await time.press("End");
@@ -212,7 +211,7 @@ test.describe("editing the model in 3D", () => {
     await expect(picker).toHaveAttribute("data-phase", "night");
 
     await picker.click();
-    await panel.getByRole("radio", { name: /^Auto/ }).click();
+    await panel.getByRole("radiogroup", { name: "Landscape" }).getByRole("radio", { name: /^Auto/ }).click();
     await expect(picker).toHaveAttribute("data-environment", "deccan");
   });
 
@@ -234,27 +233,31 @@ test.describe("editing the model in 3D", () => {
   test("view mode hides the handles, and edit mode brings them back", async ({ page }) => {
     await selectPart(page, "Size");
     await expect.poll(() => hasHandle(page, "handle-length")).toBe(true);
-    await page.getByTestId("mode-view").click();
+    // Tab switches between looking and editing while nothing else has the focus.
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press("Tab");
     await expect.poll(() => hasHandle(page, "handle-length")).toBe(false);
-    await page.getByTestId("mode-edit").click();
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press("Tab");
     await selectPart(page, "Size");
     await expect.poll(() => hasHandle(page, "handle-length")).toBe(true);
   });
 
-  test("the design sidebar stays docked beside the model and its tabs follow the 3D selection", async ({ page }) => {
-    const sidebar = page.getByTestId("properties-panel");
+  test("the open part stands beside the model and follows the 3D selection", async ({ page }) => {
+    await openPart(page, "Size");
+    const sidebar = page.getByTestId("part-editor");
     const canvas = page.getByTestId("scene-canvas");
     const [side, view] = [(await sidebar.boundingBox())!, (await canvas.boundingBox())!];
     expect(side.x).toBeGreaterThanOrEqual(view.x + view.width - 1); // beside the model, not over it
-    // Choosing a part on the model (here through the editor hook) opens its tab.
+    // Choosing a part on the model (here through the editor hook) opens it.
     await page.evaluate(() => (window as unknown as { __farmEditor: { select: (part: string) => void } }).__farmEditor.select("entry"));
     await expect(page.getByTestId("part-editor")).toHaveAttribute("data-part", "entry");
-    await expect(sidebar.getByRole("button", { name: "Entry", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("group", { name: "Parts of the farm" }).getByRole("button", { name: "Entry", exact: true })).toHaveAttribute("aria-pressed", "true");
   });
   test("choosing a PUF roof and automatic curtains warns that no published price exists", async ({ page }) => {
-    await page.getByRole("button", { name: "Roof sheet", exact: true }).click();
+    await openPart(page, "Roof sheet");
     await page.getByTestId("part-editor").getByRole("radio", { name: "PUF panel" }).click();
-    await page.getByRole("button", { name: "Side walls", exact: true }).click();
+    await openPart(page, "Side walls");
     await page.getByTestId("part-editor").getByRole("radio", { name: "Mesh, automatic curtains" }).click();
     await expect(page.getByText("Up to date")).toBeVisible();
 
@@ -267,9 +270,9 @@ test.describe("editing the model in 3D", () => {
     // Back to the standard choices: only the footbath's assumed price is left. Returning keeps the model fully built.
     await goToStep(page, "Design");
     await waitForScene(page);
-    await page.getByRole("button", { name: "Roof sheet", exact: true }).click();
+    await openPart(page, "Roof sheet");
     await page.getByTestId("part-editor").getByRole("radio", { name: "GI sheet" }).click();
-    await page.getByRole("button", { name: "Side walls", exact: true }).click();
+    await openPart(page, "Side walls");
     await page.getByTestId("part-editor").getByRole("radio", { name: "Mesh and curtains" }).click();
     await expect(page.getByText("Up to date")).toBeVisible();
     await goToStep(page, "Cost");

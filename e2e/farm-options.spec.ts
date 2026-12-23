@@ -47,17 +47,16 @@ test("choose from the farms offered, bargain, take the change, undo it, and open
   await expect(offer).toBeHidden();
   await page.getByRole("button", { name: "Open this farm: What you asked for" }).click();
   await expect(page).toHaveURL(/\/farm$/);
-  await expect(page.getByRole("group", { name: "Birds" })).toContainText("3,0");
+  await expect(page.getByRole("spinbutton", { name: "Birds" })).toHaveValue(/^30\d\d$/);
   expect(errors).toEqual([]);
 });
 
 test("inside a farm: big buttons, and a guide who shows the changed farm", async ({ page }) => {
   const errors = trackPageErrors(page);
   await page.goto("/demo");
-  const birds = page.getByRole("group", { name: "Birds" });
-  const year = page.getByTestId("quick-year");
+  const year = page.getByTestId("money-card");
   const before = await year.textContent();
-  for (let i = 0; i < 4; i += 1) await birds.getByRole("button", { name: "Birds: more" }).click();
+  for (let i = 0; i < 4; i += 1) await page.getByRole("button", { name: "More: Birds" }).click();
   await expect(year).not.toHaveText(before ?? "", { timeout: 15000 });
 
   const bar = page.getByTestId("voice-bar");

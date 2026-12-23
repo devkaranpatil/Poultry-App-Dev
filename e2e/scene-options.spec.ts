@@ -1,5 +1,5 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
-import { openSection, signUp, trackPageErrors } from "./helpers";
+import { openPart, signUp, trackPageErrors } from "./helpers";
 
 /**
  * Every option the setup offers must produce its own 3D shed. These tests open each option through a share link,
@@ -196,15 +196,15 @@ test.describe("3D models for every option", { tag: "@scene" }, () => {
     test.setTimeout(240_000);
     // Kinnaur, high in the Himachal Himalaya: mountains or hills, never desert or coast; it snows.
     await openScene(page, { state: "Himachal Pradesh", district: "Kinnaur" });
-    const picker = page.getByTestId("environment-picker");
+    const picker = page.getByTestId("view-menu");
     await expect(picker).toHaveAttribute("data-environment", "mountains");
     await picker.click();
     await expect(page.getByTestId("landscape-arid")).toBeDisabled();
     await expect(page.getByTestId("landscape-coastal")).toBeDisabled();
     await expect(page.getByTestId("landscape-hills")).toBeEnabled();
     await expect(page.getByTestId("landscape-limited")).toContainText("Kinnaur");
-    await page.keyboard.press("Escape");
     await page.getByTestId("weather-snow").click();
+    await page.keyboard.press("Escape");
     await expect(picker).toHaveAttribute("data-weather", "snow");
     await page.waitForFunction(() =>
       Boolean((window as unknown as { __farmScene: { getObjectByName(name: string): unknown } }).__farmScene.getObjectByName("weather-snow-flakes"))
@@ -219,10 +219,10 @@ test.describe("3D models for every option", { tag: "@scene" }, () => {
     await picker.click();
     await expect(page.getByTestId("weather-snow")).toBeDisabled();
     await expect(page.getByTestId("landscape-mountains")).toBeDisabled();
-    await page.keyboard.press("Escape");
     // The far end of the weather slider is a thunderstorm.
     await page.getByTestId("sky-bar").getByRole("slider", { name: "Weather" }).press("End");
     await expect(page.getByTestId("day-weather")).toHaveText("Thunderstorm");
+    await page.keyboard.press("Escape");
     await page.waitForFunction(() =>
       Boolean((window as unknown as { __farmScene: { getObjectByName(name: string): unknown } }).__farmScene.getObjectByName("weather-rain-drops"))
     );
@@ -415,22 +415,22 @@ test.describe("3D models for every option", { tag: "@scene" }, () => {
     const consoleErrors = trackConsoleErrors(page);
     await openScene(page);
 
-    // The section that holds the part (its only control group, so its editor is already open), then the option's card.
-    const choose = async (section: string, part: string, option: RegExp) => {
-      await openSection(page, section);
+    // The part, then the option's card.
+    const choose = async (name: string, part: string, option: RegExp) => {
+      await openPart(page, name);
       const editor = page.getByTestId("part-editor");
       await expect(editor).toHaveAttribute("data-part", part);
       await editor.getByRole("radio", { name: option }).click();
     };
 
-    await choose("Chickens & health", "birds", /Layers in cages/);
+    await choose("Birds", "birds", /Layers in cages/);
     await expect(page.getByTestId("scene-canvas")).toHaveAttribute("data-bird", "layer-cage");
     await page.waitForFunction(() => {
       const scene = (window as unknown as { __farmScene: { getObjectByName(name: string): unknown } }).__farmScene;
       return Boolean(scene.getObjectByName("cages-rows"));
     });
 
-    await choose("Feed & calcium", "feeding", /Automatic lines/);
+    await choose("Feeding", "feeding", /Automatic lines/);
     await expect(page.getByTestId("scene-canvas")).toHaveAttribute("data-feeding", "automatic");
     await page.waitForFunction(() => {
       const scene = (window as unknown as { __farmScene: { getObjectByName(name: string): unknown } }).__farmScene;

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createAccount, expectSaved, openSection, planFarm, trackPageErrors } from "./helpers";
+import { createAccount, expectSaved, goToStep, planFarm, trackPageErrors } from "./helpers";
 
 test("questions → 3D farm → change length → cost updates → Earnings → back → reload keeps it", async ({ page }) => {
   const errors = trackPageErrors(page);
@@ -15,25 +15,24 @@ test("questions → 3D farm → change length → cost updates → Earnings → 
   await expect(welcome).toHaveCount(0);
 
   await expect(page.getByTestId("calc-status")).toHaveText(/Up to date/, { timeout: 15000 });
-  const figures = page.getByTestId("top-figures");
+  const figures = page.getByTestId("money-card");
   const before = await figures.textContent();
-  await openSection(page, "Sheds & land");
-  const length = page.getByRole("spinbutton", { name: "Length" });
+  const length = page.getByRole("spinbutton", { name: "Length (m)" });
   await length.fill(String(Number(await length.inputValue()) + 10));
   await length.blur();
   await expect(page.getByTestId("calc-status")).toHaveText(/Up to date/, { timeout: 15000 });
   await expect(figures).not.toHaveText(before ?? "");
 
-  const tabs = page.getByRole("navigation", { name: "Farm tabs" });
-  await tabs.getByRole("link", { name: "Earnings" }).click();
+  await goToStep(page, "Earnings");
+  const tabs = page.getByRole("navigation", { name: "Farm pages" });
   await expect(page).toHaveURL(/\/farm\/money\/earnings$/);
   await tabs.getByRole("link", { name: "Farm" }).click();
   await expect(page).toHaveURL(/\/farm$/);
 
   await expectSaved(page);
-  const edited = await page.getByRole("spinbutton", { name: "Length" }).inputValue();
+  const edited = await page.getByRole("spinbutton", { name: "Length (m)" }).inputValue();
   await page.reload();
-  await expect(page.getByRole("spinbutton", { name: "Length" })).toHaveValue(edited);
+  await expect(page.getByRole("spinbutton", { name: "Length (m)" })).toHaveValue(edited);
   await expect(page.getByRole("region", { name: "This is your suggested farm" })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect(errors).toEqual([]);
@@ -62,9 +61,9 @@ test("Back from the chosen farm returns to the farms offered", async ({ page }) 
   await expect(page).toHaveURL(/\/start\/result$/);
 });
 
-test("the current tab is scrolled into view in the phone's tab bar (audit F12)", async ({ page }) => {
+test("the current place is in view at the bottom of the phone (audit F12)", async ({ page }) => {
   await page.goto("/demo/money/report");
-  const nav = page.getByRole("navigation", { name: "Farm tabs" });
+  const nav = page.getByRole("navigation", { name: "Farm pages" });
   const current = nav.locator('[aria-current="page"]');
   await expect(current).toHaveText("Report");
   await expect
