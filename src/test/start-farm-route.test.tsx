@@ -27,7 +27,7 @@ describe('/start/farm, the visitor\'s own farm', () => {
   it('keeps an old section address working', async () => {
     saveGuestFarm(guest());
     renderFarm('/start/farm/water');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Water' }, { timeout: 3000 })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Water' }, { timeout: 3000 })).toBeInTheDocument();
   });
 
   it('sends a visitor with an unreadable guest farm to the questions', async () => {

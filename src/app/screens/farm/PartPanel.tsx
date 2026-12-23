@@ -1,82 +1,149 @@
-import { X } from 'lucide-react';
-import { useI18n } from '@/context/I18nContext';
 import { useFarm } from '@/context/FarmWorkspaceContext';
-import { SNAP_STEP, CONFIG_FIELD, OPTION_GROUP, PART_VALUES, isOptionLocked, partLabelKey, resizePatch, type EditablePart, type ResizeKey } from '@/lib/sceneEdit';
-import { DIMENSION_LIMITS, optionKey, type FarmConfig } from '@/types/farm';
+import { useI18n } from '@/context/I18nContext';
+import { farmPartLabelKey, type FarmPart } from '@/lib/farmParts';
+import { SQFT_PER_SQM, sqftPerBird } from '@/lib/flock';
+import { formatNumber } from '@/lib/format';
+import { CONFIG_FIELD, OPTION_GROUP, PART_VALUES, SNAP_STEP, isOptionLocked, resizePatch, type OptionPart, type ResizeKey } from '@/lib/sceneEdit';
+import { CAGE_TIER_OPTIONS, DIMENSION_LIMITS, FARMING_MODEL_OPTIONS, OPEN_SHED_RECOMMENDED_WIDTH, STOCKING_DENSITY_LIMITS, isLayerBird, optionKey, type FarmConfig } from '@/types/farm';
 import limits from '../../../../shared/poultry-limits.json';
 import { PartPicture } from '../../art/PartPicture';
 import { Button } from '../../ui/Button';
 import { Choices } from '../../ui/Choices';
 import { NumberStepper } from '../../ui/NumberStepper';
+import { PartDetails } from './PartDetails';
+import { PlaceChoices } from './PlaceChoices';
+import { SidePanel } from './SidePanel';
 
 const SIZE_LABEL: Record<ResizeKey, string> = { length: 'left.length', width: 'left.width', eavesHeight: 'left.eaves', ridgeHeight: 'left.ridge' };
 
-/** The settings of the one part that is open. It sits beside the farm, never over it, so every change can be seen. */
-export function PartPanel({ part, onClose }: { part: EditablePart; onClose: () => void }) {
+function SizeStepper({ size }: { size: ResizeKey }) {
   const { t } = useI18n();
-  const farm = useFarm();
-  const { config, act, editModel } = farm;
-
-  const size = (key: ResizeKey) => (
+  const { config, editModel } = useFarm();
+  return (
     <NumberStepper
-      key={key}
-      id={`size-${key}`}
-      label={t(SIZE_LABEL[key])}
-      value={config[key]}
-      step={SNAP_STEP[key]}
-      min={DIMENSION_LIMITS[key].min}
-      max={DIMENSION_LIMITS[key].max}
+      id={`size-${size}`}
+      label={t(SIZE_LABEL[size])}
+      value={config[size]}
+      step={SNAP_STEP[size]}
+      min={DIMENSION_LIMITS[size].min}
+      max={DIMENSION_LIMITS[size].max}
       // The same rule as dragging a grip: the ridge always stays above the eaves.
-      onCommit={(value) => editModel(resizePatch(config, key, value))}
+      onCommit={(value) => editModel(resizePatch(config, size, value))}
     />
   );
+}
 
+function SizeSettings() {
+  const { t } = useI18n();
+  const { config, act } = useFarm();
+  const norm = sqftPerBird(config.birdType, config.housingSystem);
+  const area = config.length * config.width;
   return (
-    <section
-      aria-label={t(partLabelKey(part))}
-      data-testid="part-panel"
-      className="panel-in flex max-h-[42dvh] min-h-0 shrink-0 flex-col border-t border-border bg-card lg:max-h-none lg:w-[23rem] lg:border-l lg:border-t-0"
-    >
-      <header className="flex items-center gap-3 px-4 pb-1 pt-3 sm:px-5">
-        <h2 className="min-w-0 flex-1 font-display text-2xl font-bold">{t(partLabelKey(part))}</h2>
-        <Button kind="quiet" shape="icon" className="-mr-2 text-foreground" onClick={onClose} aria-label={t('farm3d.close')}>
-          <X aria-hidden />
-        </Button>
-      </header>
-      <div className="min-h-0 space-y-4 overflow-y-auto px-4 pb-5 sm:px-5">
-        {part === 'size' ? (
-          <div className="space-y-3">
-            {(['length', 'width', 'eavesHeight', 'ridgeHeight'] as const).map(size)}
-            <NumberStepper
-              id="shed-count"
-              label={t('start.result.shedCount')}
-              value={config.shedCount}
-              step={1}
-              min={limits.shedCount.min}
-              max={limits.shedCount.max}
-              onCommit={(sheds) => act([{ action: 'sheds', to: sheds }])}
-            />
-          </div>
-        ) : (
-          <Choices
-            label={t(partLabelKey(part))}
-            value={String(config[CONFIG_FIELD[part]])}
-            onChange={(value) => editModel({ [CONFIG_FIELD[part]]: value } as Partial<FarmConfig>)}
-            options={PART_VALUES[part].map((value) => {
-              const locked = isOptionLocked(part, value, config);
-              return {
-                value,
-                label: t(optionKey(OPTION_GROUP[part], value)),
-                hint: locked ? t('farm3d.locked') : undefined,
-                disabled: locked,
-                picture: <PartPicture part={part} value={value} />,
-              };
-            })}
-          />
-        )}
-        {part === 'roof' ? <div className="space-y-3">{(['eavesHeight', 'ridgeHeight'] as const).map(size)}</div> : null}
-        <p className="text-copy-16 leading-relaxed text-muted-foreground">{t(`design.help.${part}`)}</p>
+    <>
+      <div className="space-y-3">
+        {(['length', 'width', 'eavesHeight', 'ridgeHeight'] as const).map((size) => (
+          <SizeStepper key={size} size={size} />
+        ))}
+        <NumberStepper id="shed-count" label={t('start.result.shedCount')} value={config.shedCount} step={1} min={limits.shedCount.min} max={limits.shedCount.max} onCommit={(sheds) => act([{ action: 'sheds', to: sheds }])} />
+        <NumberStepper
+          id="density"
+          label={`${t('design.stockingDensity')} (ft²)`}
+          value={config.stockingDensity ?? norm ?? 1}
+          step={0.05}
+          min={STOCKING_DENSITY_LIMITS.min}
+          max={STOCKING_DENSITY_LIMITS.max}
+          onCommit={(space) => act([{ action: 'floorSpace', to: space === norm ? null : space }])}
+        />
       </div>
-    </section>
+      <p className="text-copy-15 text-muted-foreground">
+        {t('viewport.area')}: {formatNumber(area)} m² ({formatNumber(Math.round(area * SQFT_PER_SQM))} ft²). {norm === null ? null : t('design.densityNorm', { value: norm })}
+      </p>
+      {config.stockingDensity !== null ? (
+        <Button kind="plain" onClick={() => act([{ action: 'floorSpace', to: null }])}>
+          {t('design.densityReset')}
+        </Button>
+      ) : null}
+      {config.housingSystem !== 'environment-controlled' && config.roofType !== 'monitor' && config.width > OPEN_SHED_RECOMMENDED_WIDTH ? (
+        <p role="note" className="rounded-xl border border-warning/50 bg-warning/10 p-3 text-copy-15">
+          {t('design.tooWide', { max: OPEN_SHED_RECOMMENDED_WIDTH })}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+function OptionSettings({ part }: { part: OptionPart }) {
+  const { t } = useI18n();
+  const { config, editModel } = useFarm();
+  return (
+    <Choices
+      label={t(farmPartLabelKey(part))}
+      value={String(config[CONFIG_FIELD[part]])}
+      onChange={(value) => editModel({ [CONFIG_FIELD[part]]: value } as Partial<FarmConfig>)}
+      options={PART_VALUES[part].map((value) => {
+        const locked = isOptionLocked(part, value, config);
+        return { value, label: t(optionKey(OPTION_GROUP[part], value)), hint: locked ? t('farm3d.locked') : undefined, disabled: locked, picture: <PartPicture part={part} value={value} /> };
+      })}
+    />
+  );
+}
+
+/** How the farm is run, and the levels of cages, which go with the bird. */
+function BirdSettings() {
+  const { t } = useI18n();
+  const { config, act } = useFarm();
+  const layer = isLayerBird(config.birdType);
+  return (
+    <>
+      {config.birdType === 'layer-cage' ? (
+        <div>
+          <p className="mb-1 text-copy-17">{t('design.cageTiers')}</p>
+          <Choices
+            compact
+            label={t('design.cageTiers')}
+            value={String(config.cageTiers)}
+            options={CAGE_TIER_OPTIONS.map((tiers) => ({ value: String(tiers), label: t(optionKey('cageTiers', String(tiers))) }))}
+            onChange={(tiers) => act([{ action: 'cageTiers', to: Number(tiers) }])}
+          />
+        </div>
+      ) : null}
+      <div>
+        <p className="mb-1 text-copy-17">{t('design.farmingModel')}</p>
+        <Choices
+          compact
+          label={t('design.farmingModel')}
+          value={config.farmingModel}
+          options={FARMING_MODEL_OPTIONS.map(({ value }) => ({ value, label: t(optionKey('farming', value)), disabled: value === 'contract' && layer }))}
+          onChange={(model) => act([{ action: 'farmingModel', to: model }])}
+        />
+        <p className="mt-1.5 text-copy-14 leading-snug text-muted-foreground">{t(layer ? 'design.contractLayers' : `design.farmingHint.${config.farmingModel}`)}</p>
+      </div>
+    </>
+  );
+}
+
+/** The one part that is open: its choices first, then what it needs, costs and rests on. */
+export function PartPanel({ part, onClose }: { part: FarmPart; onClose: () => void }) {
+  const { t } = useI18n();
+  const farm = useFarm();
+  const help = part === 'water' || part === 'manure' ? null : `design.help.${part === 'climate' ? 'location' : part}`;
+  return (
+    <SidePanel title={t(farmPartLabelKey(part))} part={part} onClose={onClose}>
+      {!farm.isVisualizerReady && !farm.isBlankSetup ? (
+        <p role="status" className="rounded-xl border border-warning/50 bg-warning/10 p-3 text-copy-15">
+          {t('farm.finishFirst', { items: farm.missingItems.join(', ') })}
+        </p>
+      ) : null}
+      {part === 'size' ? <SizeSettings /> : part === 'climate' ? <PlaceChoices /> : part === 'water' || part === 'manure' ? null : <OptionSettings part={part} />}
+      {part === 'roof' ? (
+        <div className="space-y-3">
+          <SizeStepper size="eavesHeight" />
+          <SizeStepper size="ridgeHeight" />
+        </div>
+      ) : null}
+      {part === 'birds' ? <BirdSettings /> : null}
+      {help ? <p className="text-copy-15 leading-relaxed text-muted-foreground">{t(help)}</p> : null}
+      <PartDetails part={part} />
+    </SidePanel>
   );
 }

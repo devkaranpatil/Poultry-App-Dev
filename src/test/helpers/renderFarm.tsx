@@ -6,10 +6,11 @@ import { I18nProvider } from '@/context/I18nContext';
 import type { ReactNode } from 'react';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import type { FarmUndo } from '@/hooks/useFarmHistory';
+import type { FarmPart } from '@/lib/farmParts';
 import FarmLayout from '@/pages/farm/FarmLayout';
 import FarmStep from '@/pages/farm/FarmStep';
+import FarmPage, { ShedsRedirect } from '@/pages/farm/FarmPage';
 import PayPage from '@/pages/farm/PayPage';
-import FarmWorkspace, { ShedsRedirect } from '@/pages/farm/FarmWorkspace';
 import { DEFAULT_CONFIG, normalizeFarmConfig, type FarmConfig } from '@/types/farm';
 import { LocationProbe } from './LocationProbe';
 import { authMock, makeSession } from './mockSupabase';
@@ -25,28 +26,30 @@ export const calc = vi.mocked(calculationService.calculateFarm);
 
 export const PUNE = normalizeFarmConfig({ ...DEFAULT_CONFIG, state: 'Maharashtra', district: 'Pune' });
 
-/** What the 3D model was last given: the farm, the camera view, and the callback a click on a part calls. */
-const hoistedMiddle = vi.hoisted(() => ({ config: null as FarmConfig | null, view: undefined as string | undefined, select: null as null | ((part: string | null) => void), edit: null as null | ((patch: Partial<FarmConfig>) => void), history: null as FarmUndo | null }));
+/** What the 3D model was last given: the farm, the open part, and what a click or a drag on the model calls. */
+const hoistedMiddle = vi.hoisted(() => ({ config: null as FarmConfig | null, part: null as FarmPart | null, select: null as null | ((part: FarmPart | null) => void), edit: null as null | ((patch: Partial<FarmConfig>) => void), history: null as FarmUndo | null, broken: false }));
 export const middle = hoistedMiddle;
-vi.mock('@/components/farm/MiddlePanel', () => ({
-  MiddlePanel: (props: { config: FarmConfig; view?: string; onSelectedPartChange?: (part: string | null) => void; onConfigChange?: (patch: Partial<FarmConfig>) => void; history?: FarmUndo }) => {
-    hoistedMiddle.config = props.config;
-    hoistedMiddle.view = props.view;
-    hoistedMiddle.select = props.onSelectedPartChange ?? null;
-    hoistedMiddle.edit = props.onConfigChange ?? null;
-    hoistedMiddle.history = props.history ?? null;
-    return <div data-testid="viewer" />;
-  },
-}));
+// jsdom has no WebGL. Set `middle.broken` to have the 3D view fail as it does on a phone without it.
+vi.mock('@/app/screens/farm/Farm3D', async () => {
+  const { useFarm } = await import('@/context/FarmWorkspaceContext');
+  return {
+    default: function Farm3D({ part, onOpen, tools }: { part: FarmPart | null; onOpen: (part: FarmPart | null) => void; tools: ReactNode }) {
+      const farm = useFarm();
+      if (hoistedMiddle.broken) throw new Error('Error creating WebGL context');
+      Object.assign(hoistedMiddle, { config: farm.modelConfig, part, select: onOpen, edit: farm.editModel, history: farm.history });
+      return <div data-testid="viewer">{tools}</div>;
+    },
+  };
+});
 
 export const farmPages = (
   <>
-    <Route index element={<FarmWorkspace />} />
+    <Route index element={<FarmPage />} />
     <Route path="pay" element={<PayPage />} />
     <Route path="design" element={<ShedsRedirect />} />
     <Route path="sheds/site" element={<ShedsRedirect />} />
     <Route path="money/:step" element={<FarmStep />} />
-    <Route path=":param" element={<FarmWorkspace />} />
+    <Route path=":param" element={<FarmPage />} />
   </>
 );
 

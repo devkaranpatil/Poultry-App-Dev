@@ -61,6 +61,8 @@ describe('a farm saves itself to the account', () => {
     expect(add).toHaveBeenCalledTimes(1);
     expect(add.mock.calls[0][1]).toMatchObject({ name: 'Broiler farm, Pune', config: { district: 'Pune' }, assumptions: { feedInrPerKg: 41 }, loanTerms: { loanSharePct: 0 } });
     expect(Object.keys(add.mock.calls[0][1].assumptions!)).toEqual(['feedInrPerKg']);
+    // An open part comes first; the note is there once it is closed.
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(screen.getByRole('region', { name: 'This is your suggested farm' })).toBeInTheDocument();
     expect(loadGuestFarm()).not.toBeNull();
     expect(loadOpenFarm()).toMatchObject({ onServer: true, dirty: false, owner: 'u1' });
@@ -111,7 +113,7 @@ describe('a farm saves itself to the account', () => {
 
   it('does not save an untouched or unfinished farm, the sample farm, or anything signed out', async () => {
     const empty = renderFarm('/farm/sheds', { signedIn: true });
-    await screen.findByRole('heading', { level: 1, name: 'Sheds & land' }, { timeout: 3000 });
+    await screen.findByTestId('viewer', {}, { timeout: 3000 });
     empty.unmount();
     const demo = renderFarm('/demo/sheds', { signedIn: true });
     await setSheds('3');
@@ -165,7 +167,7 @@ describe('a farm saves itself to the account', () => {
   it("never shows or saves another person's farm left on this device", async () => {
     open(record({ owner: 'someone-else', dirty: true }));
     renderFarm('/farm/sheds', { signedIn: true });
-    await screen.findByRole('heading', { level: 1, name: 'Sheds & land' }, { timeout: 3000 });
+    await screen.findByTestId('viewer', {}, { timeout: 3000 });
     expect(screen.queryByText('Pune, Maharashtra')).toBeNull();
     expect(loadDraft()).toBeNull();
     await act(() => new Promise((resolve) => setTimeout(resolve, 1500)));

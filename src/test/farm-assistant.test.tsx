@@ -64,20 +64,8 @@ describe('the guide inside a farm', () => {
     fireEvent.click(within(bar).getByRole('button', { name: 'Talk to Asha' }));
     fireEvent.change(within(bar).getByRole('textbox'), { target: { value: 'Show me the water' } });
     fireEvent.click(within(bar).getByRole('button', { name: 'Send' }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Water' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Water' })).toBeInTheDocument();
     expect(screen.queryByRole('log')).toBeNull();
-  });
-
-  it('adds and takes away birds with big buttons', async () => {
-    renderFarm('/demo');
-    const group = await screen.findByRole('group', { name: 'Birds' });
-    const count = () => Number(within(group).getAllByText(/\d/)[0].textContent!.replace(/,/g, ''));
-    const start = count();
-    fireEvent.click(within(group).getByRole('button', { name: 'Birds: more' }));
-    const more = count();
-    expect(more).toBeGreaterThan(start);
-    fireEvent.click(within(group).getByRole('button', { name: 'Birds: less' }));
-    expect(count()).toBeLessThan(more);
   });
 });
 

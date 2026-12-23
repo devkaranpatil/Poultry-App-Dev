@@ -94,14 +94,14 @@ describe('WelcomeNote', () => {
     const stored = guest();
     window.localStorage.setItem('farm.guest.v1', JSON.stringify({ v: 1, farm: { ...stored, welcome: { ...stored.welcome, limits: 'x' } } }));
     renderFarm('/start/farm');
-    await screen.findByRole('heading', { level: 1, name: 'Sheds & land' }, { timeout: 3000 });
+    await screen.findByTestId('viewer', {}, { timeout: 3000 });
     expect(screen.queryByRole('region', { name: NAME })).toBeNull();
   });
 
   it('never shows on /farm', async () => {
     saveDraft(PUNE);
     renderFarm('/farm');
-    await screen.findByRole('heading', { level: 1, name: 'Sheds & land' }, { timeout: 3000 });
+    await screen.findByTestId('viewer', {}, { timeout: 3000 });
     expect(screen.queryByRole('region', { name: NAME })).toBeNull();
   });
 

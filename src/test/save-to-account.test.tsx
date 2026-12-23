@@ -75,7 +75,7 @@ describe('Save to my account', () => {
   it('shows Save to my account only on the guest farm', async () => {
     saveDraft(PUNE);
     renderFarm('/farm/sheds');
-    await screen.findByRole('heading', { level: 1, name: 'Sheds & land' }, { timeout: 3000 });
+    await screen.findByTestId('viewer', {}, { timeout: 3000 });
     expect(screen.queryByRole('button', { name: 'Save to my account' })).toBeNull();
   });
 });

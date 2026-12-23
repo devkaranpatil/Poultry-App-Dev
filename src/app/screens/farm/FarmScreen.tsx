@@ -1,85 +1,100 @@
-import { Suspense, lazy, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Suspense, lazy, useCallback, useRef, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
-import { useFarm } from '@/context/FarmWorkspaceContext';
+import { isSectionId } from '@/components/farm/sections/sectionContent';
+import { useFarm, useFarmBase } from '@/context/FarmWorkspaceContext';
 import { useI18n } from '@/context/I18nContext';
-import { formatINRCompact } from '@/lib/format';
-import { PART_ORDER, partLabelKey, type EditablePart } from '@/lib/sceneEdit';
-import { cn } from '@/lib/utils';
+import { partForSection, sectionForPart, type FarmPart } from '@/lib/farmParts';
+import { WelcomeNote } from '@/pages/farm/WelcomeNote';
 import { ShedScene } from '../../art/ShedScene';
+import { FarmControls } from './FarmControls';
+import { FarmStart } from './FarmStart';
+import { MoneyCard } from './MoneyCard';
 import { PartPanel } from './PartPanel';
+import { SidePanel } from './SidePanel';
+import { UndoButtons } from './UndoButtons';
+import { useGuideCorner } from './useGuideCorner';
 
 const Farm3D = lazy(() => import('./Farm3D'));
 
-/** The yearly result and the cost, always in sight while the shed is changed. */
-function MoneyInSight({ payPath, small }: { payPath: string; small: boolean }) {
-  const { t } = useI18n();
-  const farm = useFarm();
-  const result = farm.displayedResult;
-  if (!farm.isVisualizerReady || farm.calculationError || !result) return null;
-  const profit = result.returns.annualProfit;
-  const loses = profit < 0;
-  return (
-    <Link
-      to={payPath}
-      className={cn(
-        'absolute left-3 top-3 z-10 max-w-[calc(100%-8.5rem)] rounded-2xl border border-border bg-card px-4 py-2 shadow-soft transition-opacity hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-        // Beside open settings on a phone it folds to one line, out of the shed's way.
-        small && 'max-lg:flex max-lg:items-baseline max-lg:gap-2 max-lg:px-3 max-lg:py-1.5',
-        farm.busy && 'opacity-70'
-      )}
-    >
-      <span className="block text-copy-14 leading-tight text-muted-foreground">
-        {t(loses ? 'pay.lost' : 'pay.left')} {t('farm3d.perYear')}
-      </span>
-      <span className={cn('block whitespace-nowrap font-display text-2xl font-bold', small && 'max-lg:text-xl', 'leading-tight tabular-nums', loses ? 'text-destructive' : 'text-success')}>
-        {formatINRCompact(Math.abs(profit))}
-      </span>
-      <span className={cn('block text-copy-14 leading-tight text-muted-foreground', small && 'max-lg:hidden')}>
-        <span className="font-semibold tabular-nums text-foreground">{formatINRCompact(result.cost.projectCost)}</span> {t('farm3d.toBuild')}
-      </span>
-    </Link>
+/** Which part is open. The address says it, so links, the guide and the Back button open the same things as a tap. */
+function useOpenPart(): [FarmPart | null, (part: FarmPart | null) => void] {
+  const { param } = useParams();
+  const base = useFarmBase();
+  const navigate = useNavigate();
+  const [shedPart, setShedPart] = useState<FarmPart>('size');
+  const open = param === 'sheds' ? shedPart : isSectionId(param) ? partForSection(param) : null;
+  const setOpen = useCallback(
+    (part: FarmPart | null) => {
+      if (part === open) return;
+      const section = part && sectionForPart(part);
+      if (part && section === 'sheds') setShedPart(part);
+      // Going from part to part is one step back, not one for each.
+      if (section !== (param ?? null)) navigate(section ? `${base}/${section}` : base, { replace: open !== null });
+    },
+    [open, param, base, navigate]
   );
+  return [open, setOpen];
 }
 
-/** The farm: the shed fills the screen, and one part at a time opens beside it. The list of parts works without 3D. */
-export default function FarmScreen({ payPath }: { payPath: string }) {
+/** The farm: the shed fills the screen, the money stays in sight, and one part at a time opens beside or under it. */
+export default function FarmScreen() {
   const { t } = useI18n();
-  const [part, setPart] = useState<EditablePart | null>(null);
-  const still = <ShedScene label={t('home3.drawing')} className="absolute inset-0 h-full w-full" />;
+  const farm = useFarm();
+  const base = useFarmBase();
+  const [part, setPart] = useOpenPart();
+  const picture = useRef<HTMLElement>(null);
+  useGuideCorner(picture);
+  const { length, width, ridgeHeight, shedCount } = farm.modelConfig;
+
+  const close = () => {
+    setPart(null);
+    // Back to where the keyboard was.
+    document.getElementById(`part-${part}`)?.focus({ preventScroll: true });
+  };
+  const still = (
+    <>
+      <ShedScene label={t('home3.drawing')} className="absolute inset-0 h-full w-full" />
+      <div className="absolute right-3 top-3 z-10 flex gap-2">
+        <UndoButtons />
+      </div>
+    </>
+  );
 
   return (
     <div className="flex h-full flex-col lg:flex-row">
+      <h1 className="sr-only">{t('farm.tab.farm')}</h1>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <section aria-label={t('app.tab3d')} className="relative min-h-0 flex-1 overflow-hidden bg-daylight">
-          <ErrorBoundary fallback={() => still}>
-            <Suspense fallback={still}>
-              <Farm3D part={part} onPartChange={setPart} />
-            </Suspense>
-          </ErrorBoundary>
-          <MoneyInSight payPath={payPath} small={part !== null} />
-        </section>
-        <div className="shrink-0 border-t border-border bg-card">
-          {part ? null : <p className="px-4 pt-2.5 text-copy-15 text-muted-foreground sm:px-5">{t('farm3d.hint')}</p>}
-          <div role="group" aria-label={t('farm3d.parts')} className="no-scrollbar flex gap-2 overflow-x-auto px-3 py-2.5 sm:px-5">
-            {PART_ORDER.map((item) => (
-              <button
-                key={item}
-                type="button"
-                aria-pressed={item === part}
-                onClick={() => setPart(item === part ? null : item)}
-                className={cn(
-                  'min-h-12 shrink-0 rounded-xl border px-4 text-copy-16 font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                  item === part ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card hover:bg-accent'
-                )}
-              >
-                {t(partLabelKey(item))}
-              </button>
-            ))}
+        <section ref={picture} aria-label={t('app.tab3d')} data-testid="farm-picture" data-size={`${length}x${width}x${ridgeHeight}`} className="relative min-h-0 flex-1 overflow-hidden bg-daylight">
+          {farm.isModelRenderable ? (
+            <ErrorBoundary fallback={() => still}>
+              <Suspense fallback={still}>
+                <Farm3D part={part} onOpen={setPart} tools={<UndoButtons />} />
+              </Suspense>
+            </ErrorBoundary>
+          ) : (
+            still
+          )}
+          <div className="pointer-events-none absolute left-3 top-3 z-10 max-w-[calc(100%-12.25rem)] [&>*]:pointer-events-auto">
+            <MoneyCard payPath={`${base}/pay`} small={part !== null} />
           </div>
-        </div>
+          {shedCount > 1 ? (
+            <p data-testid="sheds-like-this" className="pointer-events-none absolute bottom-3 left-3 z-10 rounded-full bg-card px-3.5 py-1.5 text-copy-15 font-semibold shadow-soft">
+              {t('farm3d.shedsLike', { count: shedCount })}
+            </p>
+          ) : null}
+        </section>
+        <FarmControls open={part} onOpen={setPart} />
       </div>
-      {part ? <PartPanel key={part} part={part} onClose={() => setPart(null)} /> : null}
+      {part ? (
+        <PartPanel key={part} part={part} onClose={close} />
+      ) : !farm.isVisualizerReady ? (
+        <FarmStart onOpen={setPart} />
+      ) : farm.welcome ? (
+        <SidePanel>
+          <WelcomeNote />
+        </SidePanel>
+      ) : null}
     </div>
   );
 }
