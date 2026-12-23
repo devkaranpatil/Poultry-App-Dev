@@ -1,0 +1,190 @@
+import FARM_ACTION_LIST from '../../shared/farm-actions.json';
+import limits from '../../shared/poultry-limits.json';
+import { withConfig, type FarmState } from '@/lib/farmState';
+import { flockSize, lengthForBirds } from '@/lib/flock';
+import { ASSUMPTION_LIMITS, LOAN_LIMITS, type Range } from '@/lib/inputLimits';
+import { PERIODS_PER_YEAR, normalizeLoanTerms, type LoanTerms } from '@/lib/loan';
+import type { PoultryAssumptions } from '@/lib/poultryFinance';
+import { MIN_RISE, PART_VALUES, isOptionLocked, type OptionPart } from '@/lib/sceneEdit';
+import {
+  CAGE_TIER_OPTIONS,
+  CATEGORY_OPTIONS,
+  DIMENSION_LIMITS,
+  FARMING_MODEL_OPTIONS,
+  INDIAN_DISTRICTS,
+  INDIAN_STATES,
+  STOCKING_DENSITY_LIMITS,
+  isLayerBird,
+  keepCompatible,
+  type DimensionKey,
+  type FarmConfig,
+} from '@/types/farm';
+
+interface ActionSpec {
+  id: string;
+  group: 'settings' | 'price' | 'loan';
+  field: string;
+  /** `birds` sets the shed's length to hold that many. */
+  kind: 'choice' | 'number' | 'birds';
+  unit?: string;
+}
+
+/** Everything that can be changed about a farm. Buttons, the 3D view and the guide all use this one list. */
+export const FARM_ACTIONS = FARM_ACTION_LIST as ActionSpec[];
+
+/** One change: `to` a value, or `by` an amount for a number. */
+export interface FarmAction {
+  action: string;
+  to?: string | number | null;
+  by?: number;
+}
+
+export interface Refusal {
+  action: FarmAction;
+  reason: 'unknown' | 'not-a-number' | 'outside-limits' | 'no-such-choice' | 'does-not-suit';
+  /** What is allowed, for a number outside it. */
+  limits?: Range;
+  /** The choices that do suit this farm. */
+  suits?: Array<string | number>;
+}
+
+export type ActionResult = { ok: true; farm: FarmState } | { ok: false; refusal: Refusal };
+
+type Value = string | number;
+type Refuse = (reason: Refusal['reason'], more?: Pick<Refusal, 'limits' | 'suits'>) => ActionResult;
+
+const round = (value: number, places: number) => Number(value.toFixed(places));
+const accept = (farm: FarmState): ActionResult => ({ ok: true, farm });
+
+/** The action names that are parts of the 3D shed under another name. */
+const PART_OF: Record<string, OptionPart> = {
+  bird: 'birds', housing: 'housing', roof: 'roof', roofSheet: 'roofSheet', frame: 'frame', sideWalls: 'sideWalls', entry: 'entry', feeding: 'feeding',
+};
+
+function choicesFor(id: string, config: FarmConfig): readonly Value[] {
+  if (PART_OF[id]) return PART_VALUES[PART_OF[id]];
+  switch (id) {
+    case 'farmingModel': return FARMING_MODEL_OPTIONS.map((option) => option.value);
+    case 'category': return CATEGORY_OPTIONS.map((option) => option.value);
+    case 'cageTiers': return CAGE_TIER_OPTIONS;
+    case 'state': return INDIAN_STATES;
+    case 'district': return INDIAN_DISTRICTS[config.state] ?? [];
+    case 'loanFrequency': return Object.keys(PERIODS_PER_YEAR);
+    default: return [];
+  }
+}
+
+/** A real choice that does not go with this bird or shed. */
+function isLocked(id: string, value: Value, config: FarmConfig): boolean {
+  if (PART_OF[id]) return isOptionLocked(PART_OF[id], String(value), config);
+  if (id === 'farmingModel') return value === 'contract' && isLayerBird(config.birdType);
+  if (id === 'cageTiers') return config.birdType !== 'layer-cage';
+  return false;
+}
+
+/** The farm with one field set, and whatever follows from it. */
+function put(farm: FarmState, spec: ActionSpec, value: Value | null): FarmState {
+  if (spec.group === 'price') return { ...farm, assumptions: { ...farm.assumptions, [spec.field]: value } as PoultryAssumptions };
+  if (spec.group === 'loan') return { ...farm, loanTerms: normalizeLoanTerms({ ...farm.loanTerms, [spec.field]: value } as LoanTerms) };
+  const config = { ...farm.config, [spec.field]: value } as FarmConfig;
+  // A district belongs to its state.
+  if (spec.field === 'state' && !(INDIAN_DISTRICTS[config.state] ?? []).includes(config.district)) config.district = '';
+  // The ridge gives way only when the eaves reach it.
+  if (spec.field === 'eavesHeight' && config.ridgeHeight <= config.eavesHeight) config.ridgeHeight = round(config.eavesHeight + MIN_RISE, 2);
+  return withConfig(farm, keepCompatible(config));
+}
+
+function limitsFor(spec: ActionSpec, { config, loanTerms }: FarmState): Range {
+  if (spec.group === 'price') return ASSUMPTION_LIMITS[spec.field];
+  if (spec.group === 'loan') {
+    const range = LOAN_LIMITS[spec.field as keyof typeof LOAN_LIMITS];
+    // At least one instalment has to remain after the grace period.
+    return spec.field === 'moratoriumMonths' ? { min: range.min, max: Math.min(range.max, loanTerms.tenureYears * 12 - 12 / PERIODS_PER_YEAR[loanTerms.frequency]) } : range;
+  }
+  if (spec.field === 'shedCount') return limits.shedCount;
+  if (spec.field === 'stockingDensity') return STOCKING_DENSITY_LIMITS;
+  const range = DIMENSION_LIMITS[spec.field as DimensionKey];
+  // The ridge stands above the eaves, or rain does not run off.
+  return spec.field === 'ridgeHeight' ? { min: Math.max(range.min, round(config.eavesHeight + 0.1, 2)), max: range.max } : range;
+}
+
+const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+
+/** The number an action asks for; null when it names none. */
+function numberFrom({ to, by }: FarmAction, now: number): number | null {
+  if (isNumber(to)) return to;
+  return to === undefined && isNumber(by) && Number.isFinite(now) ? now + by : null;
+}
+
+function setNumber(farm: FarmState, spec: ActionSpec, action: FarmAction, refuse: Refuse): ActionResult {
+  const part = spec.group === 'price' ? farm.assumptions : spec.group === 'loan' ? farm.loanTerms : farm.config;
+  const now = (part as unknown as Record<string, unknown>)[spec.field];
+  if (spec.group === 'price' && !isNumber(now)) return refuse('does-not-suit');
+  // No own floor space means the usual one for the bird.
+  if (spec.field === 'stockingDensity' && action.to === null) return accept(now === null ? farm : put(farm, spec, null));
+  const asked = numberFrom(action, isNumber(now) ? now : NaN);
+  if (asked === null) return refuse('not-a-number');
+  const value = round(asked, spec.unit === 'm' ? 2 : 4);
+  if (spec.field === 'shedCount' && !Number.isInteger(value)) return refuse('not-a-number');
+  if (value === now) return accept(farm);
+  const range = limitsFor(spec, farm);
+  if (value < range.min || value > range.max) return refuse('outside-limits', { limits: range });
+  return accept(put(farm, spec, value));
+}
+
+/** More or fewer birds: a longer or shorter shed, at the present width and number of sheds. */
+function setBirds(farm: FarmState, spec: ActionSpec, action: FarmAction, refuse: Refuse): ActionResult {
+  const { config } = farm;
+  const holds = (length: number) => {
+    const perShed = flockSize({ length, width: config.width, birdType: config.birdType, housing: config.housingSystem, stockingDensity: config.stockingDensity });
+    return (perShed ?? 0) * config.shedCount;
+  };
+  const { min, max } = DIMENSION_LIMITS.length;
+  const now = holds(config.length);
+  const target = numberFrom(action, now);
+  if (target === null) return refuse('not-a-number');
+  if (target === now) return accept(farm);
+  const range = { min: holds(min), max: holds(max) };
+  if (target < range.min || target > range.max) return refuse('outside-limits', { limits: range });
+  let length = lengthForBirds(target, config);
+  if (length === null) return refuse('does-not-suit');
+  // The shed grows by half metres, so a small step still has to move it.
+  if (target > now && length <= config.length) length = Math.min(max, config.length + 0.5);
+  if (target < now && length >= config.length) length = Math.max(min, config.length - 0.5);
+  return accept(put(farm, spec, round(length, 2)));
+}
+
+function choose(farm: FarmState, spec: ActionSpec, { to }: FarmAction, refuse: Refuse): ActionResult {
+  const part = spec.group === 'loan' ? farm.loanTerms : farm.config;
+  if ((part as unknown as Record<string, unknown>)[spec.field] === to) return accept(farm);
+  const values = choicesFor(spec.id, farm.config);
+  const suits = values.filter((value) => !isLocked(spec.id, value, farm.config));
+  if (to === undefined || to === null || !values.includes(to)) return refuse('no-such-choice', { suits });
+  if (!suits.includes(to)) return refuse('does-not-suit', { suits });
+  return accept(put(farm, spec, to));
+}
+
+/**
+ * The farm after a list of actions, in their order: all of them, or none and the reason the first one is refused.
+ * The same farm comes back when nothing changes.
+ */
+export function applyActions(farm: FarmState, actions: FarmAction[]): ActionResult {
+  let next = farm;
+  for (const action of actions) {
+    const refuse: Refuse = (reason, more) => ({ ok: false, refusal: { action, reason, ...more } });
+    const spec = FARM_ACTIONS.find((each) => each.id === action.action);
+    if (!spec) return refuse('unknown');
+    const result = (spec.kind === 'choice' ? choose : spec.kind === 'birds' ? setBirds : setNumber)(next, spec, action, refuse);
+    if (!result.ok) return result;
+    next = result.farm;
+  }
+  return accept(next);
+}
+
+/** The actions behind a change made in the 3D view, bird and shed type first because other choices depend on them. */
+export function patchActions(patch: Partial<FarmConfig>): FarmAction[] {
+  return FARM_ACTIONS.filter((spec) => spec.group === 'settings' && spec.kind !== 'birds' && patch[spec.field as keyof FarmConfig] !== undefined).map((spec) => ({
+    action: spec.id,
+    to: patch[spec.field as keyof FarmConfig],
+  }));
+}
