@@ -96,11 +96,14 @@ function readRuledOut(whole) {
   return [...birds, ...namedIn(rest, CHOICES.farmingModel)];
 }
 
+/** Clearly cheaper than the farm on offer; the share is the planner's choice. */
+const cheaperThanShown = (talk) => ({ ...talk, maxCostInr: Math.floor(talk.shown.costInr * 0.95) });
+
 /** How the talk narrows after a word about the farm on offer; null when the words are about something else. */
 function narrow(whole, talk) {
   const { shown } = talk;
   // "Too costly, I have 5 lakh" names the limit itself: read as a budget.
-  if (has(whole, TOO_COSTLY) && !/\d/.test(whole) && isOnly(whole, TOO_COSTLY)) return { ...talk, maxCostInr: Math.floor(shown.costInr * 0.95) };
+  if (has(whole, TOO_COSTLY) && !/\d/.test(whole) && isOnly(whole, TOO_COSTLY)) return cheaperThanShown(talk);
   const ground = readLand(whole);
   if (ground) return { ...talk, land: ground };
   const out = readRuledOut(whole);
@@ -155,18 +158,22 @@ function converse({ text, talk: before, question, isGoal, config, assumptions, l
     }
   }
   if (has(whole, DISLIKE)) return ask("what-wrong", { without: kept.without, skipped: kept.skipped, budgetInr: kept.budgetInr, land: kept.land, goal: "none" });
+  const narrowed = ({ shown: _, ...talk }) => {
+    const found = offers(talk);
+    // With nothing left the last word is forgotten, and the browser keeps the farms on offer: the farmer can try another.
+    return found?.proposals.length === 0 ? { ...found, note: "nothing-left", talk: kept } : found;
+  };
   if (shown && !has(whole, EXPLAIN)) {
     const narrower = narrow(whole, known);
-    if (narrower) {
-      const { shown: _, ...talk } = narrower;
-      const found = offers(talk);
-      // With nothing left the last word is forgotten, and the browser keeps the farms on offer: the farmer can try another.
-      return found?.proposals.length === 0 ? { ...found, note: "nothing-left", talk: kept } : found;
-    }
+    if (narrower) return narrowed(narrower);
   }
   if (!isGoal) return null;
   const wish = readWish(text, { config, assumptions });
   if (!wish) return null;
+  // "Make it cheaper" over a farm offered for an income is about that farm: the income stays the goal.
+  const aim = shown && before.goal === "words" ? readWish(before.wish ?? "", { config, assumptions }) : null;
+  const isOnlyCheaper = wish.goals.length === 1 && wish.goals[0] === "cost" && !wish.birds && !wish.keepProfit && !wish.budgetInr && !wish.profitInr && Object.keys({ ...wish.change, ...wish.prices }).length === 0;
+  if (isOnlyCheaper && (aim?.profitInr || aim?.goals.includes("profit"))) return narrowed(cheaperThanShown(known));
   // A budget said on the way to a goal is a limit on that goal, not a new one.
   const isOnlyBudget = wish.budgetInr && !wish.birds && !wish.profitInr && !wish.keepProfit && wish.goals.length === 0;
   // Somebody else's money: "my neighbour spent 30 lakh".

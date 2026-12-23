@@ -14,7 +14,7 @@ const { runPoultryCalculation } = require('../../backend/services/poultry/calcul
 const { footprintOf, landAreaSqm } = require('../../backend/services/poultry/shedLayout');
 
 interface Offered { kind: string; config: FarmConfig; figures: { birds: number; annualProfitInr: number; financedCostInr: number } }
-interface Talk { goal: string; budgetInr?: number; land?: object; without: string[]; skipped: string[] }
+interface Talk { goal: string; wish?: string; budgetInr?: number; land?: object; without: string[]; skipped: string[] }
 type Answer = { kind: string; actions?: object[]; question: { id: string }; note: string | null; moreLoses?: boolean; now: Offered['figures']; proposals: Offered[]; talk?: Talk };
 
 const farmOf = (patch: Partial<FarmConfig> = {}): FarmState => {
@@ -151,6 +151,31 @@ describe('bargaining over the farm on offer', () => {
       expect(answer.kind).not.toBe('unclear');
       for (const { config } of answer.proposals ?? []) expect(config[field]).not.toBe(value);
     }
+  });
+
+  const CHEAPER = ['make it cheaper', 'cheaper', 'खर्च कमी करा', 'kharcha kam karo'];
+  it.each(CHEAPER)('"%s" keeps the income goal and offers cheaper farms that reach it', (text) => {
+    const { talk, proposals } = talkOver(start);
+    const dear = proposals[proposals.length - 1].figures;
+    const next: Answer = say({ text, ...farmOf(), runCalculation: runPoultryCalculation, talk: { ...talk, shown: { birds: dear.birds, costInr: dear.financedCostInr } } });
+    expect(next.talk!.wish).toBe(GOAL);
+    expect(next.proposals.length).toBeGreaterThan(0);
+    for (const { figures } of next.proposals) {
+      expect(figures.annualProfitInr).toBeGreaterThanOrEqual(240000);
+      expect(figures.financedCostInr).toBeLessThan(dear.financedCostInr);
+    }
+  });
+
+  it.each(CHEAPER)('"%s" says so when nothing cheaper reaches the income, and forgets it', (text) => {
+    const answer = talkOver([...start, text]);
+    expect(answer).toMatchObject({ kind: 'offer', note: 'nothing-left', proposals: [] });
+    expect(answer.talk).toMatchObject({ wish: GOAL });
+    expect(answer.talk).not.toHaveProperty('maxCostInr');
+  });
+
+  it('"make it cheaper" is a goal of its own when no income was named, or no farm is on offer', () => {
+    expect(talkOver(["I don't like this farm", 'size', 'skip', 'skip', 'make it cheaper']).talk!.wish).toBe('make it cheaper');
+    expect(say({ text: 'make it cheaper', ...farmOf(), runCalculation: runPoultryCalculation, talk: talkOver(start).talk }).talk.wish).toBe('make it cheaper');
   });
 
   it('"no layers" rules out both kinds', () => {
