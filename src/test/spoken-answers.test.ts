@@ -33,6 +33,8 @@ describe('answers to the setup questions', () => {
     ['goals', '5000 birds and 10 lakh', { birds: '5000', budget: '1000000' }],
     ['goals', 'I have 15 lakh rupees and want to earn 50 thousand a month', { budget: '1500000', income: '50000' }],
     ['goals', 'दो हज़ार', { birds: '2000' }],
+    ['goals', '500 मुर्गियां कर दो', { birds: '500' }],
+    ['goals', '500 birds in ek shed', { birds: '500' }],
     ['goals', 'महिन्याला 25 हजार मिळाले पाहिजेत', { income: '25000' }],
     ['loan', 'yes', { loan: 'yes' }],
     ['loan', 'without a loan', { loan: 'no' }],

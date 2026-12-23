@@ -3,7 +3,7 @@
 // browser sends the open question back with the next words.
 
 const ACTIONS = require("../../shared/farm-actions.json");
-const { bargain, isGoal, namesMoney } = require("./bargain");
+const { bargain, isGoal, namesMoney, namesProfit } = require("./bargain");
 const { readAnswer, readOrder } = require("./orders");
 const { HYPOTHETICAL } = require("./orderWords");
 const { tidy } = require("./spokenNumbers");
@@ -35,10 +35,10 @@ function say({ text, config, assumptions = {}, loanTerms, land = null, question 
   const order = readOrder(text, now);
   const names = [...(order?.actions ?? []), ...(order?.question?.choices ?? []).flatMap((each) => each.actions)].map((each) => each.action);
   // "Feed cost 45" names a price, though "cost" alone is a goal.
-  const isPrice = order !== null && (Boolean(order.question?.expects) || (names.length > 0 && names.every((name) => GROUP.get(name) !== "settings")));
+  const isPrice = order !== null && !namesProfit(text) && (Boolean(order.question?.expects) || (names.length > 0 && names.every((name) => GROUP.get(name) !== "settings")));
   const goal = (isGoal(text) && !isPrice) || (order === null && namesMoney(text));
   // "What if" changes nothing, and a goal has more than one way to it: both are shown before the farm is touched.
-  if (goal || HYPOTHETICAL.test(tidy(text))) return names.every((name) => BARGAINS.has(name)) ? offer(text) : { kind: "unclear" };
+  if (goal || HYPOTHETICAL.test(tidy(text))) return (namesProfit(text) || names.every((name) => BARGAINS.has(name))) ? offer(text) : { kind: "unclear" };
   if (!order) return { kind: "unclear" };
   return order.question ? { kind: "ask", question: order.question } : { kind: "do", actions: order.actions };
 }

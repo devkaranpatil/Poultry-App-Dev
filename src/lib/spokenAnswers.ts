@@ -30,6 +30,8 @@ const NUMBER: Record<string, number> = byWord(SPOKEN_NUMBERS.numbers);
 const TIMES_BY: Record<string, number> = byWord(SPOKEN_NUMBERS.times);
 const HALF = new Set(SPOKEN_NUMBERS.plusHalf.split(' ').map(tidy));
 
+const DO_PLEASE = new Set('कर बढ़ा घटा बना जोड़ हटा लगा डाल रख निकाल बदल दे मिला खोल'.split(' ').map(tidy));
+
 /** The numbers in a phrase: "50 thousand", "डेढ़ लाख", "1,00,000", "साडेतीन" said as two words. `big` when lakh or crore was said. */
 export function numbersIn(phrase: string): Array<{ value: number; big: boolean }> {
   const found: Array<{ value: number; big: boolean }> = [];
@@ -46,9 +48,13 @@ export function numbersIn(phrase: string): Array<{ value: number; big: boolean }
     big = false;
     any = false;
   };
+  let before = '';
   for (const word of tidy(phrase).split(/[^\p{L}\p{M}\p{N}.]+/u).filter(Boolean)) {
     const token = word.replace(/\.$/, '');
-    const value = /^\d+(\.\d+)?$/.test(token) ? Number(token) : NUMBER[token];
+    // "कर दो" is "please do", not the number two.
+    const isPlease = token === 'दो' && DO_PLEASE.has(before);
+    before = token;
+    const value = /^\d+(\.\d+)?$/.test(token) ? Number(token) : isPlease ? undefined : NUMBER[token];
     if (HALF.has(token)) {
       half = true;
     } else if (value !== undefined) {

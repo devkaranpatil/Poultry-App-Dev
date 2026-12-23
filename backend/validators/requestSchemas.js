@@ -167,6 +167,7 @@ const openQuestion = z.object({
   id: z.string().max(40),
   bird: z.string().max(40).optional(),
   expects: z.string().max(40).optional(),
+  way: z.union([z.literal(1), z.literal(-1)]).optional(),
   choices: z.array(z.object({ id: z.string().max(80), actions: z.array(spokenAction).max(12) })).max(8),
 });
 const farmSayRequest = farmBargainRequest.extend({

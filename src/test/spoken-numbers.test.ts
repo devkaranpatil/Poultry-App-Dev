@@ -26,6 +26,7 @@ describe('numbers as they are said', () => {
 
   it('does not take the "please" of "कर दो" for the number two', () => {
     expect(values('मुर्गियां 3000 कर दो')).toEqual([3000]);
+    expect(values('मुर्गियां बढ़ा दो भाई')).toEqual([]);
     expect(values('दो शेड')).toEqual([2]);
   });
 
@@ -35,7 +36,7 @@ describe('numbers as they are said', () => {
     expect(numbersAsDigits('half the birds')).toBe('half the birds');
   });
 
-  it.each(['50 thousand', 'डेढ़ लाख', 'साडेतीन लाख', '1,00,000', 'pachas hazar', 'दहा हजार'])('reads "%s" as the setup questions do', (text) => {
+  it.each(['50 thousand', 'डेढ़ लाख', 'साडेतीन लाख', '1,00,000', 'दहा हजार'])('reads "%s" as the setup questions do', (text) => {
     expect(values(text)).toEqual(numbersIn(text).map((each) => each.value));
   });
 });

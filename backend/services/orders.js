@@ -1,7 +1,7 @@
 // Reads an order about the farm in plain words ("make the shed 20 metres long", "एक और शेड जोड़ो") into actions from
 // shared/farm-actions.json. Fixed rules, no language model: the same words always mean the same. A number counts only
-// with its unit or its thing; what fits two readings is asked about; an order with a number or a named thing that cannot
-// be read is not carried out in part. The browser applies the actions and checks the limits (src/lib/farmActions.ts).
+// with its unit or its thing, and what fits two readings is asked about. A sentence with even one word that is not known
+// here is not acted on ("200 birds are sick", "make the door 2 metres wide"): a list of what to refuse would never end. The browser applies the actions and checks the limits (src/lib/farmActions.ts).
 
 const ACTIONS = require("../../shared/farm-actions.json");
 const LIMITS = require("../../shared/poultry-limits.json");
@@ -134,7 +134,7 @@ function readBirds(clause, number, now) {
   const way = directionOf(clause);
   if (isOther && way > 0) return otherBird(family);
   if (isOther) return changeBird(family, clause, now, [{ action: "birds", to: number.value }]);
-  if (!Number.isInteger(number.value)) return null;
+  if (!Number.isInteger(number.value) || number.big) return null;
   return numberAction("birds", number.value, number, clause, now.birds);
 }
 
@@ -162,11 +162,23 @@ function rateIn(clause, now, numbers) {
 
 function readRate(id, number, clause, now) {
   const { unit } = SPEC.get(id);
+  // "Add 100 chicks" is not their price.
+  if ((id === "chickInr" || id === "eggInr") && number.unit === null && !has(clause, W.PRICED)) return null;
   if (number.unit !== null && number.unit !== unit && number.unit !== "percent") return null;
   return numberAction(id, number.value, number, clause, priceNow(id, now));
 }
 
 /* ------------------------------ choices and places ------------------------------ */
+
+/** The options of one group that a text names. Within the same words the more exact name counts: "semi-automatic". */
+function namedIn(text, values) {
+  const taken = [];
+  return Object.keys(values).filter((value) => {
+    const free = places(text, values[value]).filter((at) => !taken.some((other) => gap(at, other) === 0 && at.start < other.end && other.start < at.end));
+    taken.push(...free);
+    return free.length > 0;
+  });
+}
 
 function readChoices(clause, now) {
   const actions = [];
@@ -174,8 +186,11 @@ function readChoices(clause, now) {
   for (const [id, values] of Object.entries(W.CHOICES)) {
     if (id === "bird") continue;
     // The more exact name comes first in each group.
-    const value = Object.keys(values).find((each) => has(clause, values[each]));
-    if (value === undefined) continue;
+    const named = namedIn(clause, values);
+    if (named.length === 0) continue;
+    // "Steel or bamboo", "tin off, cement on": which one is meant is not for a rule to guess.
+    if (named.length > 1) return null;
+    const [value] = named;
     if (id === "feeding" && value === "automatic" && has(clause, W.CHOICES.sideWalls["mesh-auto-curtain"])) continue;
     used.push(...places(clause, values[value]));
     actions.push({ action: id, to: id === "cageTiers" ? Number(value) : value });
@@ -212,6 +227,8 @@ function readWithoutNumber(clause, now) {
   if (chosen === null) return null;
   const way = directionOf(clause);
   const [family] = familiesIn(clause);
+  // "Remove the walls", "remove the cages": nothing here can be taken away but birds and sheds.
+  if (has(clause, W.REMOVE) && ((!has(clause, W.BIRDS) && !has(clause, W.SHED)) || chosen.any)) return null;
   if (family && way > 0 && family !== FAMILY[now.config.birdType]) return otherBird(family);
   const countsBirds = has(clause, W.BIRDS) || family === FAMILY[now.config.birdType];
   if (countsBirds && has(clause, W.HALF)) return shareOfBirds(now, 0.5);
@@ -220,9 +237,10 @@ function readWithoutNumber(clause, now) {
   if (chosen.any) return way !== 0 && sizeWords(clause).length > 0 ? null : chosen.result;
 
   const rate = rateIn(clause, now, []);
-  if (rate) return way !== 0 || has(clause, W.CHANGE) ? ask("how-much", [], { expects: rate }) : null;
+  if (rate) return way !== 0 || has(clause, W.CHANGE) ? ask("how-much", [], { expects: rate, ...(way !== 0 ? { way } : {}) }) : null;
   const sizes = [...new Set(sizeWords(clause).map((each) => each.id))];
   // "लंबा करो" asks for more without a word for more.
+  if (sizes.length > 0 && (has(clause, W.HALF) || has(clause, W.DOUBLE))) return null;
   if (sizes.length > 0 && (way !== 0 || has(clause, W.CHANGE))) {
     const by = (id) => ({ action: id, by: (way || 1) * STEP[id] });
     return join(sizes.map((id) => (id === "height" ? whichHeight(by) : act(by(id)))));
@@ -242,8 +260,11 @@ function readWithoutNumber(clause, now) {
 
 function readClause(clause, now) {
   const chosen = readChoices(clause, now);
-  const inChoice = (number) => chosen?.used.some((at) => number.start >= at.start && number.start < at.end);
+  if (chosen === null) return null;
+  const inChoice = (number) => chosen.used.some((at) => number.start >= at.start && number.start < at.end);
   const numbers = withUnits(clause).filter((number) => !number.half && !inChoice(number));
+  // "Lambai do meter": a unit whose number was not understood.
+  if ([W.UNITS.m, W.UNITS.ft].some((unit) => places(clause, unit).some((at) => !inChoice(at) && !numbers.some((number) => clause.slice(number.end, at.start).trim() === "" && number.end <= at.start)))) return null;
   if (numbers.length === 0) return readWithoutNumber(clause, now);
   const pair = readPair(clause, numbers);
   if (pair) return pair;
@@ -253,7 +274,7 @@ function readClause(clause, now) {
   const rest = numbers.filter((number) => !sheds.includes(number) && !sizes.includes(number));
   const results = [];
   // "2 sheds with nipple drinkers": the choice goes first, because the shed and its feeding decide what fits.
-  const picked = (chosen?.result.actions ?? []).filter((each) => each.action !== "bird" && !(each.action === "farmingModel" && has(clause, W.THINGS.growingChargeInrPerKg)));
+  const picked = (chosen.result.actions ?? []).filter((each) => each.action !== "bird" && !(each.action === "farmingModel" && has(clause, W.THINGS.growingChargeInrPerKg)));
   if (picked.length > 0) results.push(act(...picked));
   if (sheds.length > 1 || rest.length > 1) return null;
   if (sheds.length > 0) results.push(sheds[0].unit === null && Number.isInteger(sheds[0].value) ? numberAction("sheds", sheds[0].value, sheds[0], clause, now.config.shedCount) : null);
@@ -269,7 +290,7 @@ function readClause(clause, now) {
       const as = (unit) => numberAction(named[0].id, metres({ ...number, unit }), number, clause, now.config[named[0].id]);
       const [m, ft] = [as("m"), as("ft")];
       results.push(m?.actions && ft?.actions ? ask("metres-or-feet", [choice("m", ...m.actions), choice("ft", ...ft.actions)]) : null);
-    } else if (number.unit === null && !number.big && named.length === 0 && standsAlone(number)) results.push(whatNumber(number.value));
+    } else if (number.unit === null && !number.big && !ANYTHING.some((pattern) => has(clause, pattern)) && standsAlone(number)) results.push(whatNumber(number.value));
     else results.push(null);
   }
   return join(results);
@@ -319,6 +340,46 @@ function clausesOf(text) {
   return parts.map((part) => part.trim()).filter(Boolean);
 }
 
+/** Every place a pattern stands, with the rest of a Devanagari word it begins. */
+function wholeWords(pattern) {
+  return new RegExp(`(?:${pattern.source})[\\u0900-\\u097f]*`, "g");
+}
+const PLACE_WORDS = [W.MOVING, ...W.STATES.map(([, words]) => words), ...W.DISTRICTS.map((each) => each.words)];
+const VOCABULARY = [
+  ...ANYTHING.filter((pattern) => pattern !== SIZE_PAIR), ...Object.values(W.UNITS), W.UP_TO.after, W.UP_TO.anywhere, W.LESS, W.MORE, W.CHANGE, W.SWITCH, W.HALF, W.DOUBLE,
+].map(wholeWords);
+const blank = (text, patterns) => patterns.reduce((left, pattern) => left.replace(pattern, (match) => " ".repeat(match.length)), text);
+const withoutNumbers = (text) => readNumbers(text).reduceRight((left, number) => left.slice(0, number.start) + " ".repeat(number.end - number.start) + left.slice(number.end), text);
+const wordsOf = (text) => text.split(/[^\p{L}\p{M}\p{N}']+/u).filter(Boolean);
+
+/** The words of a sentence that mean nothing to the rules. */
+function unknownWords(whole) {
+  const isAboutChoice = Object.values(W.CHOICES).some((values) => namedIn(whole, values).length > 0) && !withUnits(whole).some(isSize);
+  const more = isAboutChoice ? [W.PART_NOUNS] : [];
+  let left = withoutNumbers(whole);
+  // A phrase loses its place once a word inside it is gone, so each pattern reads the whole sentence.
+  const kept = [...left];
+  for (const pattern of [...VOCABULARY, ...more.map(wholeWords)]) for (const at of left.matchAll(pattern)) kept.fill(" ", at.index, at.index + at[0].length);
+  left = kept.join("");
+  const unknown = wordsOf(left).filter((word) => !W.FILLERS.has(word) && !/^x$|^by$/.test(word));
+  return unknown.length > 0 && has(whole, W.PLACE) ? wordsOf(blank(left, PLACE_WORDS.map((pattern) => new RegExp(pattern.source, "g")))).filter((word) => !W.FILLERS.has(word)) : unknown;
+}
+
+/** Whether the words refuse, ask or tell instead of ordering. The model's reading is held to this too. */
+const isNoOrder = (whole) => [W.NOT, W.NOT_UNLESS_LAST, W.EXPLAIN, W.TELLING, W.YES_OR_NO].some((pattern) => has(whole, pattern));
+
+/** Results that cannot be what was meant, though each part could be read. */
+function isDoubtful(whole, { actions }) {
+  const moved = new Set(["birds", "sheds", ...SIZES]);
+  if (has(whole, W.STATING) && !has(whole, W.WANTING) && actions.some((each) => moved.has(each.action))) return true;
+  // "Add a shed with 500 birds", "add a shed 20 metres long": the number is for the new shed, not for the farm.
+  const addsShed = actions.some((each) => each.action === "sheds" && each.by > 0);
+  if (addsShed && actions.some((each) => (each.action === "birds" || SIZES.includes(each.action)) && (each.to !== undefined || SIZES.includes(each.action)))) return true;
+  if (actions.some((each) => SIZES.includes(each.action)) && has(whole, W.SHED) && W.ANOTHER_SHED.test(whole)) return true;
+  // "2 sheds of 1000 birds" are 2,000 birds, or 1,000 in all.
+  return /(?<![a-z])sheds? (?:of|with) \d/.test(whole);
+}
+
 /**
  * @param {string} text  what was said
  * @param {{ config: object, assumptions: object, loanTerms?: object, birds: number }} now  the farm as it is
@@ -326,7 +387,7 @@ function clausesOf(text) {
  */
 function readOrder(text, now) {
   const whole = tidy(text);
-  if (!whole || has(whole, W.NOT) || has(whole, W.EXPLAIN) || has(whole, W.TELLING) || has(whole, W.YES_OR_NO)) return null;
+  if (!whole || isNoOrder(whole) || has(whole, W.INSTEAD) || unknownWords(whole).length > 0) return null;
   const families = familiesIn(whole);
   const other = families.find((family) => family !== FAMILY[now.config.birdType]);
   if (families.length > 1) return other === undefined || families.length > 2 ? null : has(whole, W.SWITCH) ? changeBird(other, whole, now) : otherBird(other);
@@ -334,22 +395,43 @@ function readOrder(text, now) {
   // "लंबाई और चौड़ाई बढ़ाओ": the verb at the end is for both.
   const isOnlySizes = parts.length > 1 && readNumbers(whole).length === 0 && parts.every((part) => sizeWords(part).length > 0) && !parts.some((part) => readChoices(part, now)?.any);
   const result = join(parts.map((part) => readClause(part, now))) ?? (isOnlySizes ? readClause(whole, now) : null);
-  return result && (result.question || result.actions.length > 0) ? result : null;
+  if (!result) return null;
+  const readings = result.question ? result.question.choices : [result];
+  if (readings.some((each) => isDoubtful(whole, each))) return null;
+  return result.question || result.actions.length > 0 ? result : null;
 }
 
-/** The answer to a question asked before, or null when the words are something else. */
+const ANSWER_FILLERS = new Set("a an the this that one it its in on at of to is ok okay yes please make by per my mine farm as just it's haan ji ko ka ki ke mein se kar karo wala wali rakho को का की के में से है कर करो दो रखो वाला वाली वाले जी हां ला चा ची चे ठेवा करा हो माझे".split(" "));
+
+/**
+ * The answer to a question asked before, or null when the words are something else. Only the answer itself counts:
+ * with "remove a shed" or "not the walls" something new is being said.
+ */
 function readAnswer(text, question) {
   const whole = tidy(text);
   const numbers = withUnits(whole);
+  const isOnly = (patterns) => {
+    const kept = [...withoutNumbers(whole)];
+    for (const pattern of patterns) for (const at of whole.matchAll(wholeWords(pattern))) kept.fill(" ", at.index, at.index + at[0].length);
+    return wordsOf(kept.join("")).every((word) => ANSWER_FILLERS.has(word));
+  };
   if (question.expects) {
     const spec = SPEC.get(question.expects);
-    if (numbers.length !== 1 || !spec || ANYTHING.some((pattern) => pattern !== W.THINGS[question.expects] && pattern !== W.THINGS.saleInrPerKg && has(whole, pattern))) return null;
+    const thing = W.THINGS[question.expects];
+    if (numbers.length !== 1 || !spec || !thing || !isOnly([thing, W.PRICED, W.LESS, W.MORE, ...Object.values(W.UNITS)])) return null;
     const [number] = numbers;
-    return number.unit === null || number.unit === spec.unit ? act({ action: question.expects, to: number.value }) : null;
+    if (number.unit !== null && number.unit !== spec.unit) return null;
+    const way = directionOf(whole) || (/(?<![a-z])by$/.test(number.before) ? (question.way ?? 0) : 0);
+    return act(way === 0 ? { action: question.expects, to: number.value } : { action: question.expects, by: way * number.value });
   }
   if (numbers.length > 0) return null;
-  const named = question.choices.filter((each) => (W.ANSWERS[each.id] ? has(whole, W.ANSWERS[each.id]) : whole.includes(each.id.toLowerCase())));
-  return named.length === 1 ? { picked: named[0], actions: named[0].actions } : null;
+  const picked = question.choices.filter((each) => {
+    const answer = W.ANSWERS[each.id] ?? new RegExp(each.id.toLowerCase().replace(/[^a-z ]/g, "."));
+    // "Shorter" is no answer to "longer or wider?".
+    const way = directionOf(whole);
+    return has(whole, answer) && isOnly([answer]) && !(way !== 0 && each.actions.some((action) => action.by !== undefined && Math.sign(action.by) !== way));
+  });
+  return picked.length === 1 ? { picked: picked[0], actions: picked[0].actions } : null;
 }
 
-module.exports = { clausesOf, readAnswer, readOrder, withUnits };
+module.exports = { clausesOf, directionOf, isNoOrder, namedIn, readAnswer, readOrder, unknownWords, withUnits };

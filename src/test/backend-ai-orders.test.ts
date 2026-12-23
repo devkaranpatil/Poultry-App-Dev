@@ -31,6 +31,14 @@ describe('checking what the model read', () => {
     ['a size without a unit', order(change('length', { number: 20 })), 'stretch it to 20'],
     ['metres taken for sheds', order(change('sheds', { way: 'more', number: 3 })), 'shed ko 3 meter aur bada kar do lambai mein'],
     ['feet taken for metres', order(change('length', { number: 20, unit: 'm' })), 'stretch it to 20 feet'],
+    ['the opposite of the words', order(change('birds', { way: 'less', number: 500 })), 'add 500 birds'],
+    ['something forbidden', order(change('birds', { way: 'more', number: 500 })), "don't add 500 birds"],
+    ['something that happened', order(change('birds', { way: 'less', number: 500 })), '500 birds died'],
+    ['a question', order(change('birds', { way: 'more', number: 500 })), 'should I add 500 birds'],
+    ['rupees taken for birds', order(change('birds', { number: 42 })), 'feed at 42 rupees'],
+    ['a percentage taken for rupees', order(change('feedInrPerKg', { way: 'less', number: 10 })), 'reduce feed price by 10 percent'],
+    ['a unit nobody said', order(change('length', { way: 'more', number: 20, unit: 'm' })), 'make it 20 longer'],
+    ['one of two materials', order(change('roofSheet', { choice: 'fibre-cement' })), 'cement or tin on the roof'],
     ['an action that is not on the list', order(change('waterLines', { number: 3 })), '3 water lines'],
     ['a place, which is matched by name', order(change('district', { choice: 'Pune' })), 'Pune'],
     ['not an order', { isOrder: false, changes: [change('birds', { number: 1500 })] }, 'is 1500 birds too many'],
@@ -93,7 +101,7 @@ describe('POST /api/ai/orders', () => {
   it('does not keep the farmer waiting for a slow model', async () => {
     process.env.AI_ORDER_TIMEOUT_MS = '50';
     setAiClientForTesting({
-      complete: ({ signal }: { signal?: AbortSignal }) => new Promise((_, reject) => signal?.addEventListener('abort', () => reject(signal.reason))),
+      complete: () => new Promise(() => {}), // like a local model that is busy with someone else
       status: () => ({ chatModel: 'test-model', embeddingModel: 'test-embeddings' }),
     });
     const before = await questionsUsed();

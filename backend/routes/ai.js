@@ -443,7 +443,12 @@ router.post("/orders", requireAuth, aiRateLimiter, requireAiConfigured, async (r
   if (!parsed.success) return failure(res, schemas.firstIssue(parsed.error), 400, undefined, req);
   if (!(await spendQuestion(req, res))) return undefined;
   try {
-    const reading = await generateJson({ system: ORDER_SYSTEM, prompt: `The farmer said: ${parsed.data.text}`, schema: ORDER_SCHEMA, lane: "helper", maxTokens: ORDER_MAX_TOKENS, signal: AbortSignal.timeout(orderTimeoutMs()) });
+    const signal = AbortSignal.timeout(orderTimeoutMs());
+    const reading = await Promise.race([
+      generateJson({ system: ORDER_SYSTEM, prompt: `The farmer said: ${parsed.data.text}`, schema: ORDER_SCHEMA, lane: "helper", maxTokens: ORDER_MAX_TOKENS, signal }),
+      // The model on this server does not hear the signal while it waits its turn.
+      new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true })),
+    ]);
     const actions = groundOrder(reading, parsed.data.text);
     if (!actions) await refundQuestion(req);
     return success(res, { data: actions ? { kind: "do", actions } : { kind: "unclear" } }, 200, req);

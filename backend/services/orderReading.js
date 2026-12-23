@@ -4,7 +4,7 @@
 
 const ACTIONS = require("../../shared/farm-actions.json");
 const { CHOICES } = require("./orderWords");
-const { withUnits } = require("./orders");
+const { directionOf, isNoOrder, namedIn, withUnits } = require("./orders");
 const { tidy } = require("./spokenNumbers");
 
 const SPEC = new Map(ACTIONS.map((action) => [action.id, action]));
@@ -48,6 +48,9 @@ function groundOrder(reading, text) {
   const changes = reading?.changes;
   if (reading?.isOrder !== true || !Array.isArray(changes) || changes.length === 0 || changes.length > MAX_CHANGES) return null;
   const whole = tidy(text);
+  // The model is not believed about a refusal, a question or something that happened.
+  if (isNoOrder(whole)) return null;
+  const direction = directionOf(whole);
   const said = withUnits(whole).filter((number) => !number.half);
   const used = new Set();
   const actions = [];
@@ -55,7 +58,8 @@ function groundOrder(reading, text) {
     const spec = SPEC.get(change?.action);
     if (!spec || !IDS.includes(spec.id)) return null;
     if (spec.kind === "choice") {
-      if (!CHOICES[spec.id]?.[change.choice]?.test(whole)) return null;
+      const named = CHOICES[spec.id] ? namedIn(whole, CHOICES[spec.id]) : [];
+      if (named.length !== 1 || named[0] !== change.choice) return null;
       actions.push({ action: spec.id, to: spec.id === "cageTiers" ? Number(change.choice) : change.choice });
       if (spec.id === "cageTiers") used.add(Number(change.choice));
       continue;
@@ -64,11 +68,9 @@ function groundOrder(reading, text) {
     if (!number) return null;
     used.add(number.value);
     const isSize = spec.unit === "m";
-    // "3 metres" is never 3 sheds, and 20 feet are never 20 metres.
-    const saidUnit = number.unit === "m" || number.unit === "ft" ? number.unit : null;
-    if (saidUnit && (!isSize || change.unit !== saidUnit)) return null;
-    // A size without a unit is asked about, not guessed.
-    if (isSize && change.unit !== "m" && change.unit !== "ft") return null;
+    // "3 metres" is never 3 sheds and "42 rupees" never 42 birds. A size without a unit is asked about, not guessed.
+    if (isSize ? change.unit !== number.unit || (number.unit !== "m" && number.unit !== "ft") : number.unit !== null && number.unit !== spec.unit) return null;
+    if ((change.way === "less" && direction > 0) || (change.way === "more" && direction < 0)) return null;
     const value = isSize && change.unit === "ft" ? Math.round(change.number * M_PER_FT * 100) / 100 : change.number;
     actions.push(change.way === "set" ? { action: spec.id, to: value } : { action: spec.id, by: change.way === "less" ? -value : value });
   }

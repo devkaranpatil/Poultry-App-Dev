@@ -24,10 +24,12 @@ const tidy = (text) =>
     .replace(/([\p{L}\p{N}]+) and a half(?![a-z])/gu, "sadhe $1")
     .trim();
 
-const table = (entries) => new Map(Object.entries(entries).flatMap(([value, words]) => fold(words).split(" ").map((word) => [word, Number(value)])));
-const NUMBER = table(WORDS.numbers);
-const TIMES = table(WORDS.times);
-const PLUS_HALF = new Set(fold(WORDS.plusHalf).split(" "));
+const table = (...lists) => new Map(lists.flatMap(Object.entries).flatMap(([value, words]) => fold(words).split(" ").map((word) => [word, Number(value)])));
+const NUMBER = table(WORDS.numbers, WORDS.romanised.numbers);
+const TIMES = table(WORDS.times, WORDS.romanised.times);
+const PLUS_HALF = new Set(fold(`${WORDS.plusHalf} ${WORDS.romanised.plusHalf}`).split(" "));
+/** "कर दो", "बढ़ा दो": दो after one of these is "please do", not the number two. */
+const DO_PLEASE = new RegExp(`(?:^|[^\\u0900-\\u097f])(?:${fold("कर|बढ़ा|घटा|बना|जोड़|हटा|लगा|डाल|रख|निकाल|बदल|दे|मिला|खोल")})\\s*$`);
 
 /**
  * The numbers in tidy text, in order, with where each one stands. `big` when lakh or crore was said; `half` when it
@@ -44,8 +46,7 @@ function readNumbers(text) {
     const token = match[0].replace(/\.+$/, "");
     const at = { start: match.index, end: match.index + token.length };
     const digits = /^\d+(\.\d+)?$/.test(token);
-    // "कर दो" is "please do", not "do two": at the end of what was said दो counts nothing.
-    const isPlease = token === "दो" && match.index > 0 && /^\s*(?:[,।.!?]|$)/.test(text.slice(at.end));
+    const isPlease = token === "दो" && DO_PLEASE.test(text.slice(0, match.index));
     const value = isPlease ? undefined : digits ? Number(token) : NUMBER.get(token);
     // Words with anything but a space between them are not one number: "3, 4".
     if (open && /\S/.test(text.slice(open.end, at.start))) close();

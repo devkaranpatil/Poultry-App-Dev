@@ -99,6 +99,32 @@ describe('questions and their answers', () => {
     expect(inShort(askThen('change the feed price', '5000 birds'))).toBe('do birds=5000');
   });
 
+  it.each([
+    ['make it 10', 'remove a shed', 'do sheds-1'],
+    ['make it 10', 'add a shed', 'do sheds+1'],
+    ['make the shed bigger', 'make it shorter', 'do length-1'],
+    ['make it 3000', 'no more birds', 'unclear'],
+    ['make it 3000', 'reduce the birds', 'do birds=800'],
+    ['make it 3 metres high', 'put a tin roof', 'do roofSheet=gi-sheet'],
+    ['make it 3 metres high', 'not the walls', 'unclear'],
+    ['switch to layers', 'no cages', 'unclear'],
+    ['increase birds 2000', 'add a shed', 'do sheds+1'],
+    ['add 500 layers', 'ok add a shed', 'do sheds+1'],
+    ['change the feed price', 'not 45', 'unclear'],
+    ['make it 20 by 8', 'in feet please', 'do length=6.1 width=2.44'],
+    ['500 layers', 'cages', 'do bird=layer-cage birds=500'],
+  ])('after "%s", "%s" is what it says', (first, then, expected) => {
+    expect(inShort(askThen(first, then))).toBe(expected);
+  });
+
+  it.each([
+    ['reduce the interest', 'by 2 percent', 'do interestPct-2'],
+    ['increase the interest', 'by 5', 'do interestPct+5'],
+    ['reduce the interest', '10', 'do interestPct=10'],
+  ])('"%s", then "%s" keeps the direction', (first, then, expected) => {
+    expect(inShort(askThen(first, then))).toBe(expected);
+  });
+
   it('never offers a size outside the limits as an answer', () => {
     expect(tell('make it 170').question.choices.map((each) => each.id)).toEqual(['birds']);
   });

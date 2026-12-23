@@ -15,9 +15,36 @@ const UP_TO = { before: /(?<![a-z])(?:to|at) (?:rs\.? ?|₹ ?)?$/, after: words(
 const BY = words("by|more|fewer|less|extra|another|add|remove|get rid of|shorter|longer|wider|narrower|higher|lower|cheaper");
 /** English verbs that say a direction but not whether the number is the change or the result: "increase birds 2000". */
 const CHANGE_VERB = words("increase|raise|reduce|decrease|lower|cut|drop");
-const NOT = words("no|not|don'?t|never|avoid|without|nahi|nako", "नही|नको|नाही|बिना|मत");
+const NOT = words("no|not|don'?t|do not|never|avoid|without|stop|nahi+n?|nako|naka|naye|mat|mut", "नही|नको|नका|नाही|नये|बिना|मत(?![\\u0900-\\u097f])");
+/** "न बढ़ाओ" is "do not"; "कर दो ना" at the end is only "please". */
+const NOT_UNLESS_LAST = /(?:(?<![a-z])na(?![a-z])|(?<![\u0900-\u097f])(?:न|ना)(?![\u0900-\u097f]))(?=\s*\S)/;
 /** Telling what happened or where something is, not what to change: "500 birds died", "20 metres from the road". */
 const TELLING = words("yesterday|ago|died|dead|sold|was|were|away|from the|neighbou?rs?|padosi|kal|mar gay\\w*|se door", "कल|मर ग|मेल|बेच दि|बेची|विकल|पड़ोस|शेजा|से दूर|पासून");
+const REMOVE = words("remove|get rid of|hata\\w*|kadh\\w*", "हटा|निकाल|काढ");
+/** One material in place of another: which one is the new one is left to the model. */
+const INSTEAD = words("instead|rather", "जगह|बजाय|ऐवजी");
+/** Saying how something is. For birds and sizes that is no order; "the chick price is 38" is. */
+const STATING = words("is|are|hai|hain|ahe|aahe", "है|आह");
+const WANTING = words("want|need|chah\\w*|hav[aei]\\w*|\\w+n[aie] h(?:ai|ain)", "चाह|हव|[\\u0900-\\u097f]+न[ाीे] है");
+const PRICED = words("price|rate|cost|at|bhav|daam|kimat|expensive|cheaper", "भाव|दाम|कीमत|किंमत|महंग|महाग|सस्त|स्वस्त");
+/** Small words that change nothing. A word that is neither here nor in the lists above makes a sentence unreadable. */
+const FILLERS = new Set(
+  fold(
+    [
+      "a an the this that these it its them my our me us we i i'd i'll and also then so just now please kindly ok okay yes hey asha ravi",
+      "to by about at in on of for with from up per want need would like can could you will let lets give get put keep build extend go going bring try use have? should be is are",
+      "total altogether all only new whole poultry bank side rate price cost kind type size system",
+      "ko ka ki ke mein me se tak ek hai hain mera meri mere mujhe hume apna apne farm rakho rakhna rakhni banao banana karo karna karni kar do dijiye bhai ji aur wala wali daalo dalo dal lagao chahiye chahie na the ha hi bhi",
+      "को का की के में से पर तक है हैं मेरा मेरी मेरे मुझे हमें अपना अपने अपनी रखो रखें रखना रखनी रखने बनाओ बनाना बनवाओ करो करना करनी करने कर दो दीजिए दीजिये दें दे डालो डालें डाल लगाओ लगाना लगवाओ चाहिए भी ही तो और खेती जी भाई ना वाला वाली वाले हो बना",
+      "ला चा ची चे च्या मध्ये मला आम्हाला माझा माझी माझे माझ्या करा करायचे करायची आहे आहेत हवे हव्या हवी हव्यात ठेवा ठेवायचे ठेवायच्या बांधा टाका लावा द्या व आणि पद्धतीने पद्धत शेती नवीन पाहिजे पाहिजेत हा ही हे एक ने",
+      "कृपया प्रति हर नया नई नए कुल एकूण",
+    ].join(" ")
+  ).split(" ").filter((word) => !word.endsWith("?"))
+);
+/** What a choice is made of or belongs to: known only beside a choice, because "make the door 2 metres wide" is no order. */
+const PART_NOUNS = words("doors?|entry|roofs?|sheets?|frames?|curtains?|drinkers?|walls?|chhat", "दरवाज|छत|छप|शीट|फ्रेम|पर्द|पडद");
+const ANOTHER_SHED = words("(?:add|another|new|extra|more|aur|naya) (?:a |an |another |new |one |ek )*sheds?", "(?:और|नया|नवीन|आणखी|अजून)(?: एक)? शेड");
+const MOVING = words("move|shift|state|district");
 const BIGGER = words("bigger|larger|smaller|bada|badi|chh?ot[aie]", "बड़|मोठ|छोट|लहान");
 const HALF = words("half|halve|aadh[aei]", "आध|अर्ध");
 const DOUBLE = words("double|twice|dugn[aei]|dogun[aei]|duppat", "दुगु|दोगु|दुप्पट");
@@ -26,7 +53,7 @@ const SWITCH = words("switch|change|instead|badal\\w*|convert", "बदल|ब�
 const PLACE = words("in|near|to|is|at|move|shift|district|state|mein|me|madhe", "में|मध्ये");
 const HYPOTHETICAL = words("what if|what happens|suppose|supposing|if (?:i|we|the)|would|agar|jar", "अगर|यदि|जर");
 /** A question that a yes or a no answers. "Can you make it longer?" is an order. */
-const YES_OR_NO = /^(?:is|are|am|do|does|did|should|can i|could i|may i|will it|has|have you)(?![a-z])|^(?!.*(?<![a-z])(?:can|could|will|would) you(?![a-z])).*\?\s*$/;
+const YES_OR_NO = new RegExp(`^(?:is|are|am|do|does|did|should|shall|may|has|have)(?![a-z])|(?<![a-z])(?:can|could|will|would)(?! you(?![a-z]))(?![a-z])|^(?!.*(?<![a-z])(?:can|could|will|would) you(?![a-z])).*\\?\\s*$|(?:ू|हे|ेल|ील) का\\s*\\??$|(?:^|\\s)\\S*(?:न[ाीे]|n[aie]) (?:चाहिए|chahiye)`);
 const EXPLAIN = words("why|how|what|which|when|who|where|explain|tell me|kya|kyu|kyun|kaise|kitn\\w*|kaay|kasa|kashi|kiti", "क्यों|कैस|क्या|कितन|कब|काय|कस|किती|केव्हा");
 
 const UNITS = {
@@ -148,4 +175,4 @@ const ANSWERS = {
   by: words("by|more|fewer|less|add"), to: words("to|total|in all|altogether", "कुल|एकूण"),
 };
 
-module.exports = { ANSWERS, BIGGER, CHANGE, DOUBLE, HALF, PLACE, SWITCH, TELLING, YES_OR_NO, BIRDS, BY, CHANGE_VERB, CHOICES, DISTRICTS, EXPLAIN, HEIGHT, HYPOTHETICAL, LAYERS, LESS, MORE, NOT, SHED, STATES, THINGS, UNITS, UP_TO, words };
+module.exports = { ANSWERS, BIGGER, CHANGE, DOUBLE, HALF, PLACE, SWITCH, ANOTHER_SHED, FILLERS, MOVING, PART_NOUNS, INSTEAD, NOT_UNLESS_LAST, PRICED, REMOVE, STATING, WANTING, TELLING, YES_OR_NO, BIRDS, BY, CHANGE_VERB, CHOICES, DISTRICTS, EXPLAIN, HEIGHT, HYPOTHETICAL, LAYERS, LESS, MORE, NOT, SHED, STATES, THINGS, UNITS, UP_TO, words };

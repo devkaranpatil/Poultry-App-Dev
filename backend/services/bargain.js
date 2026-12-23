@@ -296,6 +296,8 @@ function bargain({ text, config: rawConfig, assumptions = {}, land = null, runCa
   return answer(found, found.length === 0 ? "nothing-better" : null);
 }
 
+/** Whether the words are about what the farm earns: never the name of a price. */
+const namesProfit = (text) => names(plain(text), PROFIT);
 /** Whether the words are about money made or spent, which has several ways to it, and not one change. */
 const isGoal = (text) => {
   const whole = plain(text);
@@ -304,4 +306,4 @@ const isGoal = (text) => {
 /** Whether an amount of money is named: "I only have 15 lakh". */
 const namesMoney = (text) => /(?:₹|(?<![a-z])rs\.?) ?\d|\d ?(?:lakh|crore)/.test(plain(text));
 
-module.exports = { bargain, isGoal, namesMoney, readWish };
+module.exports = { bargain, isGoal, namesMoney, namesProfit, readWish };
