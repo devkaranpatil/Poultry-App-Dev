@@ -51,7 +51,7 @@ const DOUBLE = words("double|twice|dugn[aei]|dogun[aei]|duppat", "दुगु|�
 const CHANGE = words("change|set|make|kar\\w*|badal\\w*", "बदल|कर");
 const SWITCH = words("switch|change|instead|badal\\w*|convert", "बदल|बजाय|ऐवजी");
 const PLACE = words("in|near|to|is|at|move|shift|district|state|mein|me|madhe", "में|मध्ये");
-const HYPOTHETICAL = words("what if|what happens|suppose|supposing|if (?:i|we|the)|would|agar|jar", "अगर|यदि|जर");
+const HYPOTHETICAL = words("what if|what happens|suppose|supposing|if (?:i|we|the)|would (?:it|that|this|happen)|agar|jar", "अगर|यदि|जर");
 /** A question that a yes or a no answers. "Can you make it longer?" is an order. */
 const YES_OR_NO = new RegExp(`^(?:is|are|am|do|does|did|should|shall|may|has|have)(?![a-z])|^(?:can|could|will|would)(?! you(?![a-z]))(?![a-z])|^(?!.*(?<![a-z])(?:can|could|will|would) you(?![a-z])).*\\?\\s*$|(?:ू|हे|ेल|ील) का\\s*\\??$|(?:^|\\s)\\S*(?:न[ाीे]|n[aie]) (?:चाहिए|chahiye)`);
 const EXPLAIN = words("why|how|what|which|when|who|where|explain|tell me|kya|kyu|kyun|kaise|kitn\\w*|kaay|kasa|kashi|kiti", "क्यों|कैस|क्या|कितन|कब|काय|कस|किती|केव्हा");
