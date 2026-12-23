@@ -10,6 +10,8 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-23-farm-screen-and-asha-design.md`, section 4 and step 3 of section 8.
 
+> **Built 2026-12-23.** The build and the final review changed some things after this was written: a farm without a chosen size draws no 3D and has no figures, "Use recommended" stays until a size is chosen, Tab only moves the focus, closing a part is one step back, the folded money card keeps the cost and a short failure line, and the chosen option is explained. Where the code below differs from the repository, the repository is right.
+
 ## Where this plan sits
 
 Plans 1 (actions and one undo) and 2 (understanding what was said) are built. This is plan 3 of 5 and the first one you can see. Asha keeps today's window and today's answers; acting at once comes in plan 4.
