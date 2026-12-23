@@ -1,3 +1,4 @@
+import SPOKEN_NUMBERS from '../../shared/spoken-numbers.json';
 import { INDIAN_DISTRICTS, INDIAN_STATES } from '@/types/farm';
 import type { StartAnswers, StepId } from '@/lib/startAnswers';
 
@@ -8,42 +9,6 @@ import type { StartAnswers, StepId } from '@/lib/startAnswers';
 
 export type AskId = StepId | 'housing';
 export type Heard = { patch: Partial<StartAnswers>; missed?: false } | { command: 'next' | 'back' | 'repeat' | 'skip' } | { missed: true };
-
-const NUMBERS: Record<string, number> = {};
-const words = (value: number, text: string) => text.split(' ').forEach((word) => (NUMBERS[word] = value));
-words(1, 'one एक');
-words(2, 'two दो दोन');
-words(3, 'three तीन');
-words(4, 'four चार');
-words(5, 'five पांच पाच');
-words(6, 'six छह छः सहा');
-words(7, 'seven सात');
-words(8, 'eight आठ');
-words(9, 'nine नौ नऊ');
-words(10, 'ten दस दहा');
-words(11, 'eleven ग्यारह अकरा');
-words(12, 'twelve बारह बारा');
-words(15, 'fifteen पंद्रह पंधरा');
-words(20, 'twenty बीस वीस');
-words(25, 'twentyfive पच्चीस पंचवीस');
-words(30, 'thirty तीस');
-words(40, 'forty चालीस चाळीस');
-words(50, 'fifty पचास पन्नास');
-words(60, 'sixty साठ');
-words(70, 'seventy सत्तर');
-words(75, 'पचहत्तर पंच्याहत्तर');
-words(80, 'eighty अस्सी ऐंशी');
-words(90, 'ninety नब्बे नव्वद');
-words(1.5, 'डेढ़ दीड');
-words(2.5, 'ढाई अडीच');
-words(0.5, 'half आधा अर्धा');
-const TIMES: Record<string, number> = {};
-const times = (value: number, text: string) => text.split(' ').forEach((word) => (TIMES[word] = value));
-times(100, 'hundred सौ शे शंभर');
-times(1e3, 'k thousand हजार');
-times(1e5, 'lakh lakhs lac lacs लाख');
-times(1e7, 'crore crores करोड़ करोड कोटी');
-const PLUS_HALF = new Set(['साढ़े', 'साडे']);
 
 /** Letters written one of two ways, made one; Devanagari digits as 0-9; commas out of numbers. */
 export function tidy(text: string): string {
@@ -59,10 +24,11 @@ export function tidy(text: string): string {
     .replace(/(\d)([a-z\u0904-\u0939])/g, '$1 $2')
     .trim();
 }
-const canonical = (table: Record<string, number>) => Object.fromEntries(Object.entries(table).map(([word, value]) => [tidy(word), value]));
-const NUMBER = canonical(NUMBERS);
-const TIMES_BY = canonical(TIMES);
-const HALF = new Set([...PLUS_HALF].map(tidy));
+/** The number words, shared with the server (backend/services/spokenNumbers.js). */
+const byWord = (table: Record<string, string>) => Object.fromEntries(Object.entries(table).flatMap(([value, text]) => text.split(' ').map((word) => [tidy(word), Number(value)] as const)));
+const NUMBER: Record<string, number> = byWord(SPOKEN_NUMBERS.numbers);
+const TIMES_BY: Record<string, number> = byWord(SPOKEN_NUMBERS.times);
+const HALF = new Set(SPOKEN_NUMBERS.plusHalf.split(' ').map(tidy));
 
 /** The numbers in a phrase: "50 thousand", "डेढ़ लाख", "1,00,000", "साडेतीन" said as two words. `big` when lakh or crore was said. */
 export function numbersIn(phrase: string): Array<{ value: number; big: boolean }> {

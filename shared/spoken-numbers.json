@@ -1,0 +1,37 @@
+{
+  "numbers": {
+    "0.5": "half aadha adha आधा अर्धा",
+    "1": "one ek एक",
+    "1.5": "dedh deed डेढ़ दीड",
+    "2": "two दो दोन",
+    "2.5": "dhai adhai adich ढाई अडीच",
+    "3": "three teen तीन",
+    "4": "four char chaar चार",
+    "5": "five panch paanch पांच पाच",
+    "6": "six chhe chhah छह छः सहा",
+    "7": "seven saat सात",
+    "8": "eight aath आठ",
+    "9": "nine nau नौ नऊ",
+    "10": "ten das दस दहा",
+    "11": "eleven gyarah ग्यारह अकरा",
+    "12": "twelve barah बारह बारा",
+    "15": "fifteen pandrah पंद्रह पंधरा",
+    "20": "twenty bees बीस वीस",
+    "25": "twentyfive pachees pachchis पच्चीस पंचवीस",
+    "30": "thirty tees तीस",
+    "40": "forty chalis chaalis चालीस चाळीस",
+    "50": "fifty pachas pachaas पचास पन्नास",
+    "60": "sixty साठ",
+    "70": "seventy sattar सत्तर",
+    "75": "पचहत्तर पंच्याहत्तर",
+    "80": "eighty assi अस्सी ऐंशी",
+    "90": "ninety nabbe नब्बे नव्वद"
+  },
+  "times": {
+    "100": "hundred sau सौ शे शंभर",
+    "1000": "k thousand hazar hazaar hajar हजार",
+    "100000": "lakh lakhs lac lacs लाख",
+    "10000000": "crore crores करोड़ करोड कोटी"
+  },
+  "plusHalf": "साढ़े साडे sadhe saade"
+}
