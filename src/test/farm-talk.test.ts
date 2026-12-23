@@ -1,0 +1,232 @@
+/** @vitest-environment node */
+import { createRequire } from 'module';
+import request from 'supertest';
+import { describe, expect, it } from 'vitest';
+import type { FarmState } from '@/lib/farmState';
+import { poultryLoanTerms } from '@/lib/loan';
+import { defaultPoultryAssumptions } from '@/lib/poultryFinance';
+import { DEFAULT_CONFIG, normalizeFarmConfig, type FarmConfig } from '@/types/farm';
+
+const require = createRequire(import.meta.url);
+const app = require('../../backend/app');
+const { say } = require('../../backend/services/say');
+const { runPoultryCalculation } = require('../../backend/services/poultry/calculator');
+const { footprintOf, landAreaSqm } = require('../../backend/services/poultry/shedLayout');
+
+interface Offered { kind: string; config: FarmConfig; figures: { birds: number; annualProfitInr: number; financedCostInr: number } }
+interface Talk { goal: string; budgetInr?: number; land?: object; without: string[]; skipped: string[] }
+type Answer = { kind: string; actions?: object[]; question: { id: string }; note: string | null; moreLoses?: boolean; now: Offered['figures']; proposals: Offered[]; talk?: Talk };
+
+const farmOf = (patch: Partial<FarmConfig> = {}): FarmState => {
+  const config = normalizeFarmConfig({ ...DEFAULT_CONFIG, state: 'Maharashtra', district: 'Nagpur', ...patch });
+  return { config, assumptions: defaultPoultryAssumptions(config.birdType, config.farmingModel, config.state), loanTerms: poultryLoanTerms(config.birdType) };
+};
+/** Says one thing after the other, sending back the open question, the talk and the first farm offered, as the browser does. */
+function talkOver(words: string[], farm = farmOf()): Answer {
+  let last = null as Answer | null;
+  let talk: Talk | undefined;
+  for (const text of words) {
+    const shown = last?.kind === 'offer' && last.proposals[0] ? { birds: last.proposals[0].figures.birds, costInr: last.proposals[0].figures.financedCostInr } : undefined;
+    const answer: Answer = say({ text, ...farm, runCalculation: runPoultryCalculation, question: last?.kind === 'ask' ? last.question : null, talk: talk ? { ...talk, shown } : null });
+    talk = answer.talk ?? talk;
+    // With nothing left the farms already on offer stay on the screen.
+    last = answer.note === 'nothing-left' && last?.kind === 'offer' && text !== words[words.length - 1] ? last : answer;
+  }
+  return last!;
+}
+const GOAL = 'I want to earn 20000 a month';
+const area = (config: FarmConfig) => footprintOf(config).areaSqm;
+
+describe('a goal', () => {
+  it('asks for the money, then the land, then offers farms that keep to both', () => {
+    expect(talkOver([GOAL]).question.id).toBe('budget');
+    expect(talkOver([GOAL, '30 lakh']).question.id).toBe('land');
+    const answer = talkOver([GOAL, '30 lakh', '2 acres']);
+    expect(answer.kind).toBe('offer');
+    expect(answer.proposals.length).toBeGreaterThan(0);
+    for (const { config, figures } of answer.proposals) {
+      expect(figures.annualProfitInr).toBeGreaterThanOrEqual(240000);
+      expect(figures.financedCostInr).toBeLessThanOrEqual(3000000);
+      expect(area(config)).toBeLessThanOrEqual(landAreaSqm({ acres: 2 }));
+    }
+  });
+
+  it('never asks for what was said already', () => {
+    const answer = talkOver(['I have 30 lakh and I want to earn 20000 a month']);
+    expect(answer.question.id).toBe('land');
+    expect(answer.talk!.budgetInr).toBe(3000000);
+  });
+
+  it('asks at most two questions, and none about money for a cheaper farm', () => {
+    expect(talkOver([GOAL, 'skip', "I don't know"]).kind).toBe('offer');
+    expect(talkOver(['make it cheaper']).kind).toBe('offer');
+    expect(talkOver(['I only have 15 lakh']).kind).not.toBe('ask');
+  });
+
+  it('takes a budget named later as a limit on the same goal', () => {
+    const answer = talkOver([GOAL, 'skip', 'skip', 'I only have 12 lakh']);
+    expect(answer.kind).toBe('offer');
+    for (const { figures } of answer.proposals) {
+      expect(figures.financedCostInr).toBeLessThanOrEqual(1200000);
+      expect(figures.annualProfitInr).toBeGreaterThanOrEqual(240000);
+    }
+  });
+
+  it('says so when no farm gets there, and when more of the same birds loses more', () => {
+    const none = talkOver([GOAL, '1 lakh']);
+    expect(none.proposals).toEqual([]);
+    expect(none.note).toBe('nothing-left');
+    expect(talkOver([GOAL, 'skip', 'skip']).moreLoses).toBe(true);
+    expect(talkOver(['make it cheaper']).moreLoses).toBeUndefined();
+  });
+
+  it.each([
+    ['15 लाख', '2 एकड़'], ['पंधरा लाख', 'अर्धा एकर'], ['50 lakh rupees', '20 guntha'], ['पता नहीं', 'पता नहीं'], ['माहीत नाही', 'माहीत नाही'], ['pata nahi', 'pata nahi'],
+  ])('understands "%s" and "%s"', (money, land) => {
+    const first = talkOver([GOAL, money]);
+    expect(first.kind).not.toBe('unclear');
+    expect(first.talk!.budgetInr ?? first.talk!.skipped[0]).toBeTruthy();
+    // Land is only asked for when a farm on offer needs more ground than the present one.
+    if (first.kind === 'ask') expect(talkOver([GOAL, money, land]).kind).toBe('offer');
+  });
+
+  it.each([['2 acres', { acres: 2 }], ['2 एकड़', { acres: 2 }], ['अर्धा एकर', { acres: 0.5 }], ['half an acre', { acres: 0.5 }], ['20 guntha', { guntha: 20 }], ['1 hectare', { areaSqm: 10000 }], ['वीस गुंठे', { guntha: 20 }]])('reads "%s" of land', (text, land) => {
+    expect(talkOver([GOAL, 'skip', text]).talk!.land).toEqual(land);
+  });
+
+  it.each(['1 acre 20 guntha', '1 acre and 20 guntha', '1 एकड़ 20 गुंठा', 'एक एकर वीस गुंठे'])('adds the two sizes in "%s"', (text) => {
+    expect(landAreaSqm(talkOver([GOAL, 'skip', text]).talk!.land)).toBeCloseTo(landAreaSqm({ acres: 1.5 }), 0);
+  });
+
+  it('does not ask for land when no farm on offer needs more of it', () => {
+    expect(talkOver([GOAL, '15 lakh']).kind).toBe('offer');
+  });
+
+  it('asks again when a number fits neither money nor land', () => {
+    expect(talkOver([GOAL, '7']).question.id).toBe('budget');
+    expect(talkOver([GOAL, 'skip', '7']).question.id).toBe('land');
+  });
+
+  it('does not take a new goal, a price or news for the answer', () => {
+    expect(talkOver([GOAL, 'I want to earn 30000 a month']).talk!.budgetInr).toBeUndefined();
+    expect(talkOver([GOAL, 'subsidy 2 lakh'])).toMatchObject({ kind: 'do', actions: [{ action: 'subsidyInr', to: 200000 }] });
+    for (const text of ['no eggs today', 'no water in the shed', 'पानी नहीं आ रहा', 'my neighbour spent 30 lakh']) {
+      expect(talkOver([GOAL, text]).talk?.budgetInr, text).toBeUndefined();
+      expect(talkOver([GOAL, text]).talk?.skipped ?? [], text).toEqual([]);
+    }
+  });
+
+  it('gives way to an order while a question is open', () => {
+    expect(talkOver([GOAL, 'add one more shed'])).toMatchObject({ kind: 'do', actions: [{ action: 'sheds', by: 1 }] });
+  });
+});
+
+describe('bargaining over the farm on offer', () => {
+  const start = [GOAL, 'skip', 'skip'];
+
+  it.each(['too costly', 'that is too expensive', 'बहुत महंगा है', 'खूप महाग आहे', 'bahut mehenga hai'])('"%s" brings only cheaper farms', (text) => {
+    const cost = talkOver(start).proposals[0].figures.financedCostInr;
+    const next = talkOver([...start, text]);
+    expect(next.kind).toBe('offer');
+    for (const { figures } of next.proposals) expect(figures.financedCostInr).toBeLessThan(cost);
+  });
+
+  it.each([
+    ['no cages', 'birdType', 'layer-cage'], ["I don't want cages", 'birdType', 'layer-cage'], ['पिंजरा नहीं', 'birdType', 'layer-cage'], ['पिंजरा नको', 'birdType', 'layer-cage'],
+    ['not on contract', 'farmingModel', 'contract'], ['ठेका नहीं चाहिए', 'farmingModel', 'contract'], ['करार नको', 'farmingModel', 'contract'], ['no desi birds', 'birdType', 'desi'],
+  ] as const)('"%s" rules it out, and it stays out', (text, field, value) => {
+    for (const words of [[...start, text], [...start, text, 'I want more profit']]) {
+      const answer = talkOver(words);
+      expect(answer.kind).not.toBe('unclear');
+      for (const { config } of answer.proposals ?? []) expect(config[field]).not.toBe(value);
+    }
+  });
+
+  it('"no layers" rules out both kinds', () => {
+    for (const { config } of talkOver([...start, 'no layers']).proposals) expect(config.birdType).not.toMatch(/^layer/);
+  });
+
+  it('"fewer birds" offers smaller farms and leaves the own farm alone', () => {
+    const birds = talkOver(['I want more profit', 'skip']).proposals[0].figures.birds;
+    const next = talkOver(['I want more profit', 'skip', 'fewer birds']);
+    expect(next.kind).toBe('offer');
+    for (const { figures } of next.proposals) expect(figures.birds).toBeLessThan(birds);
+  });
+
+  it('"make it longer instead" offers longer sheds of the own kind', () => {
+    const answer = talkOver(['make it cheaper', 'make it longer instead']);
+    expect(answer.proposals).toHaveLength(3);
+    for (const { config } of answer.proposals) {
+      expect(config).toMatchObject({ birdType: 'broiler', farmingModel: 'independent' });
+      expect(config.length * config.shedCount).toBeGreaterThan(14);
+    }
+  });
+
+  it('"too costly, I only have 5 lakh" keeps to the 5 lakh', () => {
+    const answer = talkOver([...start, 'too costly, I only have 5 lakh']);
+    expect(answer.proposals.length).toBeGreaterThan(0);
+    for (const { figures } of answer.proposals) expect(figures.financedCostInr).toBeLessThanOrEqual(500000);
+  });
+
+  it('keeps the talk as it was when nothing is left, so the farmer can try something else', () => {
+    const answer = talkOver([...start, 'no cages', 'not on contract']);
+    expect(answer).toMatchObject({ kind: 'offer', note: 'nothing-left', proposals: [] });
+    expect(answer.talk!.without).toEqual(['layer-cage']);
+    expect(talkOver([...start, 'no cages', 'not on contract', 'fewer birds']).kind).toBe('offer');
+  });
+
+  it('"the shed is too expensive to repair" is not about the offer', () => {
+    expect(talkOver([...start, 'the shed is too expensive to repair']).kind).toBe('unclear');
+  });
+
+  it('takes land named later as a limit', () => {
+    const { proposals, talk } = talkOver([...start, 'I only have half an acre']);
+    expect(talk!.land).toEqual({ acres: 0.5 });
+    for (const { config } of proposals) expect(area(config)).toBeLessThanOrEqual(landAreaSqm({ acres: 0.5 }));
+  });
+
+  it('without a farm on offer, "fewer birds" is an order again', () => {
+    const talk = talkOver(start).talk;
+    expect(say({ text: 'fewer birds', ...farmOf(), runCalculation: runPoultryCalculation, talk }).kind).toBe('do');
+  });
+});
+
+describe('"I don\'t like this farm"', () => {
+  it.each(["I don't like this farm", 'I do not want this farm', 'यह फार्म पसंद नहीं है', 'हा फार्म आवडला नाही', 'ye farm pasand nahi'])('"%s" asks what is wrong', (text) => {
+    expect(talkOver([text]).question.id).toBe('what-wrong');
+  });
+
+  it('still takes orders and news for what they are', () => {
+    const say = (text: string) => talkOver(["I don't like this farm", text]);
+    expect(say('add one more shed')).toMatchObject({ kind: 'do', actions: [{ action: 'sheds', by: 1 }] });
+    expect(say('feed cost 45')).toMatchObject({ kind: 'do', actions: [{ action: 'feedInrPerKg', to: 45 }] });
+    expect(say('शेड मोठे करा').question.id).toBe('bigger-how');
+    for (const text of ['500 birds died', 'my birds are sick', 'which bird is best', 'do not add birds']) expect(say(text).kind, text).toBe('unclear');
+  });
+
+  it.each(['cost', 'the cost', 'खर्च', 'it costs too much'])('"%s": cheaper farms', (text) => {
+    const answer = talkOver(["I don't like this farm", text]);
+    expect(answer.proposals.length).toBeGreaterThan(0);
+    for (const { figures } of answer.proposals) expect(figures.financedCostInr).toBeLessThan(answer.now.financedCostInr);
+  });
+
+  it('income: asks as for any goal', () => expect(talkOver(["I don't like this farm", 'income', 'skip']).proposals[0].figures.annualProfitInr).toBeGreaterThan(-190000));
+  it('size: a smaller and a bigger one', () => expect(talkOver(["I don't like this farm", 'size', 'skip', 'skip']).proposals.map((each) => each.kind).sort()).toEqual(['bigger', 'smaller']));
+  it('bird: other birds, each a different one', () => {
+    const birds = talkOver(["I don't like this farm", 'bird', 'skip', 'skip']).proposals.map((each) => each.config.birdType);
+    expect(birds).not.toContain('broiler');
+    expect(new Set(birds).size).toBe(birds.length);
+    expect(birds.length).toBeGreaterThan(1);
+  });
+});
+
+describe('POST /api/farm/say with a talk', () => {
+  const post = (body: object) => request(app).post('/api/farm/say').send({ ...farmOf(), ...body });
+  it('takes its own talk back, and refuses one of the wrong shape', async () => {
+    const first = await post({ text: GOAL });
+    const next = await post({ text: '30 lakh', question: first.body.data.question, talk: first.body.data.talk });
+    expect(next.body.data.question.id).toBe('land');
+    expect((await post({ text: GOAL, talk: { goal: 7 } })).status).toBe(400);
+    expect((await post({ text: GOAL, talk: { goal: 'words', wish: 'x'.repeat(501), without: [], skipped: [] } })).status).toBe(400);
+  });
+});

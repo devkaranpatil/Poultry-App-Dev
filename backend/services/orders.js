@@ -434,4 +434,4 @@ function readAnswer(text, question) {
   return picked.length === 1 ? { picked: picked[0], actions: picked[0].actions } : null;
 }
 
-module.exports = { clausesOf, directionOf, isNoOrder, namedIn, readAnswer, readOrder, unknownWords, withUnits };
+module.exports = { clausesOf, directionOf, isNoOrder, namedIn, readAnswer, readOrder, unknownWords, withoutNumbers, wordsOf, withUnits };
