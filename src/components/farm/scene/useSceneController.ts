@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FarmConfig, SetupSectionProgress } from '@/types/farm';
 import { useI18n } from '@/context/I18nContext';
 import { useIsMobile } from '@/hooks/use-mobile';
-import { useEditHistory } from '@/hooks/useEditHistory';
+import { NO_UNDO, type FarmUndo } from '@/hooks/useFarmHistory';
 import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
 import { hasSoftwareWebGL } from '@/lib/renderCapability';
 import { createOrientationChannel } from '@/lib/orientationChannel';
@@ -26,6 +26,8 @@ export interface SceneControllerProps {
   sectionProgress?: SetupSectionProgress;
   /** When given, the model can be edited in place: select a part, drag its grips, choose its options. */
   onConfigChange?: (patch: Partial<FarmConfig>) => void;
+  /** The farm's undo, shared with the rest of the page. Without it the view offers none. */
+  history?: FarmUndo;
   /**
    * The selected part, when the page shares it with a sidebar (picking a part opens its tab there,
    * and a tab selects its part here). Without these the view keeps its own selection.
@@ -39,7 +41,7 @@ export interface SceneControllerProps {
    * itself (the Farm tab's section panel) turns it off, so each control exists once.
    */
   partSheet?: boolean;
-  /** `config` is a farm being offered: it is only looked at, and kept out of undo. */
+  /** `config` is a farm being offered: it is only looked at. */
   preview?: boolean;
   /**
    * To look at and tap only (the home page): no keyboard shortcuts, no zoom that would trap the page's scroll. Always a clear
@@ -81,6 +83,7 @@ export function useSceneController({
   isReady = false,
   sectionProgress,
   onConfigChange,
+  history = NO_UNDO,
   selectedPart: controlledPart,
   onSelectedPartChange,
   view,
@@ -174,7 +177,6 @@ export function useSceneController({
   const canEdit = isReady && !preview && (Boolean(onConfigChange) || showcase);
   const editing = canEdit && editMode && buildStage >= 2;
   const showPartSheet = editing && isMobile && partSheet;
-  const history = useEditHistory(config, onConfigChange, isReady, preview);
 
   const requestCamera = useCallback((input: CameraRequestInput) => {
     requestId.current += 1;

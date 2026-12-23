@@ -4,6 +4,7 @@ import { DEFAULT_CONFIG, FarmConfig, CalculationResult, normalizeFarmConfig, cla
 import { calculationKey, useFarmCalculations } from '@/hooks/useFarmCalculations';
 import { toast } from '@/components/ui/sonner';
 import type { FarmBase } from '@/context/FarmWorkspaceContext';
+import { useFarmHistory, type FarmUndo } from '@/hooks/useFarmHistory';
 import { useAuth } from '@/context/AuthContext';
 import { useI18n } from '@/context/I18nContext';
 import { newChat, useAiAssistant, type AiAssistant } from '@/hooks/useAiAssistant';
@@ -19,6 +20,7 @@ import { clearEstimateHandoff, peekEstimateHandoff } from '@/lib/estimateHandoff
 import { defaultPoultryAssumptions, type PoultryAssumptions, type PoultryReturns } from '@/lib/poultryFinance';
 import { poultryLoanTerms, type LoanTerms } from '@/lib/loan';
 import { clampAssumptions } from '@/lib/inputLimits';
+import { withConfig, type FarmState } from '@/lib/farmState';
 
 export const EMPTY_CONFIG: FarmConfig = normalizeFarmConfig({
   ...DEFAULT_CONFIG,
@@ -79,6 +81,17 @@ function readInitialConfig(base: FarmBase, owner: string | null): InitialConfig 
   return { config: EMPTY_CONFIG, source: 'empty' };
 }
 
+/** The farm as it opens: figures carried in from a saved farm or a hand-off are kept within the ranges the screens allow. */
+function openingFarm({ config, overrides, loanTerms, loanSharePct }: InitialConfig): FarmState {
+  const usual = poultryLoanTerms(config.birdType);
+  return {
+    config,
+    assumptions: clampAssumptions({ ...defaultPoultryAssumptions(config.birdType, config.farmingModel, config.state), ...(overrides ?? {}) }),
+    // A farmer who chose no loan on the setup questions starts without one (the own money they were shown).
+    loanTerms: loanTerms ?? (loanSharePct === undefined ? usual : { ...usual, loanSharePct }),
+  };
+}
+
 export interface FarmWorkspace {
   initialSource: InitialSource;
   config: FarmConfig;
@@ -87,6 +100,8 @@ export interface FarmWorkspace {
   replaceConfig: (next: Partial<FarmConfig>) => void;
   /** Take a whole design with its prices; the bird's usual loan terms follow a new bird unless terms are given. */
   takeDesign: (next: { config: FarmConfig; assumptions: PoultryAssumptions; loanTerms?: LoanTerms }) => void;
+  /** The one undo: settings, prices and loan terms, however they were changed. */
+  history: FarmUndo;
   restoredConfigVersion: number;
   modelConfig: FarmConfig;
   /** The model shows a farm the guide offers, not the farmer's own. */
@@ -160,17 +175,12 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
     // The guest farm has just moved into the account.
     if (initial.source === 'estimate') clearGuestFarm();
   }, [base, initial, token, owner]);
-  const [config, setConfig] = useState<FarmConfig>(initial.config);
+  const { farm, current, commit, history } = useFarmHistory(() => openingFarm(initial));
+  const { config, assumptions, loanTerms } = farm;
   // Bumped whenever a complete setup arrives from outside the form.
   const [restoredConfigVersion, setRestoredConfigVersion] = useState(initial.source === 'empty' ? 0 : 1);
   // One switch for the AI summary in the report, shown on the summary step and in the export options.
   const [includeAiSummary, setIncludeAiSummary] = useState(true);
-  const [loanTerms, setLoanTerms] = useState<LoanTerms>(() => {
-    if (initial.loanTerms) return initial.loanTerms;
-    const terms = poultryLoanTerms(initial.config.birdType);
-    // A farmer who chose no loan on the setup questions starts without one (the own money they were shown).
-    return initial.loanSharePct === undefined ? terms : { ...terms, loanSharePct: initial.loanSharePct };
-  });
   const [welcome, setWelcome] = useState<GuestWelcome | null>(() => (guest ? loadGuestFarm()?.welcome ?? null : initial.welcome ?? null));
   // The setup form's filled-in fields live here so they survive leaving the Design step.
   const [setupTouched, setSetupTouched] = useState<Record<string, boolean>>({});
@@ -178,13 +188,6 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
   const [savedOpen, setSavedOpen] = useState(false);
   // The siting rules the farmer has confirmed on the Site step; the report warns about the rest.
   const [sitingTicks, setSitingTicks] = useState<Record<string, boolean>>({});
-  // Figures carried in from a saved farm or a hand-off are kept within the ranges the screens allow.
-  const [assumptions, setAssumptions] = useState<PoultryAssumptions>(() =>
-    clampAssumptions({
-      ...defaultPoultryAssumptions(initial.config.birdType, initial.config.farmingModel, initial.config.state),
-      ...(initial.overrides ?? {}),
-    })
-  );
 
   const { calculate, isLoading, result, error: calculationError, lastCalculatedKey, savedAt } = useFarmCalculations();
   // A result belongs to a setup and the assumptions it was worked out with: editing a price recalculates too.
@@ -268,33 +271,6 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
     const current = loadGuestFarm();
     if (current) saveGuestFarm({ ...current, welcome: null }, { keepStamp: true });
   }, [guest]);
-
-  // Each bird and farming model has its own production figures, prices and loan terms; the counted subsidy carries over.
-  const lastFamilyRef = useRef(`${config.birdType}|${config.farmingModel}`);
-  useEffect(() => {
-    const family = `${config.birdType}|${config.farmingModel}`;
-    if (lastFamilyRef.current === family) return;
-    const birdChanged = lastFamilyRef.current.split('|')[0] !== config.birdType;
-    lastFamilyRef.current = family;
-    setAssumptions((prev) => ({ ...defaultPoultryAssumptions(config.birdType, config.farmingModel, config.state), subsidyInr: prev.subsidyInr }));
-    if (birdChanged) setLoanTerms(poultryLoanTerms(config.birdType));
-  }, [config.birdType, config.farmingModel, config.state]);
-
-  // Another state has its own sale and egg price: follow it, unless the user had set their own.
-  const lastStateRef = useRef(config.state);
-  useEffect(() => {
-    if (lastStateRef.current === config.state) return;
-    const before = defaultPoultryAssumptions(config.birdType, config.farmingModel, lastStateRef.current) as unknown as Record<string, unknown>;
-    const after = defaultPoultryAssumptions(config.birdType, config.farmingModel, config.state) as unknown as Record<string, unknown>;
-    lastStateRef.current = config.state;
-    setAssumptions((prev) => {
-      const next = { ...prev } as unknown as Record<string, unknown>;
-      for (const field of ['saleInrPerKg', 'eggInr']) {
-        if (typeof before[field] === 'number' && next[field] === before[field]) next[field] = after[field];
-      }
-      return next as unknown as PoultryAssumptions;
-    });
-  }, [config.state, config.birdType, config.farmingModel]);
 
   // The 3D scene's geometry scales with the dimensions, so never hand it values
   // beyond the supported limits even while the user is mid-way through typing.
@@ -399,28 +375,36 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
   }, [config, t, isMobile, activeResult]);
 
   const patchConfig = useCallback(
-    (patch: Partial<FarmConfig>) => setConfig((prev) => normalizeFarmConfig({ ...prev, ...patch })),
-    []
+    (patch: Partial<FarmConfig>) => {
+      const now = current();
+      commit(withConfig(now, normalizeFarmConfig({ ...now.config, ...patch })));
+    },
+    [current, commit]
+  );
+  const setAssumptions = useCallback((next: PoultryAssumptions) => void commit({ ...current(), assumptions: next }), [current, commit]);
+  const setLoanTerms = useCallback((next: LoanTerms) => void commit({ ...current(), loanTerms: next }), [current, commit]);
+
+  const replaceConfig = useCallback(
+    (next: Partial<FarmConfig>) => {
+      commit(withConfig(current(), normalizeFarmConfig(next)));
+      setRestoredConfigVersion((version) => version + 1);
+    },
+    [current, commit]
   );
 
-  const replaceConfig = useCallback((next: Partial<FarmConfig>) => {
-    setConfig(normalizeFarmConfig(next));
-    setRestoredConfigVersion((version) => version + 1);
-  }, []);
-
-  // A whole design from the assistant, prices included. Marking its bird, farming model and state as seen keeps the
-  // effects above from putting their usual prices over the ones it came with.
+  // A whole design from the assistant, with the prices it came with.
   const takeDesign = useCallback(
     (next: { config: FarmConfig; assumptions: PoultryAssumptions; loanTerms?: LoanTerms }) => {
-      const birdChanged = lastFamilyRef.current.split('|')[0] !== next.config.birdType;
-      lastFamilyRef.current = `${next.config.birdType}|${next.config.farmingModel}`;
-      lastStateRef.current = next.config.state;
-      replaceConfig(next.config);
-      setAssumptions(next.assumptions);
-      if (next.loanTerms) setLoanTerms(next.loanTerms);
-      else if (birdChanged) setLoanTerms(poultryLoanTerms(next.config.birdType));
+      const now = current();
+      const birdChanged = now.config.birdType !== next.config.birdType;
+      commit({
+        config: normalizeFarmConfig(next.config),
+        assumptions: next.assumptions,
+        loanTerms: next.loanTerms ?? (birdChanged ? poultryLoanTerms(next.config.birdType) : now.loanTerms),
+      });
+      setRestoredConfigVersion((version) => version + 1);
     },
-    [replaceConfig]
+    [current, commit]
   );
 
   const [farmKey] = useState(newChat);
@@ -435,6 +419,7 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
     patchConfig,
     replaceConfig,
     takeDesign,
+    history,
     restoredConfigVersion,
     modelConfig,
     previewing: preview !== null,

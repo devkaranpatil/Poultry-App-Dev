@@ -166,6 +166,7 @@ function FarmTab({ sectionId }: { sectionId: SectionId }) {
           isReady={farm.isModelRenderable}
           missingItems={farm.modelMissingItems}
           onConfigChange={farm.patchConfig}
+          history={farm.history}
           preview={farm.previewing}
           selectedPart={selectedPart}
           onSelectedPartChange={selectOnModel}

@@ -14,7 +14,7 @@ export default function Farm3D({ part, onPartChange }: { part: EditablePart | nu
   const { t } = useI18n();
   const farm = useFarm();
   const { modelConfig: config } = farm;
-  const controller = useSceneController({ config, isReady: farm.isModelRenderable, onConfigChange: farm.patchConfig, selectedPart: part, onSelectedPartChange: onPartChange });
+  const controller = useSceneController({ config, isReady: farm.isModelRenderable, onConfigChange: farm.patchConfig, history: farm.history, selectedPart: part, onSelectedPartChange: onPartChange });
   const { history, goToView, requestCamera, dragState, isMobile } = controller;
 
   // On a phone the settings take half the screen, so the view is fitted again to the room it has left.

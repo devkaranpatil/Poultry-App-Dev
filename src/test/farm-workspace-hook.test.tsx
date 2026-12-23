@@ -175,6 +175,76 @@ describe('farm workspace state', () => {
   });
 });
 
+describe('one undo for the whole farm', () => {
+  const open = () => {
+    saveDraft(PUNE);
+    return renderHook(() => useFarm(), { wrapper }).result;
+  };
+
+  it('takes back a setting, a price and a loan term, newest first', () => {
+    const farm = open();
+    const { assumptions, loanTerms } = farm.current;
+    act(() => farm.current.patchConfig({ roofType: 'monitor' }));
+    act(() => farm.current.setAssumptions({ ...farm.current.assumptions, feedInrPerKg: 41 }));
+    act(() => farm.current.setLoanTerms({ ...farm.current.loanTerms, interestPct: 9 }));
+    act(() => void farm.current.history.undo());
+    expect(farm.current.loanTerms).toEqual(loanTerms);
+    expect(farm.current.assumptions.feedInrPerKg).toBe(41);
+    act(() => void farm.current.history.undo());
+    expect(farm.current.assumptions).toEqual(assumptions);
+    act(() => void farm.current.history.undo());
+    expect(farm.current.config.roofType).toBe('gable');
+    expect(farm.current.history.canUndo).toBe(false);
+    act(() => void farm.current.history.redo());
+    expect(farm.current.config.roofType).toBe('monitor');
+  });
+
+  it('brings the farmer\'s own prices back when another bird is taken back', () => {
+    const farm = open();
+    act(() => farm.current.setAssumptions({ ...farm.current.assumptions, feedInrPerKg: 41 }));
+    act(() => farm.current.patchConfig({ birdType: 'layer-cage' }));
+    expect(farm.current.assumptions).toHaveProperty('eggInr');
+    expect(farm.current.loanTerms.moratoriumMonths).toBe(12);
+    act(() => void farm.current.history.undo());
+    expect(farm.current.config.birdType).toBe('broiler');
+    expect(farm.current.assumptions.feedInrPerKg).toBe(41);
+    expect(farm.current.loanTerms.moratoriumMonths).toBe(0);
+  });
+
+  it('keeps both of two changes made at the same moment', () => {
+    const farm = open();
+    act(() => {
+      farm.current.setAssumptions({ ...farm.current.assumptions, feedInrPerKg: 41 });
+      farm.current.setLoanTerms({ ...farm.current.loanTerms, interestPct: 9 });
+      farm.current.patchConfig({ width: 9 });
+    });
+    expect(farm.current).toMatchObject({ config: { width: 9 }, assumptions: { feedInrPerKg: 41 }, loanTerms: { interestPct: 9 } });
+  });
+
+  it('takes back a whole design in one step, and leaves an offered farm out', () => {
+    const farm = open();
+    const { config, assumptions } = farm.current;
+    act(() => farm.current.setPreview({ ...PUNE, length: 40 }));
+    expect(farm.current.modelConfig.length).toBe(40);
+    expect(farm.current.history.canUndo).toBe(false);
+    act(() => farm.current.setPreview(null));
+    act(() => farm.current.takeDesign({ config: { ...PUNE, length: 20, roofType: 'monitor' }, assumptions: { ...assumptions, feedInrPerKg: 33 } }));
+    act(() => void farm.current.history.undo());
+    expect(farm.current.config).toEqual(config);
+    expect(farm.current.assumptions).toEqual(assumptions);
+  });
+
+  it('counts one drag as one step', () => {
+    const farm = open();
+    act(() => farm.current.history.beginGroup());
+    for (const length of [15, 16, 17]) act(() => farm.current.patchConfig({ length }));
+    act(() => farm.current.history.endGroup());
+    act(() => void farm.current.history.undo());
+    expect(farm.current.config.length).toBe(14);
+    expect(farm.current.history.canUndo).toBe(false);
+  });
+});
+
 describe('saving the draft when the farm closes', () => {
   it('saves a change made just before leaving the farm', () => {
     saveDraft(PUNE);
