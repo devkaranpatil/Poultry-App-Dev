@@ -102,6 +102,17 @@ describe('a goal', () => {
     expect(talkOver([GOAL, '15 lakh']).kind).toBe('offer');
   });
 
+  it.each([
+    '10 lakh own, 20 lakh loan', 'I have 10 lakh of my own and 20 lakh loan', '10 lakh of my own and a loan of 20 lakh', 'loan 20 lakh and own 10 lakh', '20 lakh from the bank and 10 lakh mine',
+    '10 लाख अपना और 20 लाख कर्ज', 'मेरे पास 10 लाख अपने हैं और 20 लाख लोन', 'स्वतःचे 10 लाख आणि 20 लाख कर्ज', 'माझे दहा लाख आणि वीस लाख कर्ज', 'apna 10 lakh aur 20 lakh karz',
+  ])('adds the own money and the loan in "%s"', (text) => {
+    expect(talkOver([GOAL, text]).talk?.budgetInr).toBe(3000000);
+  });
+
+  it.each(['10 to 15 lakh', '10 lakh and 20 lakh', '30 lakh including 20 lakh loan', '30 lakh, 20 lakh of it loan', '10 lakh loan and 20 lakh loan', '30 lakh with my 20 lakh loan', 'my neighbour has 10 lakh own and 20 lakh loan', '10 lakh own, 20 lakh loan, 5 lakh subsidy'])('does not add up "%s"', (text) => {
+    expect(talkOver([GOAL, text]).talk?.budgetInr).toBeUndefined();
+  });
+
   it('asks again when a number fits neither money nor land', () => {
     expect(talkOver([GOAL, '7']).question.id).toBe('budget');
     expect(talkOver([GOAL, 'skip', '7']).question.id).toBe('land');

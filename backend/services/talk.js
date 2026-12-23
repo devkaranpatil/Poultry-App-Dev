@@ -24,6 +24,9 @@ const LAND_UNITS = [
   ["sqft", words("sq(?:uare)?\\.? ?(?:ft|feet|foot)", "वर्ग फ|चौरस फ")],
 ];
 const HALF_OF_ONE = words("half(?: an?)?|aadha|ardha", "आधा|आधे|अर्धा|अर्धे");
+/** Whose money it is: the question asks for the farmer's own and the loan together. */
+const OWN = words("own|mine|apna|apne|khud|swatache", "अपना|अपने|खुद|स्वत|माझे");
+const LOAN = words("loan|bank|karza?|karja", "कर्ज|लोन|ऋण|बैंक|बँक");
 /** What people say around an amount: "around 30 lakh rupees", "my budget is 5 lakh", "मेरे पास 2 एकड़ है". */
 const AROUND = words("rupees?|rs|budget|money|land|around|about|nearly|maximum|max|upto|only|have|got|had|sirf|paas|spend|invest|zameen|jameen|jamin|paisa|paise|farm|this|problem|wrong", "रुपय|रुपये|₹|बजट|पैस|जमीन|ज़मीन|पास|सिर्फ|केवल|फक्त|जवळ|लगभग|करीब|सुमारे|फार्म|यह|ये");
 /** What may be wrong with a farm. The ids are also what a tapped answer sends. */
@@ -49,10 +52,13 @@ function isOnly(whole, ...patterns) {
 
 /** "30 lakh", "50000 rupees": a sum to start a farm with, never a small bare number. */
 function readBudget(text) {
-  const match = numbersAsDigits(text).match(/(\d+(?:\.\d+)?)\s*(lakhs?|lacs?|crores?|लाख|करोड़|कोटी)?/);
-  if (!match || !isOnly(tidy(text), TOO_COSTLY)) return null;
-  const inr = Number(match[1]) * (match[2] ? (/^(?:l|लाख)/.test(match[2]) ? 1e5 : 1e7) : 1);
-  return inr >= 10000 ? Math.round(inr) : null;
+  const whole = tidy(text);
+  const sums = [...numbersAsDigits(text).matchAll(/(\d+(?:\.\d+)?)\s*(lakhs?|lacs?|crores?|लाख|करोड़|कोटी)?/g)].map(([, number, unit]) => Number(number) * (unit ? (/^(?:l|लाख)/.test(unit) ? 1e5 : 1e7) : 1));
+  if (sums.length === 0 || sums.some((inr) => inr < 10000)) return null;
+  if (sums.length === 1) return isOnly(whole, TOO_COSTLY) ? Math.round(sums[0]) : null;
+  // "10 lakh own, 20 lakh loan" is added up. Any other two sums may be a range, or one a part of the other.
+  const isOwnAndLoan = sums.length === 2 && has(whole, OWN) && has(whole, LOAN) && isOnly(whole, OWN, LOAN);
+  return isOwnAndLoan ? Math.round(sums[0] + sums[1]) : null;
 }
 
 function readLand(text) {
