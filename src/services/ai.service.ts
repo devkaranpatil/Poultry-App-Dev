@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { FarmAction } from '@/lib/farmActions';
 import type { FarmConfig } from '@/types/farm';
 import type { PoultryAssumptions } from '@/lib/poultryFinance';
 import type { Locale } from '@/i18n/messages';
@@ -198,6 +199,13 @@ export async function requestAdvisorReport(
   return payload.report as AdvisorReport;
 }
 
+/** An order the fixed rules could not read, read by the AI into the same actions; null when it is not an order. */
+export async function readOrderWithAi(token: string, text: string, signal?: AbortSignal): Promise<FarmAction[] | null> {
+  const response = await postAi('/api/ai/orders', token, JSON.stringify({ text }), signal);
+  if (!response.ok) throw await toAiError(response);
+  const payload: { data?: { kind: 'do'; actions: FarmAction[] } | { kind: 'unclear' } } = await response.json();
+  return payload.data?.kind === 'do' ? payload.data.actions : null;
+}
 
 /** Does the text end with the start of a marker (e.g. "[[AI_SO")? Then wait for more before showing it. */
 function endsWithPartialMarker(text: string): number {

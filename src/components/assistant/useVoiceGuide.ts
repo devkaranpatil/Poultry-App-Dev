@@ -1,16 +1,21 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useI18n } from '@/context/I18nContext';
-import type { AiAssistant } from '@/hooks/useAiAssistant';
+import { toErrorKey, type AiAssistant } from '@/hooks/useAiAssistant';
 import type { FarmUndo } from '@/hooks/useFarmHistory';
 import { useSpeechOutput } from '@/hooks/useSpeechOutput';
 import { getSound } from '@/lib/guideVoice';
 import type { PoultryAssumptions } from '@/lib/poultryFinance';
 import type { LoanTerms } from '@/lib/loan';
-import { readReply } from '@/lib/spokenAnswers';
-import { bargainFarm, type BargainNote, type BargainProposal } from '@/services/calculation.service';
+import type { FarmAction } from '@/lib/farmActions';
+import { isOfflineFailure } from '@/lib/savedResults';
+import { readFarmOrder, readReply } from '@/lib/spokenAnswers';
+import { AiRequestError, readOrderWithAi } from '@/services/ai.service';
+import { bargainFarm, sayToFarm, type BargainNote, type BargainProposal, type SayAnswer } from '@/services/calculation.service';
 import { normalizeFarmConfig, type FarmConfig } from '@/types/farm';
 import type { FarmFigures, PlanLand, SectionId } from '@/types/plan';
+import { changeText, moneyText, questionText, type Money } from './orderText';
+import { choiceSaid, isQuestion, readMove, readOwnAnswer, tryOrder, type FarmHands, type OpenQuestion } from './orders';
 import { leadText, proposalText } from './words';
 
 /** A farm the guide can change, with everything needed to put it back. */
@@ -39,16 +44,18 @@ export const GUIDE = 'guide';
 /** An answer without what only the eye needs: source numbers and Markdown. */
 export const forVoice = (text: string) => text.replace(/\[\d+(?:,\s*\d+)*\]/g, '').replace(/[*_#`>|]+/g, ' ').replace(/^\s*-\s+/gm, '').replace(/[ \t]{2,}/g, ' ').trim();
 
-const baseOf = (farm: GuideFarm | null) => (farm ? JSON.stringify([farm.key, farm.config, farm.assumptions]) : '');
+const baseOf = (farm: Omit<GuideFarm, 'figures' | 'loanTerms'> | null) => (farm ? JSON.stringify([farm.key, farm.config, farm.assumptions]) : '');
 
 /**
- * The voice guide's mind: one thing said at a time, never a list of messages. A wish it can read ("fewer birds, but
- * keep the profit") is worked out by the calculator into farms that are shown one by one on the page itself
- * (`onPreview`); "yes", "next", "no" and "undo" answer them. Nothing changes until the farmer says yes. Anything
- * else goes to the advisor. On a page without a farm (`farm` null) everything does.
+ * The voice guide's mind: one thing said at a time, never a list of messages. A clear order ("two metres longer") is
+ * carried out at once where the page gives it `hands`, and can be undone; words that fit two readings, or a value the
+ * farm cannot take, become a question. A goal ("more profit") becomes farms shown one by one on the page itself
+ * (`onPreview`), and nothing changes until the farmer says yes. Anything else goes to the advisor. On a page without a
+ * farm (`farm` null) everything does.
  */
-export function useVoiceGuide({ farm, land, onTake, history, onPreview, onCommand, section, ai, canAskAdvisor }: {
+export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, onCommand, section, ai, canAskAdvisor }: {
   farm: GuideFarm | null;
+  hands?: FarmHands;
   land?: PlanLand | null;
   onTake?: (next: GuideFarm) => void;
   /** The farm's own undo, where the page has one: "undo" then takes back the last change, whoever made it. */
@@ -63,13 +70,16 @@ export function useVoiceGuide({ farm, land, onTake, history, onPreview, onComman
   canAskAdvisor: boolean;
 }) {
   const { t, language } = useI18n();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, token } = useAuth();
   const voice = useSpeechOutput(language);
   const { speak, stop } = voice;
   const [said, setSaid] = useState('');
   const [heard, setHeard] = useState('');
   const [working, setWorking] = useState(false);
   const [offered, setOffered] = useState<Offer | null>(null);
+  const [question, setQuestion] = useState<{ base: string; asked: OpenQuestion } | null>(null);
+  /** A change just made, whose new figures are still being worked out. */
+  const [awaited, setAwaited] = useState<{ base: string; text: string; before: Money | null } | null>(null);
   const [before, setBefore] = useState<GuideFarm | null>(null);
   /** Where the advisor's answer to the last question is in its list. */
   const [answerAt, setAnswerAt] = useState<number | null>(null);
@@ -78,6 +88,7 @@ export function useVoiceGuide({ farm, land, onTake, history, onPreview, onComman
 
   const base = baseOf(farm);
   const offer = offered?.base === base ? offered : null;
+  const asked = question?.base === base ? question.asked : null;
   const shown = offer?.farms[offer.at] ?? null;
   const undoable = farm && before && before.key === farm.key ? before : null;
   // The button is for the guide's own change: gone once something else is the last step.
@@ -94,12 +105,34 @@ export function useVoiceGuide({ farm, land, onTake, history, onPreview, onComman
   }, [shown]);
   useEffect(() => () => preview.current?.(null), []);
 
+  /** While the farmer talks, the guide only writes: its voice would be heard as an order. */
+  const listening = useRef(false);
+  const onListening = useCallback((now: boolean) => void (listening.current = now), []);
   const tell = (text: string) => {
     setSaid(text);
-    if (getSound()) speak(GUIDE, text);
+    if (getSound() && !listening.current) speak(GUIDE, text);
   };
 
+  const ask = (next: OpenQuestion) => {
+    setOffered(null);
+    setQuestion({ base, asked: next });
+    tell(next.text);
+  };
+
+  // The figures of a change are told once the calculator has them: together with the change, so it is said in one go.
+  const money = hands?.money ?? null;
+  const failed = hands?.failed === true;
+  useEffect(() => {
+    if (!awaited) return;
+    if (awaited.base !== base) return setAwaited(null);
+    if (!money && !failed) return;
+    setAwaited(null);
+    tell(`${awaited.text} ${money ? moneyText(awaited.before, money, t) : t('order.noFigures')}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the figures are there
+  }, [awaited, base, money, failed]);
+
   const show = (next: Offer, first: boolean) => {
+    setQuestion(null);
     setOffered(next);
     const farmText = proposalText(next.farms[next.at], next.now, t);
     const how = first ? t(next.farms.length > 1 ? 'voice.choose' : 'voice.chooseOne') : '';
@@ -118,9 +151,29 @@ export function useVoiceGuide({ farm, land, onTake, history, onPreview, onComman
     setOffered(null);
     tell(t('voice.kept'));
   };
+  /** Carries out an order at once, or asks what has to be known first. */
+  const carryOut = (actions: FarmAction[]) => {
+    if (!farm || !hands) return;
+    setQuestion(null);
+    setOffered(null);
+    if (actions.length === 0) return tell(t('voice.kept'));
+    const tried = tryOrder(hands.farm, actions, t);
+    if ('question' in tried) return ask(tried.question);
+    const text = changeText(hands.farm, tried.farm, t);
+    if (!text) return tell(t('order.already'));
+    hands.act(actions);
+    setBefore(farm);
+    const next = baseOf({ key: farm.key, config: tried.farm.config, assumptions: tried.farm.assumptions });
+    // Loan terms do not change what the farm costs or makes.
+    if (next === base) return tell(text);
+    stop();
+    setSaid(text);
+    setAwaited({ base: next, text, before: hands.money });
+  };
   const undo = () => {
     if (!canUndo) return;
     setBefore(null);
+    setQuestion(null);
     setOffered(null);
     if (history) history.undo();
     else if (undoable) onTake?.(undoable);
@@ -155,10 +208,46 @@ export function useVoiceGuide({ farm, land, onTake, history, onPreview, onComman
 
   const busy = working || ai.chatStreaming;
 
-  const send = async (text: string) => {
+  // What is true when an answer arrives, not when it was asked for.
+  const whole = `${base}${JSON.stringify(farm?.loanTerms ?? null)}`;
+  const latest = useRef({ whole, carryOut });
+  latest.current = { whole, carryOut };
+
+  const askAdvisor = (wish: string) => {
+    setOffered(null);
+    // The advisor adds the question and then its answer to its own list.
+    setAnswerAt(ai.messages.length + 1);
+    void ai.sendChat(wish, section);
+  };
+
+  /** Words the rules cannot read: a place in another script, then the AI, then the advisor. */
+  const readFurther = async (wish: string, signal: AbortSignal): Promise<FarmAction[] | null> => {
+    if (!hands) return null;
+    const move = readMove(wish, hands.farm.config.state);
+    if (move || !canAskAdvisor || !token || isQuestion(wish)) return move;
+    return readOrderWithAi(token, wish, signal);
+  };
+
+  /** What the words mean for the farm: on a page without hands, only goals are read. */
+  const understand = async (wish: string, open: OpenQuestion | null, signal: AbortSignal): Promise<SayAnswer> => {
+    if (!farm) return { kind: 'unclear' };
+    const about = { config: farm.config, assumptions: farm.assumptions, land };
+    if (hands) return sayToFarm(wish, { ...about, loanTerms: farm.loanTerms, question: open?.local ? null : open }, signal);
+    const found = await bargainFarm(wish, about, signal);
+    return found.kind === 'answer' ? { ...found, kind: 'offer' } : found;
+  };
+
+  const send = async (text: string, open: OpenQuestion | null = asked) => {
     const wish = text.trim().slice(0, 500);
-    if (!wish || busy) return;
+    // While the advisor writes, its own button stops it.
+    if (!wish || ai.chatStreaming) return;
+    // A new wish takes the place of one still being worked out.
+    request.current?.abort();
+    setWorking(false);
+    setAwaited(null);
     stop();
+    // What was heard is complete.
+    listening.current = false;
     setHeard(wish);
     const reply = readReply(wish);
     if (offer && reply === 'yes') return take();
@@ -167,38 +256,87 @@ export function useVoiceGuide({ farm, land, onTake, history, onPreview, onComman
     if (offer && reply === 'no') return keep();
     if (canUndo && reply === 'undo') return undo();
     setAnswerAt(null);
-    if (onCommand?.(wish)) return setOffered(null);
+    if (hands) {
+      const read = open && choiceSaid(open, wish);
+      if (read) return answerWith(read);
+      if (open && reply === 'no') return carryOut([]);
+      const own = open?.local ? readOwnAnswer(open, wish) : null;
+      if (own) return carryOut(own);
+      if (reply === 'undo') return tell(t('order.nothingToUndo'));
+      const order = readFarmOrder(wish);
+      if (order === 'save') return tell(hands.saveText);
+      if (order === 'redo') {
+        setOffered(null);
+        return tell(t(hands.redo() ? 'order.redone' : 'order.nothingToRedo'));
+      }
+      if (order === 'start-over') {
+        setOffered(null);
+        setQuestion(null);
+        return tell(t('order.startedOver'));
+      }
+    }
+    if (onCommand?.(wish)) {
+      setQuestion(null);
+      return setOffered(null);
+    }
     setWorking(true);
     const controller = new AbortController();
     request.current = controller;
+    const { signal } = controller;
+    /** Whether an answer still belongs to the farm on the screen. */
+    const isCurrent = () => {
+      if (latest.current.whole === whole) return true;
+      tell(t('order.movedOn'));
+      return false;
+    };
     try {
-      const found = farm ? await bargainFarm(wish, { config: farm.config, assumptions: farm.assumptions, land }, controller.signal) : null;
-      if (controller.signal.aborted) return;
-      if (found?.kind === 'answer') {
-        if (found.proposals.length > 0) show({ note: found.note, now: found.now, farms: found.proposals, at: 0, base }, true);
+      const found = await understand(wish, open, signal);
+      if (signal.aborted) return;
+      if (found.kind !== 'unclear') {
+        if (!isCurrent()) return;
+        if (found.kind === 'do') latest.current.carryOut(found.actions);
+        else if (found.kind === 'ask') ask(questionText(found.question, t));
+        else if (found.proposals.length > 0) show({ note: found.note, now: found.now, farms: found.proposals, at: 0, base }, true);
         else {
           setOffered(null);
+          setQuestion(null);
           tell(t(`assist.note.${found.note ?? 'nothing-better'}`));
         }
-      } else if (canAskAdvisor) {
-        setOffered(null);
-        // The advisor adds the question and then its answer to its own list.
-        setAnswerAt(ai.messages.length + 1);
-        void ai.sendChat(wish, section);
-      } else {
-        tell(t(!farm ? 'guide.noAdvisor' : isAuthenticated ? 'assist.unclearSignedIn' : 'assist.unclear'));
+        return;
       }
-    } catch {
-      if (!controller.signal.aborted) tell(t('assist.failed'));
+      setQuestion(null);
+      const actions = await readFurther(wish, signal);
+      if (signal.aborted) return;
+      if (actions) {
+        if (isCurrent()) latest.current.carryOut(actions);
+      } else if (canAskAdvisor) askAdvisor(wish);
+      else tell(t(!farm ? 'guide.noAdvisor' : isAuthenticated ? 'assist.unclearSignedIn' : 'assist.unclear'));
+    } catch (err) {
+      if (signal.aborted) return;
+      if (hands && err instanceof AiRequestError) tell(`${t(toErrorKey(err))} ${t('order.aiLater')}`);
+      else tell(t(hands && isOfflineFailure(err) ? 'order.offline' : 'assist.failed'));
     } finally {
-      if (!controller.signal.aborted) setWorking(false);
+      if (!signal.aborted) setWorking(false);
     }
   };
 
+  /** An answer that was tapped instead of said. */
+  const answerWith = (choice: OpenQuestion['choices'][number]) => {
+    // The other bird is worked out by the server; the word is the same in every language.
+    if (choice.id === 'compare') return void send('compare');
+    request.current?.abort();
+    setWorking(false);
+    setAwaited(null);
+    stop();
+    setHeard(choice.label);
+    carryOut(choice.actions);
+  };
+
   return {
-    voice, said, heard, busy, tell, send,
+    voice, said, heard, busy, tell, send, onListening,
     offer, shown, next: () => turn(1), take, keep,
-    undo: undoable && isLast ? undo : null,
+    question: asked, answerWith,
+    undo: undoable && isLast && !offer && !asked ? undo : null,
     answer, answering: ai.chatStreaming, closeAnswer: () => setAnswerAt(null),
     stopAnswer: ai.stopChat,
     rate: (vote: Parameters<AiAssistant['rateAnswer']>[1]) => answerAt !== null && void ai.rateAnswer(answerAt, vote),

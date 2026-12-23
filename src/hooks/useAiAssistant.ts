@@ -57,7 +57,7 @@ export type AiErrorKey =
   | 'ai.errorBusy'
   | 'ai.errorUnavailable';
 
-function toErrorKey(err: unknown): AiErrorKey {
+export function toErrorKey(err: unknown): AiErrorKey {
   if (err instanceof AiRequestError) {
     if (err.code === 'AI_NOT_CONFIGURED') return 'ai.errorNotConfigured';
     if (err.code === 'DAILY_LIMIT') return 'ai.errorDailyLimit';

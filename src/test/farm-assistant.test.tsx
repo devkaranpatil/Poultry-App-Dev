@@ -18,8 +18,8 @@ describe('the guide inside a farm', () => {
   it('takes a whole design with its own prices, and puts the farm back on Undo', async () => {
     const layers = normalizeFarmConfig({ ...PUNE, birdType: 'layer-cage', length: 33 });
     const own = { ...defaultPoultryAssumptions('layer-cage', 'independent', PUNE.state), eggInr: 7.77 };
-    const bargain = vi.spyOn(calculationService, 'bargainFarm').mockResolvedValue({
-      kind: 'answer',
+    const bargain = vi.spyOn(calculationService, 'sayToFarm').mockResolvedValue({
+      kind: 'offer',
       note: null,
       now: figures,
       proposals: [{ kind: 'bird', changes: [{ field: 'birdType', from: 'broiler', to: 'layer' }], config: layers, assumptions: own, figures: { ...figures, annualProfitInr: 700000 }, land: null }],
@@ -51,6 +51,9 @@ describe('the guide inside a farm', () => {
     // The bird changed, and its usual egg price did not replace the one the offer was worked out with.
     expect(bargain.mock.calls[2][1].config).toMatchObject({ birdType: 'layer-cage', length: 33 });
     expect(bargain.mock.calls[2][1].assumptions).toMatchObject({ eggInr: 7.77 });
+    // The same farm is on offer again; Undo is back once that is answered.
+    await within(bar).findByTestId('proposal');
+    ask('no');
     fireEvent.click(await within(bar).findByRole('button', { name: 'Undo' }));
     ask('and again');
     await waitFor(() => expect(bargain).toHaveBeenCalledTimes(4));

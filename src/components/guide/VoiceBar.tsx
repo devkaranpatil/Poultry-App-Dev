@@ -38,7 +38,7 @@ export function VoiceBar({ guide, story, storyKey, leads = false, where, example
   const { t, language } = useI18n();
   const { person } = voiceChoice.use() ?? getChoice();
   const sound = voiceSound.use() ?? getSound();
-  const { voice, busy, send, tell } = guide;
+  const { voice, busy, send, tell, onListening } = guide;
   const [draft, setDraft] = useState('');
   const [mode, setMode] = useState<'auto' | 'open' | 'shut'>('auto');
   const talking = useRef(false);
@@ -55,6 +55,8 @@ export function VoiceBar({ guide, story, storyKey, leads = false, where, example
   const speech = useSpeechInput({ locale: language, onText: setDraft, onDone: (text) => submit(text, true) });
   const { listening, start: listen, cancel } = speech;
 
+  useEffect(() => onListening(listening), [listening, onListening]);
+
   const finished = readToEnd.use();
   const lastFinished = useRef(finished);
   useEffect(() => {
@@ -68,7 +70,7 @@ export function VoiceBar({ guide, story, storyKey, leads = false, where, example
   }, [leads]);
 
   // The page's own story, when the guide is not in the middle of something else.
-  const quiet = !busy && !listening && !guide.offer && !guide.answer;
+  const quiet = !busy && !listening && !guide.offer && !guide.question && !guide.answer;
   useEffect(() => {
     if (!story || !quiet || told.has(storyKey)) return;
     told.add(storyKey);
@@ -84,7 +86,7 @@ export function VoiceBar({ guide, story, storyKey, leads = false, where, example
   const [near, setNear] = useState(false);
   const leaving = useRef<number>();
   useEffect(() => () => window.clearTimeout(leaving.current), []);
-  const needed = guide.shown !== null || guide.answer !== null || busy || listening || speech.error !== null;
+  const needed = guide.shown !== null || guide.question !== null || guide.answer !== null || busy || listening || speech.error !== null;
   useEffect(() => {
     if (needed) setMode((now) => (now === 'shut' ? 'auto' : now));
   }, [needed]);
@@ -176,6 +178,9 @@ export function VoiceBar({ guide, story, storyKey, leads = false, where, example
             </Button>
           </div>
           <div className="custom-scrollbar flex min-h-0 flex-col gap-2 overflow-y-auto overscroll-contain">
+            {guide.heard && !busy && !listening && (guide.undo || guide.question) ? (
+              <p className="truncate px-1 text-label-13 text-muted-foreground" title={guide.heard} data-testid="guide-heard">“{guide.heard}”</p>
+            ) : null}
             {problem ? (
               <p role="alert" className="px-1 text-copy-15 text-destructive">{problem}</p>
             ) : guide.answer?.content ? null : (
@@ -194,6 +199,17 @@ export function VoiceBar({ guide, story, storyKey, leads = false, where, example
               </div>
             ) : null}
           </div>
+          {guide.question && guide.question.choices.length > 0 ? (
+            <ul className="custom-scrollbar flex min-h-24 flex-col gap-1.5 overflow-y-auto" aria-label={guide.question.text} data-testid="guide-choices">
+              {guide.question.choices.map((choice) => (
+                <li key={choice.id}>
+                  <Button type="button" variant="outline" className="h-auto min-h-11 w-full whitespace-normal rounded-2xl px-3 py-2 text-left text-copy-15" onClick={() => guide.answerWith(choice)}>
+                    {choice.label}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
           {guide.undo ? (
             <Button type="button" variant="outline" className="min-h-11 shrink-0 rounded-full" onClick={guide.undo}>
               <Undo2 aria-hidden />
@@ -206,7 +222,7 @@ export function VoiceBar({ guide, story, storyKey, leads = false, where, example
               {t('ai.stop')}
             </Button>
           ) : null}
-          {needed || draft ? null : (
+          {needed || draft || guide.undo ? null : (
             <ul className="flex shrink-0 flex-col gap-1" aria-label={t('assist.tryLabel')}>
               {examples.slice(0, 3).map((key) => (
                 <li key={key}>
@@ -241,7 +257,7 @@ export function VoiceBar({ guide, story, storyKey, leads = false, where, example
               aria-label={t('assist.placeholder')}
               className={cn(fieldControlClass, 'block h-auto w-full resize-none rounded-2xl py-2.5 pl-3.5 pr-14 text-copy-16 leading-snug')}
             />
-            <Button type="submit" size="icon" className="absolute bottom-1.5 right-1.5 h-11 w-11 rounded-full" disabled={!draft.trim() || busy} aria-label={t('assist.send')}>
+            <Button type="submit" size="icon" className="absolute bottom-1.5 right-1.5 h-11 w-11 rounded-full" disabled={!draft.trim() || guide.answering} aria-label={t('assist.send')}>
               <ArrowUp className="h-5 w-5" />
             </Button>
           </form>
@@ -272,7 +288,7 @@ export function VoiceBar({ guide, story, storyKey, leads = false, where, example
             className="h-11 w-11 shrink-0 rounded-full"
             aria-pressed={listening}
             aria-label={t(listening ? 'guide.doneTalking' : 'guide.answerByVoice')}
-            disabled={busy}
+            disabled={guide.answering}
             onClick={() => {
               unlockSound();
               voice.stop();

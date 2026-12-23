@@ -16,7 +16,8 @@ import { optionKey } from '@/types/farm';
 import { useVoiceGuide } from './useVoiceGuide';
 import { rupees } from './words';
 
-const TRY = ['assist.try.1', 'assist.try.2', 'assist.try.3', 'assist.try.4'];
+const TRY = ['order.try.1', 'order.try.2', 'assist.try.2', 'order.try.3', 'assist.try.3'];
+const SAVE_TEXT = { none: 'order.saveLater', saving: 'order.saving', saved: 'order.saved', failed: 'order.saveFailed', conflict: 'order.saveConflict' };
 let visits = 0;
 
 /** The guide on every farm screen: tells what each one shows, opens them on request, and shows changed farms on the 3D model. */
@@ -32,7 +33,25 @@ export function FarmVoice() {
   const page = pathname.slice(base.length + 1).replace(/^money\//, '') || 'home';
   const onModel = page === 'home' || isSectionId(page);
 
+  const { activeResult, history, act, autosave } = farm;
+  const money = useMemo(() => (activeResult ? { financedCostInr: activeResult.financedCost, annualProfitInr: activeResult.returns.annualProfit } : null), [activeResult]);
+  const saveText = t(base === '/demo' ? 'order.saveDemo' : base === '/start/farm' ? 'order.saveGuest' : SAVE_TEXT[autosave.status ?? 'none']);
+
   const guide = useVoiceGuide({
+    hands: {
+      farm: { config: farm.config, assumptions: farm.assumptions, loanTerms: farm.loanTerms },
+      act: (actions) => {
+        // A step of its own: it never joins a number the farmer was just typing.
+        history.beginGroup();
+        const done = act(actions);
+        history.endGroup();
+        return done;
+      },
+      redo: history.redo,
+      money,
+      failed: farm.calculationError !== null,
+      saveText,
+    },
     farm: farm.isVisualizerReady ? { key, config: farm.config, assumptions: farm.assumptions, loanTerms: farm.loanTerms } : null,
     onTake: (next) => farm.takeDesign({ config: next.config, assumptions: { ...defaultPoultryAssumptions(next.config.birdType, next.config.farmingModel, next.config.state), ...next.assumptions }, loanTerms: next.loanTerms }),
     history: farm.history,
