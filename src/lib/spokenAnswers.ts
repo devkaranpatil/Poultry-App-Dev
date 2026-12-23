@@ -255,12 +255,25 @@ const REPLIES: Array<['yes' | 'next' | 'back' | 'no' | 'undo', RegExp]> = [
   ['yes', /^((yes|yeah|yep|ok|okay|sure)( please)?( (use|take) (it|this|that)( one)?)?|(use|take) (it|this|that)( one)?|do it|हां|हां जी|जी हां|जी|ठीक है|यही (लो|चाहिए|रखो)|हो|होय|चालेल|ठीक आहे|हेच (घ्या|हवे|ठेवा))$/],
   ['no', /^(no( thanks| thank you)?|nope|keep (mine|my farm)|cancel|नहीं|नही|रहने दो|मेरा ही रखो|नाही|नको|राहू दे|माझाच ठेवा)$/],
 ];
-const spoken = (said: string) => tidy(said).replace(/[.!?।,]+/g, ' ').replace(/\s+/g, ' ').trim();
+/** Words only: no punctuation, so what was said and what is written can be compared. */
+export const spoken = (said: string) => tidy(said).replace(/[.!?।,]+/g, ' ').replace(/\s+/g, ' ').trim();
 
 /** A short reply to a farm that is being offered; null for anything longer, which is a new wish. */
 export function readReply(said: string) {
   const text = spoken(said);
   return REPLIES.find(([, pattern]) => pattern.test(text))?.[0] ?? null;
+}
+
+const FARM_ORDERS: Array<['redo' | 'save' | 'start-over', RegExp]> = [
+  ['redo', /^(redo( (it|that))?|do (it|that) again|फिर से (करो|कर दो)|दोबारा करो|पुन्हा करा|परत तेच करा)$/],
+  ['save', /^(please )?save( (it|this|my farm|the farm|this farm))?( please)?$|^((मेरा |यह )?फार्म )?(सेव|सहेज|save) ?(करो|कर दो|लो|दो)$|^((माझा |हा )?फार्म )?(सेव|जतन|save) ?(करा|कर)$/],
+  ['start-over', /^(start over|start again|forget (it|that)|never ?mind)$|^(शुरू से|फिर से शुरू)( करो| करते हैं)?$|^(पुन्हा सुरुवात|सुरुवातीपासून)( करा| करूया)?$/],
+];
+
+/** An order about the farm as a whole, not about a part of it. */
+export function readFarmOrder(said: string) {
+  const text = spoken(said);
+  return FARM_ORDERS.find(([, pattern]) => pattern.test(text))?.[0] ?? null;
 }
 
 const SHOW = /^(show|open|go to|take me to|see)\b|दिखाओ|दिखाइए|दिखा|खोलो|दाखव|दाखवा|उघड/;

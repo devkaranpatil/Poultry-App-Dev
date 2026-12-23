@@ -1,3 +1,5 @@
+import type { FarmAction } from '@/lib/farmActions';
+import type { LoanTerms } from '@/lib/loan';
 import type { FarmConfig } from '@/types/farm';
 import type { CalculationResult as FarmCalculationResult } from '@/types/farm';
 import type { PoultryAssumptions } from '@/lib/poultryFinance';
@@ -146,6 +148,39 @@ export async function bargainFarm(
   const response = await postJson<{ success: true; data: BargainAnswer }>(
     '/api/farm/bargain',
     { text, config: toFarmPayload(config), assumptions, land: land ?? null },
+    signal
+  );
+  return response.data;
+}
+
+/** A question as the server asks it: words that fit more than one reading. */
+export interface ServerQuestion {
+  id: string;
+  choices: Array<{ id: string; actions: FarmAction[] }>;
+  /** The price or rate a bare number answers. */
+  expects?: string;
+  /** The other bird, when two kinds were asked for. */
+  bird?: string;
+  /** More or less, when only that was said. */
+  way?: 1 | -1;
+}
+
+export type SayAnswer =
+  | { kind: 'do'; actions: FarmAction[] }
+  | { kind: 'ask'; question: ServerQuestion }
+  | { kind: 'offer'; note: BargainNote | null; now: FarmFigures; proposals: BargainProposal[] }
+  | { kind: 'unclear' };
+
+/** What the farmer's words ask of the farm on the screen, read by fixed rules on the server. `question` is the one still open. */
+export async function sayToFarm(
+  text: string,
+  { config, assumptions, loanTerms, land, question }: { config: FarmConfig; assumptions: Partial<PoultryAssumptions>; loanTerms?: LoanTerms; land?: PlanLand | null; question?: ServerQuestion | null },
+  signal?: AbortSignal
+): Promise<SayAnswer> {
+  const open = question && { id: question.id, bird: question.bird, expects: question.expects, way: question.way, choices: question.choices.map(({ id, actions }) => ({ id, actions })) };
+  const response = await postJson<{ success: true; data: SayAnswer }>(
+    '/api/farm/say',
+    { text, config: toFarmPayload(config), assumptions, loanTerms, land: land ?? null, question: open ?? null },
     signal
   );
   return response.data;
