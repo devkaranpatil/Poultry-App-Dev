@@ -35,6 +35,7 @@ export function FarmVoice() {
   const guide = useVoiceGuide({
     farm: farm.isVisualizerReady ? { key, config: farm.config, assumptions: farm.assumptions, loanTerms: farm.loanTerms } : null,
     onTake: (next) => farm.takeDesign({ config: next.config, assumptions: { ...defaultPoultryAssumptions(next.config.birdType, next.config.farmingModel, next.config.state), ...next.assumptions }, loanTerms: next.loanTerms }),
+    history: farm.history,
     onPreview: farm.setPreview,
     onCommand: (said) => {
       const place = readPlace(said);

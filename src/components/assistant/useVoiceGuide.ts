@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useI18n } from '@/context/I18nContext';
 import type { AiAssistant } from '@/hooks/useAiAssistant';
+import type { FarmUndo } from '@/hooks/useFarmHistory';
 import { useSpeechOutput } from '@/hooks/useSpeechOutput';
 import { getSound } from '@/lib/guideVoice';
 import type { PoultryAssumptions } from '@/lib/poultryFinance';
@@ -38,7 +39,7 @@ export const GUIDE = 'guide';
 /** An answer without what only the eye needs: source numbers and Markdown. */
 export const forVoice = (text: string) => text.replace(/\[\d+(?:,\s*\d+)*\]/g, '').replace(/[*_#`>|]+/g, ' ').replace(/^\s*-\s+/gm, '').replace(/[ \t]{2,}/g, ' ').trim();
 
-const baseOf = (farm: GuideFarm | null) => (farm ? JSON.stringify([farm.key, farm.config]) : '');
+const baseOf = (farm: GuideFarm | null) => (farm ? JSON.stringify([farm.key, farm.config, farm.assumptions]) : '');
 
 /**
  * The voice guide's mind: one thing said at a time, never a list of messages. A wish it can read ("fewer birds, but
@@ -46,10 +47,12 @@ const baseOf = (farm: GuideFarm | null) => (farm ? JSON.stringify([farm.key, far
  * (`onPreview`); "yes", "next", "no" and "undo" answer them. Nothing changes until the farmer says yes. Anything
  * else goes to the advisor. On a page without a farm (`farm` null) everything does.
  */
-export function useVoiceGuide({ farm, land, onTake, onPreview, onCommand, section, ai, canAskAdvisor }: {
+export function useVoiceGuide({ farm, land, onTake, history, onPreview, onCommand, section, ai, canAskAdvisor }: {
   farm: GuideFarm | null;
   land?: PlanLand | null;
   onTake?: (next: GuideFarm) => void;
+  /** The farm's own undo, where the page has one: "undo" then takes back the last change, whoever made it. */
+  history?: Pick<FarmUndo, 'canUndo' | 'undo'>;
   /** The farm to show in place of the farmer's own while it is offered; null puts their own back. */
   onPreview?: (config: FarmConfig | null) => void;
   /** What the page itself can do ("show me the water"); true when it did. */
@@ -76,7 +79,8 @@ export function useVoiceGuide({ farm, land, onTake, onPreview, onCommand, sectio
   const base = baseOf(farm);
   const offer = offered?.base === base ? offered : null;
   const shown = offer?.farms[offer.at] ?? null;
-  const undoable = farm && before?.key === farm.key ? before : null;
+  const undoable = farm && before && before.key === farm.key ? before : null;
+  const canUndo = history ? history.canUndo : undoable !== null;
   const answer = answerAt === null ? null : (ai.messages[answerAt] ?? null);
 
   // The farm offered is the farm on the screen.
@@ -112,9 +116,11 @@ export function useVoiceGuide({ farm, land, onTake, onPreview, onCommand, sectio
     tell(t('voice.kept'));
   };
   const undo = () => {
-    if (!undoable) return;
+    if (!canUndo) return;
     setBefore(null);
-    onTake?.(undoable);
+    setOffered(null);
+    if (history) history.undo();
+    else if (undoable) onTake?.(undoable);
     tell(t('assist.undone'));
   };
 
@@ -156,7 +162,7 @@ export function useVoiceGuide({ farm, land, onTake, onPreview, onCommand, sectio
     if (offer && reply === 'next') return void turn(1);
     if (offer && reply === 'back') return void turn(-1);
     if (offer && reply === 'no') return keep();
-    if (undoable && reply === 'undo') return undo();
+    if (canUndo && reply === 'undo') return undo();
     setAnswerAt(null);
     if (onCommand?.(wish)) return setOffered(null);
     setWorking(true);
@@ -189,7 +195,7 @@ export function useVoiceGuide({ farm, land, onTake, onPreview, onCommand, sectio
   return {
     voice, said, heard, busy, tell, send,
     offer, shown, next: () => turn(1), take, keep,
-    undo: undoable ? undo : null,
+    undo: undoable && canUndo ? undo : null,
     answer, answering: ai.chatStreaming, closeAnswer: () => setAnswerAt(null),
     stopAnswer: ai.stopChat,
     rate: (vote: Parameters<AiAssistant['rateAnswer']>[1]) => answerAt !== null && void ai.rateAnswer(answerAt, vote),
