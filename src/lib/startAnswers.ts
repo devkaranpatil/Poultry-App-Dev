@@ -83,7 +83,8 @@ const hasBudget = (a: StartAnswers) => amount(a.budget, MAX.budget).value !== un
 export type StepId = 'bird' | 'goals' | 'loan' | 'place' | 'land';
 
 export function stepsFor(a: StartAnswers): StepId[] {
-  return hasBudget(a) ? ['bird', 'goals', 'loan', 'place', 'land'] : ['bird', 'goals', 'place', 'land'];
+  // The place first: prices, schemes and weather all follow from it.
+  return hasBudget(a) ? ['place', 'bird', 'goals', 'loan', 'land'] : ['place', 'bird', 'goals', 'land'];
 }
 
 /** The land the farmer gave, or null (skipped or empty). Hectares and square feet go to the planner as an area. */

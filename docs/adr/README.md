@@ -11,3 +11,4 @@ written; a later decision that replaces one says so.
 | [0004](0004-answer-cache-in-postgres.md) | Cache answers in plain Postgres, with farm answers kept to their farm | 2026-11-28 |
 | [0005](0005-oracle-cloudflare-hosting.md) | Host for free: Cloudflare Pages, an Oracle Always Free server, Supabase | 2026-11 |
 | [0006](0006-honest-defaults.md) | Honest defaults: show sources, mark unverified figures, show a loss as a loss | 2026-10 |
+| [0007](0007-guide-voice.md) | The guide speaks with a hosted Indian voice, or the device's own | 2026-12 |

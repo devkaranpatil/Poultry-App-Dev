@@ -1,3 +1,5 @@
+import { Art } from '@/app/art/Art';
+import { PartPicture } from '@/app/art/PartPicture';
 import { Button } from '@/components/ui/button';
 import { fieldControlClass } from '@/components/system/Field';
 import { useI18n } from '@/context/I18nContext';
@@ -5,7 +7,7 @@ import { formatNumber } from '@/lib/format';
 import { START_LIMITS, goalErrors, landErrors, type AmountError, type StartAnswers } from '@/lib/startAnswers';
 import { INDIAN_DISTRICTS, INDIAN_STATES } from '@/types/farm';
 import { cn } from '@/lib/utils';
-import { ChoiceCards } from './ChoiceCards';
+import { ChoicePills } from './ChoicePills';
 
 type Change = (patch: Partial<StartAnswers>) => void;
 
@@ -76,38 +78,30 @@ function AmountField({
   );
 }
 
-export function BirdStep({ answers, onChange }: { answers: StartAnswers; onChange: Change }) {
+export function BirdStep({ answers, housing, onPick }: { answers: StartAnswers; /** Eggs were chosen: ask how the hens are kept. */ housing: boolean; onPick: Change }) {
   const { t } = useI18n();
-  return (
-    <div className="grid gap-6">
-      <ChoiceCards
-        name="start-goal"
-        legend={t('start.bird.question')}
-        value={answers.goal}
-        onChange={(goal) => onChange({ goal, layerHousing: goal === 'eggs' ? answers.layerHousing : null })}
-        choices={[
-          { value: 'eggs', label: t('start.bird.eggs'), hint: t('start.bird.eggsHint'), photo: 'layers-litter' },
-          { value: 'meat', label: t('start.bird.meat'), hint: t('start.bird.meatHint'), photo: 'broilers-close' },
-          { value: 'desi', label: t('start.bird.desi'), hint: t('start.bird.desiHint'), photo: 'desi-yard' },
-        ]}
-      />
-      {answers.goal === 'eggs' && (
-        <div className="grid gap-3">
-          <p className="text-copy-17 font-semibold">{t('start.bird.housingQuestion')}</p>
-          <ChoiceCards
-            name="start-layer-housing"
-            legend={t('start.bird.housingQuestion')}
-            columns={2}
-            value={answers.layerHousing}
-            onChange={(layerHousing) => onChange({ layerHousing })}
-            choices={[
-              { value: 'cage', label: t('start.bird.cage'), photo: 'layer-cages' },
-              { value: 'floor', label: t('start.bird.floor'), photo: 'layers-litter' },
-            ]}
-          />
-        </div>
-      )}
-    </div>
+  const wide = '(min-width: 640px) 144px, 90px';
+  return housing ? (
+    <ChoicePills
+      label={t('start.bird.housingQuestion')}
+      value={answers.layerHousing}
+      onPick={(layerHousing) => onPick({ layerHousing })}
+      choices={[
+        { value: 'cage', label: t('start.bird.cage'), picture: <PartPicture part="birds" value="layer-cage" /> },
+        { value: 'floor', label: t('start.bird.floor'), picture: <PartPicture part="birds" value="layer-floor" /> },
+      ]}
+    />
+  ) : (
+    <ChoicePills
+      label={t('start.bird.question')}
+      value={answers.goal}
+      onPick={(goal) => onPick({ goal, layerHousing: null })}
+      choices={[
+        { value: 'eggs', label: t('start.bird.eggs'), hint: t('start.bird.eggsHint'), picture: <Art name="hen-layer" sizes={wide} eager /> },
+        { value: 'meat', label: t('start.bird.meat'), hint: t('start.bird.meatHint'), picture: <Art name="hen-broiler" sizes={wide} eager /> },
+        { value: 'desi', label: t('start.bird.desi'), picture: <Art name="hen-desi" sizes={wide} eager /> },
+      ]}
+    />
   );
 }
 
@@ -118,9 +112,8 @@ export function GoalsStep({ answers, onChange }: { answers: StartAnswers; onChan
   const errorText = useErrorText();
   const errors = goalErrors(answers);
   return (
-    <div className="grid gap-6">
-      <p className="text-copy-15 text-muted-foreground">{t('start.goals.hint')}</p>
-      <div className="grid gap-6 lg:grid-cols-3">
+    <div className="text-left">
+      <div className="grid gap-6 sm:grid-cols-3">
         <AmountField id="start-birds" label={t('start.goals.birds')} value={answers.birds} chips={BIRD_CHIPS} chipLabel={formatNumber} error={errorText(errors.birds, START_LIMITS.birds)} onChange={(birds) => onChange({ birds, birdsFromExample: false })} />
         <AmountField id="start-budget" label={t('start.goals.budget')} value={answers.budget} chips={BUDGET_CHIPS} chipLabel={moneyChip} error={errorText(errors.budget, START_LIMITS.budget)} onChange={(budget) => onChange({ budget })} />
         <AmountField
@@ -138,18 +131,17 @@ export function GoalsStep({ answers, onChange }: { answers: StartAnswers; onChan
   );
 }
 
-export function LoanStep({ answers, onChange }: { answers: StartAnswers; onChange: Change }) {
+export function LoanStep({ answers, onPick }: { answers: StartAnswers; onPick: Change }) {
   const { t } = useI18n();
   return (
-    <ChoiceCards
-      name="start-loan"
-      legend={t('start.loan.question')}
+    <ChoicePills
+      label={t('start.loan.question')}
       value={answers.loan}
-      onChange={(loan) => onChange({ loan })}
+      onPick={(loan) => onPick({ loan })}
       choices={[
         { value: 'yes', label: t('start.loan.yes') },
         { value: 'no', label: t('start.loan.no') },
-        { value: 'unsure', label: t('start.loan.unsure'), hint: t('start.loan.unsureHint') },
+        { value: 'unsure', label: t('start.loan.unsure') },
       ]}
     />
   );
@@ -159,7 +151,7 @@ export function PlaceStep({ answers, onChange }: { answers: StartAnswers; onChan
   const { t } = useI18n();
   const districts = INDIAN_DISTRICTS[answers.state] ?? [];
   return (
-    <div className="grid gap-5 sm:grid-cols-2">
+    <div className="mx-auto grid max-w-xl gap-5 text-left sm:grid-cols-2">
       <div className="grid gap-2">
         <label htmlFor="start-state" className="text-copy-15 font-semibold">
           {t('start.place.state')}
@@ -203,7 +195,7 @@ export function LandStep({ answers, onChange }: { answers: StartAnswers; onChang
   const errorText = useErrorText();
   const errors = landErrors(answers);
   const box = (id: string, label: string, value: string, key: keyof typeof LAND_LIMIT, error?: AmountError) => (
-    <div className="grid content-start gap-2">
+    <div className="mx-auto grid w-full max-w-xs content-start gap-2 text-left">
       <label htmlFor={id} className="text-copy-15 font-semibold">
         {label}
       </label>
@@ -220,13 +212,11 @@ export function LandStep({ answers, onChange }: { answers: StartAnswers; onChang
     </div>
   );
   return (
-    <div className="grid gap-5">
-      <p className="text-copy-15 text-muted-foreground">{t('start.land.optional')}</p>
-      <ChoiceCards
-        name="start-land-unit"
-        legend={t('start.land.question')}
+    <div className="mx-auto grid max-w-xl gap-5">
+      <ChoicePills
+        label={t('start.land.question')}
         value={answers.landUnit}
-        onChange={(landUnit) => onChange({ landUnit, landSkipped: false })}
+        onPick={(landUnit) => onChange({ landUnit, landSkipped: false })}
         choices={[
           { value: 'acres', label: t('start.land.acres') },
           { value: 'guntha', label: t('start.land.guntha') },

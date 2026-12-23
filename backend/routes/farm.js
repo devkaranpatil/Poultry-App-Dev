@@ -3,7 +3,9 @@
 
 const express = require("express");
 const { success, failure } = require("../utils/response");
-const { firstIssue, poultryCalculateRequest, farmPlanRequest, farmCompareRequest } = require("../validators/requestSchemas");
+const { firstIssue, poultryCalculateRequest, farmPlanRequest, farmBargainRequest, farmCompareRequest, farmSayRequest } = require("../validators/requestSchemas");
+const { bargain } = require("../services/bargain");
+const { say } = require("../services/say");
 const { compareDesign } = require("../services/whatIf");
 const { runPoultryCalculation, normalizePoultryConfig } = require("../services/poultry/calculator");
 const { planFarm } = require("../services/poultry/planner");
@@ -51,6 +53,36 @@ router.post("/plan", (req, res) => {
   } catch (err) {
     console.error("Farm plan error:", err);
     return failure(res, "Failed to plan the farm", 500, undefined, req);
+  }
+});
+
+// "Fewer birds, but keep the profit": the wish is read by rules and every farm offered comes from the calculator
+// (services/bargain.js). No language model and no account data, so the sample farm can use it too.
+router.post("/bargain", (req, res) => {
+  const parsed = farmBargainRequest.safeParse(req.body ?? {});
+  if (!parsed.success) return failure(res, firstIssue(parsed.error), 400, undefined, req);
+  try {
+    const data = bargain({ ...parsed.data, runCalculation: runPoultryCalculation });
+    if (data.kind === "invalid") return failure(res, "Validation failed", 400, { errors: data.errors }, req);
+    return success(res, { data }, 200, req);
+  } catch (err) {
+    console.error("Farm bargain error:", err);
+    return failure(res, "Failed to work out the change", 500, undefined, req);
+  }
+});
+
+// What the farmer said to the guide: actions to carry out, farms to choose from, a question, or "unclear"
+// (services/say.js). Rules only: no account and no AI.
+router.post("/say", (req, res) => {
+  const parsed = farmSayRequest.safeParse(req.body ?? {});
+  if (!parsed.success) return failure(res, firstIssue(parsed.error), 400, undefined, req);
+  try {
+    const data = say({ ...parsed.data, runCalculation: runPoultryCalculation });
+    if (data.kind === "invalid") return failure(res, "Validation failed", 400, { errors: data.errors }, req);
+    return success(res, { data }, 200, req);
+  } catch (err) {
+    console.error("Farm say error:", err);
+    return failure(res, "Failed to work out what was said", 500, undefined, req);
   }
 });
 

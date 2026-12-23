@@ -1,0 +1,69 @@
+import { useEffect, useRef, type ReactNode } from 'react';
+import { RayPhotoDialog } from '@/components/farm/RayPhotoDialog';
+import { SceneCanvas } from '@/components/farm/scene/SceneCanvas';
+import type { ModelPart } from '@/components/farm/scene/PartLabels';
+import { useSceneController } from '@/components/farm/scene/useSceneController';
+import { useFarm } from '@/context/FarmWorkspaceContext';
+import { useI18n } from '@/context/I18nContext';
+import { SECTION_VIEW } from '@/lib/farmSections';
+import { isScenePart, type FarmPart } from '@/lib/farmParts';
+import { ViewMenu } from './ViewMenu';
+
+const LABELLED: Partial<Record<FarmPart, ModelPart>> = { birds: 'birds', roof: 'roof', feeding: 'feed', water: 'water', size: 'size' };
+/** Parts seen best from a place of their own; for the rest the camera stays where the farmer put it. */
+const LOOK_AT: Partial<Record<FarmPart, keyof typeof SECTION_VIEW>> = { birds: 'chickens', feeding: 'feed', water: 'water', manure: 'manure' };
+
+/** The farm in 3D with the View menu. The other buttons over it are given, because they are needed without 3D too. */
+export default function Farm3D({ part, onOpen, tools }: { part: FarmPart | null; onOpen: (part: FarmPart | null) => void; tools: ReactNode }) {
+  const { t } = useI18n();
+  const farm = useFarm();
+  const { modelConfig: config, previewing } = farm;
+  const controller = useSceneController({
+    config,
+    isReady: farm.isModelRenderable,
+    onConfigChange: farm.editModel,
+    history: farm.history,
+    preview: previewing,
+    selectedPart: isScenePart(part) ? part : null,
+    onSelectedPartChange: onOpen,
+  });
+  const { goToView, requestCamera, dragState, isMobile, photoOpen, setPhotoOpen, liveView } = controller;
+
+  // The camera goes to the part that was opened and comes back when it closes. On a phone the panel takes part of the
+  // screen, so the view is fitted again to the room it has left.
+  const last = useRef<FarmPart | null>(null);
+  useEffect(() => {
+    if (last.current === part || previewing) return undefined;
+    const before = last.current;
+    last.current = part;
+    const section = part ? LOOK_AT[part] : undefined;
+    const move = () => {
+      if (section) goToView(SECTION_VIEW[section]);
+      else if (isMobile && isScenePart(part)) requestCamera({ kind: 'frame', part });
+      else if (part === null ? isMobile || LOOK_AT[before!] : before && LOOK_AT[before]) goToView('auto');
+    };
+    const timer = window.setTimeout(move, isMobile ? 300 : 0);
+    return () => window.clearTimeout(timer);
+  }, [part, previewing, isMobile, goToView, requestCamera]);
+
+  // The names stand around the outside of the shed; from inside it they would hang in the air. On a phone the picture
+  // is small while a part is open, and the list of parts is right under it.
+  const named = !previewing && (part === null || (!isMobile && !LOOK_AT[part]));
+  return (
+    <div className="absolute inset-0">
+      <div className="absolute inset-0 isolate">
+        <SceneCanvas controller={controller} openedPart={part ? LABELLED[part] : null} onOpenPart={named ? (opened) => onOpen(opened === 'feed' ? 'feeding' : opened) : undefined} />
+      </div>
+      <div className="absolute right-3 top-3 z-10 flex gap-2">
+        {tools}
+        <ViewMenu controller={controller} />
+      </div>
+      {dragState ? (
+        <p aria-live="polite" data-testid="drag-readout" className="pointer-events-none absolute left-1/2 top-20 z-10 -translate-x-1/2 rounded-xl bg-foreground px-4 py-2 text-copy-17 font-semibold tabular-nums text-background">
+          {dragState.text} <span className="font-normal opacity-80">{t('viewport.dragCancel')}</span>
+        </p>
+      ) : null}
+      {photoOpen ? <RayPhotoDialog view={liveView} bird={config.birdType} onClose={() => setPhotoOpen(false)} /> : null}
+    </div>
+  );
+}

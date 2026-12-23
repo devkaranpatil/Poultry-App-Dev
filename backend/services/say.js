@@ -1,0 +1,46 @@
+// What the guide does with the farmer's words: an order becomes actions, a goal becomes farms to choose from, words
+// that fit two readings become a question. Rules only, so it needs no account and no AI. Nothing is stored: the
+// browser sends the open question back with the next words.
+
+const ACTIONS = require("../../shared/farm-actions.json");
+const { bargain, isGoal, namesMoney, namesProfit } = require("./bargain");
+const { readAnswer, readOrder } = require("./orders");
+const { HYPOTHETICAL } = require("./orderWords");
+const { tidy } = require("./spokenNumbers");
+
+const GROUP = new Map(ACTIONS.map(({ id, group }) => [id, group]));
+/** Changes bargain.js can work out into a farm; an order with anything else in it cannot also be a goal. */
+const BARGAINS = new Set(["birds", "bird", "housing", "farmingModel", "roof", "roofSheet", "feeding", "saleInrPerKg", "eggInr", "feedInrPerKg", "chickInr", "mortalityPct"]);
+
+/**
+ * @param {{ text: string, config: object, assumptions?: object, loanTerms?: object, land?: object|null, question?: object|null, runCalculation: Function }} input
+ * @returns {{ kind: "do", actions: object[] } | { kind: "offer", note: string|null, now: object, proposals: object[] }
+ *   | { kind: "ask", question: object } | { kind: "unclear" } | { kind: "invalid", errors: object }}
+ */
+function say({ text, config, assumptions = {}, loanTerms, land = null, question = null, runCalculation }) {
+  const base = runCalculation(config, assumptions);
+  if (base.errors) return { kind: "invalid", errors: base.errors };
+  const now = { config: { ...base.config, state: base.config.stateName ?? base.config.state }, assumptions: base.result.assumptions, loanTerms, birds: base.result.flock.birds };
+  const offer = (wish) => {
+    const { kind, ...found } = bargain({ text: wish, config, assumptions, land, runCalculation });
+    return kind === "answer" ? { kind: "offer", ...found } : { kind: "unclear" };
+  };
+
+  if (question) {
+    const answer = readAnswer(text, question);
+    if (answer?.picked?.id === "compare" && question.bird) return offer(`switch to ${question.bird === "layer-cage" ? "layer cages" : question.bird}`);
+    if (answer) return { kind: "do", actions: answer.actions };
+  }
+
+  const order = readOrder(text, now);
+  const names = [...(order?.actions ?? []), ...(order?.question?.choices ?? []).flatMap((each) => each.actions)].map((each) => each.action);
+  // "Feed cost 45" names a price, though "cost" alone is a goal.
+  const isPrice = order !== null && !namesProfit(text) && (Boolean(order.question?.expects) || (names.length > 0 && names.every((name) => GROUP.get(name) !== "settings")));
+  const goal = (isGoal(text) && !isPrice) || (order === null && namesMoney(text));
+  // "What if" changes nothing, and a goal has more than one way to it: both are shown before the farm is touched.
+  if (goal || HYPOTHETICAL.test(tidy(text))) return (namesProfit(text) || names.every((name) => BARGAINS.has(name))) ? offer(text) : { kind: "unclear" };
+  if (!order) return { kind: "unclear" };
+  return order.question ? { kind: "ask", question: order.question } : { kind: "do", actions: order.actions };
+}
+
+module.exports = { say };

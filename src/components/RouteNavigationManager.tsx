@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { useLocation } from "react-router-dom";
+import type { Location } from "react-router-dom";
 import { applyPageMeta } from "@/lib/pageMeta";
 
 const LANDING_HEADER_OFFSET = 96;
@@ -21,8 +21,8 @@ function scrollToHashTarget(pathname: string, hash: string, attempt = 0) {
   window.scrollTo({ top: targetY, behavior: "smooth" });
 }
 
-export function RouteNavigationManager() {
-  const location = useLocation();
+/** Scroll and page title follow the page on screen, which trails the address while one page changes to another. */
+export function RouteNavigationManager({ location }: { location: Location }) {
   const previousPathRef = useRef(location.pathname);
 
   useEffect(() => {
@@ -35,7 +35,7 @@ export function RouteNavigationManager() {
     if (location.hash) {
       scrollToHashTarget(location.pathname, location.hash);
     } else if (pathChanged) {
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      window.scrollTo({ top: 0, behavior: "instant" });
     }
 
     previousPathRef.current = location.pathname;

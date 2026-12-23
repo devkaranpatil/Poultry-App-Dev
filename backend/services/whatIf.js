@@ -4,6 +4,7 @@
 // quote them. So every number in such an answer comes from code.
 
 const INDIA_LOCATIONS = require("../../shared/india-locations.json");
+const LIMITS = require("../../shared/poultry-limits.json");
 const { floorAreaFor } = require("./flock");
 const { defaultAssumptions } = require("./poultry/production");
 const { NORMS } = require("../data/poultry/norms");
@@ -199,9 +200,20 @@ function applyChanges(rawConfig, extracted) {
   const length = Number(rawConfig.length);
   const width = Number(rawConfig.width);
   if (positive(extracted.birds) && width > 0) {
-    // "5,000 birds" keeps the shed's width and lengthens it to hold them at its stocking density.
+    // "5,000 birds" is the whole farm: it keeps the sheds' width and shares the length they need between them. A farm
+    // of several sheds gains or loses sheds rather than stretching past the planner's usual shed length.
     const area = floorAreaFor({ birds: extracted.birds, birdType: config.birdType, housing: config.housingSystem, stockingDensity: config.stockingDensity });
-    if (area) config.length = Math.ceil((area / width) * 2) / 2;
+    if (area) {
+      const total = area / width;
+      const sheds = Math.max(1, Math.floor(Number(rawConfig.shedCount) || 1));
+      const longest = sheds > 1 ? Math.max(length, LIMITS.plannerMaxShedLength) : LIMITS.length.max;
+      const needed = Math.min(LIMITS.shedCount.max, Math.max(1, Math.ceil(total / longest - 1e-9)));
+      config.length = Math.max(LIMITS.length.min, Math.ceil((total / needed) * 2) / 2);
+      if (needed !== sheds) {
+        changes.push({ field: "shedCount", from: sheds, to: needed });
+        config.shedCount = needed;
+      }
+    }
   } else if (positive(extracted.lengthM) || positive(extracted.widthM)) {
     config.length = positive(extracted.lengthM) ? extracted.lengthM : length;
     config.width = positive(extracted.widthM) ? extracted.widthM : width;
@@ -256,7 +268,19 @@ function planScenario({ rawConfig, assumptions, extracted: modelReading, questio
       `${extracted.birds.toLocaleString("en-IN")} birds were asked for; the shed made for them (${config.length} x ${config.width} m) holds ${birds.toLocaleString("en-IN")}. Give both numbers.`
     );
   }
-  return { changes, baseline: figures(baseline.result), scenario: figures(scenario.result), note: notes.join(" ") || null };
+  return {
+    changes,
+    baseline: figures(baseline.result),
+    scenario: figures(scenario.result),
+    note: notes.join(" ") || null,
+    // The changed farm itself, so the farmer can take it. Not part of what the model reads or is checked against.
+    design: { config: clientConfig(scenario.config), assumptions: scenario.result.assumptions },
+  };
+}
+
+/** A calculated setup in the client's shape: `state`, not `stateName`. */
+function clientConfig({ stateName, ...rest }) {
+  return { ...rest, state: stateName ?? rest.state };
 }
 
 /** The changes a design comparison may ask for: the shed and the flock, not prices (the price card moves those). */
@@ -354,4 +378,4 @@ function scenarioBlock(plan) {
 const UNAVAILABLE_BLOCK =
   "PLANNER WHAT-IF: this is a what-if question, but the planner could not calculate the change just now. Do not calculate or estimate figures for the change yourself. Say the planner could not work it out at the moment, give the project's current figures only if they help, and suggest changing the value in the planner to see the new cost and profit, or asking again in a minute.";
 
-module.exports = { ASSUMPTION_FIELDS, COMPARE_FIELDS, EXTRACTION_SYSTEM, UNAVAILABLE_BLOCK, WHAT_IF_SCHEMA, applyChanges, compareDesign, groundExtraction, looksLikeWhatIf, planScenario, scenarioBlock };
+module.exports = { ASSUMPTION_FIELDS, COMPARE_FIELDS, EXTRACTION_SYSTEM, OPTION_WORDS, clientConfig, figures, scenarioSetup, UNAVAILABLE_BLOCK, WHAT_IF_SCHEMA, applyChanges, compareDesign, groundExtraction, looksLikeWhatIf, planScenario, scenarioBlock };

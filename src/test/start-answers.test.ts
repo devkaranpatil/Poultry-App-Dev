@@ -39,9 +39,9 @@ describe('parseAmount', () => {
 
 describe('which screens', () => {
   it('asks about a loan only when money is given', () => {
-    expect(stepsFor(base)).toEqual(['bird', 'goals', 'place', 'land']);
-    expect(stepsFor({ ...base, budget: '500000' })).toEqual(['bird', 'goals', 'loan', 'place', 'land']);
-    expect(stepsFor({ ...base, budget: 'abc' })).toEqual(['bird', 'goals', 'place', 'land']);
+    expect(stepsFor(base)).toEqual(['place', 'bird', 'goals', 'land']);
+    expect(stepsFor({ ...base, budget: '500000' })).toEqual(['place', 'bird', 'goals', 'loan', 'land']);
+    expect(stepsFor({ ...base, budget: 'abc' })).toEqual(['place', 'bird', 'goals', 'land']);
   });
 
   it('needs a bird, cages or floor for eggs, a loan answer, a state and district', () => {

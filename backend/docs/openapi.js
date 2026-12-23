@@ -5,6 +5,7 @@ const { z } = require("zod");
 const schemas = require("../validators/requestSchemas");
 const { schema: feedbackBody } = require("../routes/feedback");
 const { feedbackSchema: aiFeedbackBody } = require("../routes/ai");
+const { schema: speakBody } = require("../routes/voice");
 const pkg = require("../package.json");
 
 function fromZod(schema) {
@@ -41,6 +42,7 @@ const projectBody = {
     config: shed,
     assumptions: { $ref: "#/components/schemas/Assumptions" },
     locale: { type: "string", enum: ["en", "hi", "mr"], description: "The answer's language; unknown values mean English." },
+    noFarm: { type: "boolean", description: "Chat only: the question is asked with no farm open, so config is not read." },
   },
 };
 
@@ -80,10 +82,12 @@ function buildOpenApi() {
         },
         Assumptions: fromZod(schemas.poultryAssumptions),
         SavedConfig: fromZod(schemas.saveConfigurationBody),
+        SavedDesign: fromZod(schemas.configurationDesignBody),
         CalculateRequest: fromZod(schemas.poultryCalculateRequest),
         PlanRequest: fromZod(schemas.farmPlanRequest),
         RiskRequest: fromZod(schemas.poultryRiskRequest),
         Feedback: fromZod(feedbackBody),
+        Speak: fromZod(speakBody),
         AnswerVote: fromZod(aiFeedbackBody),
         ChatMessage: {
           type: "object",
@@ -123,6 +127,24 @@ function buildOpenApi() {
           description: "Runs the poultry calculator at candidate flock sizes and returns the farm that fits, its sheds and section costs, and any goal it cannot meet (as codes).",
           requestBody: body({ $ref: "#/components/schemas/PlanRequest" }),
           responses: { 200: ok("The plan", { data: { type: "object" } }), 400: errorResponse("Invalid answers") },
+        },
+      },
+      "/api/farm/bargain": {
+        post: {
+          tags: ["Farm"],
+          summary: "What a wish in plain words does to the farm (\"fewer birds, but keep the profit\")",
+          description: "Reads the wish by rules, in English, Hindi or Marathi, and returns up to three changed farms with their figures. Words that ask for no change answer kind \"unclear\".",
+          requestBody: body({ type: "object", required: ["text", "config"], properties: { text: { type: "string", maxLength: 500 }, config: { type: "object" }, assumptions: { type: "object" }, land: { type: "object" } } }),
+          responses: { 200: ok("The changed farms"), 400: errorResponse("Invalid setup or text") },
+        },
+      },
+      "/api/farm/say": {
+        post: {
+          tags: ["Farm"],
+          summary: "What the guide does with the farmer's words: change the farm, offer farms, or ask",
+          description: "Reads an order or a goal by rules, in English, Hindi, Marathi or Hinglish. Answers kind \"do\" (actions from shared/farm-actions.json), \"offer\" (up to three farms), \"ask\" (a question; send it back as question with the next words) or \"unclear\".",
+          requestBody: body({ type: "object", required: ["text", "config"], properties: { text: { type: "string", maxLength: 500 }, config: { type: "object" }, assumptions: { type: "object" }, loanTerms: { type: "object" }, land: { type: "object" }, question: { type: "object" } } }),
+          responses: { 200: ok("What to do"), 400: errorResponse("Invalid setup or text") },
         },
       },
       "/api/farm/compare": {
@@ -169,13 +191,29 @@ function buildOpenApi() {
         get: { tags: ["Saved farms"], summary: "The person's saved farms", security: signedIn, responses: { 200: ok("Saved farms"), 401: errorResponse("Not signed in") } },
         post: {
           tags: ["Saved farms"],
-          summary: "Save a farm (a farm with the same name is overwritten)",
+          summary: "Save a farm (with an id: a new farm, its name numbered if taken; without: the farm with the same name is overwritten)",
           security: signedIn,
           requestBody: body({ $ref: "#/components/schemas/SavedConfig" }),
           responses: { 200: ok("Updated"), 201: ok("Created"), 400: errorResponse("Invalid"), 401: errorResponse("Not signed in") },
         },
       },
       "/api/configurations/{id}": {
+        put: {
+          tags: ["Saved farms"],
+          summary: "Autosave a farm's design, prices and loan",
+          security: signedIn,
+          parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+          requestBody: body({ $ref: "#/components/schemas/SavedDesign" }),
+          responses: { 200: ok("Saved"), 400: errorResponse("Invalid"), 401: errorResponse("Not signed in"), 404: errorResponse("Not found"), 409: errorResponse("Changed somewhere else since baseUpdatedAt") },
+        },
+        patch: {
+          tags: ["Saved farms"],
+          summary: "Rename a saved farm and change its description",
+          security: signedIn,
+          parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+          requestBody: body({ type: "object", required: ["name", "description"], properties: { name: { type: "string", maxLength: 120 }, description: { type: "string", maxLength: 500 } } }),
+          responses: { 200: ok("Updated"), 400: errorResponse("Invalid"), 401: errorResponse("Not signed in"), 404: errorResponse("Not found"), 409: errorResponse("Name already used") },
+        },
         delete: {
           tags: ["Saved farms"],
           summary: "Delete a saved farm",
@@ -259,6 +297,15 @@ function buildOpenApi() {
           responses: { 200: ok("The review", { report: { type: "object" }, model: { type: "string" }, sources: { type: "array" } }), 401: errorResponse("Not signed in"), 429: errorResponse("Limit reached") },
         },
       },
+      "/api/ai/orders": {
+        post: {
+          tags: ["AI"],
+          summary: "An order the rules could not read, as actions from the same list, or \"unclear\"",
+          security: signedIn,
+          requestBody: body({ type: "object", required: ["text"], properties: { text: { type: "string", maxLength: 500 } } }),
+          responses: { 200: ok("The actions"), 400: errorResponse("No text"), 401: errorResponse("Not signed in"), 429: errorResponse("Limit reached") },
+        },
+      },
       "/api/ai/feedback": {
         post: {
           tags: ["AI"],
@@ -266,6 +313,29 @@ function buildOpenApi() {
           security: signedIn,
           requestBody: body({ $ref: "#/components/schemas/AnswerVote" }),
           responses: { 200: ok("Recorded", { updated: { type: "boolean" } }), 400: errorResponse("Invalid"), 401: errorResponse("Not signed in") },
+        },
+      },
+      "/api/voice": {
+        get: {
+          tags: ["AI"],
+          summary: "The guide's voices for a language (none when no voice service is set up)",
+          parameters: [{ name: "language", in: "query", schema: { type: "string", enum: ["en", "hi", "mr"] } }],
+          responses: { 200: ok("Voices", { enabled: { type: "boolean" }, voices: { type: "array", items: { type: "object" } } }) },
+        },
+      },
+      "/api/voice/speak": {
+        post: {
+          tags: ["AI"],
+          summary: "A line read out by one of the guide's voices, as MP3",
+          security: signedIn,
+          requestBody: body({ $ref: "#/components/schemas/Speak" }),
+          responses: {
+            200: { description: "The audio", content: { "audio/mpeg": { schema: { type: "string", format: "binary" } } } },
+            400: errorResponse("Invalid"),
+            401: errorResponse("Not signed in"),
+            429: errorResponse("Too many lines"),
+            503: errorResponse("No voice set up, its allowance used up, or the service is down"),
+          },
         },
       },
       "/api/auth/me": {

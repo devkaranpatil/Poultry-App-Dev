@@ -1,5 +1,6 @@
 import { normalizeFarmConfig, type FarmConfig } from '@/types/farm';
 import { isLoanTerms, type LoanTerms } from '@/lib/loan';
+import { readWelcome, type GuestWelcome } from '@/lib/guestFarm';
 
 /**
  * Carries a no-account estimate into the workspace, so "Save and refine" opens the same farm with the same prices.
@@ -21,15 +22,17 @@ export interface EstimateHandoff {
   loanTerms?: LoanTerms;
   /** The guest farm's `updatedAt` when Save was tapped: a different stamp now means it was edited afterwards. */
   guestUpdatedAt?: number;
+  /** The note about a farm just chosen from the setup questions. Its presence means it is not the guest farm moving in. */
+  welcome?: GuestWelcome;
 }
 
-interface StoredHandoff { savedAt: number; config: FarmConfig; overrides: Record<string, number>; loanSharePct?: number; loanTerms?: LoanTerms; guestUpdatedAt?: number }
+type StoredHandoff = EstimateHandoff;
 
 // The hand-off for this visit when storage is blocked: given once, like the stored one.
 let memory: StoredHandoff | null = null;
 
-export function saveEstimateHandoff(config: FarmConfig, overrides: Record<string, number>, savedAt = Date.now(), loanSharePct?: number, loanTerms?: LoanTerms, guestUpdatedAt?: number): void {
-  const stored: StoredHandoff = { savedAt, config, overrides, loanSharePct, loanTerms, guestUpdatedAt };
+export function saveEstimateHandoff(config: FarmConfig, overrides: Record<string, number>, savedAt = Date.now(), loanSharePct?: number, loanTerms?: LoanTerms, guestUpdatedAt?: number, welcome?: GuestWelcome): void {
+  const stored: StoredHandoff = { savedAt, config, overrides, loanSharePct, loanTerms, guestUpdatedAt, welcome };
   memory = stored;
   try {
     window.localStorage.setItem(HANDOFF_KEY, JSON.stringify(stored));
@@ -38,17 +41,33 @@ export function saveEstimateHandoff(config: FarmConfig, overrides: Record<string
   }
 }
 
+/** Forgets the hand-off, once the farm it carried is open. */
+export function clearEstimateHandoff(): void {
+  memory = null;
+  try {
+    window.localStorage.removeItem(HANDOFF_KEY);
+  } catch {
+    // Nothing was stored.
+  }
+}
+
+/** Reads the hand-off and forgets it. */
 export function takeEstimateHandoff(now = Date.now()): EstimateHandoff | null {
+  const handoff = peekEstimateHandoff(now);
+  clearEstimateHandoff();
+  return handoff;
+}
+
+/** Reads the hand-off without forgetting it: a page React starts to draw and then draws again must find it twice. */
+export function peekEstimateHandoff(now = Date.now()): EstimateHandoff | null {
   let raw: string | null = null;
   try {
     raw = window.localStorage.getItem(HANDOFF_KEY);
-    window.localStorage.removeItem(HANDOFF_KEY);
   } catch {
     raw = null;
   }
   const fallback = memory;
-  memory = null;
-  let parsed: { savedAt?: unknown; config?: unknown; overrides?: unknown; loanSharePct?: unknown; loanTerms?: unknown; guestUpdatedAt?: unknown } | null = null;
+  let parsed: { savedAt?: unknown; config?: unknown; overrides?: unknown; loanSharePct?: unknown; loanTerms?: unknown; guestUpdatedAt?: unknown; welcome?: unknown } | null = null;
   if (raw) {
     try {
       parsed = JSON.parse(raw);
@@ -72,7 +91,8 @@ export function takeEstimateHandoff(now = Date.now()): EstimateHandoff | null {
     const loanTerms = isLoanTerms(parsed.loanTerms) ? parsed.loanTerms : undefined;
     const stamp = parsed.guestUpdatedAt;
     const guestUpdatedAt = typeof stamp === 'number' && Number.isFinite(stamp) ? stamp : undefined;
-    return { savedAt: parsed.savedAt, config: normalizeFarmConfig(parsed.config as Partial<FarmConfig>), overrides, ...(loanSharePct === undefined ? {} : { loanSharePct }), ...(loanTerms ? { loanTerms } : {}), ...(guestUpdatedAt === undefined ? {} : { guestUpdatedAt }) };
+    const welcome = readWelcome(parsed.welcome);
+    return { savedAt: parsed.savedAt, config: normalizeFarmConfig(parsed.config as Partial<FarmConfig>), overrides, ...(loanSharePct === undefined ? {} : { loanSharePct }), ...(loanTerms ? { loanTerms } : {}), ...(guestUpdatedAt === undefined ? {} : { guestUpdatedAt }), ...(welcome ? { welcome } : {}) };
   } catch {
     return null;
   }

@@ -1,0 +1,86 @@
+/* The menu button's three lines, and the panel it opens (MainMenu.tsx). */
+.bars,
+.bars::before,
+.bars::after {
+  display: block;
+  height: 2.5px;
+  border-radius: 2px;
+  background: currentColor;
+  transition:
+    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.bars {
+  position: relative;
+  width: 22px;
+}
+.bars::before,
+.bars::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  width: 22px;
+}
+.bars::before {
+  transform: translateY(-7px);
+}
+.bars::after {
+  width: 14px;
+  transform: translateY(7px);
+}
+.group:hover .bars::after {
+  width: 22px;
+}
+
+.menu-shade[data-state='open'] {
+  animation: menu-shade 0.3s ease-out;
+}
+.menu-shade[data-state='closed'] {
+  animation: menu-shade 0.25s ease-in reverse forwards;
+}
+@keyframes menu-shade {
+  from {
+    opacity: 0;
+  }
+}
+.menu-panel[data-state='open'] {
+  animation: menu-open 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.menu-panel[data-state='closed'] {
+  animation: menu-close 0.28s cubic-bezier(0.6, 0, 0.8, 0.3) forwards;
+}
+@keyframes menu-open {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes menu-close {
+  to {
+    transform: translateX(100%);
+  }
+}
+.menu-panel[data-state='open'] .menu-row {
+  animation: menu-row 0.5s cubic-bezier(0.22, 1, 0.36, 1) calc(90ms + var(--i, 0) * 40ms) backwards;
+}
+@keyframes menu-row {
+  from {
+    opacity: 0;
+    transform: translateX(42px);
+  }
+}
+.menu-close-icon {
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+:hover > .menu-close-icon {
+  transform: rotate(90deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu-shade,
+  .menu-panel,
+  .menu-panel .menu-row {
+    animation: none !important;
+  }
+  :hover > .menu-close-icon {
+    transform: none;
+  }
+}

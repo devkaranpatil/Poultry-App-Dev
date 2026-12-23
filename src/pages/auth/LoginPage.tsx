@@ -2,6 +2,7 @@ import { FormEvent, useState } from "react";
 import { authErrorKey } from '@/lib/authErrors';
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { GoogleMark } from "@/components/auth/GoogleMark";
 import { AuthField } from "@/components/auth/AuthField";
 import { AUTH_FIELD_ORDER, validateAuthFields, type AuthFieldErrors } from "@/lib/authValidation";
 import { AuthLayout } from "./AuthLayout";
@@ -54,7 +55,7 @@ export default function LoginPage() {
   };
 
   return (
-    <AuthLayout title={t("auth.login")} subtitle={t("auth.accessSaved")}>
+    <AuthLayout title={t("auth.login")} subtitle={t(redirectTo === "/start" ? "auth.planFirst" : "auth.accessSaved")}>
       <form onSubmit={onSubmit} noValidate className="space-y-4">
         <AuthField id="email" label={t("auth.email")} type="email" autoComplete="email" value={email} onChange={(e) => { setEmail(e.target.value); setFieldErrors((prev) => ({ ...prev, email: undefined })); }} error={fieldErrors.email ? t(fieldErrors.email) : null} />
         <AuthField id="password" label={t("auth.password")} type="password" autoComplete="current-password" value={password} onChange={(e) => { setPassword(e.target.value); setFieldErrors((prev) => ({ ...prev, password: undefined })); }} error={fieldErrors.password ? t(fieldErrors.password) : null} />
@@ -65,15 +66,16 @@ export default function LoginPage() {
           {loading ? t("auth.signingIn") : t("auth.signIn")}
         </Button>
         <Button type="button" variant="outline" className="w-full" onClick={onGoogleLogin}>
+          <GoogleMark />
           {t("auth.continueGoogle")}
         </Button>
 
-        <div className="flex items-center justify-between text-sm">
-          <Link to="/forgot-password" className="text-primary hover:underline coarse:inline-flex coarse:min-h-11 coarse:items-center">
-            {t("auth.forgot")}
-          </Link>
-          <Link to="/signup" state={location.state} className="text-primary hover:underline coarse:inline-flex coarse:min-h-11 coarse:items-center">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t border-border pt-5 text-copy-16">
+          <Link to="/signup" state={location.state} className="inline-flex min-h-12 items-center rounded-full bg-accent px-5 font-semibold text-accent-foreground transition-colors hover:bg-primary hover:text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             {t("auth.createAccount")}
+          </Link>
+          <Link to="/forgot-password" className="inline-flex min-h-12 items-center font-semibold text-primary underline-offset-4 hover:underline">
+            {t("auth.forgot")}
           </Link>
         </div>
       </form>

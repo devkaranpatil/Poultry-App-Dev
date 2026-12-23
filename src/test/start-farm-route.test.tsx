@@ -19,15 +19,15 @@ describe('/start/farm, the visitor\'s own farm', () => {
   it('opens the guest farm on the farm screen, with no Saved setups', async () => {
     saveGuestFarm(guest());
     renderFarm('/start/farm');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Sheds & land' }, { timeout: 3000 })).toBeInTheDocument();
-    expect(screen.getByRole('navigation', { name: 'Farm tabs' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Saved setups/i })).toBeNull();
+    expect(await screen.findByTestId('viewer', {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.getAllByRole('navigation', { name: 'Farm pages' })).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: /My farms/i })).toBeNull();
   });
 
   it('keeps an old section address working', async () => {
     saveGuestFarm(guest());
     renderFarm('/start/farm/water');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Water' }, { timeout: 3000 })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Water' }, { timeout: 3000 })).toBeInTheDocument();
   });
 
   it('sends a visitor with an unreadable guest farm to the questions', async () => {
@@ -53,24 +53,24 @@ describe('/start/farm, the visitor\'s own farm', () => {
     await waitFor(() => expect(currentPath()).toBe('/start'));
   });
 
-  it('links the money tabs under the guest base', async () => {
+  it('links the places under the guest base', async () => {
     saveGuestFarm(guest());
     renderFarm('/start/farm/money/earnings');
-    const tabs = await screen.findByRole('navigation', { name: 'Farm tabs' }, { timeout: 3000 });
-    expect(within(tabs).getByRole('link', { name: 'Earnings' })).toHaveAttribute('href', '/start/farm/money/earnings');
+    const [tabs] = await screen.findAllByRole('navigation', { name: 'Farm pages' }, { timeout: 3000 });
+    expect(within(tabs).getByRole('link', { name: 'Will it pay?' })).toHaveAttribute('href', '/start/farm/pay');
   });
 
   it('hides Saved setups from a signed-in visitor, in the header and on the report screen', async () => {
     saveGuestFarm(guest());
     renderFarm('/start/farm/money/report', { signedIn: true });
-    await screen.findByRole('navigation', { name: 'Farm tabs' }, { timeout: 3000 });
+    await screen.findAllByRole('navigation', { name: 'Farm pages' }, { timeout: 3000 });
     await screen.findByRole('button', { name: 'Copy a share link' }, { timeout: 3000 });
-    expect(screen.queryByRole('button', { name: /Saved setups/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /My farms/i })).toBeNull();
     expect(screen.getByRole('button', { name: /Save to my account/i })).toBeInTheDocument();
   });
 
   it('still shows Saved setups to a signed-in visitor on the account farm', async () => {
     renderFarm('/demo', { signedIn: true });
-    expect(await screen.findByRole('button', { name: /Saved setups/i }, { timeout: 3000 })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /My farms/i }, { timeout: 3000 })).toBeInTheDocument();
   });
 });

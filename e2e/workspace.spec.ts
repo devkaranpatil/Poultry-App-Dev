@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { SESSION_KEY, configureSetup, goToStep, logIn, openResults, openSection, signUp, trackPageErrors } from "./helpers";
+import { SESSION_KEY, configureSetup, goToStep, logIn, openDetails, openMenu, openPart, openResults, signUp, trackPageErrors } from "./helpers";
 
 test.describe("workspace", () => {
   test("configure a poultry shed and get its figures", async ({ page }) => {
@@ -41,18 +41,20 @@ test.describe("workspace", () => {
     await loan.getByLabel("Repayment (years, with moratorium)").fill("5");
     await expect(loan.getByTestId("loan-years").getByRole("row")).toHaveCount(6);
 
-    // Site and rules: the siting checklist in Sheds & land, and the district's heat stress in Climate.
+    // The siting checklist is in the details of the size, the district's heat stress in those of the climate.
     await goToStep(page, "Site & rules");
     const siting = page.getByTestId("siting-checklist");
     await siting.getByRole("checkbox").first().click();
     await expect(siting.getByText(/item\(s\) not confirmed yet|All confirmed/)).toBeVisible();
-    await openSection(page, "Climate");
+    await openPart(page, "Place and climate");
+    await openDetails(page);
     await expect(page.getByTestId("heat-stress")).toBeVisible();
 
-    // Questions go to the AI from the section they are about; the e2e backend has no model, so it says so.
-    await openSection(page, "Sheds & land");
-    await page.getByRole("button", { name: "Ask AI about this" }).click();
-    await expect(page.getByText("AI advisor isn't set up yet")).toBeVisible();
+    // Questions go to the AI through the guide; the e2e backend has no model, so it says so.
+    await openPart(page, "Size");
+    await page.getByRole("button", { name: "Talk to Asha" }).click();
+    await page.getByRole("button", { name: "How wide should my shed be?" }).click();
+    await expect(page.getByTestId("guide-line")).toContainText("The AI advisor is not available right now");
 
     expect(errors).toEqual([]);
   });
@@ -85,38 +87,34 @@ test.describe("workspace", () => {
     await page.reload();
     await expect(page.getByText("Ernakulam, Kerala")).toBeVisible();
     await expect(page.getByTestId("calc-status")).toHaveText(/Up to date/);
-    // The setup's progress sits with the shed's own controls, in Sheds & land.
-    await openSection(page, "Sheds & land");
-    await expect(page.getByText("4 of 4 done")).toBeVisible();
   });
 
   test("save two setups and compare them", async ({ page }) => {
     await signUp(page);
     await configureSetup(page);
 
-    await page.getByRole("button", { name: "Saved setups" }).click();
-    const name = page.getByRole("textbox", { name: "Configuration name" });
+    await page.getByRole("button", { name: "My farms" }).click();
+    const name = page.getByRole("textbox", { name: "Farm name" });
     await name.fill("Pune 14x7");
-    await page.getByRole("button", { name: "Save to my account" }).click();
+    await page.getByRole("button", { name: "Save a copy" }).click();
     await expect(page.getByText("Pune 14x7").first()).toBeVisible();
     await page.keyboard.press("Escape");
 
     // Change the footprint, then save a second variant.
-    await openSection(page, "Sheds & land");
-    await page.getByTestId("properties-panel").getByRole("button", { name: "Size", exact: true }).click();
-    const length = page.getByRole("spinbutton", { name: "Length (m)" });
+    await openPart(page, "Size");
+    const length = page.getByTestId("part-editor").getByRole("spinbutton", { name: "Length (m)" });
     await length.fill("28");
     await length.blur();
     await expect(page.getByTestId("calc-status")).toHaveText(/Up to date/);
-    await page.getByRole("button", { name: "Saved setups" }).click();
+    await page.getByRole("button", { name: "My farms" }).click();
     await name.fill("Pune 28x7");
-    await page.getByRole("button", { name: "Save to my account" }).click();
+    await page.getByRole("button", { name: "Save a copy" }).click();
     await expect(page.getByText("Pune 28x7").first()).toBeVisible();
 
     await page.getByRole("checkbox", { name: /Pune 14x7/ }).click();
     await page.getByRole("checkbox", { name: /Pune 28x7/ }).click();
     await page.getByRole("button", { name: /Compare \(2\)/ }).click();
-    await expect(page.getByRole("heading", { name: "Compare setups" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Compare farms" })).toBeVisible();
     // Different sizes have different costs, so exactly one is marked best.
     await expect(page.getByRole("row", { name: /Capital cost/ }).getByText("Best")).toHaveCount(1);
   });
@@ -133,8 +131,8 @@ test.describe("workspace", () => {
     const other = await browser.newContext();
     const visitor = await other.newPage();
     const email = await signUp(visitor);
-    await visitor.getByRole("button", { name: /Settings|E2E Grower|EG/ }).first().click();
-    await visitor.getByRole("menuitem", { name: /Log out|Logout/i }).click();
+    await openMenu(visitor);
+    await visitor.getByRole("button", { name: /Log out|Logout/i }).click();
     // Log out clears the stored session in the background; follow the link only once it is gone.
     await expect.poll(() => visitor.evaluate((key) => window.localStorage.getItem(key), SESSION_KEY)).toBeNull();
     await visitor.goto(link);

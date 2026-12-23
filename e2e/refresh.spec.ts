@@ -15,20 +15,42 @@ test.describe("home, start and public pages after the 2026-12 refresh", () => {
     });
   }
 
-  test("the bird switcher works from the keyboard", async ({ page }) => {
+  test("the questions to the AI work from the keyboard", async ({ page }) => {
     await page.goto("/");
-    const birds = page.locator("#birds");
-    await birds.getByRole("tab", { name: "Broiler" }).focus();
-    await page.keyboard.press("ArrowRight");
-    await expect(birds.getByRole("tab", { name: "Layers in cages" })).toHaveAttribute("aria-selected", "true");
-    await expect(birds.getByRole("heading", { level: 3, name: "Layers in cages" })).toBeVisible();
+    const ask = page.locator("#ai").getByRole("button", { name: "What if I keep 5,000 birds?" });
+    await ask.focus();
+    await page.keyboard.press("Enter");
+    await expect(ask).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("#ai").getByRole("heading", { name: "What-if answers" })).toBeVisible();
+  });
+
+  test("the loading screen counts up, then leaves the page ready to use", async ({ page }) => {
+    const errors = trackPageErrors(page);
+    await page.goto("/?intro", { waitUntil: "commit" });
+    const intro = page.getByTestId("intro");
+    await expect(intro).toBeVisible();
+    await expect(intro).toHaveCount(0, { timeout: 15_000 });
+    await page.getByRole("link", { name: "Plan my farm" }).first().click();
+    await expect(page).toHaveURL(/\/login$/);
+    // Moving between pages does not bring it back.
+    await page.goBack();
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(intro).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  test("Escape skips the loading screen", async ({ page }) => {
+    await page.goto("/?intro", { waitUntil: "commit" });
+    await expect(page.getByTestId("intro")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("intro")).toHaveAttribute("data-closing", "true", { timeout: 1000 });
   });
 
   test("a farm part opens that part of the demo farm, under its photo", async ({ page }) => {
     await page.goto("/");
     await page.locator("#parts").getByRole("link", { name: /^Water/ }).click();
     await expect(page).toHaveURL(/\/demo\/water$/);
-    await expect(page.getByRole("heading", { level: 1, name: "Water" })).toBeVisible();
+    await expect(page.getByTestId("part-editor")).toHaveAttribute("data-part", "water");
   });
 
   test("the home page says who receives a question to the AI", async ({ page }) => {
@@ -41,9 +63,9 @@ test.describe("home, start and public pages after the 2026-12 refresh", () => {
     const scripts: string[] = [];
     page.on("request", (request) => scripts.push(request.url()));
     await page.goto("/");
-    await expect(page.getByTestId("dawn-still")).toBeVisible();
+    await expect(page.getByRole("img", { name: /Picture of an open-sided poultry shed/ }).first()).toBeVisible();
     await page.waitForLoadState("networkidle");
-    expect(scripts.filter((url) => /DawnScene|three-core/.test(url))).toEqual([]);
+    expect(scripts.filter((url) => /HomeFarm3D|SceneCanvas|deps\/three|three-core/.test(url))).toEqual([]);
   });
 
   test("the privacy policy marks the part being read", async ({ page }) => {

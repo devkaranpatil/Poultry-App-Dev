@@ -1,7 +1,7 @@
 import { Suspense, lazy } from "react";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes, useLocation, type Location } from "react-router-dom";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { I18nProvider, useI18n } from "@/context/I18nContext";
 import { ThemeProvider } from "@/components/theme-provider";
@@ -10,17 +10,20 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { safeRedirectPath } from "@/lib/utils";
 import { legacyVisualizerTarget } from "@/lib/farmPaths";
 import { CommandPalette } from "@/components/CommandPalette";
+import { LoadingScreen } from "@/app/intro/LoadingScreen";
+import { PageChange } from "@/app/motion/PageChange";
+import { useNewLook } from "./app/theme/useNewLook";
 import { InstallAppPrompt } from "@/components/InstallAppPrompt";
 
 const Dashboard = lazy(() => import("./pages/Dashboard"));
-const Landing = lazy(() => import("./pages/Landing"));
+const HomeScreen = lazy(() => import("./app/screens/home/HomeScreen"));
 const Start = lazy(() => import("./pages/Start"));
 const StartResult = lazy(() => import("./pages/StartResult"));
 const FarmLayout = lazy(() => import("./pages/farm/FarmLayout"));
-const FarmWorkspace = lazy(() => import("./pages/farm/FarmWorkspace"));
-const ShedsRedirect = lazy(() => import("./pages/farm/FarmWorkspace").then((m) => ({ default: m.ShedsRedirect })));
+const FarmPage = lazy(() => import("./pages/farm/FarmPage"));
+const ShedsRedirect = lazy(() => import("./pages/farm/FarmPage").then((m) => ({ default: m.ShedsRedirect })));
+const PayPage = lazy(() => import("./pages/farm/PayPage"));
 const FarmOpen = lazy(() => import("./pages/farm/FarmOpen"));
-const FarmAsk = lazy(() => import("./pages/farm/FarmAsk"));
 const FarmStep = lazy(() => import("./pages/farm/FarmStep"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 const LoginPage = lazy(() => import("./pages/auth/LoginPage"));
@@ -29,10 +32,10 @@ const ForgotPasswordPage = lazy(() => import("./pages/auth/ForgotPasswordPage"))
 const ResetPasswordPage = lazy(() => import("./pages/auth/ResetPasswordPage"));
 const GoogleCallbackPage = lazy(() => import("./pages/auth/GoogleCallbackPage"));
 const AccountPage = lazy(() => import("./pages/auth/AccountPage"));
-const PrivacyPolicyPage = lazy(() => import("./pages/legal/PrivacyPolicyPage"));
-const TermsOfServicePage = lazy(() => import("./pages/legal/TermsOfServicePage"));
-const CookiePolicyPage = lazy(() => import("./pages/legal/CookiePolicyPage"));
-const SupportPage = lazy(() => import("./pages/SupportPage"));
+const PrivacyScreen = lazy(() => import("./app/screens/info/PolicyScreens").then((m) => ({ default: m.PrivacyScreen })));
+const TermsScreen = lazy(() => import("./app/screens/info/PolicyScreens").then((m) => ({ default: m.TermsScreen })));
+const CookiesScreen = lazy(() => import("./app/screens/info/PolicyScreens").then((m) => ({ default: m.CookiesScreen })));
+const SupportScreen = lazy(() => import("./app/screens/info/SupportScreen").then((m) => ({ default: m.SupportScreen })));
 const AdminPage = lazy(() => import("./pages/AdminPage"));
 
 /** The old workspace's address: the same screen of the farm, keeping a share link's setup. */
@@ -44,12 +47,12 @@ const LegacyVisualizer = () => {
 // The farm's pages, shared by the farmer's own farm (/farm, signed in) and the sample farm (/demo, no account).
 const farmPages = (
   <>
-    <Route index element={<FarmWorkspace />} />
-    <Route path="ask" element={<FarmAsk />} />
+    <Route index element={<FarmPage />} />
+    <Route path="pay" element={<PayPage />} />
     <Route path="design" element={<ShedsRedirect />} />
     <Route path="sheds/site" element={<ShedsRedirect />} />
     <Route path="money/:step" element={<FarmStep />} />
-    <Route path=":param" element={<FarmWorkspace />} />
+    <Route path=":param" element={<FarmPage />} />
   </>
 );
 
@@ -62,7 +65,7 @@ const RequireAuth = ({ children }: { children: JSX.Element }) => {
 
   if (isLoading) {
     return (
-        <div className="h-screen w-full flex items-center justify-center text-sm text-muted-foreground">
+        <div data-page-loading className="h-screen w-full flex items-center justify-center text-sm text-muted-foreground">
           {t("common.loading")}
         </div>
       );
@@ -83,7 +86,7 @@ const GuestOnly = ({ children }: { children: JSX.Element }) => {
 
   if (isLoading) {
     return (
-        <div className="h-screen w-full flex items-center justify-center text-sm text-muted-foreground">
+        <div data-page-loading className="h-screen w-full flex items-center justify-center text-sm text-muted-foreground">
           {t("common.loading")}
         </div>
       );
@@ -106,10 +109,17 @@ const App = () => (
         <AuthProvider>
           <Sonner position="top-center" closeButton />
           <BrowserRouter>
-            <RouteNavigationManager />
             <CommandPalette />
-            <AppRoutes />
+            <PageChange>
+              {(shown) => (
+                <>
+                  <RouteNavigationManager location={shown} />
+                  <AppRoutes location={shown} />
+                </>
+              )}
+            </PageChange>
             <InstallAppPrompt />
+            <LoadingScreen />
           </BrowserRouter>
         </AuthProvider>
       </I18nProvider>
@@ -117,7 +127,10 @@ const App = () => (
   </QueryClientProvider>
 );
 
-const AppRoutes = () => {
+/** `location` trails the address bar while the panel between pages drops. */
+const AppRoutes = ({ location }: { location: Location }) => {
+  // One look on every page (src/app/theme/theme.css).
+  useNewLook();
   const { t } = useI18n();
 
   return (
@@ -133,17 +146,36 @@ const AppRoutes = () => {
     >
     <Suspense
       fallback={
-        <div className="h-screen w-full flex items-center justify-center text-sm text-muted-foreground">
+        <div data-page-loading className="h-screen w-full flex items-center justify-center text-sm text-muted-foreground">
           {t("common.loading")}
         </div>
       }
     >
-      <Routes>
-        <Route path="/" element={<Landing />} />
+      <Routes location={location}>
+        <Route path="/" element={<HomeScreen startPath="/start" farmPath="/demo" />} />
         <Route path="/estimate" element={<Navigate to="/start" replace />} />
-        <Route path="/start" element={<Start />} />
-        <Route path="/start/result" element={<StartResult />} />
-        {/* The visitor's own farm from the setup questions: no account, kept on the device. */}
+        {/* The trial of the new look: its farm is the demo farm now. */}
+        <Route path="/new/farm/*" element={<Navigate to="/demo" replace />} />
+        <Route path="/new/*" element={<Navigate to="/" replace />} />
+        {/* Planning a farm needs an account; the login page sends the farmer back here. */}
+        <Route
+          path="/start"
+          element={
+            <RequireAuth>
+              <Start />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/start/result"
+          element={
+            <RequireAuth>
+              <StartResult />
+            </RequireAuth>
+          }
+        />
+        {/* The farm from the setup questions, kept on the device. Open without signing in, so farms planned before
+            an account was needed can still be reached and saved. */}
         <Route path="/start/farm" element={<FarmLayout base="/start/farm" />}>
           {farmPages}
         </Route>
@@ -213,10 +245,10 @@ const AppRoutes = () => {
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/oauth/google/callback" element={<GoogleCallbackPage />} />
-        <Route path="/privacy" element={<PrivacyPolicyPage />} />
-        <Route path="/terms" element={<TermsOfServicePage />} />
-        <Route path="/cookies" element={<CookiePolicyPage />} />
-        <Route path="/support" element={<SupportPage />} />
+        <Route path="/privacy" element={<PrivacyScreen />} />
+        <Route path="/terms" element={<TermsScreen />} />
+        <Route path="/cookies" element={<CookiesScreen />} />
+        <Route path="/support" element={<SupportScreen />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </Suspense>

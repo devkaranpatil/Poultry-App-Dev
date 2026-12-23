@@ -37,6 +37,8 @@ interface EditHandlesProps {
   /** Called around a drag so it undoes as one step. */
   onDragStart?: () => void;
   onDragEnd?: () => void;
+  /** Puts back the farm from before the drag; false when the grips have to do it themselves. */
+  onDragCancel?: () => boolean;
 }
 
 type Axis = 'x' | 'y' | 'z';
@@ -117,19 +119,20 @@ export function EditHandles({
   onDragChange,
   onDragStart,
   onDragEnd,
+  onDragCancel,
 }: EditHandlesProps) {
   const { camera, gl, invalidate } = useThree();
   const [active, setActive] = useState<HandleKey | null>(null);
   const [hovered, setHovered] = useState<HandleKey | null>(null);
   const [startValues, setStartValues] = useState<ReturnType<typeof dimensionsOf> | null>(null);
   const configRef = useRef(config);
-  const callbacks = useRef({ onChange, onDragChange, onDragStart, onDragEnd, labels });
+  const callbacks = useRef({ onChange, onDragChange, onDragStart, onDragEnd, onDragCancel, labels });
   const cleanupRef = useRef<(() => void) | null>(null);
   const appearRef = useRef<THREE.Group>(null);
   const appear = useRef(reducedMotion ? 1 : 0);
   useEffect(() => {
     configRef.current = config;
-    callbacks.current = { onChange, onDragChange, onDragStart, onDragEnd, labels };
+    callbacks.current = { onChange, onDragChange, onDragStart, onDragEnd, onDragCancel, labels };
   });
 
   const keys = handlesForPart(part);
@@ -301,7 +304,7 @@ export function EditHandles({
         for (const key of Object.keys(start) as ResizeKey[]) {
           if (current[key] !== start[key]) revert[key] = start[key];
         }
-        if (Object.keys(revert).length > 0) callbacks.current.onChange(revert);
+        if (!callbacks.current.onDragCancel?.() && Object.keys(revert).length > 0) callbacks.current.onChange(revert);
         finish();
       };
       cleanupRef.current = finish;

@@ -1,10 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
-import { goToPath, goToStep, openSection, signUp, trackPageErrors } from "./helpers";
+import { goToPath, goToStep, openDetails, openPart, signUp, trackPageErrors } from "./helpers";
 
 /**
  * Journeys for the people the planner is for (docs/migration/implementation-plan.md, Phase 7): a first-time broiler
  * farmer on contract, a layer entrepreneur with cages, and a rural parent farm that may qualify for NLM. Each one uses
- * only what is on the screen: the designer, the farm's sections, the Next buttons, the "?" explanations and Ask AI.
+ * only what is on the screen: the designer, the farm's parts, the Next buttons, the "?" explanations and the guide.
  */
 
 const ANSWER = "Show the bank your project report, the land papers and the integrator agreement [1].";
@@ -39,19 +39,15 @@ async function stubAdvisor(page: Page) {
 }
 
 async function chooseLocation(page: Page, state = "Maharashtra", district = "Pune") {
-  await page.getByRole("combobox", { name: "State" }).click();
-  await page.getByRole("option", { name: state, exact: true }).click();
-  await page.getByRole("combobox", { name: "District" }).click();
-  await page.getByRole("option", { name: district, exact: true }).click();
+  await page.getByRole("combobox", { name: "State" }).selectOption(state);
+  await page.getByRole("combobox", { name: "District" }).selectOption(district);
 }
 
-const sidebarTab = (page: Page, name: string) => page.getByTestId("properties-panel").getByRole("button", { name, exact: true }).click();
 const pick = (page: Page, name: string) => page.getByTestId("part-editor").getByRole("radio", { name, exact: true }).click();
 
-/** Types a flock size; the sidebar lengthens the shed to hold it. */
+/** Types a number of birds; the shed is lengthened to hold them. */
 async function setFlock(page: Page, birds: number) {
-  await sidebarTab(page, "Size");
-  const flock = page.getByRole("spinbutton", { name: "Flock size" });
+  const flock = page.getByRole("spinbutton", { name: "Birds" });
   await flock.fill(String(birds));
   await flock.blur();
   // The shed is lengthened to hold the flock, so it reads the typed size or a few birds more, never the old size.
@@ -70,9 +66,8 @@ test.describe("personas", () => {
 
     // Only the location is left; then the farm model and the flock size.
     await chooseLocation(page);
-    await openSection(page, "Chickens & health");
+    await openPart(page, "Birds");
     await pick(page, "Contract");
-    await openSection(page, "Sheds & land");
     await setFlock(page, 5000);
 
     // Above 5,000 birds the CPCB rules and the pollution board's consent apply.
@@ -116,11 +111,11 @@ test.describe("personas", () => {
     const [pdf] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download PDF" }).click()]);
     expect(pdf.suggestedFilename()).toMatch(/^farm-pune-.*\.pdf$/);
 
-    // The question goes to the AI from the Ask AI tab and shows where its answer came from.
-    await page.getByRole("navigation", { name: "Farm tabs" }).getByRole("link", { name: "Ask AI" }).click();
-    await expect(page.getByRole("heading", { level: 1, name: "Ask AI" })).toBeVisible();
-    await page.getByRole("button", { name: "What should I tell the bank about this project?" }).click();
-    await expect(page.getByText(ANSWER)).toBeVisible();
+    // The question goes to the AI through the guide and shows where its answer came from.
+    await page.getByRole("button", { name: "Talk to Asha" }).click();
+    await page.getByRole("textbox", { name: "What should change?" }).fill("What should I tell the bank about this project?");
+    await page.getByRole("button", { name: "Send" }).click();
+    await expect(page.getByTestId("guide-answer").getByText(ANSWER)).toBeVisible();
     await page.getByText("Sources (1)").click();
     await expect(page.getByRole("link", { name: "NABARD unit costs 2023-24" })).toHaveAttribute("href", /nabard\.org/);
     expect(errors).toEqual([]);
@@ -132,9 +127,8 @@ test.describe("personas", () => {
     await signUp(page);
     await page.getByRole("button", { name: /Use recommended/i }).click();
     await chooseLocation(page, "Maharashtra", "Pune");
-    await openSection(page, "Chickens & health");
+    await openPart(page, "Birds");
     await pick(page, "Layers in cages");
-    await openSection(page, "Sheds & land");
     await setFlock(page, 5000);
 
     // Earnings speak of eggs, with the flock calendar from chick to cull.
@@ -187,11 +181,10 @@ test.describe("personas", () => {
 
     await page.getByRole("button", { name: /Use recommended/i }).click();
     await chooseLocation(page, "Maharashtra", "Nagpur");
-    // The social category sits with the location, in Climate.
+    // The social category sits with the location, in Place and climate.
     await pick(page, "SC/ST");
-    await openSection(page, "Chickens & health");
+    await openPart(page, "Birds");
     await pick(page, "Improved desi");
-    await openSection(page, "Sheds & land");
     await setFlock(page, 1100);
 
     // NLM covers a rural parent farm of low-input birds: the planner cannot know the breed or the hatchery, so it asks
@@ -206,7 +199,8 @@ test.describe("personas", () => {
 
     // Nagpur's summers: heat stress months and the advice that goes with them, in Climate.
     await goToStep(page, "Site & rules");
-    await openSection(page, "Climate");
+    await openPart(page, "Place and climate");
+    await openDetails(page);
     await expect(page.getByTestId("heat-stress")).toContainText("April");
     expect(errors).toEqual([]);
   });

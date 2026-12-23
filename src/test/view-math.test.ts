@@ -175,7 +175,7 @@ describe('keyboard map', () => {
 
   it('maps the editing keys', () => {
     expect(resolveViewportKey({ key: 'f' })).toEqual({ type: 'frame' });
-    expect(resolveViewportKey({ key: 'Tab' })).toEqual({ type: 'toggle-mode' });
+    expect(resolveViewportKey({ key: 'Tab' })).toBeNull(); // Tab moves the focus, as on every page
     expect(resolveViewportKey({ key: 'Tab', shiftKey: true })).toBeNull();
     expect(resolveViewportKey({ key: '?', shiftKey: true })).toEqual({ type: 'help' });
     expect(resolveViewportKey({ key: ']' })).toEqual({ type: 'cycle', direction: 1 });

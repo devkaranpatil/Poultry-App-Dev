@@ -31,7 +31,7 @@ import {
   type FarmConfig,
   type SetupSectionProgress,
 } from '@/types/farm';
-import { flockSize, floorAreaFor, sqftPerBird, SQFT_PER_SQM } from '@/lib/flock';
+import { flockSize, lengthForBirds, sqftPerBird, SQFT_PER_SQM } from '@/lib/flock';
 import { useI18n } from '@/context/I18nContext';
 import { formatNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -101,7 +101,6 @@ function readRecentSetups(): RecentSetup[] {
 interface DesignSidebarProps {
   config: FarmConfig;
   onConfigChange: (patch: Partial<FarmConfig>) => void;
-  onValidationChange: (isValid: boolean) => void;
   onProgressChange?: (progress: SetupSectionProgress) => void;
   /**
    * Bumped by the parent whenever a complete setup is loaded from outside the sidebar (restored
@@ -131,7 +130,6 @@ interface DesignSidebarProps {
 export function DesignSidebar({
   config,
   onConfigChange,
-  onValidationChange,
   onProgressChange,
   restoredConfigVersion = 0,
   touched,
@@ -169,10 +167,6 @@ export function DesignSidebar({
     if (!config.district.trim()) found.district = t('validation.districtReq');
     return found;
   }, [config, t]);
-
-  useEffect(() => {
-    onValidationChange(Object.keys(errors).length === 0);
-  }, [errors, onValidationChange]);
 
   const progress = useMemo<SetupSectionProgress>(
     () => ({
@@ -309,11 +303,8 @@ export function DesignSidebar({
             unit={t('design.birdsUnit')}
             onCommit={(wanted) => {
               // "I want 5,000 birds": keep the width and lengthen the shed to hold them.
-              const area = floorAreaFor({ birds: wanted / config.shedCount, birdType: config.birdType, housing: config.housingSystem, stockingDensity: config.stockingDensity });
-              if (area && config.width > 0) {
-                const length = Math.min(DIMENSION_LIMITS.length.max, Math.max(DIMENSION_LIMITS.length.min, Math.ceil((area / config.width) * 2) / 2));
-                apply({ length });
-              }
+              const length = lengthForBirds(wanted, config);
+              if (length !== null) apply({ length });
             }}
           />
           <SizeRow

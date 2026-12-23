@@ -10,6 +10,7 @@
     "models:download": "node scripts/downloadModels.js",
     "dev": "nodemon index.js",
     "eval:assistant": "node scripts/evalAssistant.js",
+    "eval:orders": "node scripts/evalOrders.js",
     "cache:prewarm": "node scripts/prewarmCache.js",
     "db:keepalive": "node scripts/keepAlive.js",
     "db:check-migrations": "node scripts/checkMigrations.js"

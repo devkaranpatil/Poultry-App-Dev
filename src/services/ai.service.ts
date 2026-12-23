@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { FarmAction } from '@/lib/farmActions';
 import type { FarmConfig } from '@/types/farm';
 import type { PoultryAssumptions } from '@/lib/poultryFinance';
 import type { Locale } from '@/i18n/messages';
@@ -69,6 +70,8 @@ const scenarioSchema = z.object({
   scenario: scenarioFigures.optional(),
   note: z.string().nullable().optional(),
   error: z.string().optional(),
+  /** The changed farm, ready to take. */
+  design: z.object({ config: z.record(z.string(), z.unknown()), assumptions: z.record(z.string(), z.unknown()) }).optional().catch(undefined),
 });
 
 export type AiScenario = z.infer<typeof scenarioSchema>;
@@ -116,6 +119,8 @@ export interface AiProjectContext {
   locale: Locale;
   /** The farm section the farmer is reading, so the answer starts there. */
   section?: SectionId;
+  /** Asked with no farm open: the answer is general and the setup is not read. */
+  noFarm?: boolean;
 }
 
 export class AiRequestError extends Error {
@@ -134,6 +139,7 @@ function buildBody(context: AiProjectContext, extra: Record<string, unknown> = {
     locale: context.locale,
     assumptions: context.assumptions ?? {},
     section: context.section,
+    noFarm: context.noFarm || undefined,
     ...extra,
   });
 }
@@ -193,6 +199,13 @@ export async function requestAdvisorReport(
   return payload.report as AdvisorReport;
 }
 
+/** An order the fixed rules could not read, read by the AI into the same actions; null when it is not an order. */
+export async function readOrderWithAi(token: string, text: string, signal?: AbortSignal): Promise<FarmAction[] | null> {
+  const response = await postAi('/api/ai/orders', token, JSON.stringify({ text }), signal);
+  if (!response.ok) throw await toAiError(response);
+  const payload: { data?: { kind: 'do'; actions: FarmAction[] } | { kind: 'unclear' } } = await response.json();
+  return payload.data?.kind === 'do' ? payload.data.actions : null;
+}
 
 /** Does the text end with the start of a marker (e.g. "[[AI_SO")? Then wait for more before showing it. */
 function endsWithPartialMarker(text: string): number {

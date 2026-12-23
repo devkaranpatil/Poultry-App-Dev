@@ -74,8 +74,29 @@ export type PlanLimit =
   | { code: 'income-above-max'; maxBirds: number; monthlyProfitInr: number }
   | { code: 'unsupported-setup' };
 
+/** The figures the assistant and the farm options talk about, all from the poultry calculator. */
+export interface FarmFigures {
+  birds: number;
+  capitalCostInr: number;
+  /** The whole cost to start, with the first batch: own money and loan together. */
+  financedCostInr: number;
+  subsidyInr: number;
+  netInvestmentInr: number;
+  annualProfitInr: number;
+  paybackYears: number | null;
+  breakEvenPrice: number | null;
+  product: 'meat' | 'eggs';
+}
+
+/** One of up to three farms to choose from: the one asked for, a steadier or smaller one, and one that earns more. */
+export interface PlanOption {
+  kind: 'asked' | 'contract' | 'smaller' | 'bird' | 'bigger';
+  plan: PlanSummary;
+  figures: FarmFigures;
+}
+
 export type PlanResult =
-  | { kind: 'plan'; plan: PlanSummary; goal: { reached: boolean; limits: PlanLimit[] } }
+  | { kind: 'plan'; plan: PlanSummary; goal: { reached: boolean; limits: PlanLimit[] }; options: PlanOption[] }
   | { kind: 'examples'; examples: PlanSummary[]; landMaxBirds?: number }
   | { kind: 'none'; limits: PlanLimit[] };
 

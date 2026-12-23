@@ -22,7 +22,8 @@ test.describe("authentication", () => {
   test("the session survives a reload and ends on sign out", async ({ page }) => {
     await signUp(page, uniqueEmail("session"));
     await page.reload();
-    await expect(page).toHaveURL(/\/farm\/sheds/);
+    await expect(page.getByRole("button", { name: /Use recommended/i })).toBeVisible();
+    await expect(page).toHaveURL(/\/farm$/);
 
     await page.goto("/account");
     await page.getByRole("button", { name: "Logout" }).first().click();
@@ -118,16 +119,23 @@ test.describe("landing page", () => {
 
   test("the header Sign Up opens sign-up", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: /Sign Up/i }).first().click();
-    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.getByRole("link", { name: /Sign Up/i }).first().click();
+    await expect(page).toHaveURL(/\/signup$/);
   });
 
-  test("the main button goes to the setup questions without asking for an account", async ({ page }) => {
+  test("the main button asks for an account, then goes on to the setup questions", async ({ page }) => {
     await page.goto("/");
     // The hero, the closing band and the footer all start the setup questions; the hero one is first.
-    await page.getByRole("link", { name: /Try a free estimate/ }).first().click();
+    await page.getByRole("link", { name: "Plan my farm" }).first().click();
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.getByText("Log in to plan your farm.")).toBeVisible();
+    await page.getByRole("link", { name: "Create account" }).click();
+    await page.getByLabel("Name").fill("E2E Grower");
+    await page.getByLabel("Email").fill(uniqueEmail("plan"));
+    await page.getByLabel("Password").fill(PASSWORD);
+    await page.getByRole("button", { name: "Create account" }).click();
     await expect(page).toHaveURL(/\/start$/);
-    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   });
 });
 

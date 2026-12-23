@@ -48,6 +48,8 @@
 
     /* Controls 10 px, cards and panels 16 px, pills full. */
     --radius: 0.625rem;
+    --font-display: 'Martel', Georgia, serif;
+    --daylight: 200 70% 93%;
     --radius-card: 1rem;
 
     --success: 152 50% 30%;

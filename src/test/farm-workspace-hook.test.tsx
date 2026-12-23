@@ -110,13 +110,13 @@ describe('farm workspace state', () => {
     expect(() => renderHook(() => useFarm())).toThrow();
   });
 
-  it('adds why a complete farm is not ready when a size is out of range', () => {
+  it('says what is wrong when the ridge is no higher than the eaves', () => {
     saveDraft(PUNE);
     const { result } = renderHook(() => useFarm(), { wrapper });
     expect(result.current.missingItems).toEqual([]);
-    act(() => result.current.setIsConfigValid(false));
+    act(() => result.current.takeDesign({ config: { ...PUNE, eavesHeight: 3.5, ridgeHeight: 3.5 }, assumptions: result.current.assumptions }));
     expect(result.current.isVisualizerReady).toBe(false);
-    expect(result.current.missingItems).toContain('a size is outside the allowed range');
+    expect(result.current.missingItems).toEqual(['Ridge (m)']);
   });
 
   it('skips the draft-restored toast for a farm that was just opened', () => {
@@ -172,6 +172,109 @@ describe('farm workspace state', () => {
     });
     await waitFor(() => expect(result.current.location.pathname).toBe('/farm/money/cost'));
     expect(result.current.farm.config.district).toBe('Pune');
+  });
+});
+
+describe('one undo for the whole farm', () => {
+  const open = () => {
+    saveDraft(PUNE);
+    return renderHook(() => useFarm(), { wrapper }).result;
+  };
+
+  it('takes back a setting, a price and a loan term, newest first', () => {
+    const farm = open();
+    const { assumptions, loanTerms } = farm.current;
+    act(() => farm.current.patchConfig({ roofType: 'monitor' }));
+    act(() => farm.current.setAssumptions({ ...farm.current.assumptions, feedInrPerKg: 41 }));
+    act(() => farm.current.setLoanTerms({ ...farm.current.loanTerms, interestPct: 9 }));
+    act(() => void farm.current.history.undo());
+    expect(farm.current.loanTerms).toEqual(loanTerms);
+    expect(farm.current.assumptions.feedInrPerKg).toBe(41);
+    act(() => void farm.current.history.undo());
+    expect(farm.current.assumptions).toEqual(assumptions);
+    act(() => void farm.current.history.undo());
+    expect(farm.current.config.roofType).toBe('gable');
+    expect(farm.current.history.canUndo).toBe(false);
+    act(() => void farm.current.history.redo());
+    expect(farm.current.config.roofType).toBe('monitor');
+  });
+
+  it('brings the farmer\'s own prices back when another bird is taken back', () => {
+    const farm = open();
+    act(() => farm.current.setAssumptions({ ...farm.current.assumptions, feedInrPerKg: 41 }));
+    act(() => farm.current.patchConfig({ birdType: 'layer-cage' }));
+    expect(farm.current.assumptions).toHaveProperty('eggInr');
+    expect(farm.current.loanTerms.moratoriumMonths).toBe(12);
+    act(() => void farm.current.history.undo());
+    expect(farm.current.config.birdType).toBe('broiler');
+    expect(farm.current.assumptions.feedInrPerKg).toBe(41);
+    expect(farm.current.loanTerms.moratoriumMonths).toBe(0);
+  });
+
+  it('keeps both of two changes made at the same moment', () => {
+    const farm = open();
+    act(() => {
+      farm.current.setAssumptions({ ...farm.current.assumptions, feedInrPerKg: 41 });
+      farm.current.setLoanTerms({ ...farm.current.loanTerms, interestPct: 9 });
+      farm.current.patchConfig({ width: 9 });
+    });
+    expect(farm.current).toMatchObject({ config: { width: 9 }, assumptions: { feedInrPerKg: 41 }, loanTerms: { interestPct: 9 } });
+  });
+
+  it('takes back a whole design in one step, and leaves an offered farm out', () => {
+    const farm = open();
+    const { config, assumptions } = farm.current;
+    act(() => farm.current.setPreview({ ...PUNE, length: 40 }));
+    expect(farm.current.modelConfig.length).toBe(40);
+    expect(farm.current.history.canUndo).toBe(false);
+    act(() => farm.current.setPreview(null));
+    act(() => farm.current.takeDesign({ config: { ...PUNE, length: 20, roofType: 'monitor' }, assumptions: { ...assumptions, feedInrPerKg: 33 } }));
+    act(() => void farm.current.history.undo());
+    expect(farm.current.config).toEqual(config);
+    expect(farm.current.assumptions).toEqual(assumptions);
+  });
+
+  it('counts one drag as one step', () => {
+    const farm = open();
+    act(() => farm.current.history.beginGroup());
+    for (const length of [15, 16, 17]) act(() => farm.current.patchConfig({ length }));
+    act(() => farm.current.history.endGroup());
+    act(() => void farm.current.history.undo());
+    expect(farm.current.config.length).toBe(14);
+    expect(farm.current.history.canUndo).toBe(false);
+  });
+
+  it('does several actions as one step, and leaves the farm alone when one is refused', () => {
+    const farm = open();
+    const { config } = farm.current;
+    act(() => void farm.current.act([{ action: 'length', to: 20 }, { action: 'roof', to: 'monitor' }, { action: 'feedInrPerKg', to: 41 }]));
+    expect(farm.current).toMatchObject({ config: { length: 20, roofType: 'monitor' }, assumptions: { feedInrPerKg: 41 } });
+    act(() => void farm.current.history.undo());
+    expect(farm.current.config).toEqual(config);
+    expect(farm.current.history.canUndo).toBe(false);
+
+    let answer: ReturnType<typeof farm.current.act> | undefined;
+    act(() => {
+      answer = farm.current.act([{ action: 'length', to: 20 }, { action: 'width', to: 90 }]);
+    });
+    expect(answer).toMatchObject({ ok: false, refusal: { reason: 'outside-limits' } });
+    expect(farm.current.config).toEqual(config);
+  });
+
+  it.each([[3.5, 3.5], [2.1, 2.1], [2.1, 2.15]])('puts a flat roof (%s/%s) back exactly when a drag is cancelled', (eavesHeight, ridgeHeight) => {
+    saveDraft({ ...PUNE, eavesHeight, ridgeHeight });
+    const farm = renderHook(() => useFarm(), { wrapper }).result;
+    const { config } = farm.current;
+    expect(config).toMatchObject({ eavesHeight, ridgeHeight });
+    for (const patch of [{ ridgeHeight: 5 }, { eavesHeight: 1.6 }]) {
+      act(() => farm.current.history.beginGroup());
+      act(() => farm.current.editModel(patch));
+      expect(farm.current.config).not.toEqual(config);
+      act(() => void farm.current.history.cancelGroup());
+      act(() => farm.current.history.endGroup());
+      expect(farm.current.config).toEqual(config);
+      expect(farm.current.history.canUndo).toBe(false);
+    }
   });
 });
 

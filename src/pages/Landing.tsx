@@ -76,7 +76,7 @@ export default function Landing() {
               <div className="mt-8 flex flex-wrap items-center gap-3">
                 <Button asChild size="lg" className="bg-straw text-straw-foreground hover:bg-straw/90">
                   <Link to="/start">
-                    {t("landing.tryEstimate")}
+                    {t("home3.start")}
                     <ArrowRight />
                   </Link>
                 </Button>
@@ -249,7 +249,7 @@ export default function Landing() {
             <p className="mt-4 text-lg text-white/90">{t("home.ctaDesc")}</p>
             <Button asChild size="lg" className="mt-8 bg-straw text-straw-foreground hover:bg-straw/90">
               <Link to="/start">
-                {t("landing.tryEstimate")}
+                {t("home3.start")}
                 <ArrowRight />
               </Link>
             </Button>

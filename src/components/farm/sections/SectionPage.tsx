@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
-import { Photo } from '@/components/media/Photo';
-import { SECTION_PHOTO } from '@/components/media/sectionPhotos';
+import { Art } from '@/app/art/Art';
+import { SECTION_ART } from '@/app/art/pictures';
 import { useI18n } from '@/context/I18nContext';
 import { formatINRCompact } from '@/lib/format';
 import type { FarmFacts } from '@/lib/planConfig';
@@ -21,11 +21,11 @@ function Part({ id, title, children }: { id: string; title: string; children: Re
 }
 
 /**
- * One section of the farm (spec section 6): in short, what you need, cost, how to do it, sources, ask AI.
+ * One section of the farm (spec section 6): in short, what you need, cost, how to do it, sources.
  * In the panel, `plan` is null until the figures are ready: the title, `lead` (in place of In short) and `controls`
  * keep their places and `fallback` stands in for the rest, so the controls are not remounted when the figures arrive.
  */
-export function SectionPage({ plan, sectionId, basePath, askSlot, extra, variant = 'page', controls, lead, fallback }: { plan: FarmFacts | null; sectionId: SectionId; basePath: string; askSlot?: ReactNode; extra?: ReactNode; variant?: 'page' | 'panel'; controls?: ReactNode; lead?: ReactNode; fallback?: ReactNode }) {
+export function SectionPage({ plan, sectionId, basePath, extra, variant = 'page', controls, lead, fallback }: { plan: FarmFacts | null; sectionId: SectionId; basePath: string; extra?: ReactNode; variant?: 'page' | 'panel'; controls?: ReactNode; lead?: ReactNode; fallback?: ReactNode }) {
   const { t } = useI18n();
   const panel = variant === 'panel';
   const section = plan?.sections.find((s) => s.id === sectionId);
@@ -38,12 +38,13 @@ export function SectionPage({ plan, sectionId, basePath, askSlot, extra, variant
           {t('farm.back')}
         </Link>
       )}
-      {/* The photo tells the seven parts apart; the key figure stays readable over it. */}
-      <header className="relative isolate flex min-h-32 flex-col justify-end overflow-hidden rounded-card bg-[hsl(165_45%_6%)] p-5 text-white">
-        <Photo name={SECTION_PHOTO[sectionId]} alt="" sizes={panel ? '480px' : '(min-width: 1024px) 60vw, 100vw'} className="absolute inset-0 -z-10 h-full w-full" />
-        <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-t from-[hsl(165_45%_6%/0.92)] via-[hsl(165_45%_6%/0.6)] to-[hsl(165_45%_6%/0.2)]" />
-        <h1 className="font-display text-2xl font-extrabold leading-tight sm:text-3xl">{t(sectionTitleKey(sectionId))}</h1>
-        {section ? <p className="mt-1 text-copy-15 font-semibold text-white/90">{headline(section, t)}</p> : null}
+      {/* The picture tells the seven parts apart. */}
+      <header className="on-field flex min-h-32 items-center justify-between gap-3 overflow-hidden rounded-card py-3 pl-5 pr-3">
+        <div className="min-w-0">
+          <h1 className="font-display text-3xl font-extrabold leading-tight">{t(sectionTitleKey(sectionId))}</h1>
+          {section ? <p className="mt-1 text-copy-16 font-semibold text-muted-foreground">{headline(section, t)}</p> : null}
+        </div>
+        <Art name={SECTION_ART[sectionId]} eager sizes="112px" className="w-28 shrink-0" />
       </header>
 
       {plan && section ? (
@@ -56,13 +57,13 @@ export function SectionPage({ plan, sectionId, basePath, askSlot, extra, variant
 
       {controls}
 
-      {plan && section ? <SectionFigures plan={plan} section={section} sectionId={sectionId} extra={extra} askSlot={askSlot} /> : fallback}
+      {plan && section ? <SectionFigures plan={plan} section={section} sectionId={sectionId} extra={extra} /> : fallback}
     </article>
   );
 }
 
-/** Everything below the controls once the figures are ready: what you need, cost, how to do it, sources, ask AI. */
-function SectionFigures({ plan, section, sectionId, extra, askSlot }: { plan: FarmFacts; section: FarmFacts['sections'][number]; sectionId: SectionId; extra?: ReactNode; askSlot?: ReactNode }) {
+/** Everything below the controls once the figures are ready: what you need, cost, how to do it, sources. */
+export function SectionFigures({ plan, section, sectionId, extra, unfolded = false }: { plan: FarmFacts; section: FarmFacts['sections'][number]; sectionId: SectionId; extra?: ReactNode; unfolded?: boolean }) {
   const { t } = useI18n();
   const total = plan.sections.reduce((sum, s) => sum + s.totalInr, 0);
   const isMoney = sectionId === 'money';
@@ -114,8 +115,9 @@ function SectionFigures({ plan, section, sectionId, extra, askSlot }: { plan: Fa
       {extra}
 
       {sources.length > 0 && (
-        <details className="surface p-5">
-          <summary className="min-h-11 cursor-pointer font-semibold">{t('farm.part.details')}</summary>
+        // Already inside opened details, the sources need no second tap.
+        <details className="surface p-5" open={unfolded || undefined}>
+          <summary className={unfolded ? 'hidden' : 'min-h-11 cursor-pointer font-semibold'}>{t('farm.part.details')}</summary>
           <h2 className="mt-3 text-label-13 font-semibold uppercase tracking-wide text-muted-foreground">{t('farm.part.sources')}</h2>
           <ul className="mt-2 space-y-1.5 text-copy-14">
             {sources.map((s) => (
@@ -134,7 +136,6 @@ function SectionFigures({ plan, section, sectionId, extra, askSlot }: { plan: Fa
         </details>
       )}
 
-      {askSlot}
     </>
   );
 }

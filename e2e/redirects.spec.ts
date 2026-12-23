@@ -1,8 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { signUp } from "./helpers";
+import { createAccount, signUp } from "./helpers";
 
 test.describe("old addresses", () => {
   test("the old estimate page opens the setup questions", async ({ page }) => {
+    await createAccount(page);
     await page.goto("/estimate");
     await expect(page).toHaveURL(/\/start$/);
   });

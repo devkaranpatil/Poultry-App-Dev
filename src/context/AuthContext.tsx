@@ -7,6 +7,8 @@ import {
   toAuthUser,
   type AuthUser,
 } from "@/services/auth.service";
+import { voiceToken } from "@/lib/guideVoice";
+import { resetShared } from "@/lib/sharedState";
 
 interface AuthContextValue {
   user: AuthUser | null;
@@ -27,9 +29,15 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<Session | null>(null);
+  const [session, storeSession] = useState<Session | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRecovery, setIsRecovery] = useState(false);
+
+  // The guide's voice needs the token at once, before any page draws.
+  const setSession = useCallback((next: Session | null | ((now: Session | null) => Session | null)) => {
+    if (typeof next !== "function") voiceToken.set(next?.access_token ?? null);
+    storeSession(next);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -45,7 +53,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (!active) return;
           setSession(next);
           if (event === "PASSWORD_RECOVERY") setIsRecovery(true);
-          if (event === "SIGNED_OUT") setIsRecovery(false);
+          if (event === "SIGNED_OUT") {
+            setIsRecovery(false);
+            // The conversation with the guide is the farmer's own.
+            resetShared();
+          }
         });
         unsubscribe = () => data.subscription.unsubscribe();
 

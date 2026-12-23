@@ -18,29 +18,21 @@ test.describe("interaction layer", () => {
 
   test("palette is reachable from the menu without a keyboard shortcut", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "Guest" }).click();
-    await page.getByRole("menuitem", { name: /Search pages and actions/i }).click();
+    await page.getByRole("button", { name: "Menu" }).click();
+    await page.getByRole("button", { name: /Search pages and actions/i }).click();
     await expect(page.getByPlaceholder(/Search pages and actions/i)).toBeVisible();
-  });
-
-  // The cursor follower, tilt, spotlight, ripple and scroll bar were removed in the 2026-11 redesign (decoration
-  // without a purpose); sections now fade in with a CSS scroll reveal instead.
-  test("sections below the fold reveal as they scroll into view", async ({ page }) => {
-    await page.goto("/");
-    const section = page.locator("#bank .reveal").first();
-    await section.scrollIntoViewIfNeeded();
-    await expect.poll(() => section.evaluate((el) => Number(getComputedStyle(el).opacity))).toBeGreaterThan(0.9);
   });
 });
 
 test.describe("reduced motion", () => {
   test.use({ reducedMotion: "reduce" });
 
-  test("scroll reveals are off but the palette still works", async ({ page }) => {
-    await page.goto("/");
-    // With reduced motion the reveal never hides anything: a section far below is fully visible before scrolling.
+  test("nothing is hidden, the loading screen stays away, and the palette still works", async ({ page }) => {
+    // Even asked for in the address, the loading screen does not play.
+    await page.goto("/?intro");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByTestId("intro")).toHaveCount(0);
     await expect.poll(() => page.locator("#faq").evaluate((el) => Number(getComputedStyle(el.querySelector("h2")!).opacity))).toBe(1);
-    await expect(page.locator(".reveal").first()).toHaveCSS("animation-name", "none");
     await page.keyboard.press("Control+k");
     await expect(page.getByPlaceholder(/Search pages and actions/i)).toBeVisible();
   });

@@ -1,5 +1,6 @@
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '@/App';
 import { I18nProvider } from '@/context/I18nContext';
@@ -15,7 +16,7 @@ vi.mock('@/services/ai.service', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/services/ai.service')>();
   return { ...actual, getAiStatus: vi.fn().mockResolvedValue({ enabled: false, model: null }) };
 });
-vi.mock('@/components/farm/MiddlePanel', () => ({ MiddlePanel: () => <div data-testid="viewer" /> }));
+vi.mock('@/app/screens/farm/Farm3D', () => ({ default: () => <div data-testid="viewer" /> }));
 
 const supa = vi.mocked(supabaseModule.supabase.auth);
 
@@ -27,9 +28,9 @@ function renderAppAt(path: string) {
 function wrap(ui: React.ReactElement) {
   return render(
     <MemoryRouter>
-      <I18nProvider>
+      <QueryClientProvider client={new QueryClient()}><I18nProvider>
         <AuthProvider>{ui}</AuthProvider>
-      </I18nProvider>
+      </I18nProvider></QueryClientProvider>
     </MemoryRouter>
   );
 }
@@ -66,7 +67,7 @@ describe('App routing', () => {
     expect(await screen.findByText(/Demo farm near Nagpur/, {}, { timeout: 15_000 })).toBeInTheDocument();
     expect(window.location.pathname).toBe('/demo');
     expect(screen.getByRole('link', { name: 'Nagpur, Maharashtra' })).toHaveAttribute('href', '/demo');
-    expect(await screen.findByRole('navigation', { name: 'Farm sections' }, { timeout: 15_000 })).toBeInTheDocument();
+    expect(await screen.findByRole('group', { name: 'Parts of the farm' }, { timeout: 15_000 })).toBeInTheDocument();
     await new Promise((resolve) => setTimeout(resolve, 400)); // past the 300 ms draft autosave
     expect(window.localStorage.getItem('farm.draft.v2')).toBe(ownDraft);
   }, 20_000);
@@ -80,10 +81,17 @@ describe('App routing', () => {
     authMock.setSession(makeSession());
     renderAppAt('/visualizer?step=design');
     await waitFor(() => expect(window.location.pathname).toBe('/farm/sheds'), { timeout: 15_000 });
-    expect(await screen.findByText('Project setup', {}, { timeout: 15_000 })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Size' }, { timeout: 15_000 })).toBeInTheDocument();
+  }, 20_000);
+
+  it('asks a signed-out visitor to log in before planning a farm, and says why', async () => {
+    renderAppAt('/start');
+    expect(await screen.findByText(/Log in to plan your farm/, {}, { timeout: 15_000 })).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/login');
   }, 20_000);
 
   it('sends the old estimate page to the setup questions', async () => {
+    authMock.setSession(makeSession());
     renderAppAt('/estimate');
     await waitFor(() => expect(window.location.pathname).toBe('/start'));
   });

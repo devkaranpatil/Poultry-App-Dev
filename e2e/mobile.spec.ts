@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { configureSetup, goToStep, openSection, signUp, trackPageErrors } from "./helpers";
+import { configureSetup, goToStep, signUp, trackPageErrors } from "./helpers";
 
 async function noSideScroll(page: Page) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -11,7 +11,7 @@ test("on a phone the designer shows the setup and 3D together, and the money scr
   await signUp(page);
   await configureSetup(page, "Maharashtra", "Pune", { waitForResults: false });
 
-  // The farm screen stacks the 3D model above the section's controls.
+  // The farm screen stacks the 3D model above the open part.
   await expect(page.locator("canvas").first()).toBeVisible();
 
   await goToStep(page, "Cost");
@@ -19,7 +19,7 @@ test("on a phone the designer shows the setup and 3D together, and the money scr
   await noSideScroll(page);
 
   await goToStep(page, "Design");
-  await expect(page.getByTestId("properties-panel")).toBeVisible();
+  await expect(page.getByTestId("part-editor")).toBeVisible();
   await noSideScroll(page);
   expect(errors).toEqual([]);
 });
@@ -28,16 +28,12 @@ test("a newcomer on a phone taps from the farm to the site rules and on through 
   test.setTimeout(150_000);
   const errors = trackPageErrors(page);
   await signUp(page);
-  await page.getByRole("button", { name: /Use recommended/i }).click();
-  await page.getByRole("combobox", { name: "State" }).click();
-  await page.getByRole("option", { name: "Maharashtra", exact: true }).click();
-  await page.getByRole("combobox", { name: "District" }).click();
-  await page.getByRole("option", { name: "Pune", exact: true }).click();
+  await configureSetup(page);
 
-  // Choosing the district left the farmer in Climate; the siting rules are in Sheds & land.
-  await openSection(page, "Sheds & land");
-  await expect(page.getByTestId("siting-checklist")).toBeVisible();
-  await openSection(page, "Money");
+  // The siting rules are in the details of the shed's size.
+  await goToStep(page, "Site & rules");
+  await page.getByRole("navigation", { name: "Farm pages" }).getByRole("link", { name: "Will it pay?" }).click();
+  await page.getByRole("link", { name: /How much money do I need/ }).click();
   await expect(page).toHaveURL(/\/farm\/money\/cost$/);
 
   for (const [next, path] of [

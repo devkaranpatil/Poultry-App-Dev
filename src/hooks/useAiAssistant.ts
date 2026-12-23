@@ -17,6 +17,7 @@ import type { PoultryAssumptions } from '@/lib/poultryFinance';
 import type { Locale } from '@/i18n/messages';
 import type { SectionId } from '@/types/plan';
 import type { FarmConfig } from '@/types/farm';
+import { createShared } from '@/lib/sharedState';
 
 interface UseAiAssistantInput {
   token: string | null;
@@ -24,7 +25,23 @@ interface UseAiAssistantInput {
   assumptions: Partial<PoultryAssumptions>;
   locale: Locale;
   section?: SectionId;
+  /** Asked from a page without a farm: `config` is not sent as the farmer's. */
+  noFarm?: boolean;
+  /** Which farm the chat is about. */
+  farmKey?: string;
 }
+
+/**
+ * The chat, kept from page to page. `from` is where the talk about the present farm (`about`) starts: earlier turns
+ * stay on the screen but are not sent, so one farm's figures are not taken for another's.
+ */
+const chat = createShared<{ messages: ChatMessage[]; from: number; about: string }>({ messages: [], from: 0, about: '' });
+const setMessages = (next: ChatMessage[] | ((now: ChatMessage[]) => ChatMessage[])) =>
+  chat.set((now) => ({ ...now, messages: typeof next === 'function' ? next(now.messages) : next }));
+
+/** A `farmKey` for a farm just opened. */
+let chats = 0;
+export const newChat = () => `farm${(chats += 1)}`;
 
 /** A result plus the exact configuration it was generated for. */
 interface Keyed<T> {
@@ -40,7 +57,7 @@ export type AiErrorKey =
   | 'ai.errorBusy'
   | 'ai.errorUnavailable';
 
-function toErrorKey(err: unknown): AiErrorKey {
+export function toErrorKey(err: unknown): AiErrorKey {
   if (err instanceof AiRequestError) {
     if (err.code === 'AI_NOT_CONFIGURED') return 'ai.errorNotConfigured';
     if (err.code === 'DAILY_LIMIT') return 'ai.errorDailyLimit';
@@ -52,7 +69,7 @@ function toErrorKey(err: unknown): AiErrorKey {
 
 const isAbort = (err: unknown) => err instanceof DOMException && err.name === 'AbortError';
 
-export function useAiAssistant({ token, config, assumptions, locale, section }: UseAiAssistantInput) {
+export function useAiAssistant({ token, config, assumptions, locale, section, noFarm = false, farmKey = '' }: UseAiAssistantInput) {
   // Everything the AI reads goes in the key, so changing the setup, the assumptions or the language marks a summary stale.
   const configKey = JSON.stringify({ config, assumptions, locale });
   const [status, setStatus] = useState<AiStatus | null>(null);
@@ -61,7 +78,7 @@ export function useAiAssistant({ token, config, assumptions, locale, section }: 
   const [advisorLoading, setAdvisorLoading] = useState(false);
   const [advisorError, setAdvisorError] = useState<AiErrorKey | null>(null);
 
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const { messages } = chat.use();
   const [chatStreaming, setChatStreaming] = useState(false);
   const [chatError, setChatError] = useState<AiErrorKey | null>(null);
   const chatAbortRef = useRef<AbortController | null>(null);
@@ -78,7 +95,7 @@ export function useAiAssistant({ token, config, assumptions, locale, section }: 
   }, []);
 
   // The section only steers the chat; the whole-project summary never reads it.
-  const context = { config, assumptions, locale };
+  const context = { config, assumptions, locale, noFarm };
 
   const generateAdvisor = useCallback(async () => {
     if (!token) return;
@@ -98,11 +115,13 @@ export function useAiAssistant({ token, config, assumptions, locale, section }: 
   }, [token, configKey, assumptions, locale]);
 
   const sendChat = useCallback(
-    async (text: string) => {
+    async (text: string, asked: SectionId | undefined = section) => {
       const content = text.trim();
       if (!token || !content || chatStreaming) return;
       const history: ChatMessage[] = [...messages, { role: 'user', content }];
-      setMessages([...history, { role: 'assistant', content: '' }]);
+      const about = noFarm ? 'none' : farmKey;
+      const from = chat.get().about === about ? chat.get().from : messages.length;
+      chat.set({ messages: [...history, { role: 'assistant', content: '' }], from, about });
       setChatStreaming(true);
       setChatError(null);
       const controller = new AbortController();
@@ -116,7 +135,7 @@ export function useAiAssistant({ token, config, assumptions, locale, section }: 
         setMessages((prev) => [...prev.slice(0, -1), { role: 'assistant', content: reply, sources, unverified, scenario, ...meta }]);
 
       try {
-        await streamChat(token, { ...context, section }, history, updateReply, controller.signal, (found, unsupported, whatIf, details) => {
+        await streamChat(token, { ...context, section: asked }, history.slice(from), updateReply, controller.signal, (found, unsupported, whatIf, details) => {
           sources = found;
           unverified = unsupported;
           scenario = whatIf;
@@ -140,7 +159,7 @@ export function useAiAssistant({ token, config, assumptions, locale, section }: 
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [token, messages, chatStreaming, configKey, assumptions, locale, section]
+    [token, messages, chatStreaming, configKey, assumptions, locale, section, noFarm, farmKey]
   );
 
   /** Records 👍 or 👎 on an answer the server saved. The vote shows at once; it is taken back if sending fails. */
@@ -159,7 +178,7 @@ export function useAiAssistant({ token, config, assumptions, locale, section }: 
   const stopChat = useCallback(() => chatAbortRef.current?.abort(), []);
   const resetChat = useCallback(() => {
     chatAbortRef.current?.abort();
-    setMessages([]);
+    chat.set({ messages: [], from: 0, about: '' });
     setChatError(null);
   }, []);
 

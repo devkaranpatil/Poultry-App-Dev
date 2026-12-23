@@ -1,0 +1,55 @@
+/* The loading screen. Only transforms, opacity and the closing clip, so it stays smooth while the farm is built behind it. */
+.intro {
+  clip-path: inset(0 0 0 0);
+  transition: clip-path 0.9s cubic-bezier(0.76, 0, 0.24, 1);
+}
+.intro-part {
+  transition: opacity 0.25s ease-out;
+}
+.intro-line {
+  transform: scaleX(0);
+  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.intro[data-closing='true'] {
+  clip-path: inset(50% 0 50% 0);
+  pointer-events: none;
+}
+.intro[data-closing='true'] .intro-part {
+  opacity: 0;
+}
+.intro[data-closing='true'] .intro-line {
+  transform: scaleX(1);
+}
+
+.intro-card {
+  transform: translate(var(--x), var(--y)) rotate(var(--r));
+  animation: intro-card 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes intro-card {
+  from {
+    opacity: 0;
+    transform: translate(0, -160px) rotate(calc(var(--r) * 3));
+  }
+}
+.intro-stamp {
+  transform: rotate(-10deg);
+  animation: intro-stamp 0.45s cubic-bezier(0.3, 0, 0.3, 1) 0.95s both;
+}
+@keyframes intro-stamp {
+  from {
+    opacity: 0;
+    transform: scale(2.4) rotate(18deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(0.92) rotate(-13deg);
+  }
+}
+.intro-letter {
+  animation: intro-letter 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes intro-letter {
+  from {
+    transform: translateY(110%);
+  }
+}

@@ -267,6 +267,7 @@ export function projectAxes(viewRotation: ArrayLike<number>): Array<{ axis: Gizm
 export type CameraPreset =
   | 'auto'
   | 'overview'
+  | 'welcome'
   | 'front'
   | 'back'
   | 'side'
@@ -354,6 +355,9 @@ export function presetView(preset: CameraPreset, house: HouseShape): View {
     case 'auto':
     case 'overview':
       return overview(house);
+    // The home page's first look: a little above eye height at the entry corner, so the birds, the roof and the sky all show.
+    case 'welcome':
+      return { position: [halfWidth + maxSpan * 0.52, ridgeHeight * 1.25, halfLength + maxSpan * 0.66], target: [halfWidth * 0.2, ridgeHeight * 0.42, halfLength * 0.3] };
     case 'front':
       return { position: [0, ridgeHeight * 1.5, length * 2.0], target: [0, ridgeHeight * 0.45, 0] };
     case 'back':

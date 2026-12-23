@@ -8,21 +8,6 @@
     <meta name="robots" content="index, follow" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <!-- The home page's largest paint is the hero photo; start loading it with the HTML rather than after the app has
-         rendered. Only on "/", since every route is served this file. Same sources as the picture in DawnStory.tsx. -->
-    <script>
-      if (location.pathname === "/") {
-        var tall = matchMedia("(max-width: 767px)").matches;
-        var hero = document.createElement("link");
-        hero.rel = "preload";
-        hero.as = "image";
-        hero.type = "image/webp";
-        hero.setAttribute("imagesrcset", tall ? "/images/dawn-shed-tall-480.webp 480w, /images/dawn-shed-tall-900.webp 900w" : "/images/dawn-shed-1024.webp 1024w, /images/dawn-shed-1920.webp 1920w");
-        hero.setAttribute("imagesizes", "100vw");
-        hero.setAttribute("fetchpriority", "high");
-        document.head.appendChild(hero);
-      }
-    </script>
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon-180.png" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />

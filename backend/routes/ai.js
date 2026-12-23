@@ -23,6 +23,7 @@ const {
   citedNumbers,
 } = require("../services/assistant/prompt");
 const { retrieve, promptTurns, retrievalQuery, withEnglishFarmingTerms, searchText } = require("../services/assistant/search");
+const { ORDER_SCHEMA, ORDER_SYSTEM, groundOrder } = require("../services/orderReading");
 const { ADVISOR_SCHEMA, cleanAdvisor } = require("../services/assistant/advisor");
 const { unverifiedFigures } = require("../services/assistant/figureCheck");
 const { replyLanguage, answerMatchesLanguage, needsTranslation } = require("../services/assistant/language");
@@ -76,6 +77,9 @@ const resolveLanguage = (locale) => LANGUAGES[schemas.locale.parse(locale)];
 /* ------------------------------ helpers -------------------------------- */
 
 const withSection = (facts, section) => (section ? { ...facts, focusSection: section } : facts);
+
+/** What the model is told when the farmer asks from a page without a farm, so it does not talk about a made-up one. */
+const NO_FARM_FACTS = { farm: "No farm is open. Answer in general, and do not state figures for the farmer's own farm; suggest planning one for those." };
 
 function prepareProject(req, res) {
   const assumptions = sanitizeAssumptions(req.body?.assumptions);
@@ -193,6 +197,7 @@ const WHAT_IF_MAX_TOKENS = 400;
 async function planWhatIf(req, project, question) {
   if (!whatIfService.looksLikeWhatIf(question)) return null;
   const facts = project.facts;
+  if (!facts.flock) return null; // no farm open, so nothing to change
   const a = facts.assumptions || {};
   const now = compact({
     birds: facts.flock.birds,
@@ -255,7 +260,10 @@ const INSTRUCTIONS_REPLY = "I can't share or change my instructions, but I'm hap
 router.post("/chat", requireAuth, aiRateLimiter, requireAiConfigured, async (req, res) => {
   const turns = parseChatTurns(req.body?.messages);
   if (!turns) return failure(res, "A conversation ending with a user message is required", 400, undefined, req);
-  const project = prepareProject(req, res);
+  const project =
+    req.body?.noFarm === true
+      ? { config: {}, assumptions: {}, facts: NO_FARM_FACTS, language: resolveLanguage(req.body?.locale) }
+      : prepareProject(req, res);
   if (!project) return undefined;
   project.facts = withSection(project.facts, schemas.sectionId.parse(req.body?.section));
   // The answer is written in the language of the question (Hindi, Marathi, Hinglish or English), not in the
@@ -312,7 +320,8 @@ router.post("/chat", requireAuth, aiRateLimiter, requireAiConfigured, async (req
 
   const planned = await planWhatIf(req, project, standalone || turns[turns.length - 1].content);
   const whatIfFailed = planned === WHAT_IF_FAILED;
-  const whatIf = whatIfFailed ? null : planned;
+  const { design: whatIfDesign, ...whatIfFigures } = whatIfFailed || !planned ? {} : planned;
+  const whatIf = whatIfFailed || !planned ? null : whatIfFigures;
   timing.whatIf = Date.now();
 
   // The system message is the same for every question about this project, so the model keeps it warm; the
@@ -387,7 +396,7 @@ router.post("/chat", requireAuth, aiRateLimiter, requireAiConfigured, async (req
         sources: clientSources(retrieved.passages, citedNumbers(answer)),
         // The planner's what-if figures are as trustworthy as the project facts.
         unverified: unverifiedFigures(answer, retrieved.passages, whatIf ? { ...project.facts, whatIf } : project.facts),
-        ...(whatIf ? { scenario: whatIf } : {}),
+        ...(whatIf ? { scenario: { ...whatIf, ...(whatIfDesign ? { design: whatIfDesign } : {}) } } : {}),
       };
       let cacheId = null;
       // Stored only when the model, on this server or hosted, wrote it to the end (not cut off at the token limit)
@@ -421,6 +430,32 @@ router.post("/chat", requireAuth, aiRateLimiter, requireAiConfigured, async (req
     res.write("\n\n[[AI_STREAM_ERROR]]");
   }
   return res.end();
+});
+
+// An order the rules could not read (POST /api/farm/say answered "unclear"). When it is no order either, the question
+// is given back, because the advisor answers it next and counts it then.
+// Six changes fit; the free tier counts the tokens asked for, not those used.
+const ORDER_MAX_TOKENS = 250;
+// Someone waits for the farm to change: past this, "try again" is the better answer.
+const orderTimeoutMs = () => Number(process.env.AI_ORDER_TIMEOUT_MS) || 12_000;
+router.post("/orders", requireAuth, aiRateLimiter, requireAiConfigured, async (req, res) => {
+  const parsed = schemas.farmOrderRequest.safeParse(req.body ?? {});
+  if (!parsed.success) return failure(res, schemas.firstIssue(parsed.error), 400, undefined, req);
+  if (!(await spendQuestion(req, res))) return undefined;
+  try {
+    const signal = AbortSignal.timeout(orderTimeoutMs());
+    const reading = await Promise.race([
+      generateJson({ system: ORDER_SYSTEM, prompt: `The farmer said: ${parsed.data.text}`, schema: ORDER_SCHEMA, lane: "helper", maxTokens: ORDER_MAX_TOKENS, signal }),
+      // The model on this server does not hear the signal while it waits its turn.
+      new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true })),
+    ]);
+    const actions = groundOrder(reading, parsed.data.text);
+    if (!actions) await refundQuestion(req);
+    return success(res, { data: actions ? { kind: "do", actions } : { kind: "unclear" } }, 200, req);
+  } catch (err) {
+    await refundQuestion(req);
+    return handleAiError(err, req, res, "AI orders");
+  }
 });
 
 router.post("/feedback", requireAuth, async (req, res) => {

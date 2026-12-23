@@ -1,10 +1,11 @@
-import { APP_NAME } from '@/config/app';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BarChart3, Bird, Box, Copy, FolderOpen, MapPin, Plus, Ruler, Trash2 } from 'lucide-react';
+import { BarChart3, Bird, Box, Copy, FolderOpen, MapPin, Pencil, Ruler, Shovel, Sparkles, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { HomeGuide } from '@/components/guide/HomeGuide';
+import { FarmDetailsDialog } from '@/components/farm/FarmDetailsDialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   AlertDialog,
@@ -17,37 +18,41 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { toast } from '@/components/ui/sonner';
-import { Logo } from '@/components/brand/Logo';
-import { TopRightMenu } from '@/components/TopRightMenu';
-import { Photo } from '@/components/media/Photo';
-import { BIRD_PHOTO } from '@/components/media/sectionPhotos';
+import { Art } from '@/app/art/Art';
+import { BIRD_ART } from '@/app/art/pictures';
+import { RiseText } from '@/app/motion/Reveal';
+import { AppHeader } from '@/components/layout/AppHeader';
 import { useAuth } from '@/context/AuthContext';
 import { useI18n } from '@/context/I18nContext';
 import { calculateFarm } from '@/services/calculation.service';
 import {
-  createConfiguration,
+  addFarm,
   deleteConfiguration,
-  listConfigurations,
   type SavedConfiguration,
 } from '@/services/configuration.service';
-import { clearDraft, loadDraft, saveDraft } from '@/lib/configPersistence';
+import { loadDraft } from '@/lib/configPersistence';
+import { closeOpenFarm, pushLeftover } from '@/lib/farmSync';
+import { loadGuestFarm } from '@/lib/guestFarm';
+import { loadOpenFarm, newId } from '@/lib/openFarm';
+import { SAVED_FARMS_KEY, useSavedFarms } from '@/hooks/useMyFarms';
 import { isBlankConfig } from '@/hooks/useFarmWorkspace';
 import { formatINRCompact, formatNumber } from '@/lib/format';
+import { startTalking } from '@/lib/guideVoice';
 import { flockSize } from '@/lib/flock';
 import { cn } from '@/lib/utils';
-import { DEFAULT_CONFIG, normalizeFarmConfig, optionKey, type FarmConfig } from '@/types/farm';
+import { normalizeFarmConfig, optionKey, type FarmConfig } from '@/types/farm';
 
-const SAVED_QUERY_KEY = ['saved-configurations'];
+const SAVED_QUERY_KEY = SAVED_FARMS_KEY;
 
 /** A saved setup only has a price once it names a place, because climate is part of the estimate. */
 const hasLocation = (config: FarmConfig) => config.state.trim() !== '' && config.district.trim() !== '';
 
-function SetupCost({ config }: { config: FarmConfig }) {
+function SetupCost({ config, assumptions }: { config: FarmConfig; assumptions?: Record<string, number> }) {
   const { t } = useI18n();
   const located = hasLocation(config);
   const cost = useQuery({
-    queryKey: ['setup-cost', JSON.stringify(config)],
-    queryFn: () => calculateFarm(config, {}),
+    queryKey: ['setup-cost', JSON.stringify([config, assumptions])],
+    queryFn: () => calculateFarm(config, assumptions ?? {}),
     enabled: located,
     staleTime: 5 * 60_000,
     retry: false,
@@ -67,6 +72,7 @@ function SetupCard({
   item,
   onOpen,
   onDuplicate,
+  onEdit,
   onDelete,
   busy,
   featured = false,
@@ -74,6 +80,7 @@ function SetupCard({
   item: SavedConfiguration;
   onOpen: () => void;
   onDuplicate: () => void;
+  onEdit: () => void;
   onDelete: () => void;
   busy: boolean;
   /** The farm worked on last: across the whole row, with a large photo. */
@@ -86,12 +93,9 @@ function SetupCard({
 
   return (
     <Card className={cn('flex flex-col overflow-hidden rounded-card p-0 transition-shadow hover:shadow-elevated', featured && 'md:col-span-2 lg:col-span-3 lg:grid lg:grid-cols-[1.25fr_1fr]')} data-testid="setup-card">
-      <Photo
-        name={BIRD_PHOTO[config.birdType] ?? 'broilers-close'}
-        alt=""
-        sizes={featured ? '(min-width: 1024px) 640px, 100vw' : '(min-width: 768px) 380px, 100vw'}
-        className={featured ? 'h-48 w-full lg:h-full lg:min-h-72' : 'h-32 w-full'}
-      />
+      <div className={cn('on-sky flex items-end justify-center overflow-hidden', featured ? 'h-52 lg:h-full lg:min-h-72 lg:items-center' : 'h-36')}>
+        <Art name={BIRD_ART[config.birdType] ?? 'hen-broiler'} sizes={featured ? '288px' : '160px'} className={featured ? 'w-52 lg:w-72' : 'w-36'} />
+      </div>
       <div className={cn('flex flex-1 flex-col gap-4 p-5', featured && 'lg:gap-6 lg:p-8')}>
       {featured ? <p className="text-label-13 font-semibold text-primary">{t('dashboard.latest')}</p> : null}
       <div className="flex items-start justify-between gap-3">
@@ -101,10 +105,11 @@ function SetupCard({
             <MapPin className="h-3 w-3 shrink-0" />
             <span className="truncate">{place}</span>
           </p>
+          {item.description ? <p className="mt-2 line-clamp-3 whitespace-pre-line text-copy-14 leading-relaxed text-foreground">{item.description}</p> : null}
         </div>
         <div className="shrink-0 text-right">
           <p className="text-label-12 text-muted-foreground">{t('dashboard.cost')}</p>
-          <SetupCost config={config} />
+          <SetupCost config={config} assumptions={item.assumptions} />
         </div>
       </div>
 
@@ -137,6 +142,10 @@ function SetupCard({
           <Copy className="h-4 w-4" />
           {t('dashboard.duplicate')}
         </Button>
+        <Button size="sm" variant="secondary" onClick={onEdit} disabled={busy} className="gap-1.5" aria-label={`${t('farms.edit')} ${item.name}`}>
+          <Pencil className="h-4 w-4" />
+          {t('farms.edit')}
+        </Button>
         <Button
           size="icon"
           variant="ghost"
@@ -156,26 +165,29 @@ function SetupCard({
 export default function Dashboard() {
   const { t, language } = useI18n();
   const { token, user } = useAuth();
+  const [editing, setEditing] = useState<SavedConfiguration | null>(null);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [pendingDelete, setPendingDelete] = useState<SavedConfiguration | null>(null);
 
-  const saved = useQuery({
-    queryKey: [...SAVED_QUERY_KEY, user?.email],
-    queryFn: () => listConfigurations(token!),
-    enabled: Boolean(token),
-  });
+  const saved = useSavedFarms();
 
   const draft = useMemo(() => loadDraft(), []);
+  // Once the account has it, a farm is in the list below and is no draft.
+  const inAccount = useMemo(() => loadOpenFarm()?.onServer === true, []);
+  const guestFarm = useMemo(() => loadGuestFarm(), []);
   // An untouched new shed is not a draft (audit F13): it was saved as one before, so ignore it if it is still there.
-  const draftWorthResuming = draft !== null && !isBlankConfig(draft) && draft.length > 0 && draft.width > 0;
+  const draftWorthResuming = draft !== null && !inAccount && !isBlankConfig(draft) && draft.length > 0 && draft.width > 0;
 
   const duplicate = useMutation({
     mutationFn: (item: SavedConfiguration) =>
-      createConfiguration(token!, {
+      addFarm(token!, {
+        id: newId(),
         name: `${item.name} ${t('dashboard.copySuffix')}`,
-        configType: item.configType,
         config: item.config,
+        assumptions: item.assumptions,
+        loanTerms: item.loanTerms,
+        description: item.description,
       }),
     onSuccess: (created) => {
       void queryClient.invalidateQueries({ queryKey: SAVED_QUERY_KEY });
@@ -187,6 +199,7 @@ export default function Dashboard() {
   const remove = useMutation({
     mutationFn: (item: SavedConfiguration) => deleteConfiguration(token!, item.id),
     onSuccess: (_result, item) => {
+      if (loadOpenFarm()?.id === item.id) closeOpenFarm();
       void queryClient.invalidateQueries({ queryKey: SAVED_QUERY_KEY });
       toast.success(t('dashboard.deleted', { name: item.name }));
     },
@@ -212,58 +225,61 @@ export default function Dashboard() {
     navigate(`/farm/open/${item.id}`);
   };
 
-  const startNew = () => {
-    clearDraft();
+  const startNew = async () => {
+    // Changes an earlier visit could not save would be lost with the farm they belong to.
+    if (!(await pushLeftover(token, user?.id ?? null))) {
+      toast.error(t('save.unsentFirst'));
+      return;
+    }
+    closeOpenFarm();
     navigate('/farm/sheds');
   };
-
-  const startRecommended = () => {
-    saveDraft(normalizeFarmConfig({ ...DEFAULT_CONFIG, state: '', district: '' }));
-    navigate('/farm/sheds');
-  };
+  const newFarm = (
+    <div className="flex flex-wrap gap-2">
+      <Button size="lg" variant="outline" className="gap-2" onClick={() => void startNew()}>
+        <Shovel className="h-5 w-5" aria-hidden />
+        {t('dashboard.newDesign')}
+      </Button>
+      <Button asChild size="lg" className="gap-2">
+        <Link to="/start" onClick={startTalking}>
+          <Sparkles className="h-5 w-5" aria-hidden />
+          {t('dashboard.planWithMe')}
+        </Link>
+      </Button>
+    </div>
+  );
 
   const firstName = (user?.name || '').split(' ')[0] || user?.email || '';
   const busy = duplicate.isPending || remove.isPending;
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-border bg-card px-3 shadow-soft sm:px-6">
-        <div className="flex items-center gap-3">
-          <Link to="/" aria-label={t('app.goHome', { app: APP_NAME })}>
-            <Logo compact />
+      <AppHeader>
+        <nav className="flex items-center gap-1" aria-label={t('app.primaryNav')}>
+          <span aria-current="page" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-accent px-3.5 text-copy-16 font-semibold text-accent-foreground">
+            <BarChart3 className="h-4 w-4" aria-hidden />
+            {t('nav.dashboard')}
+          </span>
+          <Link to="/farm/sheds" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3.5 text-copy-16 font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground">
+            <Box className="h-4 w-4" aria-hidden />
+            {t('nav.design')}
           </Link>
-          <nav className="flex items-center gap-1" aria-label={t('app.primaryNav')}>
-            <span
-              aria-current="page"
-              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-accent px-3.5 text-sm font-semibold text-accent-foreground"
-            >
-              <BarChart3 className="h-4 w-4" />
-              {t('nav.dashboard')}
-            </span>
-            <Link
-              to="/farm/sheds"
-              className="inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
-            >
-              <Box className="h-4 w-4" />
-              {t('nav.design')}
-            </Link>
-          </nav>
-        </div>
-        <TopRightMenu />
-      </header>
+        </nav>
+      </AppHeader>
 
-      <main className="mx-auto w-full max-w-6xl space-y-10 px-4 py-10 sm:px-6 lg:py-14">
-        <section className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h1 className="font-display text-heading-35 font-extrabold leading-tight sm:text-heading-45">{t('dashboard.welcome', { name: firstName })}</h1>
-            <p className="mt-2 text-copy-16 text-muted-foreground">{t('dashboard.subtitle')}</p>
+      <main>
+        <section className="on-field overflow-hidden">
+          <div className="mx-auto grid w-full max-w-6xl items-center gap-6 px-4 py-10 sm:grid-cols-[minmax(0,1fr)_14rem] sm:px-6 lg:grid-cols-[minmax(0,1fr)_18rem] lg:py-12">
+            <div>
+              <RiseText as="h1" text={t('dashboard.welcome', { name: firstName })} className="display-text font-display text-4xl sm:text-6xl" />
+              <p className="mb-7 mt-3 text-lg text-muted-foreground">{t('dashboard.subtitle')}</p>
+              {newFarm}
+            </div>
+            <Art name="eggs" eager sizes="(min-width: 1024px) 288px, 224px" className="hidden sm:block" />
           </div>
-          <Button size="lg" onClick={startNew} className="gap-2 self-start sm:self-auto">
-            <Plus className="h-5 w-5" />
-            {t('dashboard.newDesign')}
-          </Button>
         </section>
 
+        <div className="mx-auto w-full max-w-6xl space-y-10 px-4 py-10 sm:px-6 lg:py-12">
         {draftWorthResuming ? (
           <Card className="flex flex-col gap-3 rounded-card border-primary/30 bg-primary/5 p-5 sm:flex-row sm:items-center sm:justify-between" data-testid="draft-card">
             <div>
@@ -280,17 +296,18 @@ export default function Dashboard() {
               <Link to="/farm/sheds">{t('dashboard.openDesigner')}</Link>
             </Button>
           </Card>
-        ) : (
-          <Card className="flex flex-col gap-3 rounded-card p-5 sm:flex-row sm:items-center sm:justify-between">
+        ) : null}
+        {guestFarm ? (
+          <Card className="flex flex-col gap-3 rounded-card p-5 sm:flex-row sm:items-center sm:justify-between" data-testid="device-farm">
             <div>
-              <h2 className="font-display text-lg font-extrabold">{t('dashboard.quickStart')}</h2>
-              <p className="mt-0.5 text-sm text-muted-foreground">{t('dashboard.quickStartDesc')}</p>
+              <h2 className="font-display text-lg font-extrabold">{t('dashboard.deviceFarm')}</h2>
+              <p className="mt-0.5 text-sm text-muted-foreground">{t('dashboard.deviceFarmDesc')}</p>
             </div>
-            <Button variant="secondary" onClick={startRecommended}>
-              {t('dashboard.openDesigner')}
+            <Button asChild variant="secondary">
+              <Link to="/start/farm">{t('dashboard.open')}</Link>
             </Button>
           </Card>
-        )}
+        ) : null}
 
         <section className="flex flex-wrap gap-x-8 gap-y-2" aria-label={t('dashboard.title')}>
           {[
@@ -334,19 +351,12 @@ export default function Dashboard() {
             </Card>
           ) : items.length === 0 ? (
             <Card className="overflow-hidden rounded-card p-0 md:grid md:grid-cols-2" data-testid="dashboard-empty">
-              <Photo name="land-above" alt="" sizes="(min-width: 768px) 560px, 100vw" className="h-48 w-full md:h-full md:min-h-80" />
+              <div className="on-sky flex items-center justify-center p-4">
+                <Art name="shed" sizes="(min-width: 768px) 320px, 224px" className="w-56 md:w-80" />
+              </div>
               <div className="flex flex-col items-start justify-center gap-4 p-6 md:p-10">
               <h3 className="font-display text-2xl font-extrabold leading-tight">{t('dashboard.emptyTitle')}</h3>
               <p className="max-w-md text-copy-15 text-muted-foreground">{t('dashboard.emptyDesc')}</p>
-              <div className="flex flex-wrap gap-2">
-                <Button onClick={startNew} className="gap-2">
-                  <Plus className="h-4 w-4" />
-                  {t('dashboard.newDesign')}
-                </Button>
-                <Button asChild variant="outline">
-                  <Link to="/start">{t('landing.tryEstimate')}</Link>
-                </Button>
-              </div>
               </div>
             </Card>
           ) : (
@@ -359,13 +369,19 @@ export default function Dashboard() {
                   featured={index === 0}
                   onOpen={() => openSetup(item)}
                   onDuplicate={() => duplicate.mutate(item)}
+                  onEdit={() => setEditing(item)}
                   onDelete={() => setPendingDelete(item)}
                 />
               ))}
             </div>
           )}
         </section>
+        </div>
       </main>
+
+      <HomeGuide />
+
+      {editing ? <FarmDetailsDialog farm={editing} onClose={() => setEditing(null)} /> : null}
 
       <AlertDialog open={pendingDelete !== null} onOpenChange={(open) => !open && setPendingDelete(null)}>
         <AlertDialogContent>

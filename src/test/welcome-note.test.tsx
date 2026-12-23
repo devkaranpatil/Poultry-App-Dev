@@ -26,7 +26,7 @@ afterEach(() => {
 });
 
 describe('WelcomeNote', () => {
-  it('greets the visitor over the model with the suggested farm, and Close hides it for good', async () => {
+  it('greets the visitor beside the model with the suggested farm, and Close hides it for good', async () => {
     saveGuestFarm(guest());
     renderFarm('/start/farm');
     const note = await openNote();
@@ -36,14 +36,14 @@ describe('WelcomeNote', () => {
     expect(loadGuestFarm()?.welcome).toBeNull();
   });
 
-  it('keeps Close outside the scrolling body, ahead of it, so it never scrolls out of sight', async () => {
+  it('keeps Close ahead of the words, easy to tap, and the 3D farm uncovered', async () => {
     saveGuestFarm(guest({ showGoal: true, goal: { reached: false, limits: [{ code: 'income-short', monthlyProfitInr: 12000, incomeMonthlyInr: 20000 }] } }));
     renderFarm('/start/farm');
     const note = await openNote();
     const close = within(note).getByRole('button', { name: 'Close' });
     const body = within(note).getByTestId('welcome-body');
     expect(body.contains(close)).toBe(false);
-    expect(body).toHaveClass('overflow-y-auto');
+    expect(screen.getByRole('region', { name: '3D view' }).contains(note)).toBe(false);
     expect(close.compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(close).toHaveClass('h-11', 'min-w-11');
   });
@@ -94,14 +94,14 @@ describe('WelcomeNote', () => {
     const stored = guest();
     window.localStorage.setItem('farm.guest.v1', JSON.stringify({ v: 1, farm: { ...stored, welcome: { ...stored.welcome, limits: 'x' } } }));
     renderFarm('/start/farm');
-    await screen.findByRole('heading', { level: 1, name: 'Sheds & land' }, { timeout: 3000 });
+    await screen.findByTestId('viewer', {}, { timeout: 3000 });
     expect(screen.queryByRole('region', { name: NAME })).toBeNull();
   });
 
   it('never shows on /farm', async () => {
     saveDraft(PUNE);
     renderFarm('/farm');
-    await screen.findByRole('heading', { level: 1, name: 'Sheds & land' }, { timeout: 3000 });
+    await screen.findByTestId('viewer', {}, { timeout: 3000 });
     expect(screen.queryByRole('region', { name: NAME })).toBeNull();
   });
 

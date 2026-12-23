@@ -16,7 +16,6 @@ function Harness({
   initialTab = 'size',
   restoredConfigVersion = 0,
   onProgress,
-  onValid,
   onPatch,
   ...overrides
 }: Partial<ComponentProps<typeof DesignSidebar>> & {
@@ -24,7 +23,6 @@ function Harness({
   initialTab?: DesignTab;
   restoredConfigVersion?: number;
   onProgress?: (progress: SetupSectionProgress) => void;
-  onValid?: (valid: boolean) => void;
   onPatch?: (patch: Partial<FarmConfig>) => void;
 }) {
   const [config, setConfig] = useState(initial);
@@ -37,7 +35,6 @@ function Harness({
         onPatch?.(patch);
         setConfig((current) => normalizeFarmConfig({ ...current, ...patch }));
       }}
-      onValidationChange={onValid ?? vi.fn()}
       onProgressChange={onProgress}
       restoredConfigVersion={restoredConfigVersion}
       touched={touched}
@@ -135,12 +132,10 @@ describe('DesignSidebar', () => {
   });
 
   it('"Use recommended" fills everything but the location, then opens the Location tab', () => {
-    const onValid = vi.fn();
-    renderSidebar({ initial: { ...baseConfig, length: 0, width: 0, state: '', district: '' }, onValid });
+    renderSidebar({ initial: { ...baseConfig, length: 0, width: 0, state: '', district: '' } });
     fireEvent.click(screen.getByRole('button', { name: /Use recommended/i }));
     expect(screen.getByTestId('part-editor')).toHaveAttribute('data-part', 'location');
     expect(screen.getByTestId('setup-progress')).toHaveTextContent('3 of 4');
-    expect(onValid).toHaveBeenLastCalledWith(false); // no location yet
     expect(screen.getByRole('combobox', { name: 'State' })).toBeInTheDocument();
     expect(option('SC/ST')).toBeInTheDocument();
   });

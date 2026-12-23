@@ -29,6 +29,8 @@ export default defineConfig({
     screenshot: "only-on-failure",
     // Locally reuse the installed Chrome; CI installs Playwright's Chromium.
     channel: isCI ? undefined : "chrome",
+    // The guide starts with its voice off: a test run would read aloud through the speakers of whoever is at the computer.
+    storageState: { cookies: [], origins: [{ origin: WEB_URL, localStorage: [{ name: "farm.assistant.voice", value: "off" }] }] },
   },
   projects: [
     {

@@ -69,7 +69,7 @@ export function CameraController({ config, orbitControlsRef, request, reducedMot
   const viewFor = useCallback(
     (preset: CameraPreset): View => {
       const view = presetView(preset, configRef.current);
-      if (preset !== 'auto' && preset !== 'overview') return view;
+      if (preset !== 'auto' && preset !== 'overview' && preset !== 'welcome') return view;
       return fitOverviewToAspect(view, size.width / Math.max(size.height, 1), limits.maxDistance);
     },
     [size, limits]

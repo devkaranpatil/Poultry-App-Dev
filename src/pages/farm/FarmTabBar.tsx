@@ -7,21 +7,19 @@ import { formatINRCompact } from '@/lib/format';
 import { ownMoneyAfterLoan } from '@/lib/loan';
 import { cn } from '@/lib/utils';
 
-/** The farm's tabs (spec 4.1): the Farm tab with the 3D model, then the money screens, Ask AI and the report. */
+/** The farm's tabs (spec 4.1): the Farm tab with the 3D model, then the money screens and the report. */
 export function FarmTabBar() {
   const { t } = useI18n();
   const farm = useFarm();
   const base = useFarmBase();
   const { pathname } = useLocation();
   const onMoney = pathname.startsWith(`${base}/money/`);
-  const onAsk = pathname === `${base}/ask`;
   const tabs = [
-    { key: 'farm', label: t('farm.tab.farm'), to: base, current: !onMoney && !onAsk },
+    { key: 'farm', label: t('farm.tab.farm'), to: base, current: !onMoney },
     { key: 'cost', label: t('ws.steps.cost'), to: `${base}/money/cost` },
     { key: 'earnings', label: t('ws.steps.earnings'), to: `${base}/money/earnings` },
     { key: 'loan', label: t('farm.tab.loan'), to: `${base}/money/loan` },
     { key: 'risk', label: t('ws.steps.risk'), to: `${base}/money/risk` },
-    { key: 'ask', label: t('farm.tab.ask'), to: `${base}/ask`, current: onAsk },
     { key: 'report', label: t('ws.steps.report'), to: `${base}/money/report` },
   ].map((tab) => ({ ...tab, current: tab.current ?? pathname === tab.to }));
   const result = farm.isVisualizerReady ? farm.displayedResult : null;

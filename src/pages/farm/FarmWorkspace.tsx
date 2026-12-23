@@ -3,7 +3,6 @@ import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from '
 import { DesignSidebar, type DesignTab } from '@/components/farm/DesignSidebar';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { HeatStressCard, SitingChecklist } from '@/components/farm/ReferenceCards';
-import { AskAiSection } from '@/components/farm/sections/AskAiSection';
 import { SectionPage } from '@/components/farm/sections/SectionPage';
 import { SectionRail } from '@/components/farm/sections/SectionRail';
 import { isSectionId } from '@/components/farm/sections/sectionContent';
@@ -15,9 +14,11 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { SECTION_TABS, SECTION_VIEW, sectionOfPart, sectionOfTab } from '@/lib/farmSections';
 import { pathForStep } from '@/lib/farmPaths';
 import { calcToFacts } from '@/lib/planConfig';
+import type { ModelPart } from '@/components/farm/scene/PartLabels';
 import type { EditablePart } from '@/lib/sceneEdit';
 import type { SectionId } from '@/types/plan';
 import { FarmStatus } from './FarmStatus';
+import { QuickSteps } from './QuickSteps';
 import { WelcomeNote } from './WelcomeNote';
 
 const MiddlePanel = lazy(async () => {
@@ -79,13 +80,24 @@ function FarmTab({ sectionId }: { sectionId: SectionId }) {
     [openSection, sectionId]
   );
 
+  const openPart = useCallback(
+    (part: ModelPart) => {
+      if (part === 'water') {
+        setSelectedPart(null);
+        openSection('water');
+      } else selectOnModel(part === 'feed' ? 'feeding' : part);
+    },
+    [openSection, selectOnModel]
+  );
+  const openedPart: ModelPart | null =
+    sectionId === 'water' ? 'water' : sectionId === 'chickens' ? 'birds' : sectionId === 'feed' ? 'feed' : selectedPart === 'roof' || selectedPart === 'size' ? selectedPart : null;
+
   const facts = farm.isVisualizerReady && farm.displayedResult ? calcToFacts(farm.config, farm.displayedResult) : null;
 
   const controls = activeTab ? (
     <DesignSidebar
       config={farm.config}
       onConfigChange={farm.patchConfig}
-      onValidationChange={farm.setIsConfigValid}
       restoredConfigVersion={farm.restoredConfigVersion}
       touched={farm.setupTouched}
       onTouchedChange={farm.setSetupTouched}
@@ -131,7 +143,6 @@ function FarmTab({ sectionId }: { sectionId: SectionId }) {
           controls={controls}
           fallback={farm.calculationError ? null : fallback}
           extra={extra}
-          askSlot={f ? <AskAiSection plan={f} sectionId={sectionId} assumptions={farm.assumptions} /> : null}
         />
       )}
     </FarmStatus>
@@ -153,12 +164,17 @@ function FarmTab({ sectionId }: { sectionId: SectionId }) {
           config={farm.modelConfig}
           isReady={farm.isModelRenderable}
           missingItems={farm.modelMissingItems}
-          onConfigChange={farm.patchConfig}
+          onConfigChange={farm.editModel}
+          history={farm.history}
+          preview={farm.previewing}
           selectedPart={selectedPart}
           onSelectedPartChange={selectOnModel}
           view={SECTION_VIEW[sectionId]}
           // The section panel is the only editor: a part tapped on the model opens its section there.
           partSheet={false}
+          openedPart={openedPart}
+          // The names stand around the outside of the shed; from inside it they would hang in the air.
+          onOpenPart={SECTION_VIEW[sectionId] === 'auto' ? openPart : undefined}
         />
       </Suspense>
     </ErrorBoundary>
@@ -169,12 +185,15 @@ function FarmTab({ sectionId }: { sectionId: SectionId }) {
       <div className="flex h-full flex-col">
         <section className="relative h-[40dvh] shrink-0" aria-label={t('app.tab3d')}>
           {model}
-          <WelcomeNote />
         </section>
         <div className="shrink-0 border-b border-border bg-card">
+          <QuickSteps />
           <SectionRail facts={facts} base={base} active={sectionId} layout="chips" />
         </div>
-        <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto p-4">{panel}</div>
+        <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto p-4 pb-40">
+          <WelcomeNote />
+          {panel}
+        </div>
       </div>
     );
   }
@@ -183,11 +202,18 @@ function FarmTab({ sectionId }: { sectionId: SectionId }) {
       <div className="custom-scrollbar min-h-0 overflow-y-auto border-r border-border bg-card">
         <SectionRail facts={facts} base={base} active={sectionId} layout="list" />
       </div>
-      <section className="relative min-w-0" aria-label={t('app.tab3d')}>
-        {model}
+      <div className="flex min-h-0 min-w-0 flex-col">
+        <section className="relative min-h-0 flex-1" aria-label={t('app.tab3d')}>
+          {model}
+        </section>
+        <div className="shrink-0 border-t border-border bg-card">
+          <QuickSteps />
+        </div>
+      </div>
+      <div className="custom-scrollbar min-h-0 overflow-y-auto border-l border-border p-4 pb-40">
         <WelcomeNote />
-      </section>
-      <div className="custom-scrollbar min-h-0 overflow-y-auto border-l border-border p-4">{panel}</div>
+        {panel}
+      </div>
     </div>
   );
 }

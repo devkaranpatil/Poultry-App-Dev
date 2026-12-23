@@ -9,12 +9,38 @@
 const { z } = require("zod");
 
 const MAX_NAME_LENGTH = 120;
+const MAX_DESCRIPTION_LENGTH = 500;
 const MAX_CHAT_TURNS = 20; // accepted from the client
 const MAX_MESSAGE_CHARS = 2000;
 const CONFIG_TYPES = ["poultry"];
 
 /** The first problem, as a sentence for the client. */
 const firstIssue = (error) => error.issues[0]?.message || "Invalid request";
+
+/* ------------------------------------ prices and rates ------------------------------------ */
+
+const finite = z.number({ error: "Must be a number" }).finite();
+
+// Every editable planning assumption (backend/services/poultry/production.js). Unknown keys are dropped.
+const POULTRY_ASSUMPTION_FIELDS = [
+  "rearingDays", "cleaningDays", "mortalityPct", "saleWeightKg", "fcr", "labourInrPerBird", "otherCostInrPerBird",
+  "manureInrPerBird", "gunnyBagsInrPerBird", "insurancePctOfChickCost", "chickInr", "feedInrPerKg", "vaccineInrPerBird",
+  "saleInrPerKg", "growingChargeInrPerKg", "subsidyInr", "growerWeeks", "layingWeeks", "chicksPerLayerHoused",
+  "layingMortalityPct", "eggsPerHen", "growerFeedKgPerBird", "layingFeedKgPerBird", "growerManureKgPerWeek",
+  "layerManureKgPerWeek", "labourInrPerMonth", "labourBirdsPerWorker", "eggInr", "culledBirdInr", "manureInrPerTonne",
+];
+const PERCENT_FIELDS = ["mortalityPct", "layingMortalityPct", "insurancePctOfChickCost"];
+
+const poultryAssumptions = z
+  .object(
+    Object.fromEntries(
+      POULTRY_ASSUMPTION_FIELDS.map((field) => [
+        field,
+        (PERCENT_FIELDS.includes(field) ? finite.min(0).max(100) : finite.min(0).max(100_000_000)).optional(),
+      ])
+    )
+  )
+  .default({});
 
 /* ---------------------------- saved configurations ---------------------------- */
 
@@ -48,18 +74,45 @@ const savedConfig = z
       state: shortText,
       stateName: shortText,
       district: shortText,
+      // The farmer's own words about the farm, kept with it so that no column has to be added.
+      description: z.string().trim().max(MAX_DESCRIPTION_LENGTH),
+      // The farmer's own prices and loan terms; what is missing follows the usual ones.
+      assumptions: poultryAssumptions.unwrap(),
+      loanTerms: z.object({
+        loanSharePct: finite.min(0).max(100),
+        interestPct: finite.min(0).max(30),
+        tenureYears: finite.min(1).max(15),
+        moratoriumMonths: finite.min(0).max(36),
+        frequency: z.enum(["monthly", "quarterly", "half-yearly"]),
+      }),
     },
     { error: (issue) => (issue.input === undefined ? "Configuration payload is required" : "Configuration payload must be an object") }
   )
   .partial();
 
+const configurationName = z
+  .string({ error: "Configuration name is required" })
+  .transform((value) => value.trim().replace(/\s+/g, " ").slice(0, MAX_NAME_LENGTH))
+  .pipe(z.string().min(1, "Configuration name is required"));
+
 const saveConfigurationBody = z.object({
-  name: z
-    .string({ error: "Configuration name is required" })
-    .transform((value) => value.trim().replace(/\s+/g, " ").slice(0, MAX_NAME_LENGTH))
-    .pipe(z.string().min(1, "Configuration name is required")),
+  // Given by the app for a farm it saves by itself: always a new farm, whatever its name.
+  id: z.uuid().optional(),
+  name: configurationName,
   config: savedConfig,
   configType: z.enum(CONFIG_TYPES, { error: "Configuration type is invalid" }).default("poultry"),
+});
+
+/** Autosave of an open farm. */
+const configurationDesignBody = z.object({
+  config: savedConfig,
+  baseUpdatedAt: z.iso.datetime().nullable().optional(),
+});
+
+/** Renaming a farm or changing its description; an empty description removes it. */
+const configurationDetailsBody = z.object({
+  name: configurationName,
+  description: z.string({ error: "Description must be text" }).trim().max(MAX_DESCRIPTION_LENGTH, "Description is too long"),
 });
 
 /** Ids are UUIDs; anything else cannot exist, so the route answers 404 without a database query. */
@@ -90,32 +143,7 @@ const locale = z.enum(["en", "hi", "mr"]).catch("en");
 /** The farm section the farmer is reading when they ask the AI; anything unknown is dropped. */
 const sectionId = z.enum(["sheds", "water", "feed", "chickens", "manure", "climate", "money"]).optional().catch(undefined);
 
-/* ------------------------------- risk (Monte Carlo) ------------------------------- */
-
-const finite = z.number({ error: "Must be a number" }).finite();
-
 /* ------------------------------------ poultry ------------------------------------ */
-
-// Every editable planning assumption (backend/services/poultry/production.js). Unknown keys are dropped.
-const POULTRY_ASSUMPTION_FIELDS = [
-  "rearingDays", "cleaningDays", "mortalityPct", "saleWeightKg", "fcr", "labourInrPerBird", "otherCostInrPerBird",
-  "manureInrPerBird", "gunnyBagsInrPerBird", "insurancePctOfChickCost", "chickInr", "feedInrPerKg", "vaccineInrPerBird",
-  "saleInrPerKg", "growingChargeInrPerKg", "subsidyInr", "growerWeeks", "layingWeeks", "chicksPerLayerHoused",
-  "layingMortalityPct", "eggsPerHen", "growerFeedKgPerBird", "layingFeedKgPerBird", "growerManureKgPerWeek",
-  "layerManureKgPerWeek", "labourInrPerMonth", "labourBirdsPerWorker", "eggInr", "culledBirdInr", "manureInrPerTonne",
-];
-const PERCENT_FIELDS = ["mortalityPct", "layingMortalityPct", "insurancePctOfChickCost"];
-
-const poultryAssumptions = z
-  .object(
-    Object.fromEntries(
-      POULTRY_ASSUMPTION_FIELDS.map((field) => [
-        field,
-        (PERCENT_FIELDS.includes(field) ? finite.min(0).max(100) : finite.min(0).max(100_000_000)).optional(),
-      ])
-    )
-  )
-  .default({});
 
 const poultryCalculateRequest = z.object({
   config: z.record(z.string(), z.unknown(), { error: "A shed configuration is required" }),
@@ -124,7 +152,34 @@ const poultryCalculateRequest = z.object({
 });
 
 // Item 13: the farm and one change to compare it with. Options are checked by the calculation itself.
+const amountOfLand = z.number().finite().positive().max(40_000_000).optional();
 const designOption = z.string().trim().min(1).max(40).optional();
+const farmBargainRequest = z.object({
+  text: z.string({ error: "Say what you would like to change" }).trim().min(1, "Say what you would like to change").max(500),
+  config: z.record(z.string(), z.unknown(), { error: "A shed configuration is required" }),
+  assumptions: poultryAssumptions,
+  land: z.object({ acres: amountOfLand, guntha: amountOfLand, areaSqm: amountOfLand, lengthM: amountOfLand, widthM: amountOfLand }).nullable().optional(),
+});
+
+// The guide's open question goes back and forth with the browser, so nothing of the talk is stored here.
+const spokenAction = z.object({ action: z.string().max(40), to: z.union([z.string().max(80), z.number().finite()]).optional(), by: z.number().finite().optional() });
+const openQuestion = z.object({
+  id: z.string().max(40),
+  bird: z.string().max(40).optional(),
+  expects: z.string().max(40).optional(),
+  way: z.union([z.literal(1), z.literal(-1)]).optional(),
+  choices: z.array(z.object({ id: z.string().max(80), actions: z.array(spokenAction).max(12) })).max(8),
+});
+const farmSayRequest = farmBargainRequest.extend({
+  loanTerms: z
+    .object({ loanSharePct: finite, interestPct: finite, tenureYears: finite, moratoriumMonths: finite, frequency: z.string().max(20) })
+    .partial()
+    .optional(),
+  question: openQuestion.nullable().optional(),
+});
+/** An order for the language model: the words are all it needs, because the browser checks the limits. */
+const farmOrderRequest = z.object({ text: farmBargainRequest.shape.text });
+
 const farmCompareRequest = z.object({
   config: z.record(z.string(), z.unknown(), { error: "A shed configuration is required" }),
   assumptions: poultryAssumptions,
@@ -205,6 +260,7 @@ module.exports = {
   MAX_MESSAGE_CHARS,
   MAX_NAME_LENGTH,
   chatMessages,
+  configurationDetailsBody,
   configurationId,
   firstIssue,
   locale,
@@ -213,7 +269,11 @@ module.exports = {
   poultryCalculateRequest,
   poultryRiskRequest,
   farmPlanRequest,
+  farmBargainRequest,
+  farmSayRequest,
+  farmOrderRequest,
   farmCompareRequest,
   batchLogBody,
   saveConfigurationBody,
+  configurationDesignBody,
 };

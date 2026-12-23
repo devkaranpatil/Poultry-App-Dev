@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { SiteHeader } from '@/components/layout/SiteChrome';
+import { AppHeader } from '@/components/layout/AppHeader';
 import { toast } from '@/components/ui/sonner';
 import { useAuth } from '@/context/AuthContext';
 import { useI18n } from '@/context/I18nContext';
+import { pushLeftover } from '@/lib/farmSync';
+import { loadOpenFarm, saveOpenFarm } from '@/lib/openFarm';
 import { saveDraft } from '@/lib/configPersistence';
 import { listConfigurations } from '@/services/configuration.service';
 import { normalizeFarmConfig } from '@/types/farm';
@@ -12,7 +14,8 @@ import { normalizeFarmConfig } from '@/types/farm';
 /** /farm/open/:projectId — puts a saved project into the draft, then shows the farm. */
 export default function FarmOpen() {
   const { t } = useI18n();
-  const { token } = useAuth();
+  const { token, user } = useAuth();
+  const owner = user?.id ?? null;
   const { projectId } = useParams();
   const navigate = useNavigate();
   const [missing, setMissing] = useState(false);
@@ -23,15 +26,30 @@ export default function FarmOpen() {
     if (!token) return;
     let cancelled = false;
     setFailed(false);
-    listConfigurations(token)
+    // Changes to the farm open before this one that are only on this device are sent first, so none are lost.
+    pushLeftover(token, owner)
+      .then((clear) => {
+        if (!clear) {
+          // This very farm has changes that could not be sent: go on with it as it is here.
+          if (loadOpenFarm()?.id === projectId) return null;
+          throw new Error('unsaved changes');
+        }
+        return listConfigurations(token);
+      })
       .then((items) => {
         if (cancelled) return;
+        if (items === null) {
+          navigate('/farm', { replace: true, state: { opened: true } });
+          return;
+        }
         const item = items.find((candidate) => candidate.id === projectId);
         if (!item) {
           setMissing(true);
           return;
         }
-        saveDraft(normalizeFarmConfig(item.config));
+        const config = normalizeFarmConfig(item.config);
+        saveDraft(config);
+        saveOpenFarm({ id: item.id, owner, onServer: true, updatedAt: item.updatedAt, dirty: false, name: item.name, config, assumptions: item.assumptions ?? {}, loanTerms: item.loanTerms ?? null });
         toast(t('dashboard.opened', { name: item.name }));
         // `opened` tells the farm page not to also announce a restored draft.
         navigate('/farm', { replace: true, state: { opened: true } });
@@ -42,11 +60,11 @@ export default function FarmOpen() {
     return () => {
       cancelled = true;
     };
-  }, [token, projectId, navigate, t, attempt]);
+  }, [token, owner, projectId, navigate, t, attempt]);
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <SiteHeader />
+      <AppHeader />
       <main className="mx-auto max-w-xl px-4 py-16 text-center">
         {failed ? (
           <>
