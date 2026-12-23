@@ -8,6 +8,7 @@ import { useI18n } from '@/context/I18nContext';
 import { useAiAssistant } from '@/hooks/useAiAssistant';
 import { spokenNow } from '@/lib/guideVoice';
 import { planToFarmConfig } from '@/lib/planConfig';
+import { canDraw3D } from '@/lib/renderCapability';
 import { readReply, wantsToOpen } from '@/lib/spokenAnswers';
 import type { FarmConfig } from '@/types/farm';
 import type { FarmFigures, PlanLand, PlanOption } from '@/types/plan';
@@ -19,7 +20,6 @@ const ResultFarm3D = lazy(() => import('./ResultFarm3D'));
 export type ChangedFarm = GuideFarm & { figures: FarmFigures };
 
 const TRY = ['assist.try.1', 'assist.try.2', 'assist.try.3', 'assist.try.4'];
-const can3D = () => typeof WebGL2RenderingContext !== 'undefined';
 let visits = 0;
 
 /** Tells which farm the guide is talking about, without drawing the page again at every word. */
@@ -90,7 +90,7 @@ export function FarmOptions({ options, land, onOpen, links }: { options: PlanOpt
       <FollowStory story={story} starts={starts} onFarm={setPicked} />
       <main className="flex min-h-0 flex-1 flex-col md:grid md:grid-cols-[minmax(0,1fr)_minmax(26rem,1.25fr)]">
         <section aria-label={t('app.tab3d')} className="on-field relative h-[28dvh] shrink-0 overflow-hidden md:h-auto">
-          {can3D() ? (
+          {canDraw3D() ? (
             <ErrorBoundary fallback={() => null}>
               <Suspense fallback={null}>
                 <ResultFarm3D config={preview ?? farm.config} />

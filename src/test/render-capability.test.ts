@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isSoftwareRendererName } from '@/lib/renderCapability';
 
 describe('isSoftwareRendererName', () => {
@@ -16,4 +16,27 @@ describe('isSoftwareRendererName', () => {
     expect(isSoftwareRendererName('')).toBe(false);
     expect(isSoftwareRendererName(null)).toBe(false);
   });
+});
+
+describe('a browser whose graphics are turned off (Sentry KUKKUT-WEB-4)', () => {
+  const gpu = { getExtension: () => null, getParameter: () => 'Adreno (TM) 610', RENDERER: 1 };
+  const withContext = async (context: unknown) => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as never);
+    const { homeSceneCapable } = await import('@/lib/homeScene');
+    return homeSceneCapable();
+  };
+  beforeEach(() => {
+    vi.resetModules();
+    // The browser knows WebGL 2, as Lighthouse's does; whether it can start it is another matter.
+    vi.stubGlobal('WebGL2RenderingContext', class {});
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    vi.stubGlobal('navigator', { deviceMemory: 8, hardwareConcurrency: 8 });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('keeps the drawing on the home page', async () => expect(await withContext(null)).toBe(false));
+  it('does not hold back one that can draw', async () => expect(await withContext(gpu)).toBe(true));
 });
