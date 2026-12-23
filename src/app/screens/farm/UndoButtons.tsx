@@ -6,14 +6,14 @@ import { Button } from '../../ui/Button';
 /** Takes back the last change, however it was made. Outside the 3D view, so it is there without 3D too. */
 export function UndoButtons() {
   const { t } = useI18n();
-  const { history } = useFarm();
+  const { history, previewing } = useFarm();
   const tool = 'bg-card text-foreground shadow-soft disabled:opacity-100 disabled:[&_svg]:opacity-35';
   return (
     <>
-      <Button kind="plain" shape="icon" className={tool} disabled={!history.canUndo} onClick={() => history.undo()} aria-label={t('viewport.undo')} title={`${t('viewport.undo')} (Ctrl+Z)`} data-testid="viewport-undo">
+      <Button kind="plain" shape="icon" className={tool} disabled={previewing || !history.canUndo} onClick={() => history.undo()} aria-label={t('viewport.undo')} title={`${t('viewport.undo')} (Ctrl+Z)`} data-testid="viewport-undo">
         <Undo2 aria-hidden />
       </Button>
-      <Button kind="plain" shape="icon" className={tool} disabled={!history.canRedo} onClick={() => history.redo()} aria-label={t('viewport.redo')} title={`${t('viewport.redo')} (Ctrl+Shift+Z)`} data-testid="viewport-redo">
+      <Button kind="plain" shape="icon" className={tool} disabled={previewing || !history.canRedo} onClick={() => history.redo()} aria-label={t('viewport.redo')} title={`${t('viewport.redo')} (Ctrl+Shift+Z)`} data-testid="viewport-redo">
         <Redo2 aria-hidden />
       </Button>
     </>

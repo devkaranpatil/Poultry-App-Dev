@@ -14,6 +14,8 @@ export function MoneyCard({ payPath, small }: { payPath: string; small: boolean 
   const { t } = useI18n();
   const farm = useFarm();
   if (!farm.isVisualizerReady) return null;
+  // The shed on the screen is the offered one: the farmer's own money beside it would be read as its price.
+  if (farm.previewing) return <p className={cn(CARD, 'max-w-60 text-copy-15 font-semibold leading-snug')} data-testid="money-offered">{t('farm3d.offered')}</p>;
   if (farm.calculationError) {
     return (
       <div role="alert" className={cn(CARD, 'max-w-80 border-destructive/40', small && 'max-lg:px-3 max-lg:pb-0 max-lg:pt-1.5')}>
