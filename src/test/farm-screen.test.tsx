@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flockSize } from '@/lib/flock';
 import { formatINR, formatINRCompact } from '@/lib/format';
@@ -181,6 +181,29 @@ it('says what is missing beside the open part too', async () => {
   expect(within(editor).getByRole('status')).toHaveTextContent(/Finish your shed first/);
   fireEvent.change(within(editor).getByRole('combobox', { name: 'District' }), { target: { value: 'Pune' } });
   expect(within(editor).queryByRole('status')).toBeNull();
+});
+
+it('draws no shed for an empty farm, so the camera is first set for the real one', async () => {
+  // Load the 3D view once, so that its absence below is not just a slow download.
+  await open();
+  cleanup();
+  window.localStorage.clear();
+  renderFarm('/farm');
+  const start = await screen.findByRole('button', { name: 'Use recommended' }, { timeout: 3000 });
+  expect(screen.queryByTestId('viewer')).toBeNull();
+  expect(screen.getByRole('img', { name: /poultry shed/ })).toBeInTheDocument();
+  fireEvent.click(start);
+  expect(await screen.findByTestId('viewer')).toBeInTheDocument();
+  expect(middle.config!.length).toBe(PUNE.length);
+});
+
+it('offers the recommended shed on an empty farm opened at a part, as "Build it myself" does', async () => {
+  renderFarm('/farm/sheds');
+  const editor = await screen.findByTestId('part-editor', {}, { timeout: 3000 });
+  fireEvent.click(within(editor).getByRole('button', { name: 'Use recommended' }));
+  expect(screen.getByTestId('part-editor')).toHaveAttribute('data-part', 'climate');
+  // Already where the place is chosen, it does not offer to go there.
+  expect(screen.queryByRole('button', { name: 'Choose the place' })).toBeNull();
 });
 
 it('keeps the figures of a farm that was left unfinished off the screen', async () => {

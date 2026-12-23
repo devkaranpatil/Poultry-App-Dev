@@ -10,6 +10,7 @@ import { PartPicture } from '../../art/PartPicture';
 import { Button } from '../../ui/Button';
 import { Choices } from '../../ui/Choices';
 import { NumberStepper } from '../../ui/NumberStepper';
+import { FarmStart } from './FarmStart';
 import { PartDetails } from './PartDetails';
 import { PlaceChoices } from './PlaceChoices';
 import { SidePanel } from './SidePanel';
@@ -123,17 +124,12 @@ function BirdSettings() {
 }
 
 /** The one part that is open: its choices first, then what it needs, costs and rests on. */
-export function PartPanel({ part, onClose }: { part: FarmPart; onClose: () => void }) {
+export function PartPanel({ part, onOpen, onClose }: { part: FarmPart; onOpen: (part: FarmPart) => void; onClose: () => void }) {
   const { t } = useI18n();
-  const farm = useFarm();
   const help = part === 'water' || part === 'manure' ? null : `design.help.${part === 'climate' ? 'location' : part}`;
   return (
     <SidePanel title={t(farmPartLabelKey(part))} part={part} onClose={onClose}>
-      {!farm.isVisualizerReady && !farm.isBlankSetup ? (
-        <p role="status" className="rounded-xl border border-warning/50 bg-warning/10 p-3 text-copy-15">
-          {t('farm.finishFirst', { items: farm.missingItems.join(', ') })}
-        </p>
-      ) : null}
+      <FarmStart part={part} onOpen={onOpen} />
       {part === 'size' ? <SizeSettings /> : part === 'climate' ? <PlaceChoices /> : part === 'water' || part === 'manure' ? null : <OptionSettings part={part} />}
       {part === 'roof' ? (
         <div className="space-y-3">

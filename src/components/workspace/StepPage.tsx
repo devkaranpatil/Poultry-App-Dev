@@ -60,9 +60,9 @@ export function StepPage({ step, onNavigate, inShort, refreshing = false, childr
 
         <div className={cn('space-y-8 pb-14 transition-opacity md:pb-0', refreshing && 'opacity-60')}>{children}</div>
 
-        {/* On a phone Back and Next stay at the bottom of the screen, where the thumb is. */}
+        {/* At the end of the page, with room under it for the guide's button; a phone has the farm's places at the bottom. */}
         <nav
-          className="sticky bottom-0 z-10 -mx-4 flex items-center justify-between gap-3 border-t border-border bg-background/95 px-4 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-3 backdrop-blur-sm sm:-mx-6 sm:px-6 md:static md:mx-0 md:bg-transparent md:px-0 md:pb-0 md:pt-6 md:backdrop-blur-none"
+          className="flex items-center justify-between gap-3 border-t border-border pb-20 pt-6 md:pb-0"
           aria-label={t('ws.pageNav')}
         >
           {back ? (

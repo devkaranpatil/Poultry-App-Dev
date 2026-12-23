@@ -130,7 +130,12 @@ export function VoiceBar({ guide, story, storyKey, leads = false, where, example
       ref={box}
       aria-label={t('guide.region', { name })}
       data-testid="voice-bar"
-      className={cn('fixed bottom-3 right-3 z-40 flex flex-col items-end gap-2 sm:right-4', raised && 'bottom-[calc(env(safe-area-inset-bottom)+5rem)] md:bottom-20')}
+      className={cn(
+        'fixed z-40 flex flex-col items-end gap-2',
+        raised ? 'bottom-[var(--guide-bottom,calc(env(safe-area-inset-bottom)+5rem))] right-[var(--guide-right,0.75rem)] lg:bottom-[var(--guide-bottom,1rem)]' : 'bottom-3 right-3 sm:right-4',
+        // The open window needs the height: on a phone it stands over the buttons while the farmer talks.
+        raised && open && 'max-lg:bottom-[calc(env(safe-area-inset-bottom)+5rem)]'
+      )}
       onPointerEnter={(event) => point(event, true)}
       onPointerLeave={(event) => point(event, false)}
       onKeyDown={(event) => event.key === 'Escape' && close()}
@@ -142,7 +147,7 @@ export function VoiceBar({ guide, story, storyKey, leads = false, where, example
           data-testid="guide-window"
           // Using the window keeps it open; only pointing at it does not.
           onPointerDown={() => setMode('open')}
-          className={cn(glass, 'panel-in flex w-[min(17.5rem,calc(100vw-1.5rem))] flex-col gap-2 rounded-3xl p-3', raised ? 'max-h-[calc(100dvh-11rem)]' : 'max-h-[calc(100dvh-10rem)]')}
+          className={cn(glass, 'panel-in flex w-[min(17.5rem,calc(100vw-1.5rem))] flex-col gap-2 rounded-3xl p-3', raised ? 'max-h-[calc(100dvh-11rem)] lg:max-h-[calc(100dvh-var(--guide-bottom,1rem)-10rem)]' : 'max-h-[calc(100dvh-10rem)]')}
         >
           <div className="flex items-center">
             <p className="mr-auto min-w-0 truncate pl-1 text-label-13 font-semibold text-muted-foreground" data-testid="guide-doing">

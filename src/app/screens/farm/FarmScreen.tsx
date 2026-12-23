@@ -66,7 +66,7 @@ export default function FarmScreen() {
       <h1 className="sr-only">{t('farm.tab.farm')}</h1>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <section ref={picture} aria-label={t('app.tab3d')} data-testid="farm-picture" data-size={`${length}x${width}x${ridgeHeight}`} className="relative min-h-0 flex-1 overflow-hidden bg-daylight">
-          {farm.isModelRenderable ? (
+          {farm.isModelRenderable && !farm.isBlankSetup ? (
             <ErrorBoundary fallback={() => still}>
               <Suspense fallback={still}>
                 <Farm3D part={part} onOpen={setPart} tools={<UndoButtons />} />
@@ -87,9 +87,11 @@ export default function FarmScreen() {
         <FarmControls open={part} onOpen={setPart} />
       </div>
       {part ? (
-        <PartPanel key={part} part={part} onClose={close} />
+        <PartPanel key={part} part={part} onOpen={setPart} onClose={close} />
       ) : !farm.isVisualizerReady ? (
-        <FarmStart onOpen={setPart} />
+        <SidePanel>
+          <FarmStart part={null} onOpen={setPart} />
+        </SidePanel>
       ) : farm.welcome ? (
         <SidePanel>
           <WelcomeNote />
