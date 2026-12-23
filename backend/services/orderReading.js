@@ -4,7 +4,8 @@
 
 const ACTIONS = require("../../shared/farm-actions.json");
 const { CHOICES } = require("./orderWords");
-const { readNumbers, tidy } = require("./spokenNumbers");
+const { withUnits } = require("./orders");
+const { tidy } = require("./spokenNumbers");
 
 const SPEC = new Map(ACTIONS.map((action) => [action.id, action]));
 // Places are matched by name, never by a model.
@@ -37,7 +38,7 @@ const ORDER_SCHEMA = {
 
 const ORDER_SYSTEM = [
   "You turn a farmer's order about their poultry farm plan into a list of changes. The words may be English, Hindi, Marathi or a mix.",
-  "Set isOrder to true only when the farmer tells you to change the farm. A question, a story or a greeting is not an order: isOrder false and no changes.",
+  "Set isOrder to true when the farmer tells you to change the farm, or says what is right for their own farm (\"1500 birds is right for us\" sets the birds). A question, a story, someone else's farm or a greeting is not an order: isOrder false and no changes.",
   'Give one entry for each change. way is "set" for a value to reach, "more" or "less" for an amount to add or take away.',
   `number is the number the farmer said, never one of your own; null when none was said. unit is "m" or "ft" for sizes, else "none". choice is the option named, else "none".`,
 ].join(" ");
@@ -47,7 +48,7 @@ function groundOrder(reading, text) {
   const changes = reading?.changes;
   if (reading?.isOrder !== true || !Array.isArray(changes) || changes.length === 0 || changes.length > MAX_CHANGES) return null;
   const whole = tidy(text);
-  const said = readNumbers(whole).filter((number) => !number.half).map((number) => number.value);
+  const said = withUnits(whole).filter((number) => !number.half);
   const used = new Set();
   const actions = [];
   for (const change of changes) {
@@ -59,16 +60,20 @@ function groundOrder(reading, text) {
       if (spec.id === "cageTiers") used.add(Number(change.choice));
       continue;
     }
-    if (typeof change.number !== "number" || !said.includes(change.number)) return null;
-    used.add(change.number);
+    const number = said.find((each) => each.value === change.number);
+    if (!number) return null;
+    used.add(number.value);
     const isSize = spec.unit === "m";
+    // "3 metres" is never 3 sheds, and 20 feet are never 20 metres.
+    const saidUnit = number.unit === "m" || number.unit === "ft" ? number.unit : null;
+    if (saidUnit && (!isSize || change.unit !== saidUnit)) return null;
     // A size without a unit is asked about, not guessed.
     if (isSize && change.unit !== "m" && change.unit !== "ft") return null;
     const value = isSize && change.unit === "ft" ? Math.round(change.number * M_PER_FT * 100) / 100 : change.number;
     actions.push(change.way === "set" ? { action: spec.id, to: value } : { action: spec.id, by: change.way === "less" ? -value : value });
   }
   // A number the model passed over means part of the order would be lost.
-  return said.every((number) => used.has(number)) ? actions : null;
+  return said.every((number) => used.has(number.value)) ? actions : null;
 }
 
 module.exports = { ORDER_SCHEMA, ORDER_SYSTEM, groundOrder };

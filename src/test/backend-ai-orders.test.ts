@@ -29,6 +29,8 @@ describe('checking what the model read', () => {
     ['a choice nobody named', order(change('roofSheet', { choice: 'galvalume' })), 'a better roof'],
     ['part of the order missing', order(change('birds', { number: 600 })), '600 birds and feed at 42'],
     ['a size without a unit', order(change('length', { number: 20 })), 'stretch it to 20'],
+    ['metres taken for sheds', order(change('sheds', { way: 'more', number: 3 })), 'shed ko 3 meter aur bada kar do lambai mein'],
+    ['feet taken for metres', order(change('length', { number: 20, unit: 'm' })), 'stretch it to 20 feet'],
     ['an action that is not on the list', order(change('waterLines', { number: 3 })), '3 water lines'],
     ['a place, which is matched by name', order(change('district', { choice: 'Pune' })), 'Pune'],
     ['not an order', { isOrder: false, changes: [change('birds', { number: 1500 })] }, 'is 1500 birds too many'],
@@ -87,6 +89,19 @@ describe('POST /api/ai/orders', () => {
     expect((await post({ text: 'something hard' })).status).toBe(502);
     expect(await questionsUsed()).toBe(before);
   });
+
+  it('does not keep the farmer waiting for a slow model', async () => {
+    process.env.AI_ORDER_TIMEOUT_MS = '50';
+    setAiClientForTesting({
+      complete: ({ signal }: { signal?: AbortSignal }) => new Promise((_, reject) => signal?.addEventListener('abort', () => reject(signal.reason))),
+      status: () => ({ chatModel: 'test-model', embeddingModel: 'test-embeddings' }),
+    });
+    const before = await questionsUsed();
+    const response = await post({ text: 'something hard' });
+    delete process.env.AI_ORDER_TIMEOUT_MS;
+    expect(response.status).toBe(502);
+    expect(await questionsUsed()).toBe(before);
+  }, 3000);
 
   it('refuses no words without asking the model', async () => {
     answerWith(() => order());

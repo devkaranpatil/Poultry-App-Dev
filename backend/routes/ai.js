@@ -434,13 +434,16 @@ router.post("/chat", requireAuth, aiRateLimiter, requireAiConfigured, async (req
 
 // An order the rules could not read (POST /api/farm/say answered "unclear"). When it is no order either, the question
 // is given back, because the advisor answers it next and counts it then.
-const ORDER_MAX_TOKENS = 400;
+// Six changes fit; the free tier counts the tokens asked for, not those used.
+const ORDER_MAX_TOKENS = 250;
+// Someone waits for the farm to change: past this, "try again" is the better answer.
+const orderTimeoutMs = () => Number(process.env.AI_ORDER_TIMEOUT_MS) || 12_000;
 router.post("/orders", requireAuth, aiRateLimiter, requireAiConfigured, async (req, res) => {
   const parsed = schemas.farmOrderRequest.safeParse(req.body ?? {});
   if (!parsed.success) return failure(res, schemas.firstIssue(parsed.error), 400, undefined, req);
   if (!(await spendQuestion(req, res))) return undefined;
   try {
-    const reading = await generateJson({ system: ORDER_SYSTEM, prompt: `The farmer said: ${parsed.data.text}`, schema: ORDER_SCHEMA, lane: "helper", maxTokens: ORDER_MAX_TOKENS });
+    const reading = await generateJson({ system: ORDER_SYSTEM, prompt: `The farmer said: ${parsed.data.text}`, schema: ORDER_SCHEMA, lane: "helper", maxTokens: ORDER_MAX_TOKENS, signal: AbortSignal.timeout(orderTimeoutMs()) });
     const actions = groundOrder(reading, parsed.data.text);
     if (!actions) await refundQuestion(req);
     return success(res, { data: actions ? { kind: "do", actions } : { kind: "unclear" } }, 200, req);

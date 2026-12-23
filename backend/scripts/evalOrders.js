@@ -4,7 +4,10 @@
 //
 //   cd backend && npm run eval:orders                       the whole chain, as configured in backend/.env
 //   cd backend && npm run eval:orders -- --provider=nvidia  one provider alone (primary, nvidia or local)
-//   cd backend && npm run eval:orders -- --delay-ms=3000    a pause between sentences, for a free tier's limits
+//   cd backend && npm run eval:orders -- --provider=primary --delay-ms=20000
+//
+// The pause is for a free tier's limits a minute: at 3 seconds most sentences fell through to the next provider and
+// the run measured that one (2026-12-23: 5 of 14, where the first model alone read the same sentences right).
 //
 // Development only: it signs every request in as a test user, so it refuses to run with NODE_ENV=production.
 

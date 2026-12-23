@@ -52,12 +52,12 @@ function rethrow(err) {
 
 /**
  * One-shot request whose output must match `schema` (JSON Schema). Returns the parsed object. `meta`, when given,
- * receives the provider that answered.
+ * receives the provider that answered; `signal` stops the wait.
  */
-async function generateJson({ system, prompt, schema, lane, meta, maxTokens }) {
+async function generateJson({ system, prompt, schema, lane, meta, maxTokens, signal }) {
   try {
     // lane "helper" keeps side jobs off the local model's warm chat context; hosted providers ignore it.
-    const args = { system, turns: [{ role: "user", content: prompt }], schema, ...(lane ? { lane, temperature: 0 } : {}), ...(maxTokens ? { maxTokens } : {}) };
+    const args = { system, turns: [{ role: "user", content: prompt }], schema, ...(lane ? { lane, temperature: 0 } : {}), ...(maxTokens ? { maxTokens } : {}), ...(signal ? { signal } : {}) };
     const result = await getChain().complete(args, meta);
     if (!result || typeof result !== "object") throw new Error("The AI returned an empty response");
     return result;
