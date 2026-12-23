@@ -115,7 +115,6 @@ export interface FarmWorkspace {
   setPreview: (config: FarmConfig | null) => void;
   isModelRenderable: boolean;
   isVisualizerReady: boolean;
-  setIsConfigValid: (valid: boolean) => void;
   missingItems: string[];
   /** The new shed has not been touched yet (no size, no place): the page invites a start instead of listing faults. */
   isBlankSetup: boolean;
@@ -190,7 +189,6 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
   const [welcome, setWelcome] = useState<GuestWelcome | null>(() => (guest ? loadGuestFarm()?.welcome ?? null : initial.welcome ?? null));
   // The setup form's filled-in fields live here so they survive leaving the Design step.
   const [setupTouched, setSetupTouched] = useState<Record<string, boolean>>({});
-  const [isConfigValid, setIsConfigValid] = useState(true);
   const [savedOpen, setSavedOpen] = useState(false);
   // The siting rules the farmer has confirmed on the Site step; the report warns about the rest.
   const [sitingTicks, setSitingTicks] = useState<Record<string, boolean>>({});
@@ -300,8 +298,7 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
     config.eavesHeight > 0 &&
     hasValidHeightRelation &&
     config.state.trim() !== '' &&
-    config.district.trim() !== '' &&
-    isConfigValid;
+    config.district.trim() !== '';
 
   const autosave = useFarmAutosave({
     on: base === '/farm',
@@ -316,7 +313,7 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
     saveNow: initial.source === 'plan' || initial.source === 'estimate',
   });
 
-  const missingFields = [
+  const missingItems = [
     config.length > 0 ? null : t('left.length'),
     config.width > 0 ? null : t('left.width'),
     config.eavesHeight > 0 ? null : t('left.eaves'),
@@ -324,14 +321,12 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
     config.state.trim() !== '' ? null : t('left.state'),
     config.district.trim() !== '' ? null : t('left.district'),
   ].filter(Boolean) as string[];
-  // A size outside its limits also blocks the farm, so say so instead of showing an empty list.
-  const missingItems = isConfigValid ? missingFields : [...missingFields, t('farm.sizeOutOfRange')];
   const modelMissingItems = [
     config.length > 0 ? null : t('left.length'),
     config.width > 0 ? null : t('left.width'),
   ].filter(Boolean) as string[];
 
-  const setupProgress = Math.round(((6 - missingFields.length) / 6) * 100);
+  const setupProgress = Math.round(((6 - missingItems.length) / 6) * 100);
   // While an automatic refresh is pending, keep showing the previous result
   // (dimmed) instead of flashing empty states on every keystroke.
   const isRefreshing = isVisualizerReady && !hasFreshResult;
@@ -443,7 +438,6 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
     setPreview,
     isModelRenderable,
     isVisualizerReady,
-    setIsConfigValid,
     missingItems,
     isBlankSetup: isBlankConfig(config),
     modelMissingItems,

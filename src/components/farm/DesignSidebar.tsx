@@ -101,7 +101,6 @@ function readRecentSetups(): RecentSetup[] {
 interface DesignSidebarProps {
   config: FarmConfig;
   onConfigChange: (patch: Partial<FarmConfig>) => void;
-  onValidationChange: (isValid: boolean) => void;
   onProgressChange?: (progress: SetupSectionProgress) => void;
   /**
    * Bumped by the parent whenever a complete setup is loaded from outside the sidebar (restored
@@ -131,7 +130,6 @@ interface DesignSidebarProps {
 export function DesignSidebar({
   config,
   onConfigChange,
-  onValidationChange,
   onProgressChange,
   restoredConfigVersion = 0,
   touched,
@@ -169,10 +167,6 @@ export function DesignSidebar({
     if (!config.district.trim()) found.district = t('validation.districtReq');
     return found;
   }, [config, t]);
-
-  useEffect(() => {
-    onValidationChange(Object.keys(errors).length === 0);
-  }, [errors, onValidationChange]);
 
   const progress = useMemo<SetupSectionProgress>(
     () => ({

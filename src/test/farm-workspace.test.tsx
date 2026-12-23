@@ -89,7 +89,6 @@ describe('/farm', () => {
   it('invites a start on a brand-new farm instead of listing faults, and saves no draft (audit F13)', async () => {
     renderFarm('/farm');
     expect(await screen.findByText(/Start from the recommended shed/, {}, { timeout: 3000 })).toBeInTheDocument();
-    expect(screen.queryByText(/outside the allowed range/)).toBeNull();
     expect(screen.getByTestId('properties-panel')).toBeInTheDocument();
     expect(calc).not.toHaveBeenCalled();
     await new Promise((resolve) => setTimeout(resolve, 400)); // past the draft save's debounce
@@ -102,6 +101,19 @@ describe('/farm', () => {
     expect(await screen.findByText(/Finish your shed first/, {}, { timeout: 3000 })).toBeInTheDocument();
     expect(screen.getByTestId('properties-panel')).toBeInTheDocument();
     expect(calc).not.toHaveBeenCalled();
+  });
+
+  it('is ready again when a new state is taken back in a section without a form', async () => {
+    saveDraft(PUNE);
+    renderFarm('/farm/climate');
+    await waitFor(() => expect(middle.edit).toBeTypeOf('function'), { timeout: 3000 });
+    act(() => middle.edit!({ state: 'Kerala' }));
+    expect(await screen.findByText(/Finish your shed first/)).toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Farm sections' })).getByRole('link', { name: /Water/ }));
+    await screen.findByRole('heading', { level: 1, name: 'Water' });
+    act(() => void middle.history!.undo());
+    expect(middle.config).toMatchObject({ state: 'Maharashtra', district: 'Pune' });
+    expect(screen.queryByText(/Finish your shed first/)).toBeNull();
   });
 
   it('sends old designer and site addresses to Sheds & land, and Money to the Cost tab', async () => {

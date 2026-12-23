@@ -52,7 +52,7 @@ export function useVoiceGuide({ farm, land, onTake, history, onPreview, onComman
   land?: PlanLand | null;
   onTake?: (next: GuideFarm) => void;
   /** The farm's own undo, where the page has one: "undo" then takes back the last change, whoever made it. */
-  history?: Pick<FarmUndo, 'canUndo' | 'undo'>;
+  history?: Pick<FarmUndo, 'canUndo' | 'back' | 'undo'>;
   /** The farm to show in place of the farmer's own while it is offered; null puts their own back. */
   onPreview?: (config: FarmConfig | null) => void;
   /** What the page itself can do ("show me the water"); true when it did. */
@@ -80,6 +80,9 @@ export function useVoiceGuide({ farm, land, onTake, history, onPreview, onComman
   const offer = offered?.base === base ? offered : null;
   const shown = offer?.farms[offer.at] ?? null;
   const undoable = farm && before && before.key === farm.key ? before : null;
+  // The button is for the guide's own change: gone once something else is the last step.
+  const back = history?.back;
+  const isLast = !history || (undoable !== null && back?.config === undoable.config && back?.assumptions === undoable.assumptions && back?.loanTerms === undoable.loanTerms);
   const canUndo = history ? history.canUndo : undoable !== null;
   const answer = answerAt === null ? null : (ai.messages[answerAt] ?? null);
 
@@ -195,7 +198,7 @@ export function useVoiceGuide({ farm, land, onTake, history, onPreview, onComman
   return {
     voice, said, heard, busy, tell, send,
     offer, shown, next: () => turn(1), take, keep,
-    undo: undoable && canUndo ? undo : null,
+    undo: undoable && isLast ? undo : null,
     answer, answering: ai.chatStreaming, closeAnswer: () => setAnswerAt(null),
     stopAnswer: ai.stopChat,
     rate: (vote: Parameters<AiAssistant['rateAnswer']>[1]) => answerAt !== null && void ai.rateAnswer(answerAt, vote),

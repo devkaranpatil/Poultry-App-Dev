@@ -4,6 +4,7 @@ import { vi } from 'vitest';
 import { I18nProvider } from '@/context/I18nContext';
 import type { ReactNode } from 'react';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
+import type { FarmUndo } from '@/hooks/useFarmHistory';
 import FarmLayout from '@/pages/farm/FarmLayout';
 import FarmStep from '@/pages/farm/FarmStep';
 import FarmWorkspace, { ShedsRedirect } from '@/pages/farm/FarmWorkspace';
@@ -23,13 +24,15 @@ export const calc = vi.mocked(calculationService.calculateFarm);
 export const PUNE = normalizeFarmConfig({ ...DEFAULT_CONFIG, state: 'Maharashtra', district: 'Pune' });
 
 /** What the 3D model was last given: the farm, the camera view, and the callback a click on a part calls. */
-const hoistedMiddle = vi.hoisted(() => ({ config: null as FarmConfig | null, view: undefined as string | undefined, select: null as null | ((part: string | null) => void) }));
+const hoistedMiddle = vi.hoisted(() => ({ config: null as FarmConfig | null, view: undefined as string | undefined, select: null as null | ((part: string | null) => void), edit: null as null | ((patch: Partial<FarmConfig>) => void), history: null as FarmUndo | null }));
 export const middle = hoistedMiddle;
 vi.mock('@/components/farm/MiddlePanel', () => ({
-  MiddlePanel: (props: { config: FarmConfig; view?: string; onSelectedPartChange?: (part: string | null) => void }) => {
+  MiddlePanel: (props: { config: FarmConfig; view?: string; onSelectedPartChange?: (part: string | null) => void; onConfigChange?: (patch: Partial<FarmConfig>) => void; history?: FarmUndo }) => {
     hoistedMiddle.config = props.config;
     hoistedMiddle.view = props.view;
     hoistedMiddle.select = props.onSelectedPartChange ?? null;
+    hoistedMiddle.edit = props.onConfigChange ?? null;
+    hoistedMiddle.history = props.history ?? null;
     return <div data-testid="viewer" />;
   },
 }));

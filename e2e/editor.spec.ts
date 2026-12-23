@@ -110,6 +110,24 @@ test.describe("editing the model in 3D", () => {
     expect(errors).toEqual([]);
   });
 
+  test("Escape during a drag puts the size back and leaves nothing to undo", async ({ page }) => {
+    await selectPart(page, "Size");
+    await expect.poll(() => hasHandle(page, "handle-length")).toBe(true);
+    const handle = await screenPosition(page, "handle-length");
+    const centre = await screenPosition(page, "farm-model");
+    await page.mouse.move(handle.x, handle.y);
+    await page.mouse.down();
+    await page.mouse.move(handle.x + (handle.x - centre.x) / 3, handle.y + (handle.y - centre.y) / 3, { steps: 8 });
+    await expect.poll(async () => (await dimensions(page)).length).toBeGreaterThan(14);
+    await page.keyboard.press("Escape");
+    await expect.poll(async () => (await dimensions(page)).length).toBe(14);
+    await page.mouse.up();
+    // The drag is no step of its own: undo and redo have nothing of it to bring back.
+    await expect(page.getByTestId("viewport-redo")).toBeDisabled();
+    await page.keyboard.press("Control+z");
+    expect((await dimensions(page)).length).toBe(14);
+  });
+
   test("dragging a handle does not orbit the camera", async ({ page }) => {
     await selectPart(page, "Size");
     await expect.poll(() => hasHandle(page, "handle-width")).toBe(true);

@@ -74,6 +74,7 @@ interface SceneProps {
   onDragChange: (state: DragState | null) => void;
   onDragStart: () => void;
   onDragEnd: () => void;
+  onDragCancel?: () => boolean;
   orientation: OrientationChannel;
   /** Measurements drawn beside the house: those of the selected part only. */
   guides: readonly ResizeKey[];
@@ -104,6 +105,7 @@ export function Scene({
   onDragChange,
   onDragStart,
   onDragEnd,
+  onDragCancel,
   orientation,
   guides,
   environment,
@@ -218,6 +220,7 @@ export function Scene({
           onDragChange={onDragChange}
           onDragStart={onDragStart}
           onDragEnd={onDragEnd}
+          onDragCancel={onDragCancel}
         />
       ) : null}
       <ProjectionTestHook />

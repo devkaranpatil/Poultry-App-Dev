@@ -87,8 +87,8 @@ function put(farm: FarmState, spec: ActionSpec, value: Value | null): FarmState 
   if (spec.group === 'price') return { ...farm, assumptions: { ...farm.assumptions, [spec.field]: value } as PoultryAssumptions };
   if (spec.group === 'loan') return { ...farm, loanTerms: normalizeLoanTerms({ ...farm.loanTerms, [spec.field]: value } as LoanTerms) };
   const config = { ...farm.config, [spec.field]: value } as FarmConfig;
-  // A district belongs to its state.
-  if (spec.field === 'state' && !(INDIAN_DISTRICTS[config.state] ?? []).includes(config.district)) config.district = '';
+  // A district belongs to its state, and some names exist in two states: the farmer picks it again.
+  if (spec.field === 'state') config.district = '';
   // The ridge gives way only when the eaves reach it.
   if (spec.field === 'eavesHeight' && config.ridgeHeight <= config.eavesHeight) config.ridgeHeight = round(config.eavesHeight + MIN_RISE, 2);
   return withConfig(farm, keepCompatible(config));
@@ -148,9 +148,12 @@ function setBirds(farm: FarmState, spec: ActionSpec, action: FarmAction, refuse:
   if (target < range.min || target > range.max) return refuse('outside-limits', { limits: range });
   let length = lengthForBirds(target, config);
   if (length === null) return refuse('does-not-suit');
-  // The shed grows by half metres, so a small step still has to move it.
-  if (target > now && length <= config.length) length = Math.min(max, config.length + 0.5);
-  if (target < now && length >= config.length) length = Math.max(min, config.length - 0.5);
+  // The shed grows by half metres, so a small step ("a few more") still has to move it.
+  if (action.to === undefined) {
+    if (target > now && length <= config.length) length = Math.min(max, config.length + 0.5);
+    if (target < now && length >= config.length) length = Math.max(min, config.length - 0.5);
+  }
+  if (length === config.length) return accept(farm);
   return accept(put(farm, spec, round(length, 2)));
 }
 

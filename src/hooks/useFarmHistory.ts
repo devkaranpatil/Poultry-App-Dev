@@ -1,22 +1,26 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { change, redo as redoStep, startHistory, undo as undoStep, type FarmHistory } from '@/lib/farmHistory';
+import { cancel, change, redo as redoStep, startHistory, undo as undoStep, type FarmHistory } from '@/lib/farmHistory';
 import type { FarmState } from '@/lib/farmState';
 
 export interface FarmUndo {
   canUndo: boolean;
   canRedo: boolean;
+  /** The farm that undo would return to. */
+  back: FarmState | null;
   /** False when there was nothing to take back. */
   undo: () => boolean;
   redo: () => boolean;
   /** Changes made between the two are one step (one drag). */
   beginGroup: () => void;
   endGroup: () => void;
+  /** Puts back the farm from before the group (Esc); false when the group changed nothing. */
+  cancelGroup: () => boolean;
 }
 
 const nothing = () => undefined;
 const never = () => false;
 /** For a farm that is only looked at. */
-export const NO_UNDO: FarmUndo = { canUndo: false, canRedo: false, undo: never, redo: never, beginGroup: nothing, endGroup: nothing };
+export const NO_UNDO: FarmUndo = { canUndo: false, canRedo: false, back: null, undo: never, redo: never, beginGroup: nothing, endGroup: nothing, cancelGroup: never };
 
 /**
  * A farm and the steps that led to it. `current` is right at once, also between two changes made before React draws
@@ -43,6 +47,7 @@ export function useFarmHistory(start: () => FarmState) {
     groups.current += 1;
     group.current = `group-${groups.current}`;
   }, []);
+  const cancelGroup = useCallback(() => put(cancel(latest.current, group.current)), [put]);
   // The last pointer move of a drag may still arrive after it ended, so the group closes a little later.
   const endGroup = useCallback(() => {
     const closing = group.current;
@@ -53,6 +58,7 @@ export function useFarmHistory(start: () => FarmState) {
 
   const canUndo = state.past.length > 0;
   const canRedo = state.future.length > 0;
-  const history = useMemo<FarmUndo>(() => ({ canUndo, canRedo, undo, redo, beginGroup, endGroup }), [canUndo, canRedo, undo, redo, beginGroup, endGroup]);
+  const back = canUndo ? state.past[state.past.length - 1].farm : null;
+  const history = useMemo<FarmUndo>(() => ({ canUndo, canRedo, back, undo, redo, beginGroup, endGroup, cancelGroup }), [canUndo, canRedo, back, undo, redo, beginGroup, endGroup, cancelGroup]);
   return { farm: state.now, current, commit, history };
 }

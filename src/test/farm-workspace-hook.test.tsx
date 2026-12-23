@@ -110,13 +110,13 @@ describe('farm workspace state', () => {
     expect(() => renderHook(() => useFarm())).toThrow();
   });
 
-  it('adds why a complete farm is not ready when a size is out of range', () => {
+  it('says what is wrong when the ridge is no higher than the eaves', () => {
     saveDraft(PUNE);
     const { result } = renderHook(() => useFarm(), { wrapper });
     expect(result.current.missingItems).toEqual([]);
-    act(() => result.current.setIsConfigValid(false));
+    act(() => result.current.takeDesign({ config: { ...PUNE, eavesHeight: 3.5, ridgeHeight: 3.5 }, assumptions: result.current.assumptions }));
     expect(result.current.isVisualizerReady).toBe(false);
-    expect(result.current.missingItems).toContain('a size is outside the allowed range');
+    expect(result.current.missingItems).toEqual(['Ridge (m)']);
   });
 
   it('skips the draft-restored toast for a farm that was just opened', () => {
@@ -259,6 +259,22 @@ describe('one undo for the whole farm', () => {
     });
     expect(answer).toMatchObject({ ok: false, refusal: { reason: 'outside-limits' } });
     expect(farm.current.config).toEqual(config);
+  });
+
+  it.each([[3.5, 3.5], [2.1, 2.1], [2.1, 2.15]])('puts a flat roof (%s/%s) back exactly when a drag is cancelled', (eavesHeight, ridgeHeight) => {
+    saveDraft({ ...PUNE, eavesHeight, ridgeHeight });
+    const farm = renderHook(() => useFarm(), { wrapper }).result;
+    const { config } = farm.current;
+    expect(config).toMatchObject({ eavesHeight, ridgeHeight });
+    for (const patch of [{ ridgeHeight: 5 }, { eavesHeight: 1.6 }]) {
+      act(() => farm.current.history.beginGroup());
+      act(() => farm.current.editModel(patch));
+      expect(farm.current.config).not.toEqual(config);
+      act(() => void farm.current.history.cancelGroup());
+      act(() => farm.current.history.endGroup());
+      expect(farm.current.config).toEqual(config);
+      expect(farm.current.history.canUndo).toBe(false);
+    }
   });
 });
 

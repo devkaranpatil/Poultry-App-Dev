@@ -143,6 +143,7 @@ export function SceneCanvas({ controller, resting = false, onOpenPart, openedPar
             onDragChange={setDragState}
             onDragStart={history.beginGroup}
             onDragEnd={history.endGroup}
+            onDragCancel={history.cancelGroup}
             orientation={orientation}
             guides={guides}
             environment={environment}

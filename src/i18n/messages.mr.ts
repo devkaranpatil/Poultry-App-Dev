@@ -1741,7 +1741,6 @@ export const mr: Record<string, string> = {
   "farm.opening": "तुमचा फार्म उघडत आहे…",
   "farm.notFound": "हा फार्म सापडला नाही.",
   "farm.openFailed": "तुमचा फार्म उघडता आला नाही, पुन्हा प्रयत्न करा.",
-  "farm.sizeOutOfRange": "एखादे माप ठरलेल्या मर्यादेबाहेर आहे",
   "farm.toDashboard": "माझ्या फार्मवर परत",
   "farm.back": "सर्व भाग",
   "farm.sectionsNav": "फार्मचे विभाग",

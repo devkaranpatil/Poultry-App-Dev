@@ -26,11 +26,13 @@ const SIZES = new Set(['config.length', 'config.width', 'config.eavesHeight', 'c
 const isRun = (field: string) =>
   SIZES.has(field) || field.startsWith('assumptions.') || (field.startsWith('loanTerms.') && field !== 'loanTerms.frequency');
 
-/** A farm worth going back to: it has a size, and a district once it has a state. */
-const isWhole = ({ config }: FarmState) => config.length > 0 && config.width > 0 && !(config.state && !config.district);
+const hasSize = ({ config }: FarmState) => config.length > 0 && config.width > 0;
+const isMove = (fields: string[]) => fields.includes('config.state') || fields.includes('config.district');
 
-function joins(last: FarmStep, fields: string[], at: number, group?: string): boolean {
+function joins(last: FarmStep, now: FarmState, fields: string[], at: number, group?: string): boolean {
   if (last.group || group) return last.group === group;
+  // A new state still without its district is half a move: picking the district finishes the same step.
+  if (isMove(fields) && isMove(last.fields) && now.config.state && !now.config.district) return true;
   return at - last.at < MERGE_WINDOW_MS && last.fields.length === fields.length && fields.every((field) => last.fields.includes(field) && isRun(field));
 }
 
@@ -41,15 +43,22 @@ export function change(history: FarmHistory, next: FarmState, at: number, group?
   const { now, past } = history;
   const fields = changedFields(now, next);
   if (fields.length === 0) return history;
-  // Half a change (a state still without its district) belongs to the step that began it.
-  if (!isWhole(now)) return { now: next, past, future: [] };
+  // A new farm without a size yet is nothing to go back to.
+  if (!hasSize(now)) return { now: next, past, future: [] };
   const last = past[past.length - 1];
-  if (last && joins(last, fields, at, group)) {
+  if (last && joins(last, now, fields, at, group)) {
     const earlier = past.slice(0, -1);
     const back = changedFields(last.farm, next).length === 0;
     return { now: next, past: back ? earlier : [...earlier, { ...last, at }], future: [] };
   }
   return { now: next, past: [...past, { farm: now, fields, at, group }].slice(-HISTORY_LIMIT), future: [] };
+}
+
+/** Takes back a drag still going on: exactly the farm from before it. The same history when it changed nothing. */
+export function cancel(history: FarmHistory, group: string | undefined): FarmHistory {
+  const step = history.past[history.past.length - 1];
+  if (!group || step?.group !== group) return history;
+  return { now: step.farm, past: history.past.slice(0, -1), future: [] };
 }
 
 /** Takes back the last step. A step moved this way is closed: nothing later merges into it. */

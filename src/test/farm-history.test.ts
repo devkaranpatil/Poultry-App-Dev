@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HISTORY_LIMIT, MERGE_WINDOW_MS, change, redo, startHistory, undo } from '@/lib/farmHistory';
+import { HISTORY_LIMIT, MERGE_WINDOW_MS, cancel, change, redo, startHistory, undo } from '@/lib/farmHistory';
 import { withConfig, type FarmState } from '@/lib/farmState';
 import { poultryLoanTerms } from '@/lib/loan';
 import { defaultPoultryAssumptions, type PoultryAssumptions } from '@/lib/poultryFinance';
@@ -91,6 +91,34 @@ describe('what counts as one step', () => {
     h = change(h, set(h.now, { district: 'Kollam' }), 10_000);
     expect(h.past).toHaveLength(1);
     expect(undo(h).now).toEqual(farm);
+  });
+
+  it('keeps other changes made before the district is picked as steps of their own', () => {
+    let h = change(startHistory(farm), set(farm, { state: 'Kerala', district: '' }), 0);
+    h = change(h, set(h.now, { roofType: 'monitor' }), 10_000);
+    h = change(h, set(h.now, { length: 30 }), 20_000);
+    expect(undo(h).now.config).toMatchObject({ length: 14, roofType: 'monitor' });
+    h = change(h, set(h.now, { district: 'Kollam' }), 30_000);
+    expect(undo(h).now.config).toMatchObject({ length: 30, roofType: 'monitor', state: 'Kerala' });
+    expect(undo(undo(undo(undo(h)))).now).toEqual(farm);
+  });
+
+  it('leaves no empty step when the farmer goes back to the old place by hand', () => {
+    let h = startHistory(farm);
+    for (const place of [{ state: 'Kerala', district: '' }, { state: 'Maharashtra', district: '' }, { district: 'Nagpur' }]) h = change(h, set(h.now, place), h.past.length * 10_000);
+    expect(h.now).toEqual(farm);
+    expect(h.past).toHaveLength(0);
+  });
+
+  it('cancels a drag back to exactly the farm before it', () => {
+    let h = change(startHistory(farm), set(farm, { roofType: 'monitor' }), 0);
+    const before = h.now;
+    for (const width of [8, 9]) h = change(h, set(h.now, { width }), 10_000, 'drag-3');
+    h = cancel(h, 'drag-3');
+    expect(h.now).toBe(before);
+    expect(h.past).toHaveLength(1);
+    expect(cancel(h, 'drag-3')).toBe(h);
+    expect(cancel(h, undefined)).toBe(h);
   });
 
   it('has nothing to undo while a new farm gets its size', () => {

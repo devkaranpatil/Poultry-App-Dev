@@ -88,6 +88,10 @@ describe('number of birds', () => {
     expect(done([{ action: 'birds', by: -10 }]).config.length).toBe(13.5);
   });
 
+  it('leaves a shed alone that already has room for the number asked', () => {
+    expect(done([{ action: 'birds', to: 1050 }])).toBe(farm);
+  });
+
   it('refuses more birds than the longest shed holds', () => {
     expect(refused({ action: 'birds', to: 20000 })).toMatchObject({ reason: 'outside-limits', limits: { min: 150, max: 11302 } });
   });
@@ -114,6 +118,8 @@ describe('choices', () => {
     expect(done([{ action: 'state', to: 'Kerala' }, { action: 'district', to: 'Kollam' }]).config).toMatchObject({ state: 'Kerala', district: 'Kollam' });
     expect(done([{ action: 'state', to: 'Kerala' }]).config.district).toBe('');
     expect(refused({ action: 'district', to: 'Kollam' }).reason).toBe('no-such-choice');
+    // Bihar has an Aurangabad of its own: the farmer did not choose that one.
+    expect(done([{ action: 'state', to: 'Bihar' }], farmOf({ district: 'Aurangabad' })).config.district).toBe('');
   });
 });
 

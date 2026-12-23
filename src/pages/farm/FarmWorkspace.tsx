@@ -98,7 +98,6 @@ function FarmTab({ sectionId }: { sectionId: SectionId }) {
     <DesignSidebar
       config={farm.config}
       onConfigChange={farm.patchConfig}
-      onValidationChange={farm.setIsConfigValid}
       restoredConfigVersion={farm.restoredConfigVersion}
       touched={farm.setupTouched}
       onTouchedChange={farm.setSetupTouched}

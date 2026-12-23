@@ -275,7 +275,9 @@ export function useSceneController({
     const diff = Object.fromEntries(
       (Object.keys(patch) as Array<keyof typeof patch>).filter((key) => patch[key] !== current[key]).map((key) => [key, patch[key]])
     );
-    if (apply && Object.keys(diff).length > 0) apply(diff);
+    // Cancelling is not another change: the history puts back exactly the farm from before.
+    const putBack = next.status === 'cancelled' && edits.cancelGroup();
+    if (!putBack && apply && Object.keys(diff).length > 0) apply(diff);
     if (next.status === 'active') {
       modalRef.current = next;
       setDragState({ key: 'length', text: formatModalLabel(modalLabel(next), (key) => tRef.current(key)) });
@@ -330,6 +332,14 @@ export function useSceneController({
       for (const type of ['pointerup', 'click', 'contextmenu']) window.removeEventListener(type, onAfter, true);
     };
   }, [updateModal]);
+
+  // Leaving the page in the middle keeps the size shown, and closes its step so that later changes are steps of their own.
+  useEffect(
+    () => () => {
+      if (modalRef.current) keyState.current.history.endGroup();
+    },
+    []
+  );
 
   // Leaving edit mode or changing the selection cancels a transform in progress.
   useEffect(() => {
