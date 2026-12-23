@@ -6,6 +6,8 @@
 const { NORMS } = require("../data/poultry/norms");
 const { OPTION_WORDS, clientConfig, figures, scenarioSetup } = require("./whatIf");
 const { withEnglishFarmingTerms } = require("./assistant/search");
+const { UNITS } = require("./orderWords");
+const { numbersAsDigits } = require("./spokenNumbers");
 const { checkLand, footprintOf } = require("./poultry/shedLayout");
 
 const MIN_BIRDS = 20;
@@ -16,9 +18,9 @@ const MAX_PROPOSALS = 3;
 
 const LESS = /\b(?:fewer|less|lower|reduce|decrease|cut|smaller|drop|down|kam|kami)\b|कम|कमी|घटा|छोट|लहान/gi;
 const MORE = /\b(?:more|higher|increase|bigger|larger|add|extra|raise|up|zyada|jyada|jast)\b|ज़्यादा|ज्यादा|अधिक|जास्त|बढ़ा|बढ़ा|वाढ|बड़|बड़|मोठ/gi;
-const BIRDS = /\b(?:birds?|chickens?|hens?|flock|broilers?|layers?|farm|sheds?|murgi(?:yan)?)\b|मुर्ग|पक्ष|कोंबड|फार्म|शेड/gi;
+const BIRDS = /\b(?:birds?|chickens?|hens?|flock|broilers?|layers?|farm|murgi(?:yan)?)\b|मुर्ग|पक्ष|कोंबड|फार्म/gi;
 const COST = /\b(?:costs?|investment|invest|budget|expens\w*|spend|kharcha?)\b|लागत|खर्च|निवेश|गुंतवणूक|बजेट|बजट/gi;
-const PROFIT = /\b(?:profits?|profitab\w+|earn(?:s|ings?)?|income|munafa|kamai|nafa)\b|मुनाफ|मुनाफ़|नफा|नफ्या|कमाई|कमवा|फायद|फ़ायद|लाभ|उत्पन्न|आमदनी/gi;
+const PROFIT = /\b(?:profits?|profitab\w+|kama\w*|earn(?:s|ings?)?|income|munafa|kamai|nafa)\b|मुनाफ|मुनाफ़|नफा|नफ्या|कमा|कमवा|फायद|फ़ायद|लाभ|उत्पन्न|आमदनी/gi;
 const CHEAP = /\bcheap(?:er|est)?\b|\bsasta\b|सस्त|स्वस्त/i;
 const KEEP = /\b(?:keep|same|maintain|protect|hold)\b|उतना|वही|बनाए|तेवढ|तोच|कायम|टिकव/i;
 const NO_LOSS_OF_PROFIT = /\b(?:without|not|don'?t|no)\b[^.]*\b(?:los\w+|lower\w*|reduc\w+|drop\w*|cut\w*|hurt\w*)\b/i;
@@ -55,11 +57,11 @@ function directionOf(clause, thing) {
 }
 const names = (clause, thing) => clause.search(thing) !== -1;
 
-const DIGITS = "०१२३४५६७८९";
+/** In English farming words and digits, with the letters written the way the patterns above write them. */
 const plain = (text) =>
-  withEnglishFarmingTerms(String(text || ""))
-    .replace(/[०-९]/g, (digit) => String(DIGITS.indexOf(digit)))
-    .replace(/(\d),(?=\d)/g, "$1");
+  numbersAsDigits(withEnglishFarmingTerms(String(text || "").normalize("NFC")))
+    .replace(/\u095c/g, "\u0921\u093c")
+    .replace(/\u095d/g, "\u0922\u093c");
 
 /**
  * What the farmer wants, or null when the words ask for no change the planner can make.
@@ -81,7 +83,10 @@ function readWish(text, current) {
     const percent = clause.match(PERCENT);
     const money = percent ? null : clause.match(AMOUNT);
     const number = money ? Number(money[2]) : null;
-    const isMoney = Boolean(money && (money[3] || (money[1] && number >= 10000)));
+    const said = money ? clause.slice(money.index + money[0].length).trimStart() : "";
+    // "20 metres long" is a size, which is an order (services/orders.js), never 20 birds.
+    if (money && [UNITS.m, UNITS.ft].some((unit) => said.search(unit) === 0)) continue;
+    const isMoney = Boolean(money && (money[3] || (number >= 1000 && (money[1] || said.search(UNITS.inr) === 0 || (names(clause, PROFIT) && !names(clause, BIRDS))))));
     const birdsWay = directionOf(clause, BIRDS);
 
     // 1. An amount of money: what there is to spend, or what the farm should earn.
@@ -291,4 +296,12 @@ function bargain({ text, config: rawConfig, assumptions = {}, land = null, runCa
   return answer(found, found.length === 0 ? "nothing-better" : null);
 }
 
-module.exports = { bargain, readWish };
+/** Whether the words are about money made or spent, which has several ways to it, and not one change. */
+const isGoal = (text) => {
+  const whole = plain(text);
+  return CHEAP.test(whole) || names(whole, PROFIT) || names(whole, COST);
+};
+/** Whether an amount of money is named: "I only have 15 lakh". */
+const namesMoney = (text) => /(?:₹|(?<![a-z])rs\.?) ?\d|\d ?(?:lakh|crore)/.test(plain(text));
+
+module.exports = { bargain, isGoal, namesMoney, readWish };
