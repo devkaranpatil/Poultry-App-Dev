@@ -30,18 +30,19 @@ const hasHandle = (page: Page, name: string) =>
     name
   );
 
-/** Waits until the camera has finished moving: the model stays put on screen between two looks. */
+/** Waits until the camera has finished moving: the model stays put on screen for a second. Two equal looks can also mean it has not started yet. */
 async function waitForCameraToSettle(page: Page) {
   let last = "";
+  let still = 0;
   await expect
     .poll(async () => {
       const { x, y } = await screenPosition(page, "farm-model");
       const now = `${Math.round(x)},${Math.round(y)}`;
-      const still = now === last;
+      still = now === last ? still + 1 : 0;
       last = now;
       return still;
     }, { intervals: [250] })
-    .toBe(true);
+    .toBeGreaterThanOrEqual(4);
 }
 
 /** Handles show for the selected part only, as in Blender; opening a part selects it. The picture makes room for the panel first. */

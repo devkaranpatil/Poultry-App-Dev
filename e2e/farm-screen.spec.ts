@@ -15,8 +15,10 @@ test("the farm can be changed with the keyboard alone", async ({ page }) => {
   await page.keyboard.press("Enter");
   const editor = page.getByTestId("part-editor");
   await editor.getByRole("radio", { name: "Gable" }).focus();
-  // Held as a finger holds it: the choice follows the focus only while the key is down.
-  await page.keyboard.press("ArrowRight", { delay: 100 });
+  // Held until the focus has moved, however slow the 3D view is: the choice follows it only while the key is down.
+  await page.keyboard.down("ArrowRight");
+  await expect(editor.getByRole("radio", { name: "Monitor" })).toBeFocused();
+  await page.keyboard.up("ArrowRight");
   await expect(editor.getByRole("radio", { name: "Monitor" })).toBeChecked();
   await page.keyboard.press("Escape");
   await expect(editor).toHaveCount(0);
