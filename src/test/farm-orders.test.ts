@@ -1,5 +1,6 @@
 /** @vitest-environment node */
 import { createRequire } from 'module';
+import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import FARM_ACTION_LIST from '../../shared/farm-actions.json';
 import ORDERS from '../../datasets/eval/farm-orders.json';
@@ -10,6 +11,7 @@ import { defaultPoultryAssumptions } from '@/lib/poultryFinance';
 import { DEFAULT_CONFIG, normalizeFarmConfig, type FarmConfig } from '@/types/farm';
 
 const require = createRequire(import.meta.url);
+const app = require('../../backend/app');
 const words = require('../../backend/services/orderWords');
 const { say } = require('../../backend/services/say');
 const { runPoultryCalculation } = require('../../backend/services/poultry/calculator');
@@ -105,5 +107,30 @@ describe('questions and their answers', () => {
 describe('an order with a number that cannot be read', () => {
   it.each(['make it 20 metres long and 5 steps wide', 'add 500 birds and 3 things'])('"%s" is not done in part', (text) => {
     expect(tell(text).kind).toBe('unclear');
+  });
+});
+
+describe('POST /api/farm/say', () => {
+  const post = (body: object) => request(app).post('/api/farm/say').send({ config: broilers.config, assumptions: broilers.assumptions, loanTerms: broilers.loanTerms, ...body });
+
+  it('answers without an account, in the shape the app keeps', async () => {
+    const order = await post({ text: 'interest 10 percent' });
+    expect(order.status).toBe(200);
+    expect(order.body.data).toEqual({ kind: 'do', actions: [{ action: 'interestPct', to: 10 }] });
+    const offer = await post({ text: 'make it cheaper' });
+    expect(offer.body.data.proposals[0].config.state).toBe('Maharashtra');
+  });
+
+  it('takes its own question back', async () => {
+    const asked = await post({ text: 'make it 3 metres high' });
+    const answered = await post({ text: 'walls', question: asked.body.data.question });
+    expect(answered.body.data).toEqual({ kind: 'do', actions: [{ action: 'eavesHeight', to: 3 }] });
+  });
+
+  it('refuses no words, too many words and a question of the wrong shape', async () => {
+    expect((await post({ text: '' })).status).toBe(400);
+    expect((await post({ text: 'x'.repeat(501) })).status).toBe(400);
+    expect((await post({ text: 'walls', question: { id: 'which-height', choices: 'all' } })).status).toBe(400);
+    expect((await post({ text: 'fewer birds', config: { length: -1 } })).status).toBe(400);
   });
 });

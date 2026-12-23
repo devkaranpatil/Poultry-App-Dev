@@ -138,6 +138,15 @@ function buildOpenApi() {
           responses: { 200: ok("The changed farms"), 400: errorResponse("Invalid setup or text") },
         },
       },
+      "/api/farm/say": {
+        post: {
+          tags: ["Farm"],
+          summary: "What the guide does with the farmer's words: change the farm, offer farms, or ask",
+          description: "Reads an order or a goal by rules, in English, Hindi, Marathi or Hinglish. Answers kind \"do\" (actions from shared/farm-actions.json), \"offer\" (up to three farms), \"ask\" (a question; send it back as question with the next words) or \"unclear\".",
+          requestBody: body({ type: "object", required: ["text", "config"], properties: { text: { type: "string", maxLength: 500 }, config: { type: "object" }, assumptions: { type: "object" }, loanTerms: { type: "object" }, land: { type: "object" }, question: { type: "object" } } }),
+          responses: { 200: ok("What to do"), 400: errorResponse("Invalid setup or text") },
+        },
+      },
       "/api/farm/compare": {
         post: {
           tags: ["Farm"],

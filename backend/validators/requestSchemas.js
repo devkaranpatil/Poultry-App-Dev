@@ -161,6 +161,24 @@ const farmBargainRequest = z.object({
   land: z.object({ acres: amountOfLand, guntha: amountOfLand, areaSqm: amountOfLand, lengthM: amountOfLand, widthM: amountOfLand }).nullable().optional(),
 });
 
+// The guide's open question goes back and forth with the browser, so nothing of the talk is stored here.
+const spokenAction = z.object({ action: z.string().max(40), to: z.union([z.string().max(80), z.number().finite()]).optional(), by: z.number().finite().optional() });
+const openQuestion = z.object({
+  id: z.string().max(40),
+  bird: z.string().max(40).optional(),
+  expects: z.string().max(40).optional(),
+  choices: z.array(z.object({ id: z.string().max(80), actions: z.array(spokenAction).max(12) })).max(8),
+});
+const farmSayRequest = farmBargainRequest.extend({
+  loanTerms: z
+    .object({ loanSharePct: finite, interestPct: finite, tenureYears: finite, moratoriumMonths: finite, frequency: z.string().max(20) })
+    .partial()
+    .optional(),
+  question: openQuestion.nullable().optional(),
+});
+/** An order for the language model: the words are all it needs, because the browser checks the limits. */
+const farmOrderRequest = z.object({ text: farmBargainRequest.shape.text });
+
 const farmCompareRequest = z.object({
   config: z.record(z.string(), z.unknown(), { error: "A shed configuration is required" }),
   assumptions: poultryAssumptions,
@@ -251,6 +269,8 @@ module.exports = {
   poultryRiskRequest,
   farmPlanRequest,
   farmBargainRequest,
+  farmSayRequest,
+  farmOrderRequest,
   farmCompareRequest,
   batchLogBody,
   saveConfigurationBody,
