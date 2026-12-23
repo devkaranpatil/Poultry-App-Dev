@@ -1,6 +1,6 @@
 import { ArrowRight, Check, X } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { proposalTitle, rupees } from '@/components/assistant/words';
+import { monthly, proposalTitle, rupees } from '@/components/assistant/words';
 import type { VoiceGuide } from '@/components/assistant/useVoiceGuide';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/context/I18nContext';
@@ -17,11 +17,14 @@ export function SuggestionCard({ guide, where }: { guide: VoiceGuide; /** Says o
   const after = shown.figures;
   const title = proposalTitle(shown, t);
   const payback = (f: FarmFigures) => (f.paybackYears === null ? '–' : t('returns.paybackYears', { years: formatNumber(f.paybackYears) }));
-  const year = (f: FarmFigures) => (f.annualProfitInr < 0 ? t('assist.lossShort', { amount: rupees(f.annualProfitInr, t) }) : rupees(f.annualProfitInr, t));
+  const month = (f: FarmFigures) => {
+    const { annualProfitInr: amount } = monthly(f);
+    return amount < 0 ? t('assist.lossShort', { amount: rupees(amount, t) }) : rupees(amount, t);
+  };
   const rows = [
     { id: 'birds', now: formatNumber(now.birds), after: formatNumber(after.birds), better: 0 },
     { id: 'start', now: rupees(now.financedCostInr, t), after: rupees(after.financedCostInr, t), better: now.financedCostInr - after.financedCostInr },
-    { id: 'year', now: year(now), after: year(after), better: after.annualProfitInr - now.annualProfitInr },
+    { id: 'month', now: month(now), after: month(after), better: after.annualProfitInr - now.annualProfitInr },
     { id: 'payback', now: payback(now), after: payback(after), better: 0 },
   ];
   return (

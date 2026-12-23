@@ -135,7 +135,9 @@ export type BargainNote =
   | 'budget-too-small'
   | 'profit-out-of-reach'
   | 'no-change'
-  | 'not-possible';
+  | 'not-possible'
+  /** Farms were found, but each breaks a limit the farmer named or something they ruled out. */
+  | 'nothing-left';
 
 export type BargainAnswer = { kind: 'unclear' } | { kind: 'answer'; note: BargainNote | null; now: FarmFigures; proposals: BargainProposal[] };
 
@@ -165,22 +167,37 @@ export interface ServerQuestion {
   way?: 1 | -1;
 }
 
+/** What the farmer wants and has ruled out so far. The server writes it (backend/services/talk.js); the browser keeps it and sends it back. */
+export interface FarmTalk {
+  goal: 'words' | 'size' | 'longer' | 'bird' | 'none';
+  wish?: string;
+  budgetInr?: number;
+  land?: PlanLand | null;
+  without: string[];
+  skipped: Array<'budget' | 'land'>;
+  maxCostInr?: number;
+  maxBirds?: number;
+  /** The farm on offer, which "too costly" and "fewer birds" are about; added by the browser. */
+  shown?: { birds: number; costInr: number };
+}
+
 export type SayAnswer =
   | { kind: 'do'; actions: FarmAction[] }
-  | { kind: 'ask'; question: ServerQuestion }
-  | { kind: 'offer'; note: BargainNote | null; now: FarmFigures; proposals: BargainProposal[] }
+  | { kind: 'ask'; question: ServerQuestion; talk?: FarmTalk }
+  /** `moreLoses`: a bigger farm of the same birds would only lose more. */
+  | { kind: 'offer'; note: BargainNote | null; now: FarmFigures; proposals: BargainProposal[]; talk?: FarmTalk; moreLoses?: boolean }
   | { kind: 'unclear' };
 
 /** What the farmer's words ask of the farm on the screen, read by fixed rules on the server. `question` is the one still open. */
 export async function sayToFarm(
   text: string,
-  { config, assumptions, loanTerms, land, question }: { config: FarmConfig; assumptions: Partial<PoultryAssumptions>; loanTerms?: LoanTerms; land?: PlanLand | null; question?: ServerQuestion | null },
+  { config, assumptions, loanTerms, land, question, talk }: { config: FarmConfig; assumptions: Partial<PoultryAssumptions>; loanTerms?: LoanTerms; land?: PlanLand | null; question?: ServerQuestion | null; talk?: FarmTalk | null },
   signal?: AbortSignal
 ): Promise<SayAnswer> {
   const open = question && { id: question.id, bird: question.bird, expects: question.expects, way: question.way, choices: question.choices.map(({ id, actions }) => ({ id, actions })) };
   const response = await postJson<{ success: true; data: SayAnswer }>(
     '/api/farm/say',
-    { text, config: toFarmPayload(config), assumptions, loanTerms, land: land ?? null, question: open ?? null },
+    { text, config: toFarmPayload(config), assumptions, loanTerms, land: land ?? null, question: open ?? null, talk: talk ?? null },
     signal
   );
   return response.data;
