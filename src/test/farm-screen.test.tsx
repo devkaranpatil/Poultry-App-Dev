@@ -174,6 +174,43 @@ describe('"Will it pay?"', () => {
   });
 });
 
+it('folds the failure to one short line while a part is open, so Retry stays in the picture', async () => {
+  calc.mockRejectedValue(new Error('offline'));
+  saveDraft(PUNE);
+  renderFarm('/farm/sheds');
+  const card = await screen.findByRole('alert', {}, { timeout: 5000 });
+  expect(card).toHaveTextContent("Couldn't update");
+  expect(within(card).getByRole('button', { name: /retry|try again/i })).toBeInTheDocument();
+});
+
+it('explains the chosen option, with its price and source', async () => {
+  const parts = await open();
+  fireEvent.click(within(parts).getByRole('button', { name: 'Side walls' }));
+  const editor = screen.getByTestId('part-editor');
+  expect(editor).toHaveTextContent('included in the NABARD rate');
+  fireEvent.click(within(editor).getByRole('radio', { name: 'Mesh, automatic curtains' }));
+  expect(editor).toHaveTextContent('about Rs 600 a metre of wall (verify)');
+});
+
+it('keeps offering the recommended sizes after the place is chosen first, and keeps the place', async () => {
+  renderFarm('/farm/climate');
+  const editor = await screen.findByTestId('part-editor', {}, { timeout: 3000 });
+  fireEvent.change(within(editor).getByRole('combobox', { name: 'State' }), { target: { value: 'Maharashtra' } });
+  fireEvent.change(within(editor).getByRole('combobox', { name: 'District' }), { target: { value: 'Pune' } });
+  // Still nobody's shed: no 3D, no figures.
+  expect(screen.queryByTestId('viewer')).toBeNull();
+  expect(screen.queryByTestId('money-card')).toBeNull();
+  fireEvent.click(within(editor).getByRole('button', { name: 'Use recommended' }));
+  expect(await screen.findByTestId('money-card', {}, { timeout: 3000 })).toBeInTheDocument();
+  expect(middle.config).toMatchObject({ length: PUNE.length, state: 'Maharashtra', district: 'Pune' });
+});
+
+it('keeps the keyboard on the screen when the recommended shed is taken', async () => {
+  renderFarm('/farm');
+  fireEvent.click(await screen.findByRole('button', { name: 'Use recommended' }, { timeout: 3000 }));
+  expect(document.activeElement).toBe(document.getElementById('part-climate'));
+});
+
 it('says what is missing beside the open part too', async () => {
   saveDraft({ ...PUNE, district: '' });
   renderFarm('/farm/climate');

@@ -76,16 +76,21 @@ function SizeSettings() {
 function OptionSettings({ part }: { part: OptionPart }) {
   const { t } = useI18n();
   const { config, editModel } = useFarm();
+  const chosen = String(config[CONFIG_FIELD[part]]);
   return (
-    <Choices
-      label={t(farmPartLabelKey(part))}
-      value={String(config[CONFIG_FIELD[part]])}
-      onChange={(value) => editModel({ [CONFIG_FIELD[part]]: value } as Partial<FarmConfig>)}
-      options={PART_VALUES[part].map((value) => {
-        const locked = isOptionLocked(part, value, config);
-        return { value, label: t(optionKey(OPTION_GROUP[part], value)), hint: locked ? t('farm3d.locked') : undefined, disabled: locked, picture: <PartPicture part={part} value={value} /> };
-      })}
-    />
+    <>
+      <Choices
+        label={t(farmPartLabelKey(part))}
+        value={chosen}
+        onChange={(value) => editModel({ [CONFIG_FIELD[part]]: value } as Partial<FarmConfig>)}
+        options={PART_VALUES[part].map((value) => {
+          const locked = isOptionLocked(part, value, config);
+          return { value, label: t(optionKey(OPTION_GROUP[part], value)), hint: locked ? t('farm3d.locked') : undefined, disabled: locked, picture: <PartPicture part={part} value={value} /> };
+        })}
+      />
+      {/* What the choice means, with its price and where that comes from. */}
+      <p aria-live="polite" className="text-copy-15 leading-snug">{t(optionKey(`${OPTION_GROUP[part]}Hint`, chosen))}</p>
+    </>
   );
 }
 

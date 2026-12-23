@@ -230,16 +230,12 @@ test.describe("editing the model in 3D", () => {
     await expect(page.getByTestId("part-editor")).toHaveAttribute("data-part", "entry");
   });
 
-  test("view mode hides the handles, and edit mode brings them back", async ({ page }) => {
+  test("Tab moves through the page and leaves the open part and its handles alone", async ({ page }) => {
     await selectPart(page, "Size");
-    await expect.poll(() => hasHandle(page, "handle-length")).toBe(true);
-    // Tab switches between looking and editing while nothing else has the focus.
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.keyboard.press("Tab");
-    await expect.poll(() => hasHandle(page, "handle-length")).toBe(false);
-    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-    await page.keyboard.press("Tab");
-    await selectPart(page, "Size");
+    expect(await page.evaluate(() => document.activeElement !== document.body)).toBe(true);
+    await expect(page.getByTestId("part-editor")).toHaveAttribute("data-part", "size");
     await expect.poll(() => hasHandle(page, "handle-length")).toBe(true);
   });
 

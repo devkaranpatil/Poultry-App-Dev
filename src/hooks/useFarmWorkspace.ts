@@ -33,6 +33,10 @@ export const EMPTY_CONFIG: FarmConfig = normalizeFarmConfig({
   district: '',
 });
 
+/** No size chosen yet: a blank farm stands at the smallest sizes allowed, which are nobody's shed. */
+const isUnsizedConfig = (config: FarmConfig) =>
+  (['length', 'width', 'eavesHeight', 'ridgeHeight'] as const).every((size) => config[size] === EMPTY_CONFIG[size]);
+
 /** A new shed nobody has touched yet: it is not a draft worth keeping or offering back (audit F13). */
 export const isBlankConfig = (config: FarmConfig) => JSON.stringify(config) === JSON.stringify(EMPTY_CONFIG);
 
@@ -118,6 +122,8 @@ export interface FarmWorkspace {
   missingItems: string[];
   /** The new shed has not been touched yet (no size, no place): the page invites a start instead of listing faults. */
   isBlankSetup: boolean;
+  /** No size chosen yet, though a place or a bird may be. */
+  isUnsized: boolean;
   modelMissingItems: string[];
   setupProgress: number;
   setupTouched: Record<string, boolean>;
@@ -294,7 +300,9 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
   }, [config, preview]);
   const hasValidHeightRelation = config.ridgeHeight > config.eavesHeight;
   const isModelRenderable = config.length > 0 && config.width > 0;
+  const isUnsized = isUnsizedConfig(config);
   const isVisualizerReady =
+    !isUnsized &&
     config.length > 0 &&
     config.width > 0 &&
     config.eavesHeight > 0 &&
@@ -316,10 +324,10 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
   });
 
   const missingItems = [
-    config.length > 0 ? null : t('left.length'),
-    config.width > 0 ? null : t('left.width'),
-    config.eavesHeight > 0 ? null : t('left.eaves'),
-    hasValidHeightRelation ? null : t('left.ridge'),
+    !isUnsized && config.length > 0 ? null : t('left.length'),
+    !isUnsized && config.width > 0 ? null : t('left.width'),
+    !isUnsized && config.eavesHeight > 0 ? null : t('left.eaves'),
+    !isUnsized && hasValidHeightRelation ? null : t('left.ridge'),
     config.state.trim() !== '' ? null : t('left.state'),
     config.district.trim() !== '' ? null : t('left.district'),
   ].filter(Boolean) as string[];
@@ -445,6 +453,7 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
     isVisualizerReady,
     missingItems,
     isBlankSetup: isBlankConfig(config),
+    isUnsized,
     modelMissingItems,
     setupProgress,
     setupTouched,

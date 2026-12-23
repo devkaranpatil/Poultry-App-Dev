@@ -400,15 +400,6 @@ export function useSceneController({
         case 'redo':
           if (state.history.redo()) event.preventDefault();
           return;
-        case 'toggle-mode': {
-          // Only when nothing has focus, so Tab still moves between controls.
-          const active = document.activeElement;
-          if (active && active !== document.body) return;
-          if (!state.onConfigChange) return;
-          event.preventDefault();
-          setMode(!state.editing);
-          return;
-        }
         case 'help':
           event.preventDefault();
           setHelpOpen((open) => !open);

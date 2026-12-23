@@ -16,11 +16,12 @@ export function MoneyCard({ payPath, small }: { payPath: string; small: boolean 
   if (!farm.isVisualizerReady) return null;
   if (farm.calculationError) {
     return (
-      <div role="alert" className={cn(CARD, 'max-w-80 border-destructive/40')}>
+      <div role="alert" className={cn(CARD, 'max-w-80 border-destructive/40', small && 'max-lg:px-3 max-lg:pb-0 max-lg:pt-1.5')}>
         <p className="text-copy-15 font-semibold leading-snug text-destructive">
-          {t(isCalculationErrorKey(farm.calculationError) ? farm.calculationError : 'farm.calcError')}
+          {small ? <span className="lg:hidden">{t('app.statusFailed')}</span> : null}
+          <span className={cn(small && 'max-lg:hidden')}>{t(isCalculationErrorKey(farm.calculationError) ? farm.calculationError : 'farm.calcError')}</span>
         </p>
-        <Button kind="quiet" className="-ml-5" onClick={farm.retry}>
+        <Button kind="quiet" className={cn('-ml-5 whitespace-nowrap', small && 'max-lg:-ml-3 max-lg:px-3')} onClick={farm.retry}>
           <RotateCcw aria-hidden />
           {t('common.retry')}
         </Button>
@@ -58,11 +59,23 @@ export function MoneyCard({ payPath, small }: { payPath: string; small: boolean 
       </span>
       {Math.abs(change) >= 1 ? (
         <span data-testid="money-change" className={cn('block text-copy-14 font-semibold leading-tight', change < 0 ? 'text-destructive' : 'text-success')}>
-          {t(change < 0 ? 'farm3d.worse' : 'farm3d.better', { amount: formatINRCompact(Math.abs(change)) })}
+          {small ? (
+            <span aria-hidden className="lg:hidden">
+              {change < 0 ? '−' : '+'}
+              {formatINRCompact(Math.abs(change))}
+            </span>
+          ) : null}
+          <span className={cn(small && 'max-lg:sr-only')}>{t(change < 0 ? 'farm3d.worse' : 'farm3d.better', { amount: formatINRCompact(Math.abs(change)) })}</span>
         </span>
       ) : null}
-      <span className={cn('block text-copy-14 leading-tight text-muted-foreground', small && 'max-lg:hidden')}>
-        <span className="font-semibold tabular-nums text-foreground">{formatINRCompact(result.cost.projectCost)}</span> {t('farm3d.toBuild')}
+      <span className="block text-copy-14 leading-tight text-muted-foreground">
+        {small ? (
+          <span aria-hidden className="lg:hidden">
+            {t('start.result.projectCost')}{' '}
+          </span>
+        ) : null}
+        <span data-testid="money-cost" className="font-semibold tabular-nums text-foreground">{formatINRCompact(result.cost.projectCost)}</span>{' '}
+        <span className={cn(small && 'max-lg:sr-only')}>{t('farm3d.toBuild')}</span>
       </span>
     </Link>
   );

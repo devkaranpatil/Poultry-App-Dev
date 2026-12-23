@@ -771,7 +771,6 @@ export const messages: Record<Locale, Record<string, string>> = {
     "viewport.modal.ridge": "Ridge",
     "viewport.key.grab": "Grab a size (G, then X/Y/Z)",
     "viewport.key.scale": "Scale the house (S, then X/Y/Z)",
-    "viewport.key.mode": "Switch View and Edit mode",
     "viewport.key.cycle": "Previous or next option",
     "viewport.key.overview": "Overview",
     "viewport.key.front": "Front view",

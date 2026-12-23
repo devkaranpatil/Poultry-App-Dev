@@ -9,21 +9,29 @@ export function FarmStart({ part, onOpen }: { part: FarmPart | null; onOpen: (pa
   const { t } = useI18n();
   const farm = useFarm();
   if (farm.isVisualizerReady) return null;
-  const startRecommended = () => {
-    farm.replaceConfig({ ...DEFAULT_CONFIG, state: '', district: '' });
-    // Everything but the place is set now.
-    onOpen('climate');
+  const placed = Boolean(farm.config.state && farm.config.district);
+  const go = (to: FarmPart) => {
+    onOpen(to);
+    // The button that was pressed is gone now; the keyboard goes on from the part it opened.
+    document.getElementById(`part-${to}`)?.focus({ preventScroll: true });
   };
-  const next: FarmPart = !farm.config.state || !farm.config.district ? 'climate' : 'size';
+  const startRecommended = () => {
+    // Only the sizes: what was chosen already, such as the place or the bird, stays.
+    const { length, width, eavesHeight, ridgeHeight } = DEFAULT_CONFIG;
+    farm.replaceConfig({ ...farm.config, length, width, eavesHeight, ridgeHeight });
+    go(placed ? 'size' : 'climate');
+  };
+  const next: FarmPart = placed ? 'size' : 'climate';
   return (
     <div className="space-y-3 rounded-2xl bg-accent p-4 text-accent-foreground">
       <p role="status" className="text-copy-17">
         {farm.isBlankSetup ? t('farm.startPrompt', { recommended: t('setup.recommended') }) : t('farm.finishFirst', { items: farm.missingItems.join(', ') })}
       </p>
-      {farm.isBlankSetup ? (
-        <Button onClick={startRecommended}>{t('setup.recommended')}</Button>
-      ) : next !== part ? (
-        <Button onClick={() => onOpen(next)}>{t(next === 'climate' ? 'farm3d.choosePlace' : 'design.tab.size')}</Button>
+      {farm.isUnsized ? <Button onClick={startRecommended}>{t('setup.recommended')}</Button> : null}
+      {!farm.isBlankSetup && next !== part ? (
+        <Button kind={farm.isUnsized ? 'plain' : undefined} onClick={() => go(next)}>
+          {t(next === 'climate' ? 'farm3d.choosePlace' : 'design.tab.size')}
+        </Button>
       ) : null}
     </div>
   );

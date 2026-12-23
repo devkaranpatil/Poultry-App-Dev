@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { isSectionId } from '@/components/farm/sections/sectionContent';
 import { useFarm, useFarmBase } from '@/context/FarmWorkspaceContext';
@@ -20,6 +20,9 @@ const Farm3D = lazy(() => import('./Farm3D'));
 /** Which part is open. The address says it, so links, the guide and the Back button open the same things as a tap. */
 function useOpenPart(): [FarmPart | null, (part: FarmPart | null) => void] {
   const { param } = useParams();
+  const { state } = useLocation();
+  // This screen opened the part on top of the bare farm, so closing it is one step back.
+  const steppedIn = state?.partOpened === true;
   const base = useFarmBase();
   const navigate = useNavigate();
   const [shedPart, setShedPart] = useState<FarmPart>('size');
@@ -29,10 +32,16 @@ function useOpenPart(): [FarmPart | null, (part: FarmPart | null) => void] {
       if (part === open) return;
       const section = part && sectionForPart(part);
       if (part && section === 'sheds') setShedPart(part);
+      if (section === (param ?? null)) return;
+      if (!section) {
+        if (steppedIn) navigate(-1);
+        else navigate(base, { replace: true });
+        return;
+      }
       // Going from part to part is one step back, not one for each.
-      if (section !== (param ?? null)) navigate(section ? `${base}/${section}` : base, { replace: open !== null });
+      navigate(`${base}/${section}`, { replace: open !== null, state: { partOpened: open === null || steppedIn } });
     },
-    [open, param, base, navigate]
+    [open, param, base, navigate, steppedIn]
   );
   return [open, setOpen];
 }
@@ -66,7 +75,7 @@ export default function FarmScreen() {
       <h1 className="sr-only">{t('farm.tab.farm')}</h1>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <section ref={picture} aria-label={t('app.tab3d')} data-testid="farm-picture" data-size={`${length}x${width}x${ridgeHeight}`} className="relative min-h-0 flex-1 overflow-hidden bg-daylight">
-          {farm.isModelRenderable && !farm.isBlankSetup ? (
+          {farm.isModelRenderable && !farm.isUnsized ? (
             <ErrorBoundary fallback={() => still}>
               <Suspense fallback={still}>
                 <Farm3D part={part} onOpen={setPart} tools={<UndoButtons />} />

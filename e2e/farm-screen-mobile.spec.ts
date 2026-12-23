@@ -30,9 +30,17 @@ for (const language of ["en", "hi", "mr"]) {
     await page.goto("/demo");
     await expect(page.getByTestId("money-card")).toBeVisible();
     await fits(page);
+    const length = page.locator("#quick-length");
+    await length.fill(String(Number(await length.inputValue()) + 40));
+    await length.press("Enter");
+    await expect(page.getByTestId("money-change")).toBeVisible({ timeout: 15_000 });
+    await fits(page);
     await page.locator("#part-roof").click();
     const editor = page.getByTestId("part-editor");
     await expect(editor).toHaveAttribute("data-part", "roof");
+    // The year, the cost and what a change did all stay in sight, at their longest.
+    await expect(page.getByTestId("money-cost")).toBeVisible();
+    await expect(page.getByTestId("money-change")).toBeVisible();
     await fits(page);
     expect((await box(editor)).height).toBeLessThanOrEqual(640 * 0.42 + 1);
     expect((await box(page.getByTestId("farm-picture"))).height).toBeGreaterThan(150);
@@ -50,6 +58,34 @@ test("the phone's Back button closes the part, however many were opened", async 
   await expect(page).toHaveURL(/\/demo$/);
   await expect(page.getByTestId("part-editor")).toHaveCount(0);
 });
+
+test("opening and closing parts leaves no dead steps for the Back button", async ({ page }) => {
+  await page.goto("/");
+  await page.goto("/demo");
+  for (const part of ["roof", "feeding"]) {
+    await page.locator(`#part-${part}`).click();
+    await expect(page.getByTestId("part-editor")).toBeVisible();
+    await page.getByTestId("part-editor").getByRole("button", { name: "Close" }).click();
+    await expect(page.getByTestId("part-editor")).toHaveCount(0);
+    await expect(page).toHaveURL(/\/demo$/);
+  }
+  await page.goBack();
+  await expect(page).toHaveURL(/localhost:\d+\/$/);
+});
+
+for (const language of ["en", "hi", "mr"]) {
+  test(`Retry stays inside the picture when the figures fail (${language})`, async ({ page }) => {
+    await page.addInitScript((locale) => window.localStorage.setItem("farm.locale", locale), language);
+    await page.route("**/api/farm/calculate*", (route) => route.abort());
+    await page.goto("/demo/sheds");
+    const card = page.getByTestId("farm-picture").getByRole("alert");
+    await expect(card).toBeVisible({ timeout: 20_000 });
+    const [cardBox, picture, guide, undo] = await Promise.all([card, page.getByTestId("farm-picture"), page.getByTestId("voice-bar"), page.getByTestId("viewport-undo")].map(box));
+    expect(cardBox.y + cardBox.height).toBeLessThanOrEqual(picture.y + picture.height);
+    expect(overlap(cardBox, guide)).toBe(false);
+    expect(overlap(cardBox, undo)).toBe(false);
+  });
+}
 
 test("the guide leaves Next free on a money page", async ({ page }) => {
   await page.goto("/demo/money/loan");

@@ -26,7 +26,6 @@ export type ViewportAction =
   | { type: 'frame' }
   | { type: 'undo' }
   | { type: 'redo' }
-  | { type: 'toggle-mode' }
   | { type: 'help' }
   | { type: 'escape' }
   | { type: 'cycle'; direction: 1 | -1 }
@@ -132,8 +131,6 @@ export function resolveViewportKey(input: KeyInput, context: ViewportKeyContext 
     case 'F':
     case '.':
       return { type: 'frame' };
-    case 'Tab':
-      return shiftKey ? null : { type: 'toggle-mode' };
     case '?':
       return { type: 'help' };
     case 'Escape':
@@ -168,7 +165,6 @@ export const SHORTCUTS: Array<{ keys: string[]; label: string }> = [
   { keys: ['Esc'], label: 'viewport.key.escape' },
   { keys: ['Ctrl Z'], label: 'viewport.key.undo' },
   { keys: ['Ctrl Shift Z', 'Ctrl Y'], label: 'viewport.key.redo' },
-  { keys: ['Tab'], label: 'viewport.key.mode' },
   { keys: ['[', ']'], label: 'viewport.key.cycle' },
   { keys: ['G', 'G X/Y/Z'], label: 'viewport.key.grab' },
   { keys: ['S', 'S X/Y/Z'], label: 'viewport.key.scale' },

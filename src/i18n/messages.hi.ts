@@ -758,7 +758,6 @@ export const hi: Record<string, string> = {
   "viewport.modal.ridge": "रिज",
   "viewport.key.grab": "एक माप खींचें (G, फिर X/Y/Z)",
   "viewport.key.scale": "घर का आकार बदलें (S, फिर X/Y/Z)",
-  "viewport.key.mode": "देखने और संपादन मोड में बदलें",
   "viewport.key.cycle": "पिछला या अगला विकल्प",
   "viewport.key.overview": "ओवरव्यू",
   "viewport.key.front": "सामने का दृश्य",

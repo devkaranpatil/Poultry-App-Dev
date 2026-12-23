@@ -520,7 +520,6 @@ export const mr: Record<string, string> = {
   "viewport.modal.ridge": "रिज",
   "viewport.key.grab": "एक माप ओढा (G, मग X/Y/Z)",
   "viewport.key.scale": "घराचा आकार बदला (S, मग X/Y/Z)",
-  "viewport.key.mode": "पाहणे आणि संपादन मोड बदला",
   "viewport.key.cycle": "मागील किंवा पुढील पर्याय",
   "viewport.key.overview": "ओव्हरव्ह्यू",
   "viewport.key.front": "समोरचे दृश्य",
