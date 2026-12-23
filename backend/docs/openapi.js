@@ -297,6 +297,15 @@ function buildOpenApi() {
           responses: { 200: ok("The review", { report: { type: "object" }, model: { type: "string" }, sources: { type: "array" } }), 401: errorResponse("Not signed in"), 429: errorResponse("Limit reached") },
         },
       },
+      "/api/ai/orders": {
+        post: {
+          tags: ["AI"],
+          summary: "An order the rules could not read, as actions from the same list, or \"unclear\"",
+          security: signedIn,
+          requestBody: body({ type: "object", required: ["text"], properties: { text: { type: "string", maxLength: 500 } } }),
+          responses: { 200: ok("The actions"), 400: errorResponse("No text"), 401: errorResponse("Not signed in"), 429: errorResponse("Limit reached") },
+        },
+      },
       "/api/ai/feedback": {
         post: {
           tags: ["AI"],

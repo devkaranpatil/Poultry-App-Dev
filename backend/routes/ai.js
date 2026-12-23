@@ -23,6 +23,7 @@ const {
   citedNumbers,
 } = require("../services/assistant/prompt");
 const { retrieve, promptTurns, retrievalQuery, withEnglishFarmingTerms, searchText } = require("../services/assistant/search");
+const { ORDER_SCHEMA, ORDER_SYSTEM, groundOrder } = require("../services/orderReading");
 const { ADVISOR_SCHEMA, cleanAdvisor } = require("../services/assistant/advisor");
 const { unverifiedFigures } = require("../services/assistant/figureCheck");
 const { replyLanguage, answerMatchesLanguage, needsTranslation } = require("../services/assistant/language");
@@ -429,6 +430,24 @@ router.post("/chat", requireAuth, aiRateLimiter, requireAiConfigured, async (req
     res.write("\n\n[[AI_STREAM_ERROR]]");
   }
   return res.end();
+});
+
+// An order the rules could not read (POST /api/farm/say answered "unclear"). When it is no order either, the question
+// is given back, because the advisor answers it next and counts it then.
+const ORDER_MAX_TOKENS = 400;
+router.post("/orders", requireAuth, aiRateLimiter, requireAiConfigured, async (req, res) => {
+  const parsed = schemas.farmOrderRequest.safeParse(req.body ?? {});
+  if (!parsed.success) return failure(res, schemas.firstIssue(parsed.error), 400, undefined, req);
+  if (!(await spendQuestion(req, res))) return undefined;
+  try {
+    const reading = await generateJson({ system: ORDER_SYSTEM, prompt: `The farmer said: ${parsed.data.text}`, schema: ORDER_SCHEMA, lane: "helper", maxTokens: ORDER_MAX_TOKENS });
+    const actions = groundOrder(reading, parsed.data.text);
+    if (!actions) await refundQuestion(req);
+    return success(res, { data: actions ? { kind: "do", actions } : { kind: "unclear" } }, 200, req);
+  } catch (err) {
+    await refundQuestion(req);
+    return handleAiError(err, req, res, "AI orders");
+  }
 });
 
 router.post("/feedback", requireAuth, async (req, res) => {
