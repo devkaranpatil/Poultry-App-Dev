@@ -187,7 +187,8 @@
     {"say": "शेड बड़ा कर दो ना", "lang": "hi", "expect": "ask bigger-how"},
     {"say": "दर महिन्याला 20 हजार नफा हवा", "lang": "mr", "expect": "offer earns 240000"},
     {"say": "broilers are dying", "lang": "en", "farm": "layer", "expect": "unclear"},
-    {"say": "remove the cages", "lang": "en", "farm": "layer", "expect": "unclear"}
+    {"say": "remove the cages", "lang": "en", "farm": "layer", "expect": "unclear"},
+    {"say": "I would like 3 sheds", "lang": "en", "expect": "do sheds=3"}
   ],
   "harder": [
     {"say": "the shed should be five metres longer and hold nipple drinkers please, my cousin says so", "lang": "en", "expect": "do length+5 feeding=semi-auto"},

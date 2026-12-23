@@ -24,6 +24,10 @@ describe('checking what the model read', () => {
     expect(groundOrder(order(change('length', { way: 'less', number: 3, unit: 'm' })), 'knock 3 metres off')).toEqual([{ action: 'length', by: -3 }]);
   });
 
+  it('does not take "I would rather" for a question', () => {
+    expect(groundOrder(order(change('interestPct', { number: 11 })), 'I would rather pay 11 percent to the bank')).toEqual([{ action: 'interestPct', to: 11 }]);
+  });
+
   it.each([
     ['a number of its own', order(change('birds', { number: 2000 })), 'a few thousand more birds'],
     ['a choice nobody named', order(change('roofSheet', { choice: 'galvalume' })), 'a better roof'],

@@ -6,8 +6,8 @@
 //   cd backend && npm run eval:orders -- --provider=nvidia  one provider alone (primary, nvidia or local)
 //   cd backend && npm run eval:orders -- --provider=primary --delay-ms=15000
 //
-// Measured 2026-12-23 on the primary provider (qwen3.8-27b), 15 s apart: 17 of 20 right, none done wrongly, about
-// 0.5 s each. The whole chain at 3 s apart, before that, took 3 to 38 s each and got 5 of 14; why was not found.
+// Measured 2026-12-23 on the primary provider (qwen3.8-27b), 15 s apart: 17 of 20 right, then 16 with a stricter
+// check (one of those has a fix since, not scored again); none done wrongly, about 0.5 s each. The whole chain at 3 s apart, before that, took 3 to 38 s each and got 5 of 14; why was not found.
 //
 // Development only: it signs every request in as a test user, so it refuses to run with NODE_ENV=production.
 
