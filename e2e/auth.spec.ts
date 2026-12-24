@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { MOCK_AUTH_URL, PASSWORD, SESSION_KEY, logIn, signUp, trackPageErrors, uniqueEmail } from "./helpers";
+import { API_URL, MOCK_AUTH_URL, PASSWORD, SESSION_KEY, logIn, signUp, trackPageErrors, uniqueEmail } from "./helpers";
 
 async function signOutLocally(page: import("@playwright/test").Page) {
   await page.evaluate((key) => window.localStorage.removeItem(key), SESSION_KEY);
@@ -37,9 +37,9 @@ test.describe("authentication", () => {
     await signUp(page, uniqueEmail("backend"));
     const token = await page.evaluate((key) => JSON.parse(window.localStorage.getItem(key) || "{}").access_token, SESSION_KEY);
     expect(token).toBeTruthy();
-    const api = await page.request.get("http://localhost:5391/api/auth/me", { headers: { Authorization: `Bearer ${token}` } });
+    const api = await page.request.get(`${API_URL}/api/auth/me`, { headers: { Authorization: `Bearer ${token}` } });
     expect(api.status()).toBe(200);
-    const rejected = await page.request.get("http://localhost:5391/api/auth/me", { headers: { Authorization: "Bearer forged-token" } });
+    const rejected = await page.request.get(`${API_URL}/api/auth/me`, { headers: { Authorization: "Bearer forged-token" } });
     expect(rejected.status()).toBe(401);
   });
 
@@ -99,7 +99,7 @@ test.describe("authentication", () => {
     await page.getByRole("button", { name: "Continue with Google" }).click();
     await expect(page).toHaveURL(/\/dashboard/);
     const token = await page.evaluate((key) => JSON.parse(window.localStorage.getItem(key) || "{}").access_token, SESSION_KEY);
-    const me = await page.request.get("http://localhost:5391/api/auth/me", { headers: { Authorization: `Bearer ${token}` } });
+    const me = await page.request.get(`${API_URL}/api/auth/me`, { headers: { Authorization: `Bearer ${token}` } });
     expect((await me.json()).user.email).toBe(email.toLowerCase());
   });
 });

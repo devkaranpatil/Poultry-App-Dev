@@ -34,6 +34,7 @@ backend/.env.*
 coverage
 playwright-report
 test-results
+test-results-*
 blob-report
 playwright/.cache
 

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { configureSetup, expectSaved, openMenu, openPart, SESSION_KEY, signUp, trackPageErrors } from "./helpers";
+import { API_URL, configureSetup, expectSaved, openMenu, openPart, SESSION_KEY, signUp, trackPageErrors } from "./helpers";
 
 test.describe("dashboard", () => {
   test("a new account sees an empty dashboard and can start a design", async ({ page }) => {
@@ -76,7 +76,7 @@ test.describe("dashboard", () => {
     await expectSaved(page);
     // The same farm changed on another device: a second browser's storage is played by the API itself.
     const token = await page.evaluate((key) => JSON.parse(window.localStorage.getItem(key) ?? "{}").access_token as string, SESSION_KEY);
-    const api = "http://localhost:5391/api/configurations";
+    const api = `${API_URL}/api/configurations`;
     const headers = { Authorization: `Bearer ${token}` };
     const farm = (await (await context.request.get(api, { headers })).json()).configurations[0];
     const elsewhere = await context.request.put(`${api}/${farm.id}`, { headers, data: { config: { ...farm.config, shedCount: 4 } } });
