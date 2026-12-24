@@ -19,7 +19,8 @@ import type { LoanTerms } from '@/lib/loan';
 import { newId, ownLoan, ownPrices } from '@/lib/openFarm';
 import type { PoultryAssumptions } from '@/lib/poultryFinance';
 import { formatINR, formatINRCompact, formatNumber } from '@/lib/format';
-import { flockSize } from '@/lib/flock';
+import { farmTotals } from '@/lib/farmTotals';
+import { birdNames, birdsOnFarm } from '@/lib/shedGroups';
 import { normalizeFarmConfig, optionKey, type CalculationResult, type FarmConfig } from '@/types/farm';
 
 const MAX_COMPARE = 3;
@@ -39,6 +40,8 @@ interface CompareRow {
   config: FarmConfig;
   result: CalculationResult | null;
 }
+
+const totalsOf = (row: CompareRow) => (row.result ? farmTotals(row.result) : null);
 
 export function SavedSetupsDialog({
   open,
@@ -146,8 +149,8 @@ export function SavedSetupsDialog({
 
   const renderCompare = (rows: CompareRow[]) => {
     const calculated = rows.filter((row) => row.result);
-    const costs = calculated.map((row) => row.result?.cost.capitalCost ?? Infinity);
-    const paybacks = calculated.map((row) => row.result?.returns.paybackYears ?? Infinity);
+    const costs = calculated.map((row) => totalsOf(row)?.capitalCost ?? Infinity);
+    const paybacks = calculated.map((row) => totalsOf(row)?.returns.paybackYears ?? Infinity);
     const lowestCost = Math.min(...costs);
     const fastestPayback = Math.min(...paybacks);
     // Only crown a winner when the setups actually differ on that metric.
@@ -155,7 +158,7 @@ export function SavedSetupsDialog({
     const paybacksDiffer = new Set(paybacks).size > 1;
 
     const metrics: Array<{ label: string; render: (row: CompareRow) => ReactNode; isBest?: (row: CompareRow) => boolean }> = [
-      { label: t('compare.birds'), render: (row) => `${t(optionKey('bird', row.config.birdType))}: ${formatNumber(row.result?.flock.birds ?? 0)}` },
+      { label: t('compare.birds'), render: (row) => `${birdNames(row.config, t)}: ${formatNumber(totalsOf(row)?.birds ?? 0)}` },
       { label: t('compare.area'), render: (row) => `${formatNumber(row.config.length * row.config.width)} m²` },
       { label: t('compare.housing'), render: (row) => t(optionKey('housing', row.config.housingSystem)) },
       { label: t('compare.farming'), render: (row) => t(optionKey('farming', row.config.farmingModel)) },
@@ -165,28 +168,26 @@ export function SavedSetupsDialog({
       },
       {
         label: t('compare.totalCost'),
-        render: (row) => (row.result ? formatINR(row.result.cost.capitalCost) : t('compare.failed')),
-        isBest: (row) => costsDiffer && row.result?.cost.capitalCost === lowestCost,
+        render: (row) => (row.result ? formatINR(farmTotals(row.result).capitalCost) : t('compare.failed')),
+        isBest: (row) => costsDiffer && totalsOf(row)?.capitalCost === lowestCost,
       },
-      { label: t('compare.costPerBird'), render: (row) => (row.result ? formatINR(row.result.cost.costPerBird) : '—') },
+      { label: t('compare.costPerBird'), render: (row) => (row.result && !row.result.farm ? formatINR(row.result.cost.costPerBird) : '—') },
       {
         label: t('compare.netInvestment'),
-        render: (row) => (row.result ? formatINRCompact(row.result.returns.netInvestment) : '—'),
+        render: (row) => (row.result ? formatINRCompact(farmTotals(row.result).returns.netInvestment) : '—'),
       },
       {
         label: t('compare.profit'),
-        render: (row) => (row.result ? formatINRCompact(row.result.returns.annualProfit) : '—'),
+        render: (row) => (row.result ? formatINRCompact(farmTotals(row.result).returns.annualProfit) : '—'),
       },
       {
         label: t('compare.payback'),
-        render: (row) =>
-          !row.result
-            ? '—'
-            : row.result.returns.paybackYears === null
-              ? t('returns.noPayback')
-              : t('returns.paybackYears', { years: formatNumber(row.result.returns.paybackYears) }),
+        render: (row) => {
+          const years = totalsOf(row)?.returns.paybackYears;
+          return years === undefined ? '—' : years === null ? t('returns.noPayback') : t('returns.paybackYears', { years: formatNumber(years) });
+        },
         isBest: (row) =>
-          paybacksDiffer && Number.isFinite(fastestPayback) && row.result?.returns.paybackYears === fastestPayback,
+          paybacksDiffer && Number.isFinite(fastestPayback) && totalsOf(row)?.returns.paybackYears === fastestPayback,
       },
     ];
 
@@ -335,8 +336,8 @@ export function SavedSetupsDialog({
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium text-foreground">{item.name}</p>
                       <p className="truncate text-xs text-muted-foreground">
-                        {itemConfig.length}×{itemConfig.width} m · {t(optionKey('bird', itemConfig.birdType))}{' '}
-                        {formatNumber(flockSize({ ...itemConfig, housing: itemConfig.housingSystem }) ?? 0)}
+                        {itemConfig.length}×{itemConfig.width} m · {birdNames(itemConfig, t)}{' '}
+                        {formatNumber(birdsOnFarm(itemConfig))}
                         {itemConfig.district ? ` · ${itemConfig.district}` : ''} ·{' '}
                         {new Date(item.updatedAt).toLocaleDateString()}
                       </p>

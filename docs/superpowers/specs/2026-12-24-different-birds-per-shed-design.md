@@ -49,14 +49,16 @@ layers" still changes the bird of the open sheds.
 
 ## 5. In 3D
 
-The other sheds stand beside the open one as plain buildings of their real size, roof and number (at most six are
-drawn for each kind), with a name to tap that opens them.
+The other sheds stand beside the open one, 100 feet away, as buildings of their real size, frame, roof and walls
+without birds in them. One is drawn for each kind, as one is drawn of the open sheds, with a name and the number of
+sheds to tap, which opens them.
 
 ## 6. Advice shown
 
 When a farm has several kinds: keep each kind and age in its own shed, with its own footwear and tools, and separate
-workers as far as possible, with the official sources. No official distance between broiler and layer sheds of
-one farm was found; the screen says "verify" with a veterinarian.
+workers as far as possible, with the official source: DAHD, General Guidelines for Biosecurity at Central Poultry
+Development Organizations (August 2015): 30 feet between sheds of the same type, 100 feet between different types,
+separate equipment for each species, and one age group in a shed.
 
 ## 7. Not in this work
 

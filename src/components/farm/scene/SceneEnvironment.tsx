@@ -23,6 +23,8 @@ interface SceneEnvironmentProps {
   reach: SceneReach;
   length: number;
   width: number;
+  /** The ground all the sheds of the farm take; trees and hills stay off it. */
+  yard: { length: number; width: number };
 }
 
 /**
@@ -30,11 +32,11 @@ interface SceneEnvironmentProps {
  * FarmModel; this sets the place it stands in. The sky and lights are SkyRig's, moved by the day clock; the landscape
  * (group `environment-<id>`) is the land, whose materials read the light from liveSky.
  */
-export function SceneEnvironment({ environment, clock, quality, reach, length, width }: SceneEnvironmentProps) {
+export function SceneEnvironment({ environment, clock, quality, reach, length, width, yard }: SceneEnvironmentProps) {
   const land = LANDSCAPE_LOOKS[environment];
   const snowing = useDayClock(clock, (state) => state.veil === 'snow');
   const raining = useDayClock(clock, (state) => state.veil !== 'snow' && !['clear', 'cloudy'].includes(stormStage(state.storm)));
-  const clear = houseClearance(Math.ceil(length / 5) * 5, Math.ceil(width / 5) * 5);
+  const clear = houseClearance(Math.ceil(yard.length / 5) * 5, Math.ceil(yard.width / 5) * 5);
   const groundAt = useCallback((x: number, z: number) => groundHeight(land, x, z, clear.flat), [land, clear.flat]);
   const grid = useRef<THREE.Group>(null);
   // The grid is unlit, so it would glow over dark or wet ground.
@@ -64,7 +66,7 @@ export function SceneEnvironment({ environment, clock, quality, reach, length, w
           </group>
         )}
         <WeatherEffects weather={snowing ? 'snow' : raining ? 'rain' : 'clear'} quality={quality} reach={reach} halfWidth={width / 2} halfLength={length / 2} />
-        <EnvironmentBackdrop environment={environment} quality={quality} reach={reach} length={length} width={width} />
+        <EnvironmentBackdrop environment={environment} quality={quality} reach={reach} length={yard.length} width={yard.width} />
         <SceneAmbience length={length} width={width} quality={quality} grassColors={land.grass} grassDensity={snowing ? 0 : land.grassDensity} groundAt={groundAt} />
       </group>
     </>

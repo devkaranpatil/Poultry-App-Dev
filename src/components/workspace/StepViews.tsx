@@ -6,9 +6,11 @@ import type { AiAssistant } from '@/hooks/useAiAssistant';
 import type { CalculationResult, FarmConfig } from '@/types/farm';
 import type { PoultryAssumptions, PoultryReturns } from '@/lib/poultryFinance';
 import { computeLoanPlan, type LoanTerms } from '@/lib/loan';
+import { farmTotals } from '@/lib/farmTotals';
 import { formatINR, formatINRCompact, formatNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { optionKey } from '@/types/farm';
+import { optionKey, type BirdType } from '@/types/farm';
+import { ShedSwitch, WholeFarmTable } from '@/app/ui/ShedKinds';
 import { ReturnsPanel } from '@/components/farm/ReturnsPanel';
 import { PriceSensitivity } from '@/components/farm/PriceSensitivity';
 import { DesignCompare } from '@/components/farm/DesignCompare';
@@ -56,6 +58,8 @@ export interface StepViewsProps {
   onOpenSaved?: () => void;
   /** Takes another design from the comparison into the farm (item 13); the comparison offers no button without it. */
   onUseDesign?: (patch: Partial<FarmConfig>) => void;
+  /** Opens the sheds of another bird, on a farm that has some. */
+  onOpenBirds: (bird: BirdType) => void;
   /** The signed-in farmer's token, for the batches they log after building (item 19). */
   authToken?: string | null;
 }
@@ -102,9 +106,24 @@ function LoadingBlocks() {
   );
 }
 
+/** On a farm with different birds: the whole farm first, then which sheds the figures below are for. */
+function FarmFirst({ config, result, onOpenBirds }: Pick<ReadyProps, 'config' | 'result' | 'onOpenBirds'>) {
+  const { t } = useI18n();
+  const totals = farmTotals(result);
+  if (totals.kinds.length === 0) return null;
+  return (
+    <div className="space-y-4">
+      <WholeFarmTable totals={totals} className="rounded-card border border-border bg-card p-4" />
+      <ShedSwitch config={config} onOpen={onOpenBirds} />
+      <p className="text-copy-15 font-semibold">{t('groups.only', { bird: t(optionKey('bird', config.birdType)) })}</p>
+    </div>
+  );
+}
+
 function SitePage({ step, onNavigate, config, result, isLoading, sitingTicks, onSitingTicksChange }: ReadyProps) {
   const { t } = useI18n();
   const heat = result.climate.heatStress;
+  const birds = formatNumber(farmTotals(result).birds);
   const open = result.siting.filter((rule) => !sitingTicks[rule.id]).length;
   const inShort = (
     <>
@@ -117,7 +136,7 @@ function SitePage({ step, onNavigate, config, result, isLoading, sitingTicks, on
         })}
       </p>
       <p>{heat && heat.severeMonths.length > 0 ? t('ws.short.siteHeat', { count: heat.severeMonths.length }) : t('ws.short.siteNoHeat')}</p>
-      <p>{t('ws.short.siteRules', { rules: result.siting.length, open, birds: formatNumber(result.flock.birds) })}</p>
+      <p>{t('ws.short.siteRules', { rules: result.siting.length, open, birds })}</p>
     </>
   );
 
@@ -151,14 +170,14 @@ function SitePage({ step, onNavigate, config, result, isLoading, sitingTicks, on
         {result.reference?.districtClimate ? <DistrictClimateCard reference={result.reference} /> : null}
       </Block>
 
-      <Block title={t('siting.title')} description={t('siting.hint', { birds: formatNumber(result.flock.birds) })}>
+      <Block title={t('siting.title')} description={t('siting.hint', { birds })}>
         <SitingChecklist rules={result.siting} ticked={sitingTicks} onTickedChange={onSitingTicksChange} />
       </Block>
     </StepPage>
   );
 }
 
-function CostPage({ step, onNavigate, result, financials, isLoading }: ReadyProps) {
+function CostPage({ step, onNavigate, config, onOpenBirds, result, financials, isLoading }: ReadyProps) {
   const { t } = useI18n();
   const cost = result.cost;
   const breakdown = [
@@ -202,6 +221,7 @@ function CostPage({ step, onNavigate, result, financials, isLoading }: ReadyProp
 
   return (
     <StepPage step={step} onNavigate={onNavigate} inShort={inShort} refreshing={isLoading}>
+      <FarmFirst config={config} result={result} onOpenBirds={onOpenBirds} />
       <Figures
         items={[
           { key: 'capital', label: t('cost.kpiCapital'), value: formatINRCompact(cost.capitalCost), tone: 'primary' },
@@ -266,7 +286,7 @@ function CostPage({ step, onNavigate, result, financials, isLoading }: ReadyProp
   );
 }
 
-function EarningsPage({ step, onNavigate, config, result, financials, assumptions, onAssumptionsChange, loanTerms, onUseDesign, authToken, isLoading }: ReadyProps) {
+function EarningsPage({ onOpenBirds, step, onNavigate, config, result, financials, assumptions, onAssumptionsChange, loanTerms, onUseDesign, authToken, isLoading }: ReadyProps) {
   const { t } = useI18n();
   const birdLabel = t(optionKey('bird', config.birdType));
   const profitable = financials.annualProfit > 0;
@@ -296,6 +316,7 @@ function EarningsPage({ step, onNavigate, config, result, financials, assumption
 
   return (
     <StepPage step={step} onNavigate={onNavigate} inShort={inShort} refreshing={isLoading}>
+      <FarmFirst config={config} result={result} onOpenBirds={onOpenBirds} />
       <Figures
         items={[
           { key: 'net', label: <Labelled term="netInvestment" label={t('ws.youPay')} />, value: formatINRCompact(financials.netInvestment) },
@@ -333,11 +354,13 @@ function EarningsPage({ step, onNavigate, config, result, financials, assumption
   );
 }
 
-function LoanPage({ step, onNavigate, config, financials, loanTerms, onLoanTermsChange, isLoading }: ReadyProps) {
+function LoanPage({ step, onNavigate, config, result, loanTerms, onLoanTermsChange, isLoading }: ReadyProps) {
   const { t } = useI18n();
+  // The bank lends for the whole farm, whatever birds are in its sheds.
+  const { returns } = farmTotals(result);
   const plan = useMemo(
-    () => computeLoanPlan(financials.capitalCost, financials.subsidyAmount, financials, loanTerms),
-    [financials, loanTerms]
+    () => computeLoanPlan(returns.capitalCost, returns.subsidyAmount, returns, loanTerms),
+    [returns, loanTerms]
   );
   const per = t(`loan.per.${plan.terms.frequency}`);
   const coverKey =
@@ -358,7 +381,7 @@ function LoanPage({ step, onNavigate, config, financials, loanTerms, onLoanTerms
 
   return (
     <StepPage step={step} onNavigate={onNavigate} inShort={inShort} refreshing={isLoading}>
-      <LoanPanel summary={financials} birdType={config.birdType} terms={loanTerms} onTermsChange={onLoanTermsChange} />
+      <LoanPanel summary={returns} birdType={config.birdType} terms={loanTerms} onTermsChange={onLoanTermsChange} />
     </StepPage>
   );
 }

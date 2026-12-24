@@ -1,4 +1,5 @@
 import type { CalculationResult, FarmConfig } from '@/types/farm';
+import { farmTotals } from '@/lib/farmTotals';
 import { formatINR as rupees } from '@/lib/format';
 
 type Translate = (key: string, vars?: Record<string, string | number>) => string;
@@ -11,11 +12,12 @@ export function buildShareMessage({ t, config, result, url }: { t: Translate; co
   const place = [config.district, config.state].filter(Boolean).join(', ');
   const lines = [place ? t('share.titleAt', { place }) : t('share.title')];
   if (result) {
-    lines.push(t('share.birds', { birds: Math.round(result.flock.birds).toLocaleString('en-IN') }));
-    lines.push(t('share.capital', { amount: rupees(result.cost.capitalCost) }));
-    lines.push(t('share.profit', { amount: rupees(result.returns.annualProfit) }));
-    if (result.returns.paybackYears !== null) {
-      lines.push(t('share.payback', { years: result.returns.paybackYears.toLocaleString('en-IN', { maximumFractionDigits: 1 }) }));
+    const { birds, capitalCost, returns } = farmTotals(result);
+    lines.push(t('share.birds', { birds: Math.round(birds).toLocaleString('en-IN') }));
+    lines.push(t('share.capital', { amount: rupees(capitalCost) }));
+    lines.push(t('share.profit', { amount: rupees(returns.annualProfit) }));
+    if (returns.paybackYears !== null) {
+      lines.push(t('share.payback', { years: returns.paybackYears.toLocaleString('en-IN', { maximumFractionDigits: 1 }) }));
     }
   }
   lines.push('', t('share.open'), url);

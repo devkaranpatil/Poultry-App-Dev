@@ -1,7 +1,8 @@
 import { poultryLoanTerms } from '@/lib/loan';
+import { flockSize } from '@/lib/flock';
 import { defaultPoultryAssumptions, type PoultryAssumptions } from '@/lib/poultryFinance';
 import type { FarmState } from '@/lib/farmState';
-import { keepCompatible, normalizeFarmConfig, type BirdType, type FarmConfig, type ShedGroup } from '@/types/farm';
+import { keepCompatible, normalizeFarmConfig, optionKey, type BirdType, type FarmConfig, type ShedGroup } from '@/types/farm';
 
 /**
  * A farm with different birds in different sheds: the open sheds are the farm's own config and prices, the rest wait in
@@ -13,6 +14,13 @@ type Prices = Record<string, number>;
 /** The kinds of birds on the farm, the open sheds' first. */
 export const birdsKept = ({ birdType, others = [] }: FarmConfig): BirdType[] => [birdType, ...others.map((each) => each.birdType)];
 export const isMixed = ({ others }: Pick<FarmConfig, 'others'>) => (others?.length ?? 0) > 0;
+
+/** "Broiler, Desi (country) chicken": the birds of a farm in one line. */
+export const birdNames = (config: FarmConfig, t: (key: string) => string) => birdsKept(config).map((bird) => t(optionKey('bird', bird))).join(', ');
+
+/** All the birds the sheds of a farm hold. */
+export const birdsOnFarm = (config: FarmConfig) =>
+  [config, ...(config.others ?? [])].reduce((sum, shed) => sum + (flockSize({ ...shed, housing: shed.housingSystem }) ?? 0) * (shed.shedCount || 1), 0);
 
 /** The prices and rates the farmer changed. The counted subsidy belongs to the farm, not to one kind of bird. */
 function changedPrices({ birdType, farmingModel, state }: FarmConfig, assumptions: PoultryAssumptions): Prices {

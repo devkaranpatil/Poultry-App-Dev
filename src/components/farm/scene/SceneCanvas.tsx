@@ -4,7 +4,7 @@ import { Canvas } from '@react-three/fiber';
 import { AdaptiveDpr, PerformanceMonitor } from '@react-three/drei';
 import * as THREE from 'three';
 import { useI18n } from '@/context/I18nContext';
-import { optionKey } from '@/types/farm';
+import { optionKey, type BirdType } from '@/types/farm';
 import { FrameRateCap, ModalProjectorRegistrar, SnapshotRegistrar } from './canvasHelpers';
 import { LiveViewRegistrar } from './LiveViewRegistrar';
 import { PartLabels, type ModelPart } from './PartLabels';
@@ -22,9 +22,10 @@ interface SceneCanvasProps {
   resting?: boolean;
   onOpenPart?: (part: ModelPart) => void;
   openedPart?: ModelPart | null;
+  onOpenBirds?: (bird: BirdType) => void;
 }
 
-export function SceneCanvas({ controller, resting = false, onOpenPart, openedPart = null }: SceneCanvasProps) {
+export function SceneCanvas({ controller, resting = false, onOpenPart, openedPart = null, onOpenBirds }: SceneCanvasProps) {
   const { t } = useI18n();
   const {
     buildStage,
@@ -147,6 +148,7 @@ export function SceneCanvas({ controller, resting = false, onOpenPart, openedPar
             environment={environment}
             clock={clock}
             movable={!showcase}
+            onOpenBirds={editMode && !dragState && !photoOpen ? onOpenBirds : undefined}
           />
           {onOpenPart && editMode && !dragState && !photoOpen ? <PartLabels config={config} opened={openedPart} onOpen={onOpenPart} /> : null}
         </Suspense>

@@ -3,8 +3,11 @@ import { Link } from 'react-router-dom';
 import { useFarm } from '@/context/FarmWorkspaceContext';
 import { useI18n } from '@/context/I18nContext';
 import { isCalculationErrorKey } from '@/hooks/useFarmCalculations';
+import { farmTotals } from '@/lib/farmTotals';
 import { formatINR, formatINRCompact, formatNumber } from '@/lib/format';
+import { ShedSwitch, WholeFarmTable } from '../ui/ShedKinds';
 import { cn } from '@/lib/utils';
+import { optionKey } from '@/types/farm';
 import { Button } from '../ui/Button';
 import { SourceNote } from '../ui/Marks';
 import { MoneyTable } from '../ui/MoneyTable';
@@ -48,11 +51,13 @@ export default function PayScreen({ farmPath, detailBase }: { farmPath: string; 
     );
   }
 
-  const year = result.returns;
+  const totals = farmTotals(result);
+  const isMixed = totals.kinds.length > 0;
+  const year = totals.returns;
   const loses = year.annualProfit < 0;
   const [before, after] = t(loses ? 'pay.loss' : 'pay.profit', { amount: '\u0000' }).split('\u0000');
   const details = [
-    { id: 'cost', question: t('home.q1'), answer: formatINRCompact(result.cost.projectCost), note: t('pay.costAnswer') },
+    { id: 'cost', question: t('home.q1'), answer: formatINRCompact(totals.projectCost), note: t('pay.costAnswer') },
     { id: 'earnings', question: t('pay.earnQuestion'), answer: formatINRCompact(year.annualRevenue), note: t('pay.earnAnswer') },
     { id: 'risk', question: t('home.q4'), answer: null, note: t('pay.riskAnswer') },
   ];
@@ -65,8 +70,11 @@ export default function PayScreen({ farmPath, detailBase }: { farmPath: string; 
         <span className={cn('whitespace-nowrap tabular-nums', loses ? 'text-destructive' : 'text-success')}>{formatINR(Math.abs(year.annualProfit))}</span>
         {after}
       </h1>
+      {isMixed ? <WholeFarmTable totals={totals} className="mt-8 max-w-3xl" /> : null}
+      <ShedSwitch className="mt-6" config={farm.config} onOpen={(bird) => farm.act([{ action: 'openBirds', to: bird }])} />
       {sale && sale.breakEven !== null && sale.price !== null ? (
         <p className="mt-4 max-w-[60ch] text-balance text-lg leading-relaxed">
+          {isMixed ? <strong>{t(optionKey('bird', farm.config.birdType))}: </strong> : null}
           {t(sale.eggs ? 'pay.breakEvenEgg' : 'pay.breakEvenKg', { price: formatNumber(sale.breakEven), now: formatNumber(sale.price) })}
         </p>
       ) : null}

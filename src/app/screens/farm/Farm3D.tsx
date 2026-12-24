@@ -52,7 +52,7 @@ export default function Farm3D({ part, onOpen, tools }: { part: FarmPart | null;
   return (
     <div className="absolute inset-0">
       <div className="absolute inset-0 isolate">
-        <SceneCanvas controller={controller} openedPart={part ? LABELLED[part] : null} onOpenPart={named ? (opened) => onOpen(opened === 'feed' ? 'feeding' : opened) : undefined} />
+        <SceneCanvas controller={controller} openedPart={part ? LABELLED[part] : null} onOpenPart={named ? (opened) => onOpen(opened === 'feed' ? 'feeding' : opened) : undefined} onOpenBirds={named ? (bird) => farm.act([{ action: 'openBirds', to: bird }]) : undefined} />
       </div>
       <div className="absolute right-3 top-3 z-10 flex gap-2">
         {tools}

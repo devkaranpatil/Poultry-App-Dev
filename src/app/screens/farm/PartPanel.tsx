@@ -2,13 +2,16 @@ import { useFarm } from '@/context/FarmWorkspaceContext';
 import { useI18n } from '@/context/I18nContext';
 import { farmPartLabelKey, type FarmPart } from '@/lib/farmParts';
 import { SQFT_PER_SQM, sqftPerBird } from '@/lib/flock';
+import { sourceById } from '@/lib/poultrySources';
+import { birdsKept, isMixed } from '@/lib/shedGroups';
 import { formatNumber } from '@/lib/format';
 import { CONFIG_FIELD, OPTION_GROUP, PART_VALUES, SNAP_STEP, isOptionLocked, resizePatch, type OptionPart, type ResizeKey } from '@/lib/sceneEdit';
-import { CAGE_TIER_OPTIONS, DIMENSION_LIMITS, FARMING_MODEL_OPTIONS, OPEN_SHED_RECOMMENDED_WIDTH, STOCKING_DENSITY_LIMITS, isLayerBird, optionKey, type FarmConfig } from '@/types/farm';
+import { BIRD_OPTIONS, CAGE_TIER_OPTIONS, DIMENSION_LIMITS, FARMING_MODEL_OPTIONS, OPEN_SHED_RECOMMENDED_WIDTH, STOCKING_DENSITY_LIMITS, isLayerBird, optionKey, type FarmConfig } from '@/types/farm';
 import limits from '../../../../shared/poultry-limits.json';
 import { PartPicture } from '../../art/PartPicture';
 import { Button } from '../../ui/Button';
 import { Choices } from '../../ui/Choices';
+import { SourceNote } from '../../ui/Marks';
 import { NumberStepper } from '../../ui/NumberStepper';
 import { FarmStart } from './FarmStart';
 import { PartDetails } from './PartDetails';
@@ -88,8 +91,8 @@ function OptionSettings({ part }: { part: OptionPart }) {
           return { value, label: t(optionKey(OPTION_GROUP[part], value)), hint: locked ? t('farm3d.locked') : undefined, disabled: locked, picture: <PartPicture part={part} value={value} /> };
         })}
       />
-      {/* What the choice means, with its price and where that comes from. */}
-      <p aria-live="polite" className="text-copy-15 leading-snug">{t(optionKey(`${OPTION_GROUP[part]}Hint`, chosen))}</p>
+      {/* What the choice means, with its price and where that comes from. What a bird means is told by its own settings. */}
+      {part === 'birds' ? null : <p aria-live="polite" className="text-copy-15 leading-snug">{t(optionKey(`${OPTION_GROUP[part]}Hint`, chosen))}</p>}
     </>
   );
 }
@@ -128,9 +131,52 @@ function BirdSettings() {
   );
 }
 
+/** The other birds of the farm: a shed for one more kind, and taking a kind away. */
+function OtherBirds() {
+  const { t } = useI18n();
+  const { config, act } = useFarm();
+  const kept = birdsKept(config);
+  const more = BIRD_OPTIONS.filter(({ value }) => !kept.includes(value));
+  const source = sourceById('dahd-biosecurity-general-2015');
+  return (
+    <section className="space-y-3 border-t border-border pt-4">
+      <h3 className="font-display text-xl font-bold">{t(isMixed(config) ? 'groups.label' : 'groups.add')}</h3>
+      {isMixed(config) ? (
+        <ul className="space-y-2">
+          {kept.map((bird) => (
+            <li key={bird}>
+              <Button kind="plain" onClick={() => act([{ action: 'removeBirds', to: bird }])}>
+                {t('groups.remove', { bird: t(optionKey('bird', bird)) })}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {more.length > 0 ? (
+        <div role="group" aria-label={t('groups.add')} className="space-y-2">
+          {isMixed(config) ? <p className="text-copy-17 font-semibold">{t('groups.add')}</p> : null}
+          <p className="text-copy-15 text-muted-foreground">{t('groups.addHint')}</p>
+          <div className="flex flex-wrap gap-2">
+            {more.map(({ value }) => (
+              <Button key={value} kind="plain" onClick={() => act([{ action: 'addBirds', to: value }])}>
+                + {t(optionKey('bird', value))}
+              </Button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+      <div className="space-y-1 rounded-xl bg-muted/50 p-3">
+        <p className="text-copy-15 leading-snug">{t('groups.advice')}</p>
+        {source ? <SourceNote source={source} /> : null}
+      </div>
+    </section>
+  );
+}
+
 /** The one part that is open: its choices first, then what it needs, costs and rests on. */
 export function PartPanel({ part, onOpen, onClose }: { part: FarmPart; onOpen: (part: FarmPart) => void; onClose: () => void }) {
   const { t } = useI18n();
+  const isUnderway = useFarm().isVisualizerReady;
   const help = part === 'water' || part === 'manure' ? null : `design.help.${part === 'climate' ? 'location' : part}`;
   return (
     <SidePanel title={t(farmPartLabelKey(part))} part={part} onClose={onClose}>
@@ -145,6 +191,7 @@ export function PartPanel({ part, onOpen, onClose }: { part: FarmPart; onOpen: (
       {part === 'birds' ? <BirdSettings /> : null}
       {help ? <p className="text-copy-15 leading-relaxed text-muted-foreground">{t(help)}</p> : null}
       <PartDetails part={part} />
+      {part === 'birds' && isUnderway ? <OtherBirds /> : null}
     </SidePanel>
   );
 }

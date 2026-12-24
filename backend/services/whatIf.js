@@ -228,13 +228,16 @@ function applyChanges(rawConfig, extracted) {
   return { config, changes };
 }
 
-/** The figures the chat quotes for one setup, all from the poultry calculator. */
+/**
+ * The figures the chat quotes for one setup, all from the poultry calculator. The money is the whole farm's, also when
+ * it has sheds of other birds; the birds and the break-even price are those of the open sheds.
+ */
 function figures(result) {
-  const r = result.returns;
+  const r = { ...result.returns, ...result.farm?.returns };
   return {
     birds: result.flock.birds,
-    capitalCostInr: result.cost.capitalCost,
-    financedCostInr: result.financedCost,
+    capitalCostInr: result.farm?.capitalCost ?? result.cost.capitalCost,
+    financedCostInr: result.farm?.financedCost ?? result.financedCost,
     subsidyInr: Math.round(r.subsidyAmount),
     netInvestmentInr: Math.round(r.netInvestment),
     annualProfitInr: Math.round(r.annualProfit),
