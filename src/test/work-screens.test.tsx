@@ -8,7 +8,7 @@ import { JoinScreen, WorkerScreen } from '@/app/screens/work/WorkerScreens';
 import { I18nProvider } from '@/context/I18nContext';
 import { saveDraft } from '@/lib/configPersistence';
 import { saveOpenFarm } from '@/lib/openFarm';
-import { alertsByBird, openDays } from '@/lib/work';
+import { alertsByBird, dayName, openDays } from '@/lib/work';
 import { readPlace } from '@/lib/spokenAnswers';
 import type { ManagedFarm, WorkerDay } from '@/services/manager.service';
 import { SAMPLE_CONFIG, sampleResult } from './helpers/poultryResult';
@@ -206,6 +206,10 @@ describe('small rules', () => {
   it('offers only days that can be written', () => {
     expect(openDays('2026-12-24', 1)).toEqual(['2026-12-24', '2026-12-23']);
     expect(openDays('2026-12-24', 40)).toHaveLength(8);
+  });
+  it('writes days with the same digits as every other number', () => {
+    expect(dayName('2026-12-24', 'mr')).toMatch(/^24 /);
+    expect(dayName('2026-12-24', 'hi')).toMatch(/^24 /);
   });
   it('puts the alerts over the sheds they are about', () => {
     expect(alertsByBird([...farm.alerts, { id: 'ready', level: 'soon', birdType: 'desi', vars: {} }], 'layer-cage')).toEqual({ 'layer-cage': { count: 1, level: 'now' }, broiler: { count: 1, level: 'soon' }, desi: { count: 1, level: 'soon' } });

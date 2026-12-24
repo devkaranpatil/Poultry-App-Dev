@@ -236,9 +236,9 @@ function WorkersScreen({ work, data }: Ready) {
               <p className="text-copy-17 font-semibold">{worker.name}</p>
               <p className="text-copy-15 text-muted-foreground">
                 {worker.lastSeenAt
-                  ? t('work.lastSeen', { day: new Date(worker.lastSeenAt).toLocaleString(`${language}-IN`, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) })
+                  ? t('work.lastSeen', { day: new Date(worker.lastSeenAt).toLocaleString(`${language}-IN-u-nu-latn`, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) })
                   : worker.inviteEndsAt && Date.parse(worker.inviteEndsAt) > Date.now()
-                    ? t('work.notJoined', { day: new Date(worker.inviteEndsAt).toLocaleDateString(`${language}-IN`, { day: 'numeric', month: 'short' }) })
+                    ? t('work.notJoined', { day: new Date(worker.inviteEndsAt).toLocaleDateString(`${language}-IN-u-nu-latn`, { day: 'numeric', month: 'short' }) })
                     : t('work.linkOver')}
               </p>
               <Sure ask={t('work.removeWorker', { name: worker.name })} warning={t('work.removeWorkerSure')} yes={t('work.removeYes')} busy={work.busy} onYes={() => void work.run(work.api!.removeWorker(worker.id))} />

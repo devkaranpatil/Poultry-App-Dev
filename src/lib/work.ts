@@ -7,7 +7,7 @@ type Say = (key: string, vars?: Record<string, string | number>) => string;
 export const addDays = (day: string, count: number): string => new Date(Date.parse(day) + count * 86_400_000).toISOString().slice(0, 10);
 
 export function dayName(day: string, language: string, weekday = false): string {
-  return new Date(day).toLocaleDateString(`${language}-IN`, { timeZone: 'UTC', day: 'numeric', month: 'short', ...(weekday ? { weekday: 'long' } : {}) });
+  return new Date(day).toLocaleDateString(`${language}-IN-u-nu-latn`, { timeZone: 'UTC', day: 'numeric', month: 'short', ...(weekday ? { weekday: 'long' } : {}) });
 }
 
 /** "Broiler", or "Broiler · shed 2" where the farm has more sheds with that bird. */
