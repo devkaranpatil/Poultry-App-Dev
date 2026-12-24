@@ -5,8 +5,10 @@ test.describe.configure({ timeout: 120_000 });
 
 const over = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 const type = async (page: Page, label: string | RegExp, value: string) => {
-  await page.getByLabel(label).fill(value);
-  await page.getByLabel(label).blur();
+  // The − and + beside a number have its name too.
+  const box = page.getByRole("spinbutton", { name: label }).or(page.getByRole("textbox", { name: label }));
+  await box.fill(value);
+  await box.blur();
 };
 /** A day in India, some days ago, as the date box takes it. */
 const daysAgo = (days: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date(Date.now() - days * 86_400_000));

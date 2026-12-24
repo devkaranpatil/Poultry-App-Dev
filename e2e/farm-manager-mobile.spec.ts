@@ -11,13 +11,14 @@ test("the farm manager fits a small phone in three languages", async ({ page }) 
   await goToPath(page, "/farm/today?do=new");
   await page.locator("form button[type=submit]").click();
   await expect(page.getByTestId("flock-card")).toBeVisible();
+  // By keyboard: a test's mouse would rest on the guide, who then opens over the page. A finger does not.
   for (const language of ["en", "hi", "mr"]) {
     await page.evaluate((locale) => window.localStorage.setItem("farm.locale", locale), language);
     for (const screen of ["", "?do=stock", "?do=workers", "?do=day", "?do=flock"]) {
       await page.goto("/farm/today");
       await expect(page.getByTestId("flock-card")).toBeVisible();
-      if (screen === "?do=day" || screen === "?do=flock") await page.locator(`[data-testid=flock-card] a[href*="${screen.slice(1)}"]`).click();
-      else if (screen) await page.locator(`main a[href$="${screen}"]`).click();
+      if (screen === "?do=day" || screen === "?do=flock") await page.locator(`[data-testid=flock-card] a[href*="${screen.slice(1)}"]`).press("Enter");
+      else if (screen) await page.locator(`main a[href$="${screen}"]`).press("Enter");
       const wide = await page.evaluate(() => {
         const main = document.querySelector("main")!;
         return Math.max(document.documentElement.scrollWidth - window.innerWidth, main.scrollWidth - main.clientWidth);

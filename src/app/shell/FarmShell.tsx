@@ -96,7 +96,7 @@ export function FarmShell() {
   // While a part is open on a phone, the shed needs the room of the banner.
   const partOpen = place.id === 'farm' && pathname.replace(/\/$/, '') !== base;
   return (
-    <div className="grid h-dvh grid-rows-[auto_minmax(0,1fr)_auto] bg-background text-copy-17 text-foreground">
+    <div className="grid h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] bg-background text-copy-17 text-foreground">
       <div>
         <header className="on-field flex h-16 items-center gap-2 px-3 sm:gap-3 sm:px-5">
           <Link to="/" aria-label={t('app.goHome', { app: APP_NAME })} className="inline-flex h-12 w-10 shrink-0 items-center">
