@@ -128,3 +128,5 @@ while a smoothing pass clears the noise. The live view rests meanwhile.
 - Cages are drawn as translucent boxes with cell dividers, not individual wires.
 - The feed store and generator shed are not drawn; the bulbs are for looks, not a lighting plan; the generator is a plain box beside a controlled shed.
 - The automated browser has no GPU, so tests do not cover the ray-traced photo. Check it by hand on a real GPU.
+- The sheds of the farm's other birds (`OtherSheds.tsx`) are drawn as empty buildings, one for each kind, 100 feet away (`src/lib/farmYard.ts`).
+- The farm manager's alerts (`ShedAlertMarks.tsx`) stand over the shed of their bird, not over one of several sheds with the same bird, because those are drawn as one.

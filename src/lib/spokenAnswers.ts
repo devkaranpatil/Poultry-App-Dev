@@ -301,6 +301,7 @@ const PLACES: Array<[string, RegExp]> = [
   ['risk', /\brisks?\b|जोखिम|जोखीम/],
   ['report', /report|रिपोर्ट|अहवाल/],
   ['sheds', /\bsheds?\b|\bland\b|शेड/],
+  ['today', /\btoday\b|today'?s work|daily work|\bstock\b|\bworkers?\b|\bvaccin|आज|टीक|लस|स्टॉक|साठा|मजदूर|मजूर|कामगार/],
   ['home', /\bfarm\b|3d|फार्म/],
 ];
 

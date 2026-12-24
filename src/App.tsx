@@ -23,6 +23,9 @@ const FarmLayout = lazy(() => import("./pages/farm/FarmLayout"));
 const FarmPage = lazy(() => import("./pages/farm/FarmPage"));
 const ShedsRedirect = lazy(() => import("./pages/farm/FarmPage").then((m) => ({ default: m.ShedsRedirect })));
 const PayPage = lazy(() => import("./pages/farm/PayPage"));
+const TodayScreen = lazy(() => import("./app/screens/work/TodayScreen"));
+const JoinScreen = lazy(() => import("./app/screens/work/WorkerScreens").then((m) => ({ default: m.JoinScreen })));
+const WorkerScreen = lazy(() => import("./app/screens/work/WorkerScreens").then((m) => ({ default: m.WorkerScreen })));
 const FarmOpen = lazy(() => import("./pages/farm/FarmOpen"));
 const FarmStep = lazy(() => import("./pages/farm/FarmStep"));
 const NotFound = lazy(() => import("./pages/NotFound"));
@@ -48,6 +51,7 @@ const LegacyVisualizer = () => {
 const farmPages = (
   <>
     <Route index element={<FarmPage />} />
+    <Route path="today" element={<TodayScreen />} />
     <Route path="pay" element={<PayPage />} />
     <Route path="design" element={<ShedsRedirect />} />
     <Route path="sheds/site" element={<ShedsRedirect />} />
@@ -245,6 +249,9 @@ const AppRoutes = ({ location }: { location: Location }) => {
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/oauth/google/callback" element={<GoogleCallbackPage />} />
+        {/* A worker joins with a one-time link and needs no account. */}
+        <Route path="/join" element={<JoinScreen />} />
+        <Route path="/work" element={<WorkerScreen />} />
         <Route path="/privacy" element={<PrivacyScreen />} />
         <Route path="/terms" element={<TermsScreen />} />
         <Route path="/cookies" element={<CookiesScreen />} />

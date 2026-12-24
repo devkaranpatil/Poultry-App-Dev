@@ -10,6 +10,7 @@ import type { FarmPart } from '@/lib/farmParts';
 import FarmLayout from '@/pages/farm/FarmLayout';
 import FarmStep from '@/pages/farm/FarmStep';
 import FarmPage, { ShedsRedirect } from '@/pages/farm/FarmPage';
+import TodayScreen from '@/app/screens/work/TodayScreen';
 import PayPage from '@/pages/farm/PayPage';
 import { DEFAULT_CONFIG, normalizeFarmConfig, type FarmConfig } from '@/types/farm';
 import { LocationProbe } from './LocationProbe';
@@ -45,6 +46,7 @@ vi.mock('@/app/screens/farm/Farm3D', async () => {
 export const farmPages = (
   <>
     <Route index element={<FarmPage />} />
+    <Route path="today" element={<TodayScreen />} />
     <Route path="pay" element={<PayPage />} />
     <Route path="design" element={<ShedsRedirect />} />
     <Route path="sheds/site" element={<ShedsRedirect />} />

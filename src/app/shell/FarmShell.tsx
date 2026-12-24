@@ -7,6 +7,7 @@ import { APP_NAME } from '@/config/app';
 import { useAuth } from '@/context/AuthContext';
 import { useFarm, useFarmBase } from '@/context/FarmWorkspaceContext';
 import { useI18n } from '@/context/I18nContext';
+import { useFarmManager } from '@/hooks/useWork';
 import { cn } from '@/lib/utils';
 import { SaveConflict, SaveState } from '@/pages/farm/SaveState';
 import { SaveToAccount } from '@/pages/farm/SaveToAccount';
@@ -36,16 +37,17 @@ function FiguresStatus() {
   );
 }
 
-/** The four places of a farm: along the bottom of a phone, in the header of a laptop. */
+/** The places of a farm: along the bottom of a phone, in the header of a laptop. */
 function Places({ where }: { where: 'header' | 'bottom' }) {
   const { t } = useI18n();
   const base = useFarmBase();
   const { pathname } = useLocation();
   const here = placeAt(pathname, base);
+  const waiting = useFarmManager().data?.alerts ?? [];
   const bottom = where === 'bottom';
   return (
     <nav aria-label={t('place.nav')} className={bottom ? 'border-t border-border bg-card pb-[env(safe-area-inset-bottom)] lg:hidden' : 'hidden shrink-0 lg:block'}>
-      <ul className={bottom ? 'grid grid-cols-4' : 'flex gap-1'}>
+      <ul className={bottom ? 'grid grid-cols-5' : 'flex gap-1'}>
         {PLACES.map((place) => {
           const { id, path, label, icon: Icon } = place;
           const current = place === here;
@@ -56,12 +58,20 @@ function Places({ where }: { where: 'header' | 'bottom' }) {
                 aria-current={current ? 'page' : undefined}
                 className={cn(
                   'flex items-center justify-center font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-                  bottom ? 'min-h-16 flex-col gap-0.5 px-0.5 text-center text-label-13 leading-tight' : 'min-h-12 gap-2 rounded-xl px-4 text-copy-16',
+                  bottom ? 'min-h-16 h-full flex-col gap-0.5 px-0.5 text-center text-label-13 leading-tight' : 'min-h-12 gap-2 rounded-xl px-3 text-copy-16 xl:px-4',
                   current ? (bottom ? 'text-primary' : 'bg-primary text-primary-foreground') : bottom ? 'text-muted-foreground hover:text-foreground' : 'text-foreground hover:bg-accent'
                 )}
               >
                 <span className={cn(bottom && 'flex h-7 w-14 items-center justify-center rounded-full', bottom && current && 'bg-accent')}>
-                  <Icon className="h-5 w-5" aria-hidden />
+                  <span className="relative">
+                    <Icon className="h-5 w-5" aria-hidden />
+                    {id === 'today' && waiting.length > 0 ? (
+                      <span data-testid={`waiting-${where}`} className={cn('absolute -right-2.5 -top-2 flex h-[1.125rem] min-w-[1.125rem] items-center justify-center rounded-full px-1 text-label-11 font-bold leading-none', waiting.some((alert) => alert.level === 'now') ? 'bg-destructive text-destructive-foreground' : 'bg-warning text-background')}>
+                        {waiting.length}
+                        <span className="sr-only"> {t('work.attention')}</span>
+                      </span>
+                    ) : null}
+                  </span>
                 </span>
                 {t(label)}
               </Link>

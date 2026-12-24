@@ -8,6 +8,7 @@ import { optionKey, type BirdType } from '@/types/farm';
 import { FrameRateCap, ModalProjectorRegistrar, SnapshotRegistrar } from './canvasHelpers';
 import { LiveViewRegistrar } from './LiveViewRegistrar';
 import { PartLabels, type ModelPart } from './PartLabels';
+import type { SceneAlerts } from './ShedAlertMarks';
 import { LoadingFallback, Scene } from './ShedScene';
 import type { SceneController } from './useSceneController';
 
@@ -23,9 +24,10 @@ interface SceneCanvasProps {
   onOpenPart?: (part: ModelPart) => void;
   openedPart?: ModelPart | null;
   onOpenBirds?: (bird: BirdType) => void;
+  alerts?: SceneAlerts;
 }
 
-export function SceneCanvas({ controller, resting = false, onOpenPart, openedPart = null, onOpenBirds }: SceneCanvasProps) {
+export function SceneCanvas({ controller, resting = false, onOpenPart, openedPart = null, onOpenBirds, alerts }: SceneCanvasProps) {
   const { t } = useI18n();
   const {
     buildStage,
@@ -149,6 +151,7 @@ export function SceneCanvas({ controller, resting = false, onOpenPart, openedPar
             clock={clock}
             movable={!showcase}
             onOpenBirds={editMode && !dragState && !photoOpen ? onOpenBirds : undefined}
+            alerts={editMode && !dragState && !photoOpen ? alerts : undefined}
           />
           {onOpenPart && editMode && !dragState && !photoOpen ? <PartLabels config={config} opened={openedPart} onOpen={onOpenPart} /> : null}
         </Suspense>

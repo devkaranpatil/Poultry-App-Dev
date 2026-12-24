@@ -1,9 +1,12 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { RayPhotoDialog } from '@/components/farm/RayPhotoDialog';
 import { SceneCanvas } from '@/components/farm/scene/SceneCanvas';
 import type { ModelPart } from '@/components/farm/scene/PartLabels';
 import { useSceneController } from '@/components/farm/scene/useSceneController';
-import { useFarm } from '@/context/FarmWorkspaceContext';
+import { useFarm, useFarmBase } from '@/context/FarmWorkspaceContext';
+import { useFarmManager } from '@/hooks/useWork';
+import { alertsByBird } from '@/lib/work';
 import { useI18n } from '@/context/I18nContext';
 import { SECTION_VIEW } from '@/lib/farmSections';
 import { isScenePart, type FarmPart } from '@/lib/farmParts';
@@ -17,7 +20,11 @@ const LOOK_AT: Partial<Record<FarmPart, keyof typeof SECTION_VIEW>> = { birds: '
 export default function Farm3D({ part, onOpen, tools }: { part: FarmPart | null; onOpen: (part: FarmPart | null) => void; tools: ReactNode }) {
   const { t } = useI18n();
   const farm = useFarm();
+  const base = useFarmBase();
+  const navigate = useNavigate();
+  const { data: work } = useFarmManager();
   const { modelConfig: config, previewing } = farm;
+  const alerts = useMemo(() => (work?.alerts.length ? { byBird: alertsByBird(work.alerts, config.birdType), onOpen: () => navigate(`${base}/today`) } : undefined), [work, config.birdType, navigate, base]);
   const controller = useSceneController({
     config,
     isReady: farm.isModelRenderable,
@@ -52,7 +59,7 @@ export default function Farm3D({ part, onOpen, tools }: { part: FarmPart | null;
   return (
     <div className="absolute inset-0">
       <div className="absolute inset-0 isolate">
-        <SceneCanvas controller={controller} openedPart={part ? LABELLED[part] : null} onOpenPart={named ? (opened) => onOpen(opened === 'feed' ? 'feeding' : opened) : undefined} onOpenBirds={named ? (bird) => farm.act([{ action: 'openBirds', to: bird }]) : undefined} />
+        <SceneCanvas controller={controller} openedPart={part ? LABELLED[part] : null} onOpenPart={named ? (opened) => onOpen(opened === 'feed' ? 'feeding' : opened) : undefined} alerts={named ? alerts : undefined} onOpenBirds={named ? (bird) => farm.act([{ action: 'openBirds', to: bird }]) : undefined} />
       </div>
       <div className="absolute right-3 top-3 z-10 flex gap-2">
         {tools}

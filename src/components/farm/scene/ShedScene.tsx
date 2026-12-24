@@ -14,6 +14,7 @@ import type { CameraRequest } from '../CameraController';
 import { SceneEnvironment } from './SceneEnvironment';
 import { EditHandles, type DragState } from './EditHandles';
 import { OtherSheds } from './OtherSheds';
+import { ShedAlertMarks, type SceneAlerts } from './ShedAlertMarks';
 import { SelectionOutline } from './SelectionOutline';
 import { ProjectionTestHook } from './canvasHelpers';
 
@@ -84,6 +85,8 @@ interface SceneProps {
   movable?: boolean;
   /** Opens the sheds of another bird; without it they have no names to tap. */
   onOpenBirds?: (bird: BirdType) => void;
+  /** What needs attention in the farm manager, over the shed it is about. */
+  alerts?: SceneAlerts;
 }
 
 export function Scene({
@@ -112,6 +115,7 @@ export function Scene({
   clock,
   movable = true,
   onOpenBirds,
+  alerts,
 }: SceneProps) {
   const orbitControlsRef = useRef<OrbitControlsImpl | null>(null);
   const gl = useThree((state) => state.gl);
@@ -169,6 +173,7 @@ export function Scene({
         yard={yard}
       />
       <OtherSheds placed={yard.placed} quality={quality} onOpen={onOpenBirds} />
+      {alerts ? <ShedAlertMarks config={config} placed={yard.placed} alerts={alerts} /> : null}
 
       {/* The shed. Clicking a part selects it, double-clicking frames it. */}
       <group

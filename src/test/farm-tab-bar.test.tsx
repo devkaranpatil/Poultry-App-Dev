@@ -15,24 +15,26 @@ beforeEach(() => {
 });
 
 describe('the places of a farm', () => {
-  it('shows four places under the farm’s base and marks the open one', async () => {
+  it('shows five places under the farm’s base and marks the open one', async () => {
     saveDraft(PUNE);
     renderFarm('/demo/water');
-    // The same four stand in the header of a laptop and at the bottom of a phone; CSS shows one of them.
+    // The same five stand in the header of a laptop and at the bottom of a phone; CSS shows one of them.
     const [nav] = await screen.findAllByRole('navigation', { name: 'Farm pages' }, { timeout: 3000 });
     const links = within(nav).getAllByRole('link');
     expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
       ['Farm', '/demo'],
+      ['Today', '/demo/today'],
       ['Will it pay?', '/demo/pay'],
       ['Loan', '/demo/money/loan'],
       ['Report', '/demo/money/report'],
     ]);
-    expect(links.map((link) => link.getAttribute('aria-current'))).toEqual(['page', null, null, null]);
+    expect(links.map((link) => link.getAttribute('aria-current'))).toEqual(['page', null, null, null, null]);
   });
 
   it.each([
     ['', 'farm'],
     ['/chickens', 'farm'],
+    ['/today', 'today'],
     ['/pay', 'pay'],
     ['/money/cost', 'pay'],
     ['/money/risk', 'pay'],
