@@ -1,19 +1,20 @@
 import { render, screen, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { I18nProvider } from '@/context/I18nContext';
-import { SectionPage } from '@/components/farm/sections/SectionPage';
-import { SectionRail } from '@/components/farm/sections/SectionRail';
+import { I18nProvider, translate } from '@/context/I18nContext';
+import { shortSentence } from '@/components/farm/sections/sectionContent';
+import { SectionFigures } from '@/components/farm/sections/SectionFigures';
 import type { SectionId } from '@/types/plan';
 import { farmSummary } from './helpers/farmSummary';
 
+type T = Parameters<typeof shortSentence>[2];
+const en: T = (key, vars) => translate('en', key, vars);
+const sectionOf = (sectionId: SectionId, plan = farmSummary()) => plan.sections.find((each) => each.id === sectionId)!;
 const show = (sectionId: SectionId, plan = farmSummary()) =>
   render(
-    <MemoryRouter>
-      <I18nProvider>
-        <SectionPage plan={plan} basePath="/start/farm" sectionId={sectionId} />
-      </I18nProvider>
-    </MemoryRouter>
+    <I18nProvider>
+      <p>{shortSentence(sectionOf(sectionId, plan), plan, en)}</p>
+      <SectionFigures plan={plan} section={sectionOf(sectionId, plan)} sectionId={sectionId} />
+    </I18nProvider>
   );
 
 beforeEach(() => window.localStorage.setItem('farm.locale', 'en'));
@@ -21,7 +22,6 @@ beforeEach(() => window.localStorage.setItem('farm.locale', 'en'));
 describe('a farm section', () => {
   it('shows the parts for Water, with its share of the total cost and its unverified source', () => {
     show('water');
-    expect(screen.getByRole('heading', { level: 1, name: 'Water' })).toBeInTheDocument();
     expect(screen.getByText('Your birds drink about 2,820 litres a day, and up to 4,620 litres on hot days.')).toBeInTheDocument();
     const need = screen.getByRole('region', { name: 'What you need' });
     expect(within(need).getByText('Water a day in hot weather')).toBeInTheDocument();
@@ -31,7 +31,6 @@ describe('a farm section', () => {
     expect(within(cost).getByText(/of your .* total/)).toBeInTheDocument();
     expect(screen.getByText(/Ontario OMAFRA/)).toBeInTheDocument();
     expect(screen.getAllByText(/not verified/).length).toBeGreaterThan(0);
-    expect(screen.getByRole('link', { name: 'All sections' })).toHaveAttribute('href', '/start/farm');
   });
 
   it('says "Not yet sourced" for missing figures instead of a blank or NaN', () => {
@@ -68,44 +67,9 @@ describe('a farm section', () => {
   });
 });
 
-describe('singular wording and missing figures', () => {
-  const oneShed = () => {
-    const one = farmSummary({ shedCount: 1 });
-    one.sections = one.sections.map((s) =>
-      s.id === 'sheds' ? { ...s, quantities: { ...s.quantities, shedCount: 1 } } : s.id === 'climate' ? { ...s, quantities: { ...s.quantities, hotMonths: ['APR'] } } : s
-    );
-    return one;
-  };
-
-  it('says 1 shed and 1 hot month, not 1 sheds', () => {
-    render(
-      <MemoryRouter>
-        <I18nProvider>
-          <SectionRail facts={oneShed()} base="/start/farm" active="water" layout="list" />
-        </I18nProvider>
-      </MemoryRouter>
-    );
-    expect(screen.getByRole('link', { name: /Sheds & land/ })).toHaveTextContent('1 shed, 912 m²');
-    expect(screen.getByRole('link', { name: /Climate/ })).toHaveTextContent('1 hot month');
-  });
-
+describe('singular wording', () => {
   it('says 1 shed in the short sentence', () => {
     show('sheds', farmSummary({ shedCount: 1 }));
     expect(screen.getByText(/1 shed of 60 m × 7\.6 m holds your 6,000 birds\./)).toBeInTheDocument();
-  });
-
-  it('says "Not yet sourced" on the Money entry when the monthly profit is missing', () => {
-    const base = farmSummary();
-    const plan = farmSummary({ sections: base.sections.map((s) => (s.id === 'money' ? { ...s, quantities: { ...s.quantities, monthlyProfitInr: null } } : s)) });
-    render(
-      <MemoryRouter>
-        <I18nProvider>
-          <SectionRail facts={plan} base="/start/farm" active="water" layout="list" />
-        </I18nProvider>
-      </MemoryRouter>
-    );
-    const entry = screen.getByRole('link', { name: /Money/ });
-    expect(entry).toHaveTextContent('Not yet sourced');
-    expect(entry).not.toHaveTextContent('₹0');
   });
 });

@@ -1,6 +1,4 @@
-import type { ReactNode } from 'react';
-import { Check, CloudFog, CloudRain, CloudSun, MapPin, Moon, Mountain, Snowflake, Sun, Sunrise, Sunset, type LucideIcon } from 'lucide-react';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Check, MapPin } from 'lucide-react';
 import { useI18n } from '@/context/I18nContext';
 import {
   ENVIRONMENTS,
@@ -8,10 +6,7 @@ import {
   landscapesFor,
   type EnvironmentChoice,
   type EnvironmentId,
-  type WeatherId,
 } from '@/lib/sceneEnvironment';
-import { useSkyWords } from '@/hooks/useSkyWords';
-import type { DayClock, DayPhase } from '@/lib/dayClock';
 import { cn } from '@/lib/utils';
 
 /** A small picture of each landscape for its tile: sky at the top, horizon, ground. */
@@ -24,9 +19,6 @@ const SWATCH: Record<EnvironmentId, { sky: string; horizon: string; ground: stri
   mountains: { sky: '#b8cfe6', horizon: '#eef3f7', ground: '#5d7f4a' },
 };
 
-const PHASE_ICON: Record<DayPhase, LucideIcon> = { night: Moon, dawn: Sunrise, morning: Sun, midday: Sun, afternoon: Sun, dusk: Sunset };
-const WEATHER_ICON: Record<WeatherId, LucideIcon> = { clear: CloudSun, rain: CloudRain, fog: CloudFog, snow: Snowflake };
-
 function Swatch({ id, className }: { id: EnvironmentId; className?: string }) {
   const { sky, horizon, ground } = SWATCH[id];
   return (
@@ -38,16 +30,13 @@ function Swatch({ id, className }: { id: EnvironmentId; className?: string }) {
   );
 }
 
-interface EnvironmentPickerProps {
+interface LandscapeChoicesProps {
   choice: EnvironmentChoice;
   /** The landscape being drawn (the pick, or the location's own when the pick is Auto or does not fit). */
   environment: EnvironmentId;
-  clock: DayClock;
   state: string;
   district: string;
   onChoiceChange: (choice: EnvironmentChoice) => void;
-  /** The time and weather sliders, when they have no room over the model (a phone). */
-  children?: ReactNode;
 }
 
 const tile = (active: boolean, disabled = false) =>
@@ -62,7 +51,7 @@ const tile = (active: boolean, disabled = false) =>
   );
 
 /** The landscapes around the shed. Those not found around the place stay in view, greyed, with the reason. */
-export function LandscapeChoices({ choice, environment, state, district, onChoiceChange }: Pick<EnvironmentPickerProps, 'choice' | 'environment' | 'state' | 'district' | 'onChoiceChange'>) {
+export function LandscapeChoices({ choice, environment, state, district, onChoiceChange }: LandscapeChoicesProps) {
   const { t } = useI18n();
   const place = district || state;
   const local = environmentForLocation(state, district);
@@ -109,63 +98,5 @@ export function LandscapeChoices({ choice, environment, state, district, onChoic
         </p>
       ) : null}
     </>
-  );
-}
-
-/**
- * Where the shed stands: the landscape around it, with the time and weather shown on the button (SkyBar sets them).
- * Auto follows the location (each state, and some districts, has its own). Only landscapes found around the place can
- * be picked (no desert in the Himalaya); the others stay in view, greyed, with the reason, so the grower sees why.
- */
-export function EnvironmentPicker({ choice, environment, clock, state, district, onChoiceChange, children }: EnvironmentPickerProps) {
-  const { t } = useI18n();
-  const { phase, weather } = useSkyWords(clock);
-  const PhaseIcon = PHASE_ICON[phase];
-  const WeatherIcon = WEATHER_ICON[weather];
-
-  return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          className="glass pointer-events-auto flex h-9 items-center gap-2 rounded-xl coarse:h-11 px-2 text-xs font-medium text-foreground shadow-soft transition-colors hover:bg-muted/60"
-          aria-label={t('scene.picker', { environment: t(`scene.env.${environment}`), sky: t(`scene.phase.${phase}`) })}
-          data-testid="environment-picker"
-          data-environment={environment}
-          data-phase={phase}
-          data-weather={weather}
-        >
-          <Swatch id={environment} className="h-5 w-7" />
-          <span className="hidden max-w-[9rem] truncate sm:inline">{t(`scene.env.${environment}`)}</span>
-          {choice === 'auto' ? (
-            <span className="hidden rounded bg-muted px-1 py-px text-label-12 font-semibold uppercase tracking-wide text-muted-foreground sm:inline">
-              {t('scene.auto')}
-            </span>
-          ) : null}
-          <PhaseIcon className="h-3.5 w-3.5 text-muted-foreground" />
-          {weather !== 'clear' ? <WeatherIcon className="h-3.5 w-3.5 text-muted-foreground" /> : null}
-        </button>
-      </PopoverTrigger>
-      <PopoverContent align="start" sideOffset={8} className="w-[19rem] space-y-3 p-3" data-testid="environment-panel">
-        <section>
-          <h3 className="mb-1.5 flex items-center gap-1.5 text-label-12 font-semibold uppercase tracking-wide text-muted-foreground">
-            <Mountain className="h-3.5 w-3.5" />
-            {t('scene.landscape')}
-          </h3>
-          <LandscapeChoices choice={choice} environment={environment} state={state} district={district} onChoiceChange={onChoiceChange} />
-        </section>
-
-        {children ? (
-          <section>
-            <h3 className="mb-1.5 flex items-center gap-1.5 text-label-12 font-semibold uppercase tracking-wide text-muted-foreground">
-              <Sun className="h-3.5 w-3.5" />
-              {t('scene.skyBar')}
-            </h3>
-            {children}
-          </section>
-        ) : null}
-        <p className="text-label-12 leading-snug text-muted-foreground">{t('scene.lookOnly')}</p>
-      </PopoverContent>
-    </Popover>
   );
 }

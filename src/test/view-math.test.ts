@@ -17,7 +17,6 @@ import {
   oppositeView,
   orbitView,
   presetView,
-  projectAxes,
   shortestAngle,
   toSpherical,
   transitionDuration,
@@ -139,15 +138,6 @@ describe('framing and orbiting', () => {
     const centre: View = { position: [30, 3, 0], target: [0, 3, 0] };
     expect(zoomView(centre, 0.1, { minDistance: 2, maxDistance: 200 }, box).position[0]).toBeCloseTo(3, 5);
   });
-
-  it('projects the world axes for the orientation gizmo', () => {
-    // Identity view: the camera looks down -Z with Y up.
-    const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
-    const axes = projectAxes(identity);
-    const x = axes.find((a) => a.axis === 'x')!;
-    expect([x.x, x.y]).toEqual([1, 0]);
-    expect(axes[axes.length - 1].axis).toBe('z'); // nearest drawn last
-  });
 });
 
 describe('keyboard map', () => {
@@ -208,7 +198,7 @@ describe('named views', () => {
       for (const preset of presets) {
         const h = house(size);
         const view = presetView(preset, h);
-        // The orbit's limits, as the 3D view sets them (MiddlePanel's sceneReach).
+        // The orbit's limits, as the 3D view sets them (sceneReach).
         const maxDistance = Math.max(200, Math.max(50, Math.ceil(Math.max(h.length, h.width) / 50) * 50) * 2.5);
         expect(distance(view)).toBeGreaterThanOrEqual(2);
         expect(distance(view)).toBeLessThanOrEqual(maxDistance);

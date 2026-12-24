@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import * as Popover from '@radix-ui/react-popover';
 import { Camera, Eye, Focus, ZoomIn, ZoomOut } from 'lucide-react';
-import { LandscapeChoices } from '@/components/farm/EnvironmentPicker';
+import { LandscapeChoices } from '@/components/farm/LandscapeChoices';
 import { SkyBar } from '@/components/farm/SkyBar';
 import { ShortcutList } from '@/components/farm/ViewportTools';
 import type { QualityMode, SceneController } from '@/components/farm/scene/useSceneController';

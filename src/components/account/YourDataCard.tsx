@@ -49,7 +49,7 @@ export function YourDataCard() {
       const result = await deleteMyAccount(token);
       setDialogOpen(false);
       if (result.profileDeleted) {
-        // The home page ends the session when it arrives (Landing.tsx). Signed out here, the sign-in guard of this
+        // The home page ends the session when it arrives (HomeScreen.tsx). Signed out here, the sign-in guard of this
         // page would send the person to /login while the home page was still loading.
         navigate('/', { replace: true, state: { accountDeleted: true } });
       } else {

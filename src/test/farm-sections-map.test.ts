@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DESIGN_TABS } from '@/components/farm/designTabs';
+import { DESIGN_TABS } from '@/lib/designTabs';
 import { SECTION_ORDER } from '@/components/farm/sections/sectionContent';
 import { SECTION_TABS, SECTION_VIEW, sectionOfPart, sectionOfTab } from '@/lib/farmSections';
 

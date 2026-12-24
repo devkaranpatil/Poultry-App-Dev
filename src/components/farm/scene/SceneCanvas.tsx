@@ -55,7 +55,6 @@ export function SceneCanvas({ controller, resting = false, onOpenPart, openedPar
     selectPart,
     frameSelection,
     history,
-    orientation,
     environment,
     clock,
     config,
@@ -144,7 +143,6 @@ export function SceneCanvas({ controller, resting = false, onOpenPart, openedPar
             onDragStart={history.beginGroup}
             onDragEnd={history.endGroup}
             onDragCancel={history.cancelGroup}
-            orientation={orientation}
             guides={guides}
             environment={environment}
             clock={clock}

@@ -107,7 +107,8 @@ It answers with one of:
 - New `backend/services/orders.js` reads orders. `bargain.js` keeps finding farms for goals.
 - A number counts only with its unit or its thing: metres and feet are sizes, birds are birds, rupees are money. A bare
   number is accepted only as the answer to a question. Anything else is asked about.
-- `/api/farm/bargain` is removed once its three users (farm screen, farm options, home) use the new route.
+- `/api/farm/bargain` stays for the home page and the farm options (decided 2026-12-24): those pages have no undo, so
+  they offer a changed farm first, which is what it answers. The farm screen uses `/api/farm/say`.
 
 **When the rules answer `unclear`** and the farmer is signed in with AI on, the hosted model turns the sentence into
 actions from the same list, in a fixed format. As with today's what-if questions, a number or option counts only if the
@@ -187,7 +188,7 @@ are left out. History is per farm and is not kept after a reload, as now.
 3. The new screen.
 4. Asha acting at once, goals and bargaining, and farms. Built as three plans: 4 (acting at once, questions, Undo),
    5 (goals and bargaining) and 6 (farms by voice). The clean-up in step 5 is therefore plan 7.
-5. Remove the old farm screen, `/new` and `/api/farm/bargain`; docs.
+5. Remove the old farm screen and `/new`; docs. (`/api/farm/bargain` stays, see 5.2.)
 
 Each step leaves a working app that the owner can look at. No database change is needed.
 

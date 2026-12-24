@@ -1,5 +1,5 @@
 import { HeatStressCard, SitingChecklist } from '@/components/farm/ReferenceCards';
-import { SectionFigures } from '@/components/farm/sections/SectionPage';
+import { SectionFigures } from '@/components/farm/sections/SectionFigures';
 import { shortSentence } from '@/components/farm/sections/sectionContent';
 import { useFarm } from '@/context/FarmWorkspaceContext';
 import { useI18n } from '@/context/I18nContext';
@@ -29,7 +29,7 @@ export function PartDetails({ part }: { part: FarmPart }) {
       <details className="group">
         <summary className="min-h-12 cursor-pointer content-center text-copy-17 font-semibold text-primary">{t('farm.part.details')}</summary>
         <div className="space-y-4 pt-2">
-          <SectionFigures plan={facts} section={section} sectionId={sectionId} extra={extra} unfolded />
+          <SectionFigures plan={facts} section={section} sectionId={sectionId} extra={extra} />
         </div>
       </details>
     </>

@@ -8,8 +8,8 @@ const keys = [...Object.keys(messages.en).filter((key) => key.startsWith('farm.'
 const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
 
 describe('farm sections wording', () => {
-  it('covers the home, the sections and their questions', () => {
-    expect(keys.length).toBeGreaterThan(90);
+  it('covers the farm screen, the parts and their questions', () => {
+    expect(keys.length).toBeGreaterThan(80);
   });
 
   it.each([['Hindi', hi], ['Marathi', mr]] as const)('gives every key in %s with the same placeholders', (_name, dict) => {
