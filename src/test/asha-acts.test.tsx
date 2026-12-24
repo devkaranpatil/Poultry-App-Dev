@@ -422,6 +422,52 @@ describe('a goal and the bargaining over it', () => {
     expect(lastSent()[1].talk).toBeNull();
   });
 
+  it.each(['cancel', 'nope', 'रहने दो', 'राहू दे'])('ends the money question on "%s", and does not send it on', async (text) => {
+    await open();
+    say.mockResolvedValueOnce(money);
+    await type('I want more profit');
+    const sent = say.mock.calls.length;
+    await type(text);
+    expect(say.mock.calls).toHaveLength(sent);
+    expect(line()).toContain('your farm stays as it is.');
+  });
+
+  it('keeps what an order allows again', async () => {
+    await open();
+    say.mockResolvedValueOnce({ ...offer, talk: { ...talk, without: ['contract'] } });
+    await type('I want more profit');
+    say.mockResolvedValueOnce({ kind: 'do', actions: [{ action: 'farmingModel', to: 'contract' }], talk });
+    await type('switch to contract');
+    say.mockResolvedValueOnce(offer);
+    await type('I want more profit');
+    expect(lastSent()[1].talk).toMatchObject({ without: [] });
+  });
+
+  it('can bargain over a farm the advisor worked out, apart from the goal before it', async () => {
+    vi.mocked(aiService.getAiStatus).mockResolvedValue({ enabled: true, model: 'm' });
+    await open({ signedIn: true });
+    await act(async () => undefined);
+    say.mockResolvedValueOnce({ ...offer, talk: { ...offer.talk, without: ['layer-cage'] } });
+    await type('I want more profit');
+    const advised = farmOf(3000, 700000);
+    let written = () => {};
+    const writing = new Promise<void>((resolve) => (written = resolve));
+    vi.mocked(aiService.streamChat).mockImplementationOnce(async (_token, _context, _messages, onText, _signal, onSources) => {
+      await writing;
+      onText('Contract earns more.');
+      onSources?.([], [], { baseline: figures(1000, 500000), scenario: advised.figures, design: { config: advised.config, assumptions: advised.assumptions } } as unknown as aiService.AiScenario, {} as never);
+      return 'Contract earns more.';
+    });
+    say.mockResolvedValueOnce({ kind: 'unclear' });
+    await type('Why is contract farming better?');
+    await act(async () => written());
+    expect(screen.getByTestId('proposal')).toBeInTheDocument();
+    say.mockResolvedValueOnce({ ...offer, note: 'nothing-left', proposals: [] });
+    await type('too costly');
+    expect(lastSent()[1].talk).toMatchObject({ goal: 'none', budgetInr: 1000000, without: ['layer-cage'], shown: { birds: 3000, costInr: 700000 } });
+    expect(lastSent()[1].talk).not.toHaveProperty('wish');
+  });
+
   it('asks what is wrong with a farm that is not liked', async () => {
     await open();
     say.mockResolvedValueOnce({ kind: 'ask', question: { id: 'what-wrong', choices: ['cost', 'income', 'size', 'bird'].map((id) => ({ id, actions: [] })) }, talk: { ...talk, goal: 'none' } });

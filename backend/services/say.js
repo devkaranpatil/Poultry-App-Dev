@@ -7,7 +7,7 @@ const { bargain, isGoal, namesMoney, namesProfit } = require("./bargain");
 const { readAnswer, readOrder } = require("./orders");
 const { HYPOTHETICAL } = require("./orderWords");
 const { tidy } = require("./spokenNumbers");
-const { TALK_QUESTIONS, converse } = require("./talk");
+const { TALK_QUESTIONS, allowAgain, converse, withoutGoal } = require("./talk");
 
 const GROUP = new Map(ACTIONS.map(({ id, group }) => [id, group]));
 /** Changes bargain.js can work out into a farm; an order with anything else in it cannot also be a goal. */
@@ -15,7 +15,7 @@ const BARGAINS = new Set(["birds", "bird", "housing", "farmingModel", "roof", "r
 
 /**
  * @param {{ text: string, config: object, assumptions?: object, loanTerms?: object, land?: object|null, question?: object|null, talk?: object|null, runCalculation: Function }} input
- * @returns {{ kind: "do", actions: object[] } | { kind: "offer", note: string|null, now: object, proposals: object[], talk?: object }
+ * @returns {{ kind: "do", actions: object[], talk?: object } | { kind: "offer", note: string|null, now: object, proposals: object[], talk?: object }
  *   | { kind: "ask", question: object, talk?: object } | { kind: "unclear" } | { kind: "invalid", errors: object }}
  */
 function say({ text, config, assumptions = {}, loanTerms, land = null, question = null, talk = null, runCalculation }) {
@@ -24,7 +24,14 @@ function say({ text, config, assumptions = {}, loanTerms, land = null, question 
   const now = { config: { ...base.config, state: base.config.stateName ?? base.config.state }, assumptions: base.result.assumptions, loanTerms, birds: base.result.flock.birds };
   const offer = (wish) => {
     const { kind, ...found } = bargain({ text: wish, config, assumptions, land, runCalculation });
-    return kind === "answer" ? { kind: "offer", ...found } : { kind: "unclear" };
+    // The farm shown can be bargained over like any other, but it was not found for the goal of the talk before it.
+    if (kind !== "answer") return { kind: "unclear" };
+    return { kind: "offer", ...found, ...(found.proposals.length > 0 ? { talk: withoutGoal(talk) } : {}) };
+  };
+  /** An order for what was ruled out before allows it again. */
+  const carryOut = (actions) => {
+    const allowed = allowAgain(talk, actions.map((each) => each.to));
+    return { kind: "do", actions, ...(allowed ? { talk: allowed } : {}) };
   };
 
   const bargaining = (isGoal) => converse({ text, talk, question, isGoal, config: now.config, assumptions: now.assumptions, land, runCalculation });
@@ -32,7 +39,7 @@ function say({ text, config, assumptions = {}, loanTerms, land = null, question 
   if (question && !TALK_QUESTIONS.has(question.id)) {
     const answer = readAnswer(text, question);
     if (answer?.picked?.id === "compare" && question.bird) return offer(`switch to ${question.bird === "layer-cage" ? "layer cages" : question.bird}`);
-    if (answer) return { kind: "do", actions: answer.actions };
+    if (answer) return carryOut(answer.actions);
   }
 
   const step = bargaining(false);
@@ -49,7 +56,7 @@ function say({ text, config, assumptions = {}, loanTerms, land = null, question 
   if (goal && !isWhatIf && isReadable) return bargaining(true) ?? { kind: "unclear" };
   if (goal || isWhatIf) return isReadable ? offer(text) : { kind: "unclear" };
   if (!order) return { kind: "unclear" };
-  return order.question ? { kind: "ask", question: order.question } : { kind: "do", actions: order.actions };
+  return order.question ? { kind: "ask", question: order.question } : carryOut(order.actions);
 }
 
 module.exports = { say };

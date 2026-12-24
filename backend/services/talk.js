@@ -4,13 +4,13 @@
 
 const { bargain, readWish } = require("./bargain");
 const { directionOf, namedIn, unknownWords, withoutNumbers, wordsOf } = require("./orders");
-const { BIRDS, CHANGE, CHOICES, EXPLAIN, FILLERS, HALF, INSTEAD, LAYERS, NOT, SWITCH, THINGS, words } = require("./orderWords");
+const { BIRDS, CHANGE, CHOICES, EXPLAIN, FILLERS, HALF, INSTEAD, LAYERS, NOT, PRICED, SWITCH, THINGS, words } = require("./orderWords");
 const { numbersAsDigits, readNumbers, tidy } = require("./spokenNumbers");
 const { footprintOf, landAreaSqm } = require("./poultry/shedLayout");
 
 const TOO_COSTLY = words(
   "(?:too|very|so) (?:costly|expensive|dear)|(?:costs?|is) too much|too much money|can(?:no|')?t afford|cannot afford|(?:bahut|itna|khup|zyada) (?:mehenga|mehnga|mahanga|mahag)",
-  "(?:बहुत|इतना|ज्यादा|खूप|फार|जास्त) (?:महंग|महाग)|परवड"
+  "(?:बहुत|इतना|ज्यादा|खूप|फार|जास्त) (?:महंग|महाग)|परवड[\\u0900-\\u097f]* ना|नाही परवड"
 );
 const DISLIKE = words(
   "(?:do not|don'?t) (?:like|want) (?:this|the|my) farm|not happy with (?:this|the|my) farm|farm (?:mujhe )?(?:pasand|accha) nahi+n?",
@@ -27,6 +27,14 @@ const HALF_OF_ONE = words("half(?: an?)?|aadha|ardha", "आधा|आधे|अ�
 /** Whose money it is: the question asks for the farmer's own and the loan together. */
 const OWN = words("own|mine|apna|apne|khud|swatache", "अपना|अपने|खुद|स्वत|माझे");
 const LOAN = words("loan|bank|karza?|karja", "कर्ज|लोन|ऋण|बैंक|बँक");
+const NO_LOAN = words("(?:no|without)(?: any| a)? loan", "(?:कर्ज|लोन|ऋण) (?:नह|ना|नको)");
+/** Where one thing wanted or refused ends and the next begins: "desi | not broilers", "ब्रॉयलर नहीं चाहिए | देसी चाहिए". */
+const REFUSED_NEXT = words("no|not|don'?t|do not|never|avoid|stop|(?:i|we) (?:want|need)");
+const SAID_BEFORE = words("(?:nahi+n?|nako|naka)(?: chah\\w*)?|chah\\w*|hav[aei]\\w*", "(?:नही|नको|नका|नाही)[\\u0900-\\u097f]*(?: (?:चाह|हव|पाहिज)[\\u0900-\\u097f]*)?|(?:चाह|हव|पाहिज)[\\u0900-\\u097f]*");
+const OR = words("n?or", "(?:या|किंवा)(?![\\u0900-\\u097f])");
+const NEXT_PART = words("but|instead", "लेकिन|मगर|पण(?![\\u0900-\\u097f])");
+/** "Contract is fine", "allow cages": what was ruled out may come back. */
+const ALLOW = words("allow|fine|ok|okay|alright|all right|chalega|chalel", "चलेगा|चालेल|ठीक");
 /** What people say around an amount: "around 30 lakh rupees", "my budget is 5 lakh", "मेरे पास 2 एकड़ है". */
 const AROUND = words("rupees?|rs|budget|money|land|around|about|nearly|maximum|max|upto|only|have|got|had|sirf|paas|spend|invest|zameen|jameen|jamin|paisa|paise|farm|this|problem|wrong", "रुपय|रुपये|₹|बजट|पैस|जमीन|ज़मीन|पास|सिर्फ|केवल|फक्त|जवळ|लगभग|करीब|सुमारे|फार्म|यह|ये");
 /** What may be wrong with a farm. The ids are also what a tapped answer sends. */
@@ -55,28 +63,30 @@ function readBudget(text) {
   const whole = tidy(text);
   const sums = [...numbersAsDigits(text).matchAll(/(\d+(?:\.\d+)?)\s*(lakhs?|lacs?|crores?|लाख|करोड़|कोटी)?/g)].map(([, number, unit]) => Number(number) * (unit ? (/^(?:l|लाख)/.test(unit) ? 1e5 : 1e7) : 1));
   if (sums.length === 0 || sums.some((inr) => inr < 10000)) return null;
-  if (sums.length === 1) return isOnly(whole, TOO_COSTLY) ? Math.round(sums[0]) : null;
+  if (sums.length === 1) return isOnly(whole, NO_LOAN, TOO_COSTLY, OWN, LOAN) ? Math.round(sums[0]) : null;
   // "10 lakh own, 20 lakh loan" is added up. Any other two sums may be a range, or one a part of the other.
   const isOwnAndLoan = sums.length === 2 && has(whole, OWN) && has(whole, LOAN) && isOnly(whole, OWN, LOAN);
   return isOwnAndLoan ? Math.round(sums[0] + sums[1]) : null;
 }
 
+/** "2 acres", "1 acre 20 guntha", "an acre and 20 guntha": each unit with the amount said before it, added up. */
 function readLand(text) {
   const whole = tidy(text);
-  const unit = LAND_UNITS.find(([, pattern]) => has(whole, pattern))?.[0];
-  if (!unit || !isOnly(whole, HALF_OF_ONE, ...LAND_UNITS.map(([, pattern]) => pattern))) return null;
-  const numbers = readNumbers(whole);
-  // "1 acre 20 guntha": each number with the unit said after it, added up. A number without a unit is not guessed.
-  if (numbers.length > 1) {
-    const parts = numbers.map(({ value, end }, at) => {
-      const after = whole.slice(end, numbers[at + 1]?.start);
-      const own = LAND_UNITS.find(([, pattern]) => has(after, pattern))?.[0];
-      return own ? landAreaSqm(inUnit(value, own)) : null;
-    });
-    return parts.includes(null) ? null : { areaSqm: Math.round(parts.reduce((sum, part) => sum + part, 0)) };
-  }
-  const amount = numbers[0]?.value ?? (has(whole, HALF_OF_ONE) ? 0.5 : null);
-  return amount === null ? null : inUnit(amount, unit);
+  if (!isOnly(whole, HALF_OF_ONE, ...LAND_UNITS.map(([, pattern]) => pattern))) return null;
+  const units = LAND_UNITS.flatMap(([unit, pattern]) => [...whole.matchAll(new RegExp(pattern.source, "g"))].map((match) => ({ unit, start: match.index, end: match.index + match[0].length }))).sort((a, b) => a.start - b.start);
+  if (units.length === 0) return null;
+  const amountIn = (words) => {
+    const numbers = readNumbers(words);
+    if (numbers.length > 0) return numbers.length === 1 ? numbers[0].value : null;
+    if (has(words, HALF_OF_ONE)) return 0.5;
+    return /(?<![a-z])an?\s*$/.test(words) ? 1 : null;
+  };
+  // An amount with no unit after it is not guessed, unless it is the only one: "acres: 2".
+  const rest = whole.slice(units[units.length - 1].end);
+  if (readNumbers(rest).length > 0 || has(rest, HALF_OF_ONE)) return units.length === 1 && amountIn(whole.slice(0, units[0].start)) === null && amountIn(rest) !== null ? inUnit(amountIn(rest), units[0].unit) : null;
+  const parts = units.map(({ unit, start }, at) => ({ unit, amount: amountIn(whole.slice(units[at - 1]?.end ?? 0, start)) }));
+  if (parts.some((part) => part.amount === null)) return null;
+  return parts.length === 1 ? inUnit(parts[0].amount, parts[0].unit) : { areaSqm: Math.round(parts.reduce((sum, part) => sum + landAreaSqm(inUnit(part.amount, part.unit)), 0)) };
 }
 
 /** An amount of land in the shape the planner takes. */
@@ -85,15 +95,32 @@ function inUnit(amount, unit) {
   return unit === "sqft" ? { areaSqm: amount / SQFT_PER_SQM } : { [unit]: amount };
 }
 
-/** What "no ..." rules out: birds by their id, and contract or independent selling. */
+/** The birds, by their id, and the ways of selling that the words name. */
+function optionsIn(words) {
+  const birds = namedIn(words, CHOICES.bird);
+  if (birds.length === 0 && has(words, LAYERS)) birds.push("layer-cage", "layer-floor");
+  return [...birds, ...namedIn(words, CHOICES.farmingModel)];
+}
+
+/** What "no ..." rules out. "Desi, not broilers" leaves only desi, so every other bird is out. */
 function readRuledOut(whole) {
   if (!has(whole, NOT) || /\d/.test(whole)) return [];
-  const rest = whole.replace(new RegExp(`(?:${NOT.source})[\\u0900-\\u097f]*`, "g"), " ");
   // A word nobody knows may turn the meaning around.
-  if (unknownWords(rest).length > 0) return [];
-  const birds = namedIn(rest, CHOICES.bird);
-  if (birds.length === 0 && has(rest, LAYERS)) birds.push("layer-cage", "layer-floor");
-  return [...birds, ...namedIn(rest, CHOICES.farmingModel)];
+  if (unknownWords(whole.replace(new RegExp(`(?:${NOT.source}|${NEXT_PART.source}|${OR.source})[\\u0900-\\u097f]*`, "g"), " ")).length > 0) return [];
+  const cut = (text, pattern, by) => text.replace(new RegExp(pattern.source, "g"), by);
+  const parts = cut(cut(cut(whole, SAID_BEFORE, "$&|"), REFUSED_NEXT, "|$&"), NEXT_PART, "|").split(/[|,;.!।]/);
+  const refused = parts.filter((part) => has(part, NOT)).flatMap(optionsIn);
+  const wanted = parts.filter((part) => !has(part, NOT)).flatMap(optionsIn).filter((option) => !refused.includes(option));
+  if (refused.length === 0) return [];
+  const others = [CHOICES.bird, CHOICES.farmingModel].map(Object.keys).filter((group) => group.some((option) => wanted.includes(option))).flat();
+  return [...new Set([...refused, ...others.filter((option) => !wanted.includes(option))])];
+}
+
+/** The talk after an order or a farm that takes back something ruled out; null when nothing was. */
+function allowAgain(talk, options) {
+  if (!talk?.without.some((option) => options.includes(option))) return null;
+  const { shown: _, ...kept } = talk;
+  return { ...kept, without: kept.without.filter((option) => !options.includes(option)) };
 }
 
 /** Clearly cheaper than the farm on offer; the share is the planner's choice. */
@@ -106,14 +133,21 @@ function narrow(whole, talk) {
   if (has(whole, TOO_COSTLY) && !/\d/.test(whole) && isOnly(whole, TOO_COSTLY)) return cheaperThanShown(talk);
   const ground = readLand(whole);
   if (ground) return { ...talk, land: ground };
+  const back = has(whole, ALLOW) && !has(whole, NOT) && isOnly(whole, ALLOW, LAYERS, ...Object.values(CHOICES.bird), ...Object.values(CHOICES.farmingModel)) && allowAgain(talk, optionsIn(whole));
+  if (back) return back;
   const out = readRuledOut(whole);
   if (out.length > 0) return { ...talk, without: [...new Set([...talk.without, ...out])] };
   if (/\d/.test(whole) || has(whole, NOT) || unknownWords(whole).length > 0) return null;
   const way = directionOf(whole);
-  if (has(whole, BIRDS) && way < 0) return { ...talk, maxBirds: Math.floor(shown.birds * 0.8) };
+  // "Lower the chicken feed price" is about the price.
+  const isPrice = has(whole, PRICED) || Object.keys(THINGS).some((id) => !["length", "width"].includes(id) && has(whole, THINGS[id]));
+  if (has(whole, BIRDS) && way < 0 && !isPrice) return { ...talk, maxBirds: Math.floor(shown.birds * 0.8) };
   const size = has(whole, THINGS.length) || has(whole, THINGS.width);
   return size && way > 0 && (has(whole, INSTEAD) || has(whole, SWITCH)) ? { ...talk, goal: "longer", wish: undefined, maxCostInr: undefined, maxBirds: undefined } : null;
 }
+
+/** What stays known when the goal does not: the talk about a farm that was not found for one. */
+const withoutGoal = (talk) => ({ goal: "none", without: talk?.without ?? [], skipped: talk?.skipped ?? [], budgetInr: talk?.budgetInr, land: talk?.land });
 
 /**
  * The next step of a talk, or null when the words do not belong to one.
@@ -129,7 +163,10 @@ function converse({ text, talk: before, question, isGoal, config, assumptions, l
       !talk.without.includes(farm.birdType) && !talk.without.includes(farm.farmingModel) &&
       figures.financedCostInr <= Math.min(talk.budgetInr ?? Infinity, talk.maxCostInr ?? Infinity) &&
       figures.birds <= (talk.maxBirds ?? Infinity) && onLand?.fits !== false;
-    const wish = talk.goal === "words" ? undefined : { birds: null, change: {}, prices: {}, goals: [talk.goal], keepProfit: false, budgetInr: null, profitInr: null };
+    const wish = talk.goal === "words" ? readWish(talk.wish ?? "", { config, assumptions }) : { birds: null, change: {}, prices: {}, goals: [talk.goal], keepProfit: false, budgetInr: null, profitInr: null };
+    if (!wish) return null;
+    // Money named after the goal takes the place of money named with it.
+    if (wish.budgetInr && talk.budgetInr) wish.budgetInr = talk.budgetInr;
     const { kind, ...found } = bargain({ text: talk.wish ?? "", wish, config, assumptions, land: talk.land ?? land, allowed, runCalculation });
     return kind === "answer" ? { kind: "offer", ...found, talk } : null;
   };
@@ -138,6 +175,8 @@ function converse({ text, talk: before, question, isGoal, config, assumptions, l
     const found = offers(talk);
     if (!found) return null;
     const { proposals, now } = found;
+    // The farms on offer stay on the screen, so the talk stays about them.
+    if (shown && found.note === "nothing-left") return { ...found, talk: kept };
     const asks = (id) => !talk.skipped.includes(id);
     if (talk.budgetInr === undefined && asks("budget") && proposals.some((each) => each.figures.financedCostInr > now.financedCostInr)) return ask("budget", talk);
     const ground = footprintOf(config).areaSqm;
@@ -145,19 +184,21 @@ function converse({ text, talk: before, question, isGoal, config, assumptions, l
     return found;
   };
 
+  /** The same goal with other money to start with, which also takes the place of "too costly". */
+  const withBudget = (budgetInr) => ({ ...kept, budgetInr, maxCostInr: undefined });
+
   if (question && TALK_QUESTIONS.has(question.id)) {
     if (question.id === "what-wrong") {
       const wrong = Object.keys(WRONG).filter((id) => has(whole, WRONG[id]));
       if (wrong.length === 1 && readNumbers(whole).length === 0 && !has(whole, HALF) && !has(whole, CHANGE) && !has(whole, NOT) && !has(whole, EXPLAIN) && isOnly(whole, TOO_COSTLY, WRONG[wrong[0]])) return next({ ...kept, ...WRONG_GOAL[wrong[0]] });
     } else {
       const read = question.id === "budget" ? readBudget(text) : readLand(text);
-      if (read) return next({ ...kept, [question.id === "budget" ? "budgetInr" : "land"]: read });
+      if (read) return next(question.id === "budget" ? withBudget(read) : { ...kept, land: read });
       if (has(whole, SKIP) && isOnly(whole, SKIP)) return next({ ...kept, skipped: [...kept.skipped, question.id] });
       // A number with nothing to say what it counts: asked again. Anything else is a new wish.
       if (/^\D{0,3}\d+(?:\.\d+)?\D{0,3}$/.test(numbersAsDigits(text))) return ask(question.id, kept);
     }
   }
-  if (has(whole, DISLIKE)) return ask("what-wrong", { without: kept.without, skipped: kept.skipped, budgetInr: kept.budgetInr, land: kept.land, goal: "none" });
   const narrowed = ({ shown: _, ...talk }) => {
     const found = offers(talk);
     // With nothing left the last word is forgotten, and the browser keeps the farms on offer: the farmer can try another.
@@ -166,6 +207,12 @@ function converse({ text, talk: before, question, isGoal, config, assumptions, l
   if (shown && !has(whole, EXPLAIN)) {
     const narrower = narrow(whole, known);
     if (narrower) return narrowed(narrower);
+  }
+  if (has(whole, DISLIKE)) return ask("what-wrong", withoutGoal(before));
+  // "No farm fits, try more land": with nothing on offer the land still belongs to the goal.
+  if (before && !shown && kept.goal !== "none") {
+    const ground = readLand(text);
+    if (ground) return next({ ...kept, land: ground });
   }
   if (!isGoal) return null;
   const wish = readWish(text, { config, assumptions });
@@ -178,9 +225,10 @@ function converse({ text, talk: before, question, isGoal, config, assumptions, l
   const isOnlyBudget = wish.budgetInr && !wish.birds && !wish.profitInr && !wish.keepProfit && wish.goals.length === 0;
   // Somebody else's money: "my neighbour spent 30 lakh".
   if (isOnlyBudget && before && !readBudget(text)) return null;
-  if (isOnlyBudget && before && before.goal !== "none" && !readWish(before.wish ?? "", { config, assumptions })?.budgetInr) return next({ ...kept, budgetInr: wish.budgetInr });
-  const { without, skipped } = kept;
+  if (isOnlyBudget && before && before.goal !== "none") return next(withBudget(wish.budgetInr));
+  const { without } = allowAgain(known, Object.values(wish.change)) ?? kept;
+  const { skipped } = kept;
   return next({ goal: "words", wish: text, without, skipped, budgetInr: wish.budgetInr ?? kept.budgetInr, land: kept.land });
 }
 
-module.exports = { TALK_QUESTIONS, converse, readBudget, readLand };
+module.exports = { TALK_QUESTIONS, allowAgain, converse, readBudget, readLand, withoutGoal };

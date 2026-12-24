@@ -182,7 +182,8 @@ export interface FarmTalk {
 }
 
 export type SayAnswer =
-  | { kind: 'do'; actions: FarmAction[] }
+  /** `talk`: only when the order takes back something ruled out before. */
+  | { kind: 'do'; actions: FarmAction[]; talk?: FarmTalk }
   | { kind: 'ask'; question: ServerQuestion; talk?: FarmTalk }
   /** `moreLoses`: a bigger farm of the same birds would only lose more. */
   | { kind: 'offer'; note: BargainNote | null; now: FarmFigures; proposals: BargainProposal[]; talk?: FarmTalk; moreLoses?: boolean }

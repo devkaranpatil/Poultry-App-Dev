@@ -3,6 +3,7 @@
 // the rules cannot read is "unclear" and goes to the advisor. Every farm offered is run through the poultry
 // calculator, so no figure here is estimated.
 
+const LIMITS = require("../../shared/poultry-limits.json");
 const { NORMS } = require("../data/poultry/norms");
 const { OPTION_WORDS, clientConfig, figures, scenarioSetup } = require("./whatIf");
 const { withEnglishFarmingTerms } = require("./assistant/search");
@@ -208,15 +209,17 @@ function bargain({ text, wish: given, allowed = () => true, config: rawConfig, a
     tried.set(key, made);
     return made;
   };
-  const answer = (proposals, note = null) => {
+  /** `about`: the farm the note speaks of; without it among the farms offered, the note would be wrong. */
+  const answer = (proposals, note = null, about = null) => {
     const found = proposals.filter(Boolean);
     const left = found.filter(fits);
-    return { kind: "answer", note: found.length > 0 && left.length === 0 ? "nothing-left" : note, now, proposals: left.slice(0, MAX_PROPOSALS) };
+    const said = about && !left.includes(about) ? null : note;
+    return { kind: "answer", note: found.length > 0 && left.length === 0 ? "nothing-left" : said, now, proposals: left.slice(0, MAX_PROPOSALS) };
   };
   const profit = (p) => p.figures.annualProfitInr;
   const cost = (p) => p.figures.financedCostInr;
-  /** One of each kind, best first, so three proposals are three different ideas. */
-  const distinct = (list) => list.filter((p, i) => list.findIndex((other) => other.kind === p.kind) === i);
+  /** One of each kind, best first, so three proposals are three different ideas: the best that keeps to the limits, where one does. */
+  const distinct = (list) => list.filter((p) => p === (list.find((other) => other.kind === p.kind && fits(other)) ?? list.find((other) => other.kind === p.kind)));
 
   const askedBirds = birdsWanted(wish.birds, now.birds);
   const fixed = { ...wish.change, ...wish.prices };
@@ -288,7 +291,11 @@ function bargain({ text, wish: given, allowed = () => true, config: rawConfig, a
 
   // "I don't like the size", "another bird": every one of them, whatever it earns.
   if (wish.goals.includes("size")) return answer(tries.filter((p) => p.kind === "smaller" || p.kind === "bigger"));
-  if (wish.goals.includes("longer")) return answer([1.25, 1.5, 2].map((times) => design("bigger", { birds: birdsWanted({ times }, now.birds) })));
+  // The length itself, because more birds could also mean one more shed.
+  if (wish.goals.includes("longer")) {
+    const lengths = [1.25, 1.5, 2].map((times) => Math.min(LIMITS.length.max, Math.round(current.config.length * times * 2) / 2));
+    return answer([...new Set(lengths)].map((lengthM) => design("bigger", { lengthM })));
+  }
   if (wish.goals.includes("bird")) return answer(tries.filter((p) => p.kind === "bird").sort((a, b) => profit(b) - profit(a)));
 
   let good = tries;
@@ -307,10 +314,10 @@ function bargain({ text, wish: given, allowed = () => true, config: rawConfig, a
     const metAlready = (!wish.keepProfit || profit(asked) >= floor * 0.995) && (!wish.goals.includes("profit") || profit(asked) > floor) && (!wish.goals.includes("cost") || cost(asked) < now.financedCostInr);
     // Losing less is not earning: a farm that still loses money is shown beside the ones that do not.
     if (metAlready) return answer(profit(asked) < 0 ? [asked, ...found.filter((p) => profit(p) > 0)] : [asked]);
-    if (found.length > 0) return answer([asked, ...found], "asked-costs-profit");
+    if (found.length > 0) return answer([asked, ...found], "asked-costs-profit", asked);
     // Nothing gives both: the nearest to it, when another way loses less than the farm asked for.
     const closest = tries.filter((p) => profit(p) > profit(asked) + Math.abs(profit(asked)) * 0.02).sort(byProfit)[0];
-    return answer([asked, closest], "cannot-have-both");
+    return answer([asked, closest], "cannot-have-both", asked);
   }
   const best = answer(found, found.length === 0 ? "nothing-better" : null);
   return wish.goals.includes("profit") ? withMoreLoses(best) : best;

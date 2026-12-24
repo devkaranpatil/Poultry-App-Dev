@@ -205,9 +205,9 @@ describe('bargaining over the farm on offer', () => {
   });
 
   it('keeps the talk as it was when nothing is left, so the farmer can try something else', () => {
-    const answer = talkOver([...start, 'no cages', 'not on contract']);
+    const answer = talkOver([...start, 'no cages', 'no desi birds', 'not on contract', 'no layers']);
     expect(answer).toMatchObject({ kind: 'offer', note: 'nothing-left', proposals: [] });
-    expect(answer.talk!.without).toEqual(['layer-cage']);
+    expect(answer.talk!.without).toEqual(['layer-cage', 'desi', 'contract']);
     expect(talkOver([...start, 'no cages', 'not on contract', 'fewer birds']).kind).toBe('offer');
   });
 
@@ -253,6 +253,142 @@ describe('"I don\'t like this farm"', () => {
     expect(birds).not.toContain('broiler');
     expect(new Set(birds).size).toBe(birds.length);
     expect(birds.length).toBeGreaterThan(1);
+  });
+});
+
+/** One thing said in the middle of a talk, with a farm on offer or without. */
+const sayIn = (text: string, talk: object | null, shown?: { birds: number; costInr: number }, farm = farmOf()): Answer =>
+  say({ text, ...farm, runCalculation: runPoultryCalculation, talk: talk && { ...talk, shown } });
+
+describe('what the review of 2026-12-24 found', () => {
+  const start = [GOAL, 'skip', 'skip'];
+  const dear = { birds: 4332, costInr: 1622000 };
+  const goal = { goal: 'words', wish: GOAL, without: [], skipped: ['budget', 'land'] };
+
+  it('offers the next bird once the first is ruled out', () => {
+    const answer = talkOver([...start, 'no cages']);
+    const other = answer.proposals.find((each) => each.kind === 'bird');
+    expect(other?.config.birdType).toMatch(/^(?:layer-floor|desi)$/);
+    expect(other!.figures.annualProfitInr).toBeGreaterThanOrEqual(240000);
+    expect(talkOver([...start, 'no cages', 'not on contract']).proposals.length).toBeGreaterThan(0);
+  });
+
+  it.each(['I want desi, not broilers', 'I want desi not broilers', 'not broilers but desi', "I don't want broilers I want desi", 'देसी चाहिए ब्रॉयलर नहीं', 'ब्रॉयलर नहीं चाहिए देसी चाहिए', 'ब्रॉयलर नको देशी हवी'])('"%s" leaves only desi birds', (text) => {
+    const answer = talkOver([...start, text]);
+    expect(answer.proposals.length).toBeGreaterThan(0);
+    for (const { config } of answer.proposals) expect(config.birdType).toBe('desi');
+  });
+
+  it.each(['no cages and no contract', 'no cages or contract', 'not cages, not contract', 'पिंजरा और ठेका नहीं'])('"%s" rules out both', (text) => {
+    expect([...talkOver([...start, text]).talk!.without].sort()).toEqual(['contract', 'layer-cage']);
+  });
+
+  it('knows "I can afford it" from "I cannot" in Marathi', () => {
+    expect(sayIn('हे परवडेल', goal, dear).kind).toBe('unclear');
+    for (const text of ['परवडत नाही', 'हे मला परवडणार नाही']) {
+      const answer = sayIn(text, goal, dear);
+      expect(answer.proposals.length, text).toBeGreaterThan(0);
+      for (const { figures } of answer.proposals) expect(figures.financedCostInr).toBeLessThan(dear.costInr);
+    }
+  });
+
+  it('keeps the income when the money named beside it changes', () => {
+    const both = 'I have 30 lakh and I want to earn 20000 a month';
+    const less = talkOver([both, 'skip', 'I have 10 lakh']);
+    const more = talkOver(['I have 5 lakh and I want to earn 20000 a month', 'I have 30 lakh', 'skip']);
+    for (const { proposals } of [less, more]) {
+      expect(proposals.length).toBeGreaterThan(0);
+      for (const { figures } of proposals) expect(figures.annualProfitInr).toBeGreaterThanOrEqual(240000);
+    }
+    for (const { figures } of less.proposals) expect(figures.financedCostInr).toBeLessThanOrEqual(1000000);
+    expect(Math.max(...more.proposals.map((each) => each.figures.financedCostInr))).toBeGreaterThan(500000);
+  });
+
+  it('takes more land after nothing fitted', () => {
+    const answer = talkOver([GOAL, 'skip', '1 guntha', '2 acres']);
+    expect(answer.talk!.land).toEqual({ acres: 2 });
+    expect(answer.proposals.length).toBeGreaterThan(0);
+  });
+
+  it('a new budget takes the place of "too costly"', () => {
+    const answer = sayIn('I have 30 lakh', { ...goal, maxCostInr: 1000000 }, { birds: 797, costInr: 482000 });
+    expect(answer.talk).toMatchObject({ budgetInr: 3000000 });
+    expect(answer.proposals.some((each) => each.figures.financedCostInr > 1000000)).toBe(true);
+  });
+
+  it.each([['an acre and 20 guntha', 1.5], ['an acre', 1], ['half an acre and 10 guntha', 0.75]])('reads "%s" as %d acres', (text, acres) => {
+    expect(landAreaSqm(talkOver([GOAL, 'skip', text]).talk!.land)).toBeCloseTo(landAreaSqm({ acres }), 0);
+  });
+
+  it.each(['1 acre and a half'])('does not guess at "%s"', (text) => {
+    expect(talkOver([GOAL, 'skip', text]).talk?.land).toBeUndefined();
+  });
+
+  it.each(['reduce chicken feed price', 'lower the chicken price', 'reduce the feed cost'])('"%s" is not "fewer birds"', (text) => {
+    expect(sayIn(text, goal, dear).talk ?? {}).not.toHaveProperty('maxBirds');
+    expect(sayIn(text, goal, dear).kind).not.toBe('offer');
+  });
+
+  it('allows again what the farmer asks for after ruling it out', () => {
+    const without = { ...goal, without: ['contract', 'layer-cage'] };
+    const order = sayIn('switch to contract', without, dear);
+    expect(order).toMatchObject({ kind: 'do', actions: [{ action: 'farmingModel', to: 'contract' }], talk: { without: ['layer-cage'] } });
+    expect(order.talk).not.toHaveProperty('shown');
+    for (const text of ['contract is fine', 'allow contract', 'ठेका चलेगा', 'करार चालेल']) {
+      const answer = sayIn(text, without, dear);
+      expect(answer.talk!.without, text).toEqual(['layer-cage']);
+      expect(answer.proposals.some((each) => each.config.farmingModel === 'contract'), text).toBe(true);
+    }
+    expect(sayIn('contract is not fine', goal, dear).talk?.without ?? []).not.toContain('independent');
+  });
+
+  it("\"I don't want the farm on contract\" already says what is wrong", () => {
+    expect(talkOver([...start, "I don't want the farm on contract"])).toMatchObject({ kind: 'offer', talk: { wish: GOAL, without: ['contract'] } });
+  });
+
+  it.each([['10 lakh of my own', 1000000], ['10 lakh, no loan', 1000000], ['a loan of 20 lakh', 2000000], ['10 लाख, कर्ज नहीं', 1000000], ['माझे 10 लाख', 1000000]])('takes "%s" as the money there is', (text, inr) => {
+    expect(talkOver([GOAL, text]).talk?.budgetInr).toBe(inr);
+  });
+
+  it('bargains over the farm of a what-if', () => {
+    const whatIf = talkOver([...start, 'What if I switch to desi birds?']);
+    expect(whatIf.talk).toMatchObject({ goal: 'none' });
+    const { birds, financedCostInr: costInr } = whatIf.proposals[0].figures;
+    const next = sayIn('too costly', whatIf.talk!, { birds, costInr });
+    expect(next.proposals.length).toBeGreaterThan(0);
+    for (const { figures } of next.proposals) expect(figures.financedCostInr).toBeLessThan(costInr);
+    // Contract is already the cheapest: said, not "I did not understand".
+    const contract = talkOver(['What if I do contract farming?']);
+    expect(sayIn('too costly', contract.talk!, { birds: 1054, costInr: contract.proposals[0].figures.financedCostInr }).note).toBe('nothing-left');
+  });
+
+  it('a what-if that shows no farm leaves the goal alone', () => {
+    const answer = sayIn('What if I have 30 lakh?', goal);
+    expect(answer).toMatchObject({ kind: 'offer', proposals: [] });
+    expect(answer.talk).toBeUndefined();
+  });
+
+  it('a goal out of reach leaves the talk about the farms still on offer', () => {
+    const answer = sayIn('I want to earn 200000 a month', { ...goal, budgetInr: 1000000 }, { birds: 797, costInr: 482000 });
+    expect(answer).toMatchObject({ note: 'nothing-left', talk: { wish: GOAL } });
+  });
+
+  it('"make it longer instead" makes the sheds longer, not more', () => {
+    const farm = farmOf({ shedCount: 2, length: 60 });
+    const answer = sayIn('make it longer instead', goal, dear, farm);
+    expect(answer.proposals).toHaveLength(3);
+    for (const { config } of answer.proposals) {
+      expect(config.shedCount).toBe(2);
+      expect(config.length).toBeGreaterThan(60);
+      expect(config.width).toBe(farm.config.width);
+    }
+  });
+
+  it('never says "here is that farm" when the farm asked for is left out', () => {
+    const answer = sayIn('3000 birds and more profit', { ...goal, budgetInr: 1000000 });
+    expect(answer.proposals.length === 0 || answer.proposals[0].kind === 'asked' || answer.note === null).toBe(true);
+    const some = sayIn('3000 birds and more profit', { ...goal, budgetInr: 1200000 });
+    expect(some.proposals.some((each) => each.kind === 'asked') || !['asked-costs-profit', 'cannot-have-both'].includes(some.note ?? '')).toBe(true);
   });
 });
 

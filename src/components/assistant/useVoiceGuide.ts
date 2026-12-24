@@ -9,7 +9,7 @@ import type { PoultryAssumptions } from '@/lib/poultryFinance';
 import type { LoanTerms } from '@/lib/loan';
 import type { FarmAction } from '@/lib/farmActions';
 import { isOfflineFailure } from '@/lib/savedResults';
-import { readFarmOrder, readReply } from '@/lib/spokenAnswers';
+import { isPlainNo, readFarmOrder, readReply } from '@/lib/spokenAnswers';
 import { AiRequestError, readOrderWithAi } from '@/services/ai.service';
 import { bargainFarm, sayToFarm, type BargainNote, type BargainProposal, type FarmTalk, type SayAnswer } from '@/services/calculation.service';
 import { normalizeFarmConfig, type FarmConfig } from '@/types/farm';
@@ -211,6 +211,8 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
         at: 0,
         base,
       });
+      // It was not found for the goal of the talk before it, but it can be bargained over.
+      setTalk({ key: farm.key, so: { goal: 'none', without: talked?.without ?? [], skipped: talked?.skipped ?? [], budgetInr: talked?.budgetInr, land: talked?.land } });
     }
     tell(forVoice(message.content));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the writing ends
@@ -276,7 +278,7 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
       const read = open && !narrows && choiceSaid(open, wish);
       if (read) return answerWith(read);
       // "No" to "how much money do you have?" is an answer to it.
-      if (open && reply === 'no' && (!narrows || open.id === 'what-wrong')) return carryOut([]);
+      if (open && reply === 'no' && (!narrows || open.id === 'what-wrong' || !isPlainNo(wish))) return carryOut([]);
       const own = open?.local ? readOwnAnswer(open, wish) : null;
       if (own) return carryOut(own);
       if (reply === 'undo') return tell(t('order.nothingToUndo'));
@@ -312,7 +314,7 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
       if (signal.aborted) return;
       if (found.kind !== 'unclear') {
         if (!isCurrent()) return;
-        if (found.kind !== 'do' && found.talk) setTalk({ key: farm?.key, so: found.talk });
+        if (found.talk) setTalk({ key: farm?.key, so: found.talk });
         if (found.kind === 'do') latest.current.carryOut(found.actions);
         else if (found.kind === 'ask') ask(questionText(found.question, t));
         else if (found.proposals.length > 0) show({ note: found.note, now: found.now, farms: found.proposals, at: 0, base, moreLoses: found.moreLoses }, true);
