@@ -246,6 +246,39 @@ const batchLogBody = z
   .refine((batch) => batch.deaths <= batch.birdsPlaced, { message: "Deaths cannot be more than the birds placed", path: ["deaths"] })
   .refine((batch) => !Number.isNaN(Date.parse(batch.placedOn)), { message: "Placement date is not a real date", path: ["placedOn"] });
 
+/* ------------------------------- farm manager ------------------------------- */
+
+const realDay = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "A day must be YYYY-MM-DD")
+  .refine((day) => !Number.isNaN(Date.parse(day)) && new Date(day).toISOString().startsWith(day), "Not a real day");
+const personName = z.string().trim().min(1, "A name is required").max(60);
+const newFlockBody = z.object({
+  birdType: z.string().trim().min(1).max(40),
+  shedNo: z.number().int().min(1).max(100).default(1),
+  placedOn: realDay,
+  birdsPlaced: z.number().int().min(1).max(1000000),
+});
+const closeFlockBody = z.object({ closedOn: realDay });
+const flockDayBody = z.object({
+  deaths: z.number().int().min(0).max(1000000),
+  feedKg: z.number().finite().min(0).max(1000000).nullish(),
+  eggs: z.number().int().min(0).max(1000000).nullish(),
+  note: z.string().trim().max(300).nullish(),
+});
+const lowAt = z.number().finite().min(0).max(1000000).nullable();
+const newStockBody = z.object({
+  kind: z.enum(["feed", "other"]),
+  name: personName,
+  unit: z.enum(["kg", "bags", "litres", "doses", "pieces"]),
+  lowAt: lowAt.optional(),
+  amount: z.number().finite().min(0).max(1000000).default(0),
+}).refine((item) => item.kind !== "feed" || item.unit === "kg", { message: "Feed is kept in kg", path: ["unit"] });
+const stockLowBody = z.object({ lowAt });
+const stockMoveBody = z.object({ change: z.number().finite().min(-1000000).max(1000000).refine((change) => change !== 0, "The change cannot be zero") });
+const newWorkerBody = z.object({ name: personName });
+const joinBody = z.object({ code: z.string().trim().min(20).max(100) });
+
 const poultryRiskRequest = z.object({
   config: z.record(z.string(), z.unknown(), { error: "A shed configuration is required" }),
   assumptions: poultryAssumptions,
@@ -310,6 +343,15 @@ module.exports = {
   farmOrderRequest,
   farmCompareRequest,
   batchLogBody,
+  closeFlockBody,
+  flockDayBody,
+  joinBody,
+  newFlockBody,
+  newStockBody,
+  newWorkerBody,
+  realDay,
+  stockLowBody,
+  stockMoveBody,
   saveConfigurationBody,
   configurationDesignBody,
 };

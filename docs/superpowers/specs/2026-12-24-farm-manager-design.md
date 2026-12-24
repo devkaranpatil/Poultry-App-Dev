@@ -19,7 +19,7 @@ shed: the running one is closed when the birds are sold.
 
 ## 3. A day
 
-Per flock and day: birds that died, feed in kg, eggs (layers and desi only) and a note. Saving the same day again corrects it.
+Per flock and day: birds that died, feed in kg, eggs (birds kept for eggs only) and a note. Saving the same day again corrects it.
 Today and the seven days before can be written. Deaths can never add up to more than the birds that came.
 
 ## 4. Vaccinations
@@ -40,7 +40,7 @@ Worked out by the server on each request, never stored:
 
 | Alert | Rule |
 |---|---|
-| Vaccination due, or late | today is inside its days, or past them and not done |
+| Vaccination due, or late | today is inside its days, or up to 14 days past them and not done |
 | Nothing written yesterday | the flock is running and yesterday has no entry |
 | More deaths than planned | all deaths are above the planned share for a whole batch (the farm's own assumption) |
 | Many deaths today | the last written day has at least 3 deaths and more than 5 times the plan's daily share. No official number was found, so it is marked "verify" and says to call a veterinarian |
