@@ -161,8 +161,6 @@ export interface ServerQuestion {
   choices: Array<{ id: string; actions: FarmAction[] }>;
   /** The price or rate a bare number answers. */
   expects?: string;
-  /** The other bird, when two kinds were asked for. */
-  bird?: string;
   /** More or less, when only that was said. */
   way?: 1 | -1;
 }
@@ -195,7 +193,7 @@ export async function sayToFarm(
   { config, assumptions, loanTerms, land, question, talk }: { config: FarmConfig; assumptions: Partial<PoultryAssumptions>; loanTerms?: LoanTerms; land?: PlanLand | null; question?: ServerQuestion | null; talk?: FarmTalk | null },
   signal?: AbortSignal
 ): Promise<SayAnswer> {
-  const open = question && { id: question.id, bird: question.bird, expects: question.expects, way: question.way, choices: question.choices.map(({ id, actions }) => ({ id, actions })) };
+  const open = question && { id: question.id, expects: question.expects, way: question.way, choices: question.choices.map(({ id, actions }) => ({ id, actions })) };
   const response = await postJson<{ success: true; data: SayAnswer }>(
     '/api/farm/say',
     { text, config: toFarmPayload(config), assumptions, loanTerms, land: land ?? null, question: open ?? null, talk: talk ?? null },

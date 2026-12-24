@@ -266,7 +266,7 @@ it('an offered farm stands without the farmer’s own money, and Undo waits', as
 });
 
 describe('an answer to a question, in the words on its buttons', () => {
-  const birds = { kind: 'ask' as const, question: { id: 'two-birds', bird: 'layer-cage', choices: [{ id: 'compare', actions: [] }, { id: 'keep', actions: [] }] } };
+  const birds = { kind: 'ask' as const, question: { id: 'cage-or-floor', choices: ['layer-cage', 'layer-floor'].map((id) => ({ id, actions: [{ action: 'addBirds', to: id }] })) } };
   const sheds = { kind: 'ask' as const, question: { id: 'bigger-how', choices: [{ id: 'longer', actions: [{ action: 'length', by: 5 }] }, { id: 'shed', actions: [{ action: 'sheds', by: 1 }] }] } };
 
   it('takes a button read aloud, without asking the server again', async () => {
@@ -278,7 +278,7 @@ describe('an answer to a question, in the words on its buttons', () => {
     expect(middle.config!.shedCount).toBe(2);
   });
 
-  it.each(['no', 'No, keep my birds'])('"%s" leaves the farm as it is and closes the question', async (no) => {
+  it.each(['no', 'cancel'])('"%s" leaves the farm as it is and closes the question', async (no) => {
     await open();
     const before = middle.config;
     say.mockResolvedValueOnce(birds);

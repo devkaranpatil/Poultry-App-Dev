@@ -8,8 +8,8 @@ const { directionOf, isNoOrder, namedIn, withUnits } = require("./orders");
 const { tidy } = require("./spokenNumbers");
 
 const SPEC = new Map(ACTIONS.map((action) => [action.id, action]));
-// Places are matched by name, never by a model.
-const IDS = ACTIONS.map((action) => action.id).filter((id) => id !== "state" && id !== "district");
+// Places are matched by name, never by a model; so are the sheds of another bird.
+const IDS = ACTIONS.filter((action) => action.group !== "groups" && action.id !== "state" && action.id !== "district").map((action) => action.id);
 const NONE = "none";
 const MAX_CHANGES = 6;
 const M_PER_FT = 0.3048;

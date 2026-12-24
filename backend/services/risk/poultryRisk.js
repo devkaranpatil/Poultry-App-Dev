@@ -30,12 +30,47 @@ const round = (value) => (value === null ? null : Math.round(value));
 const round1 = (value) => (value === null ? null : Math.round(value * 10) / 10);
 const share = (count, total) => Math.round((count / total) * 1000) / 1000;
 
+/** How a year of one kind of bird can go: its ranges, and its profit for one set of draws. */
+function kindModel({ birdType, flockSize, assumptions: planned }, options) {
+  const layer = isLayer(birdType);
+  const contract = planned.farmingModel === "contract";
+  // Under contract the integrator buys the feed and sets the growing charge, so neither moves for the farmer.
+  const sigma = contract ? 0 : Math.max(0, options.salePriceSigmaLog ?? ASSUMED_SIGMA_LOG[layer ? "eggs" : "meat"]);
+  const feedBand = contract ? 0 : Math.max(0, options.feedPriceBandPct ?? DEFAULT_FEED_PRICE_BAND_PCT) / 100;
+  const mortalityKey = layer ? "layingMortalityPct" : "mortalityPct";
+  const mortality = planned[mortalityKey];
+  const mortalityRange = [mortality * MORTALITY_LOW_SHARE, mortality, Math.min(100, mortality * MORTALITY_HIGH_SHARE)];
+  const priceKey = layer ? "eggInr" : contract ? "growingChargeInrPerKg" : "saleInrPerKg";
+  const conversionRange = layer ? [1 - LAYER_FEED_BAND, 1, 1 + LAYER_FEED_BAND] : [planned.fcr - FCR_BETTER, planned.fcr, planned.fcr + FCR_WORSE];
+
+  /** A year with these draws: the assumptions as planned, moved by each multiplier. */
+  const yearAssumptions = ({ mortalityPct, conversion, priceMultiplier, feedPriceMultiplier }) => {
+    const a = { ...planned, [mortalityKey]: mortalityPct, [priceKey]: planned[priceKey] * priceMultiplier };
+    a.feedInrPerKg = planned.feedInrPerKg * feedPriceMultiplier;
+    if (layer) {
+      a.growerFeedKgPerBird = planned.growerFeedKgPerBird * conversion;
+      a.layingFeedKgPerBird = planned.layingFeedKgPerBird * conversion;
+    } else {
+      a.fcr = conversion;
+    }
+    return a;
+  };
+  const yearProfit = (draws, outbreak) => {
+    const r = computePoultryReturns({ birdType, flockSize, projectCost: 0, assumptions: yearAssumptions(draws) });
+    const lostShare = outbreak ? (layer ? LAYER_OUTBREAK_YEAR_SHARE : r.cyclesPerYear > 0 ? Math.min(1, 1 / r.cyclesPerYear) : 0) : 0;
+    // The birds are lost after their costs are paid: the revenue goes, the cost stays.
+    return r.annualRevenue * (1 - lostShare) - r.annualOperatingCost;
+  };
+  return { layer, sigma, feedBand, mortalityRange, conversionRange, yearProfit };
+}
+
 /**
  * @param {object} input
  * @param {string} input.birdType
  * @param {number} input.flockSize
  * @param {number} input.projectCost          what the farmer finances (production.js projectCost)
  * @param {object} input.assumptions          production.js assumptions as planned
+ * @param {Array<{ birdType: string, flockSize: number, projectCost: number, assumptions: object }>} [input.others]  sheds of other birds on the farm
  * @param {number} [input.outbreakChancePct]  yearly chance of losing a batch (default 2)
  * @param {number} [input.salePriceSigmaLog]  spread of the log sale price (default by product)
  * @param {number} [input.feedPriceBandPct]   +/- band of the feed price (default 10)
@@ -51,52 +86,24 @@ function simulatePoultryRisk(input) {
   const rate = (input.discountRatePct ?? 10) / 100;
   const band = input.costBand ?? DEFAULT_COST_BAND;
   const random = createRandom(input.seed ?? 1);
-  const layer = isLayer(input.birdType);
-  const product = layer ? "eggs" : "meat";
-  const planned = input.assumptions;
-  const contract = planned.farmingModel === "contract";
-  // Under contract the integrator buys the feed and sets the growing charge, so neither moves for the farmer.
-  const sigma = contract ? 0 : Math.max(0, input.salePriceSigmaLog ?? ASSUMED_SIGMA_LOG[product]);
-  const feedBand = contract ? 0 : Math.max(0, input.feedPriceBandPct ?? DEFAULT_FEED_PRICE_BAND_PCT) / 100;
   const outbreakChance = Math.min(1, Math.max(0, (input.outbreakChancePct ?? DEFAULT_OUTBREAK_CHANCE_PCT) / 100));
-
-  const mortalityKey = layer ? "layingMortalityPct" : "mortalityPct";
-  const mortality = planned[mortalityKey];
-  const mortalityRange = [mortality * MORTALITY_LOW_SHARE, mortality, Math.min(100, mortality * MORTALITY_HIGH_SHARE)];
-  const priceKey = layer ? "eggInr" : contract ? "growingChargeInrPerKg" : "saleInrPerKg";
-
-  /** A year with these draws: the assumptions as planned, moved by each multiplier. */
-  const yearAssumptions = ({ mortalityPct, conversion, priceMultiplier, feedPriceMultiplier }) => {
-    const a = { ...planned, [mortalityKey]: mortalityPct, [priceKey]: planned[priceKey] * priceMultiplier };
-    a.feedInrPerKg = planned.feedInrPerKg * feedPriceMultiplier;
-    if (layer) {
-      a.growerFeedKgPerBird = planned.growerFeedKgPerBird * conversion;
-      a.layingFeedKgPerBird = planned.layingFeedKgPerBird * conversion;
-    } else {
-      a.fcr = conversion;
-    }
-    return a;
-  };
-  const conversionRange = layer ? [1 - LAYER_FEED_BAND, 1, 1 + LAYER_FEED_BAND] : [planned.fcr - FCR_BETTER, planned.fcr, planned.fcr + FCR_WORSE];
-
-  const yearProfit = (draws, outbreak) => {
-    const r = computePoultryReturns({ birdType: input.birdType, flockSize: input.flockSize, projectCost: 0, assumptions: yearAssumptions(draws) });
-    const lostShare = outbreak ? (layer ? LAYER_OUTBREAK_YEAR_SHARE : r.cyclesPerYear > 0 ? Math.min(1, 1 / r.cyclesPerYear) : 0) : 0;
-    // The birds are lost after their costs are paid: the revenue goes, the cost stays.
-    return r.annualRevenue * (1 - lostShare) - r.annualOperatingCost;
-  };
+  // The open sheds, then the sheds of other birds: each has its own deaths, prices and outbreaks.
+  const kinds = [input, ...(input.others ?? [])].map((kind) => kindModel(kind, input));
+  const [first] = kinds;
+  const { sigma, feedBand, mortalityRange, conversionRange } = first;
+  const projectCost = input.projectCost + (input.others ?? []).reduce((sum, kind) => sum + kind.projectCost, 0);
 
   /** One project: NPV, payback (Infinity if not within the horizon) and the average yearly profit. */
   const runProject = (costMultiplier, yearDraws) => {
-    const capital = input.projectCost * costMultiplier;
-    const net = Math.max(0, capital - Math.min(planned.subsidyInr || 0, capital));
+    const capital = projectCost * costMultiplier;
+    const net = Math.max(0, capital - Math.min(input.assumptions.subsidyInr || 0, capital));
     let cash = -net;
     let npv = -net;
     let payback = net <= 0 ? 0 : Number.POSITIVE_INFINITY;
     let total = 0;
     for (let year = 1; year <= years; year += 1) {
-      const { draws, outbreak } = yearDraws(year);
-      const profit = yearProfit(draws, outbreak);
+      const drawn = yearDraws(year);
+      const profit = kinds.reduce((sum, kind, i) => sum + kind.yearProfit(drawn[i].draws, drawn[i].outbreak), 0);
       total += profit;
       if (payback === Number.POSITIVE_INFINITY && cash + profit >= 0 && profit > 0) payback = year - 1 + -cash / profit;
       cash += profit;
@@ -105,7 +112,6 @@ function simulatePoultryRisk(input) {
     return { npv, payback, averageProfit: total / years };
   };
 
-  const middleDraws = { mortalityPct: mortality, conversion: conversionRange[1], priceMultiplier: 1, feedPriceMultiplier: 1 };
   const npvs = [];
   const paybacks = [];
   const profits = [];
@@ -113,17 +119,18 @@ function simulatePoultryRisk(input) {
   for (let trial = 0; trial < trials; trial += 1) {
     const costMultiplier = triangular(random(), 1 - band, 1, 1 + band);
     const perYear = Array.from({ length: years }, () => {
-      const outbreak = random() < outbreakChance;
-      if (outbreak) outbreakYears += 1;
-      return {
-        outbreak,
-        draws: {
-          mortalityPct: triangular(random(), ...mortalityRange),
-          conversion: triangular(random(), ...conversionRange),
-          priceMultiplier: Math.exp(sigma * standardNormal(random)),
-          feedPriceMultiplier: triangular(random(), 1 - feedBand, 1, 1 + feedBand),
-        },
-      };
+      // One feed market for the whole farm.
+      let feedPrice = null;
+      return kinds.map((kind) => {
+        const outbreak = random() < outbreakChance;
+        if (outbreak) outbreakYears += 1;
+        const mortalityPct = triangular(random(), ...kind.mortalityRange);
+        const conversion = triangular(random(), ...kind.conversionRange);
+        const priceMultiplier = Math.exp(kind.sigma * standardNormal(random));
+        feedPrice ??= random();
+        const feedPriceMultiplier = triangular(feedPrice, 1 - kind.feedBand, 1, 1 + kind.feedBand);
+        return { outbreak, draws: { mortalityPct, conversion, priceMultiplier, feedPriceMultiplier } };
+      });
     });
     const outcome = runProject(costMultiplier, (year) => perYear[year - 1]);
     npvs.push(outcome.npv);
@@ -136,18 +143,21 @@ function simulatePoultryRisk(input) {
 
   // Which input matters most: each at its 10th and 90th percentile, the others at their planned value.
   // The outbreak driver compares no outbreak with one outbreak in the first year.
-  const steady = (draws, outbreak = false) => (year) => ({ draws: { ...middleDraws, ...draws }, outbreak: outbreak && year === 1 });
+  // Several kinds of birds move together here, so a driver shows the most it can do.
+  const steady = (side) => (year) =>
+    kinds.map((kind) => ({ draws: { mortalityPct: kind.mortalityRange[1], conversion: kind.conversionRange[1], priceMultiplier: 1, feedPriceMultiplier: 1, ...side.draws?.(kind) }, outbreak: Boolean(side.outbreak) && year === 1 }));
   const swing = (driver, low, high) => {
-    const atLow = runProject(low.cost ?? 1, steady(low.draws, low.outbreak)).npv;
-    const atHigh = runProject(high.cost ?? 1, steady(high.draws, high.outbreak)).npv;
+    const atLow = runProject(low.cost ?? 1, steady(low)).npv;
+    const atHigh = runProject(high.cost ?? 1, steady(high)).npv;
     return { driver, npvAtP10: round(atLow), npvAtP90: round(atHigh), range: round(Math.abs(atHigh - atLow)) };
   };
   const p = (q, range) => triangular(q, ...range);
+  const at = (draws) => ({ draws });
   const drivers = [
-    swing("mortality", { draws: { mortalityPct: p(0.1, mortalityRange) } }, { draws: { mortalityPct: p(0.9, mortalityRange) } }),
-    swing(layer ? "feedEaten" : "fcr", { draws: { conversion: p(0.1, conversionRange) } }, { draws: { conversion: p(0.9, conversionRange) } }),
-    swing("salePrice", { draws: { priceMultiplier: Math.exp(-Z90 * sigma) } }, { draws: { priceMultiplier: Math.exp(Z90 * sigma) } }),
-    swing("feedPrice", { draws: { feedPriceMultiplier: 1 - 0.8 * feedBand } }, { draws: { feedPriceMultiplier: 1 + 0.8 * feedBand } }),
+    swing("mortality", at((kind) => ({ mortalityPct: p(0.1, kind.mortalityRange) })), at((kind) => ({ mortalityPct: p(0.9, kind.mortalityRange) }))),
+    swing(kinds.some((kind) => kind.layer) ? "feedEaten" : "fcr", at((kind) => ({ conversion: p(0.1, kind.conversionRange) })), at((kind) => ({ conversion: p(0.9, kind.conversionRange) }))),
+    swing("salePrice", at((kind) => ({ priceMultiplier: Math.exp(-Z90 * kind.sigma) })), at((kind) => ({ priceMultiplier: Math.exp(Z90 * kind.sigma) }))),
+    swing("feedPrice", at((kind) => ({ feedPriceMultiplier: 1 - 0.8 * kind.feedBand })), at((kind) => ({ feedPriceMultiplier: 1 + 0.8 * kind.feedBand }))),
     swing("buildCost", { cost: p(0.1, [1 - band, 1, 1 + band]) }, { cost: p(0.9, [1 - band, 1, 1 + band]) }),
     swing("outbreak", { outbreak: false }, { outbreak: true }),
   ].sort((a, b) => b.range - a.range);
@@ -164,10 +174,11 @@ function simulatePoultryRisk(input) {
     probabilities: {
       loss: share(npvs.filter((value) => value < 0).length, trials),
       paybackWithin: Object.fromEntries(horizons.map((limit) => [limit, within(limit)])),
-      outbreakYear: share(outbreakYears, trials * years),
+      outbreakYear: share(outbreakYears, trials * years * kinds.length),
     },
     histogram: histogram(npvs),
     drivers,
+    // The ranges of the open sheds' bird.
     assumptions: {
       mortalityRangePct: mortalityRange.map(round1),
       conversionRange: conversionRange.map((value) => Math.round(value * 100) / 100),

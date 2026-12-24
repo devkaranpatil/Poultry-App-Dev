@@ -21,6 +21,8 @@ const NOT_UNLESS_LAST = /(?:(?<![a-z])na(?![a-z])|(?<![\u0900-\u097f])(?:न|न
 /** Telling what happened or where something is, not what to change: "500 birds died", "20 metres from the road". */
 const TELLING = words("yesterday|ago|died|dead|sold|was|were|away|from the|neighbou?rs?|padosi|kal|mar gay\\w*|se door", "कल|मर ग|मेल|बेच दि|बेची|विकल|पड़ोस|शेजा|से दूर|पासून");
 const REMOVE = words("remove|get rid of|hata\\w*|kadh\\w*", "हटा|निकाल|काढ");
+/** Looking at other sheds of the farm. */
+const OPEN = words("open|show(?: me)?|see|dikha\\w*|dakha?v\\w*|khol\\w*|ughad\\w*|kade|jao|ja", "दिखा|दाखव|खोल|उघड|जाओ|जा(?![\\u0900-\\u097f])");
 /** One material in place of another: which one is the new one is left to the model. */
 const INSTEAD = words("instead|rather", "जगह|बजाय|ऐवजी");
 /** Saying how something is. For birds and sizes that is no order; "the chick price is 38" is. */
@@ -171,8 +173,7 @@ const ANSWERS = {
   length: THINGS.length, width: THINGS.width, longer: THINGS.length, wider: THINGS.width, shed: SHED, birds: BIRDS,
   eavesHeight: words("eaves|sides?|walls?|deewar", "दीवार|भिंत"), ridgeHeight: words("ridge|top|roof|chhat", "छत|छप"),
   "layer-cage": CHOICES.bird["layer-cage"], "layer-floor": words("floor|litter|ground|farsh|jam[ie]en", "फर्श|जमीन|जमिनी"),
-  compare: words("compare|yes|yeah|ok|okay|haan|ho", "तुलना|हां|हो(?![\\u0900-\\u097f])|होय|ठीक"), keep: words("no|keep|leave|nahi|nako", "नही|नको|नाही|रहने|राहू"),
   by: words("by|more|fewer|less|add"), to: words("to|total|in all|altogether", "कुल|एकूण"),
 };
 
-module.exports = { ANSWERS, BIGGER, CHANGE, DOUBLE, HALF, PLACE, SWITCH, ANOTHER_SHED, FILLERS, MOVING, PART_NOUNS, INSTEAD, NOT_UNLESS_LAST, PRICED, REMOVE, STATING, WANTING, TELLING, YES_OR_NO, BIRDS, BY, CHANGE_VERB, CHOICES, DISTRICTS, EXPLAIN, HEIGHT, HYPOTHETICAL, LAYERS, LESS, MORE, NOT, SHED, STATES, THINGS, UNITS, UP_TO, words };
+module.exports = { ANSWERS, BIGGER, CHANGE, DOUBLE, HALF, PLACE, SWITCH, ANOTHER_SHED, FILLERS, MOVING, OPEN, PART_NOUNS, INSTEAD, NOT_UNLESS_LAST, PRICED, REMOVE, STATING, WANTING, TELLING, YES_OR_NO, BIRDS, BY, CHANGE_VERB, CHOICES, DISTRICTS, EXPLAIN, HEIGHT, HYPOTHETICAL, LAYERS, LESS, MORE, NOT, SHED, STATES, THINGS, UNITS, UP_TO, words };

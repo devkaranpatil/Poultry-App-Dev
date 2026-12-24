@@ -7,6 +7,8 @@ const ACTIONS = require("../../shared/farm-actions.json");
 const LIMITS = require("../../shared/poultry-limits.json");
 const { readNumbers, tidy } = require("./spokenNumbers");
 const W = require("./orderWords");
+const { flockSize } = require("./flock");
+const { defaultAssumptions } = require("./poultry/production");
 
 const SPEC = new Map(ACTIONS.map((action) => [action.id, action]));
 const SIZES = ["ridgeHeight", "eavesHeight", "width", "length"];
@@ -104,7 +106,7 @@ function join(results) {
   const before = results.slice(0, at).flatMap((result) => result.actions);
   const after = results.slice(at + 1).flatMap((result) => result.actions);
   const { question } = questions[0];
-  if (before.length + after.length > 0 && (question.expects || question.id === "two-birds")) return null;
+  if (before.length + after.length > 0 && question.expects) return null;
   return { question: { ...question, choices: question.choices.map((each) => ({ ...each, actions: [...before, ...each.actions, ...after] })) } };
 }
 
@@ -126,14 +128,21 @@ function changeBird(family, clause, now, rest = []) {
   return kind ? act({ action: "bird", to: kind }, ...rest) : ask("cage-or-floor", kinds.reverse().map((each) => choice(each, { action: "bird", to: each }, ...rest)));
 }
 
-const otherBird = (family) => ({ question: { id: "two-birds", bird: family === "layer" ? "layer-cage" : family, choices: [choice("compare"), choice("keep")] } });
+/** A shed for a bird the farm does not keep yet, with the question of cages or floor for layers; `rest` follows in the new shed. */
+function addBird(family, clause, rest = []) {
+  const added = (bird) => [{ action: "addBirds", to: bird }, ...rest];
+  if (family !== "layer") return act(...added(family));
+  const kinds = ["layer-floor", "layer-cage"];
+  const kind = kinds.find((each) => has(clause, W.CHOICES.bird[each]));
+  return kind ? act(...added(kind)) : ask("cage-or-floor", kinds.reverse().map((each) => choice(each, ...added(each))));
+}
 
 function readBirds(clause, number, now) {
   const [family] = familiesIn(clause);
   const isOther = family !== undefined && family !== FAMILY[now.config.birdType];
   const way = directionOf(clause);
-  if (isOther && way > 0) return otherBird(family);
-  if (isOther) return changeBird(family, clause, now, [{ action: "birds", to: number.value }]);
+  if (isOther && (!Number.isInteger(number.value) || number.unit === "percent")) return null;
+  if (isOther) return way > 0 ? addBird(family, clause, [{ action: "birds", to: number.value }]) : changeBird(family, clause, now, [{ action: "birds", to: number.value }]);
   if (!Number.isInteger(number.value) || number.big) return null;
   return numberAction("birds", number.value, number, clause, now.birds);
 }
@@ -229,7 +238,7 @@ function readWithoutNumber(clause, now) {
   const [family] = familiesIn(clause);
   // "Remove the walls", "remove the cages": nothing here can be taken away but birds and sheds.
   if (has(clause, W.REMOVE) && ((!has(clause, W.BIRDS) && !has(clause, W.SHED)) || chosen.any)) return null;
-  if (family && way > 0 && family !== FAMILY[now.config.birdType]) return otherBird(family);
+  if (family && way > 0 && family !== FAMILY[now.config.birdType]) return addBird(family, clause);
   const countsBirds = has(clause, W.BIRDS) || family === FAMILY[now.config.birdType];
   if (countsBirds && has(clause, W.HALF)) return shareOfBirds(now, 0.5);
   if (countsBirds && has(clause, W.DOUBLE)) return shareOfBirds(now, 2);
@@ -277,6 +286,13 @@ function readClause(clause, now) {
   const picked = (chosen.result.actions ?? []).filter((each) => each.action !== "bird" && !(each.action === "farmingModel" && has(clause, W.THINGS.growingChargeInrPerKg)));
   if (picked.length > 0) results.push(act(...picked));
   if (sheds.length > 1 || rest.length > 1) return null;
+  const [family] = familiesIn(clause);
+  if (sheds.length === 1 && family && family !== FAMILY[now.config.birdType]) {
+    // "Add 2 sheds of layers", "2 sheds of layers": the sheds are the other bird's.
+    if (sizes.length > 0 || rest.length > 0 || picked.length > 0 || !Number.isInteger(sheds[0].value)) return null;
+    const count = [{ action: "sheds", to: sheds[0].value }];
+    return directionOf(clause) > 0 ? addBird(family, clause, count) : directionOf(clause) < 0 ? null : changeBird(family, clause, now, count);
+  }
   if (sheds.length > 0) results.push(sheds[0].unit === null && Number.isInteger(sheds[0].value) ? numberAction("sheds", sheds[0].value, sheds[0], clause, now.config.shedCount) : null);
   if (sizes.length > 0) results.push(readSizes(clause, sizes, now));
   if (rest.length === 1) {
@@ -387,10 +403,59 @@ function isDoubtful(whole, { actions }) {
  */
 function readOrder(text, now) {
   const whole = tidy(text);
-  if (!whole || isNoOrder(whole) || has(whole, W.INSTEAD) || unknownWords(whole).length > 0) return null;
+  if (!whole || isNoOrder(whole) || has(whole, W.INSTEAD)) return null;
   const families = familiesIn(whole);
-  const other = families.find((family) => family !== FAMILY[now.config.birdType]);
-  if (families.length > 1) return other === undefined || families.length > 2 ? null : has(whole, W.SWITCH) ? changeBird(other, whole, now) : otherBird(other);
+  const groups = now.config.others ?? [];
+  const here = FAMILY[now.config.birdType];
+  const kept = families.length === 1 && families[0] !== here ? groups.find((group) => FAMILY[group.birdType] === families[0]) : undefined;
+  // "Show the layers", "layers": the other sheds of the farm.
+  if (kept && isOnlyBird(whole, [W.OPEN, W.SWITCH])) return act({ action: "openBirds", to: kept.birdType });
+  const bird = kept?.birdType ?? (families[0] === here ? now.config.birdType : undefined);
+  if (groups.length > 0 && bird && has(whole, W.REMOVE) && isOnlyBird(whole, [W.REMOVE])) return act({ action: "removeBirds", to: bird });
+  if (unknownWords(whole).length > 0) return null;
+  // "Make the layer shed 20 metres long": those sheds are opened, and the order is about them.
+  if (kept) return join([act({ action: "openBirds", to: kept.birdType }), readSheds(whole, asOpen(kept, now))]);
+  if (families.length > 1) return readTwoBirds(whole, families, now);
+  return readSheds(whole, now);
+}
+
+/** Nothing is said but the bird, its shed, small words and `more`. */
+function isOnlyBird(whole, more) {
+  const kept = [...whole];
+  for (const pattern of [W.BIRDS, W.LAYERS, W.SHED, ...Object.values(W.CHOICES.bird), ...more].map(wholeWords)) for (const at of whole.matchAll(pattern)) kept.fill(" ", at.index, at.index + at[0].length);
+  return wordsOf(kept.join("")).every((word) => W.FILLERS.has(word));
+}
+
+/** The farm as it is once the sheds of another of its birds are open. */
+function asOpen({ prices, ...shed }, now) {
+  const { state, district, beneficiaryCategory } = now.config;
+  const config = { ...shed, state, district, beneficiaryCategory };
+  const birds = (flockSize({ ...config, housing: config.housingSystem }) ?? 0) * (config.shedCount || 1);
+  return { ...now, config, birds, assumptions: { ...defaultAssumptions(config.birdType, config.farmingModel, state), ...prices } };
+}
+
+/** "I want broilers and layers", "200 broilers and 300 layers": the bird the farm lacks gets its own shed. */
+function readTwoBirds(whole, families, now) {
+  const here = FAMILY[now.config.birdType];
+  const other = families.find((family) => family !== here);
+  if (families.length > 2 || !families.includes(here) || now.config.others?.length > 0) return null;
+  if (has(whole, W.SWITCH)) return readNumbers(whole).length > 0 ? null : changeBird(other, whole, now);
+  if (readNumbers(whole).length === 0) return has(whole, W.LESS) ? null : addBird(other, whole);
+  // Between two birds "aur" is "and", not "more".
+  if (directionOf(whole.replace(/(?<![a-z])aur(?![a-z])|और/g, " ")) !== 0) return null;
+  const counts = new Map();
+  for (const part of clausesOf(whole)) {
+    const [number, ...more] = withUnits(part);
+    const [family, second] = familiesIn(part);
+    if (!number || more.length > 0 || !family || second || counts.has(family) || number.unit !== null || number.half || !Number.isInteger(number.value) || isShedCount(number)) return null;
+    counts.set(family, number.value);
+  }
+  if (counts.size !== 2) return null;
+  return join([act({ action: "birds", to: counts.get(here) }), addBird(other, whole, [{ action: "birds", to: counts.get(other) }])]);
+}
+
+/** An order about the open sheds. */
+function readSheds(whole, now) {
   const parts = clausesOf(whole);
   // "लंबाई और चौड़ाई बढ़ाओ": the verb at the end is for both.
   const isOnlySizes = parts.length > 1 && readNumbers(whole).length === 0 && parts.every((part) => sizeWords(part).length > 0) && !parts.some((part) => readChoices(part, now)?.any);

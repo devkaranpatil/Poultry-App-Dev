@@ -38,7 +38,6 @@ function say({ text, config, assumptions = {}, loanTerms, land = null, question 
 
   if (question && !TALK_QUESTIONS.has(question.id)) {
     const answer = readAnswer(text, question);
-    if (answer?.picked?.id === "compare" && question.bird) return offer(`switch to ${question.bird === "layer-cage" ? "layer cages" : question.bird}`);
     if (answer) return carryOut(answer.actions);
   }
 
@@ -48,7 +47,7 @@ function say({ text, config, assumptions = {}, loanTerms, land = null, question 
   const order = readOrder(text, now);
   const names = [...(order?.actions ?? []), ...(order?.question?.choices ?? []).flatMap((each) => each.actions)].map((each) => each.action);
   // "Feed cost 45" names a price, though "cost" alone is a goal.
-  const isPrice = order !== null && !namesProfit(text) && (Boolean(order.question?.expects) || (names.length > 0 && names.every((name) => GROUP.get(name) !== "settings")));
+  const isPrice = order !== null && !namesProfit(text) && (Boolean(order.question?.expects) || (names.length > 0 && names.every((name) => ["price", "loan"].includes(GROUP.get(name)))));
   const goal = (isGoal(text) && !isPrice) || (order === null && namesMoney(text));
   // "What if" changes nothing, and a goal has more than one way to it: both are shown before the farm is touched.
   const isWhatIf = HYPOTHETICAL.test(tidy(text));

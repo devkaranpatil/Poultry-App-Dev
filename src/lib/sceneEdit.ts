@@ -156,6 +156,9 @@ export function isOptionLocked(part: OptionPart, value: string, config: FarmConf
       return (value === 'closed-tunnel') !== (housing === 'environment-controlled');
     case 'feeding':
       return !feedingFor(config.birdType).includes(value as FarmConfig['feedingSystem']);
+    case 'birds':
+      // One group of sheds for each bird.
+      return (config.others ?? []).some((each) => each.birdType === value);
     default:
       return false;
   }

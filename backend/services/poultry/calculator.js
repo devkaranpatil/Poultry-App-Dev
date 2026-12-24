@@ -38,7 +38,29 @@ function normalizePoultryConfig(input = {}) {
   };
   if (config.housingSystem === "environment-controlled") config.sideWalls = "closed-tunnel";
   if (config.housingSystem === "backyard") config.frameMaterial = "bamboo-wood";
+  // The sheds of other birds stand at the same place; the farm's own fields are not repeated in them.
+  if (Array.isArray(input.others) && input.others.length > 0) {
+    config.others = input.others.map((group) => {
+      const { stateName, state, district, beneficiaryCategory, others, ...shed } = normalizePoultryConfig(group ?? {});
+      return shed;
+    });
+  } else delete config.others;
   return config;
+}
+
+/** A group's sheds as a farm of their own, at the farm's place. */
+const groupConfig = ({ prices, ...shed }, { stateName, district, beneficiaryCategory }) => ({ ...shed, stateName, district, beneficiaryCategory });
+
+/** The first thing wrong with the sheds of other birds, or null. */
+function groupProblem(config) {
+  const kept = new Set([config.birdType]);
+  for (const group of config.others ?? []) {
+    if (kept.has(group.birdType)) return "Each kind of bird can be on the farm only once";
+    kept.add(group.birdType);
+    const [problem] = Object.values(validatePoultryConfig(groupConfig(group, config)));
+    if (problem) return problem;
+  }
+  return null;
 }
 
 /** Advice from the rainfall and the shed's width; the heat advice comes from assessHeatStress. */
@@ -153,8 +175,69 @@ function buildPoultryResult(config, assumptions = {}, { bankFinanced = true } = 
   };
 }
 
+const sum = (kinds, field) => kinds.reduce((total, kind) => total + kind[field], 0);
+
+/** One kind of bird on the farm, as the whole farm's table shows it. */
+const kindOf = (config, result) => ({
+  birdType: config.birdType,
+  farmingModel: config.farmingModel,
+  shedCount: result.shedCount,
+  birds: result.flock.birds,
+  lengthM: Number(config.length),
+  widthM: Number(config.width),
+  area: result.area,
+  capitalCost: result.cost.capitalCost,
+  projectCost: result.cost.projectCost,
+  financedCost: result.financedCost,
+  annualRevenue: result.returns.annualRevenue,
+  annualOperatingCost: result.returns.annualOperatingCost,
+  annualProfit: result.returns.annualProfit,
+});
+
+/** Every kind of bird on the farm with its own result, the open sheds first. */
+function kindResults(config, result, options) {
+  const others = (config.others ?? []).map((group) => {
+    const own = groupConfig(group, config);
+    return { config: own, result: buildPoultryResult(own, { ...group.prices, subsidyInr: 0 }, options) };
+  });
+  return [{ config, result }, ...others];
+}
+
+/** The farm with all its sheds. There is no break-even price: eggs and kilos have none in common. */
+function wholeFarm(kindsWithResults) {
+  const [open] = kindsWithResults;
+  const kinds = kindsWithResults.map((each) => kindOf(each.config, each.result));
+  const financedCost = sum(kinds, "financedCost");
+  // The subsidy the farmer counts on is the farm's; it is written with the prices of the open sheds.
+  const subsidyAmount = Math.min(Math.max(0, Number(open.result.assumptions.subsidyInr) || 0), financedCost);
+  const annualProfit = sum(kinds, "annualProfit");
+  const netInvestment = financedCost - subsidyAmount;
+  const capitalCost = sum(kinds, "capitalCost");
+  const projectCost = sum(kinds, "projectCost");
+  return {
+    birds: sum(kinds, "birds"),
+    shedCount: sum(kinds, "shedCount"),
+    area: sum(kinds, "area"),
+    capitalCost,
+    workingCapital: projectCost - capitalCost,
+    projectCost,
+    financedCost,
+    returns: {
+      capitalCost: financedCost,
+      subsidyAmount,
+      netInvestment,
+      annualRevenue: sum(kinds, "annualRevenue"),
+      annualOperatingCost: sum(kinds, "annualOperatingCost"),
+      annualProfit,
+      paybackYears: annualProfit > 0 ? netInvestment / annualProfit : null,
+    },
+    kinds,
+  };
+}
+
 /**
  * Validates raw input and runs the full calculation. Returns { errors } on invalid input, otherwise { config, result }.
+ * `result` is that of the open sheds; with sheds of other birds it has the totals in `farm`, and `kinds` holds each kind's own.
  * @param {object} input
  * @param {object} [assumptions]
  * @param {{ bankFinanced?: boolean }} [options]
@@ -162,8 +245,18 @@ function buildPoultryResult(config, assumptions = {}, { bankFinanced = true } = 
 function runPoultryCalculation(input, assumptions, options) {
   const config = normalizePoultryConfig(input);
   const errors = validatePoultryConfig(config);
+  const others = Object.keys(errors).length === 0 ? groupProblem(config) : null;
+  if (others) errors.others = others;
   if (Object.keys(errors).length > 0) return { errors };
-  return { config, result: buildPoultryResult(config, assumptions, options) };
+  const result = buildPoultryResult(config, assumptions, options);
+  if (config.others) {
+    const kinds = kindResults(config, result, options);
+    result.farm = wholeFarm(kinds);
+    // The distances depend on all the birds of a farm, not on those of one shed.
+    result.siting = sitingRulesFor(result.farm.birds, { bankFinanced: options?.bankFinanced ?? true });
+    return { config, result, kinds };
+  }
+  return { config, result };
 }
 
 module.exports = { NOT_PRICED_INPUTS, normalizePoultryConfig, buildPoultryResult, runPoultryCalculation };
