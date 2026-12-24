@@ -7,7 +7,6 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { NO_UNDO, type FarmUndo } from '@/hooks/useFarmHistory';
 import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
 import { hasSoftwareWebGL } from '@/lib/renderCapability';
-import { createOrientationChannel } from '@/lib/orientationChannel';
 import { PART_ORDER, cycleOptionPatch, handlesForPart, partLabelKey, type EditablePart, type FocusTarget, type ResizeKey } from '@/lib/sceneEdit';
 import { isTypingTarget, resolveViewportKey, type ViewName } from '@/lib/viewportKeys';
 import { ENVIRONMENT_STORAGE_KEY, readEnvironmentChoice, resolveEnvironment, saveSceneChoice, weathersFor, type EnvironmentChoice } from '@/lib/sceneEnvironment';
@@ -122,7 +121,6 @@ export function useSceneController({
   const [hoveredPart, setHoveredPart] = useState<EditablePart | null>(null);
   const [dragState, setDragState] = useState<DragState | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
-  const orientation = useMemo(() => createOrientationChannel(), []);
   const [qualityMode, setQualityMode] = useState<QualityMode>(() => {
     if (typeof window === 'undefined') return 'auto';
     let stored: string | null = null;
@@ -516,7 +514,6 @@ export function useSceneController({
     setSelectedPart,
     helpOpen,
     setHelpOpen,
-    orientation,
     environmentChoice,
     environment,
     chooseEnvironment,

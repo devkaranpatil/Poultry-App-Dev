@@ -238,32 +238,6 @@ export function zoomView(current: View, factor: number, limits = { minDistance: 
   return { position: add(current.target, next), target: current.target };
 }
 
-export type GizmoAxis = 'x' | 'y' | 'z' | '-x' | '-y' | '-z';
-
-export const GIZMO_AXES: Array<{ axis: GizmoAxis; direction: Vec3 }> = [
-  { axis: 'x', direction: [1, 0, 0] },
-  { axis: 'y', direction: [0, 1, 0] },
-  { axis: 'z', direction: [0, 0, 1] },
-  { axis: '-x', direction: [-1, 0, 0] },
-  { axis: '-y', direction: [0, -1, 0] },
-  { axis: '-z', direction: [0, 0, -1] },
-];
-
-/**
- * Where each world axis points on screen for a camera with this world-to-camera rotation (the
- * upper 3x3 of the view matrix, column-major as three.js stores it). x right, y up, depth > 0
- * towards the viewer. Sorted back to front so the nearest axis is drawn last.
- */
-export function projectAxes(viewRotation: ArrayLike<number>): Array<{ axis: GizmoAxis; x: number; y: number; depth: number }> {
-  const e = viewRotation;
-  return GIZMO_AXES.map(({ axis, direction: [dx, dy, dz] }) => ({
-    axis,
-    x: e[0] * dx + e[4] * dy + e[8] * dz,
-    y: e[1] * dx + e[5] * dy + e[9] * dz,
-    depth: e[2] * dx + e[6] * dy + e[10] * dz,
-  })).sort((a, b) => a.depth - b.depth);
-}
-
 export type CameraPreset =
   | 'auto'
   | 'overview'

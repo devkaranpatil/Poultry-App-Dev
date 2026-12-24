@@ -12,7 +12,7 @@ import type { RenderQuality } from './shedLayout';
 export const GROUND_Y = -0.04;
 /** Clear ground kept round the house (metres past the walls) before any tree, field or hill. */
 export const HOUSE_MARGIN = 8;
-/** PerspectiveCamera's default far plane (MiddlePanel does not set one). */
+/** PerspectiveCamera's default far plane (SceneCanvas does not set one). */
 export const CAMERA_FAR = 2000;
 
 export type TreeKind = 'broadleaf' | 'palm' | 'conifer' | 'khejri' | 'scrub';
@@ -308,7 +308,7 @@ export function houseClearance(length: number, width: number): HouseClearance {
   const hx = width / 2 + HOUSE_MARGIN;
   const hz = length / 2 + HOUSE_MARGIN;
   const corner = Math.hypot(hx, hz);
-  // MiddlePanel starts the camera at (1.5 w, 2 ridge, 1.2 l).
+  // SceneCanvas starts the camera at (1.5 w, 2 ridge, 1.2 l).
   const camera = Math.hypot(width * 1.5, length * 1.2);
   const treeInner = Math.max(Math.max(hx, hz) + 6, camera * 0.95, 24);
   return { hx, hz, flat: Math.max(corner + 4, treeInner + 20), treeInner, cameraAngle: Math.atan2(length * 1.2, width * 1.5) };

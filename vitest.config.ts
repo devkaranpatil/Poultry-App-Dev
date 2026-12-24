@@ -27,7 +27,7 @@ export default defineConfig({
         // Three.js scene graph: needs WebGL, covered by the Playwright e2e suite.
         "src/components/farm/FarmModel.tsx",
         "src/components/farm/CameraController.tsx",
-        "src/components/farm/MiddlePanel.tsx",
+        "src/components/farm/scene/SceneCanvas.tsx",
         "src/components/farm/scene/ShedScene.tsx",
         "src/components/farm/scene/canvasHelpers.tsx",
         // The shed's meshes; their layout (scene/shedLayout.ts) is unit-tested, the drawing by e2e/scene-options.spec.ts.

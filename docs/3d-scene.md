@@ -8,10 +8,10 @@ model uses, are in [3d-model-references.md](3d-model-references.md).
 ```
 src/components/farm/
   FarmModel.tsx              the whole shed, built in stages; dimension guides and focus markers
-  MiddlePanel.tsx            canvas, selection, grips, G and S, camera shortcuts, quality level, accessible description
   CameraController.tsx       the camera presets (keys 1 to 9) and framing a part
-  PropertiesPanel.tsx        the parts and their options over the model on a phone
   scene/
+    SceneCanvas.tsx          canvas, lights, quality level, accessible description
+    useSceneController.ts    selection, grips, G and S, camera shortcuts
     shedLayout.ts            where everything goes (pure, unit-tested): bays, roof planes, entry, cages, feeding, birds
     SkyRig.tsx, skyState.ts  sky, sun, moon, stars, lightning and every light, from the hour and the weather
     liveSky.ts               the sky's present state, shared with the materials: wet soil and roofs, wind, leaves
@@ -127,20 +127,4 @@ while a smoothing pass clears the noise. The live view rests meanwhile.
 - Caged birds do not crowd to one place; only a floor flock gathers, huddles or keeps off wet edges.
 - Cages are drawn as translucent boxes with cell dividers, not individual wires.
 - The feed store and generator shed are not drawn; the bulbs are for looks, not a lighting plan; the generator is a plain box beside a controlled shed.
-
-## The home page's scene
-
-Separate from the visualizer: `src/components/landing/dawn/`, shown by `DawnStory.tsx`. It shares only the bird flock and
-a few geometry helpers.
-
-| File | What it does |
-|---|---|
-| `DawnScene.tsx` | canvas, camera path along the scroll (`SHOTS`), speed control |
-| `DawnLand.tsx`, `dawnSky.ts` | hills, rocks, grass, trees and sky |
-| `DawnShed.tsx` | blocks, frame, curtains, roof sheets that lift, bulbs, flock |
-| `DawnAir.tsx`, `dawnLens.ts` | light beams, mist and dust; glow, haze, lens and grain |
-| `dawnCapable.ts` | who gets the live scene; everyone else sees the still picture |
-
-- One invalid pixel becomes a black screen once the glow spreads it. `dawnLens.ts` clears such pixels first.
-- The stills `public/images/dawn-shed*.webp` are pictures of the scene. Render them again if its first view changes.
-- The automated browser has no GPU, so tests cover the still picture (and, in the visualizer, not the ray-traced photo). Check the live scene by hand on a real GPU.
+- The automated browser has no GPU, so tests do not cover the ray-traced photo. Check it by hand on a real GPU.

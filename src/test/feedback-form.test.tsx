@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '@/context/I18nContext';
@@ -9,15 +10,17 @@ vi.mock('@/context/AuthContext', () => ({ useAuth: () => auth.value }));
 const sendFeedback = vi.fn();
 vi.mock('@/services/feedback.service', () => ({ sendFeedback: (...a: unknown[]) => sendFeedback(...a) }));
 
-import { FeedbackForm } from '@/components/account/FeedbackForm';
+import { SupportScreen } from '@/app/screens/info/SupportScreen';
 
 function renderForm() {
   window.localStorage.setItem('farm.locale', 'en');
   render(
     <MemoryRouter initialEntries={['/support']}>
-      <I18nProvider>
-        <FeedbackForm />
-      </I18nProvider>
+      <QueryClientProvider client={new QueryClient()}>
+        <I18nProvider>
+          <SupportScreen />
+        </I18nProvider>
+      </QueryClientProvider>
     </MemoryRouter>
   );
 }
@@ -27,13 +30,13 @@ beforeEach(() => {
   auth.value = { token: null, user: null };
 });
 
-describe('FeedbackForm', () => {
+describe('the feedback form on the support page', () => {
   it('sends a visitor’s message with the reply address and the page, then thanks them', async () => {
     sendFeedback.mockResolvedValue(undefined);
     renderForm();
     const send = screen.getByRole('button', { name: 'Send' });
     expect(send).toBeDisabled();
-    fireEvent.click(screen.getByLabelText('An idea'));
+    fireEvent.click(screen.getByRole('radio', { name: 'An idea' }));
     fireEvent.change(screen.getByLabelText('Your message'), { target: { value: '  Please add quail.  ' } });
     fireEvent.change(screen.getByLabelText('Email for a reply (optional)'), { target: { value: 'v@example.test' } });
     fireEvent.click(send);

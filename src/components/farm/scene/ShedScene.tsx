@@ -8,10 +8,8 @@ import type { FarmConfig } from '@/types/farm';
 import { partForObject, type EditablePart, type FocusTarget, type ResizeKey } from '@/lib/sceneEdit';
 import type { DayClock } from '@/lib/dayClock';
 import { sceneReach, type EnvironmentId } from '@/lib/sceneEnvironment';
-import type { OrientationChannel } from '@/lib/orientationChannel';
 import type { Vec3 } from '@/lib/viewMath';
 import type { CameraRequest } from '../CameraController';
-import { OrientationReporter } from '../ViewGizmo';
 import { SceneEnvironment } from './SceneEnvironment';
 import { EditHandles, type DragState } from './EditHandles';
 import { SelectionOutline } from './SelectionOutline';
@@ -75,7 +73,6 @@ interface SceneProps {
   onDragStart: () => void;
   onDragEnd: () => void;
   onDragCancel?: () => boolean;
-  orientation: OrientationChannel;
   /** Measurements drawn beside the house: those of the selected part only. */
   guides: readonly ResizeKey[];
   environment: EnvironmentId;
@@ -106,7 +103,6 @@ export function Scene({
   onDragStart,
   onDragEnd,
   onDragCancel,
-  orientation,
   guides,
   environment,
   clock,
@@ -155,7 +151,6 @@ export function Scene({
         reducedMotion={reducedMotion}
         limits={cameraLimits}
       />
-      <OrientationReporter channel={orientation} />
 
       <SceneEnvironment
         environment={environment}

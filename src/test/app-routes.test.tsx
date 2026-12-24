@@ -1,4 +1,4 @@
-import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -8,7 +8,6 @@ import { AuthProvider } from '@/context/AuthContext';
 import SignupPage from '@/pages/auth/SignupPage';
 import AccountPage from '@/pages/auth/AccountPage';
 import { captureModelSnapshot, registerModelSnapshot } from '@/lib/modelSnapshot';
-import { useAnimatedScale } from '@/hooks/useAnimations';
 import { authMock, makeSession, supabaseModule } from './helpers/mockSupabase';
 
 vi.mock('@/lib/supabase', async () => (await import('./helpers/mockSupabase')).supabaseModule);
@@ -40,7 +39,7 @@ function wrap(ui: React.ReactElement) {
 beforeAll(async () => {
   await Promise.all([
     import('@/pages/farm/FarmLayout'),
-    import('@/pages/farm/FarmWorkspace'),
+    import('@/pages/farm/FarmPage'),
     import('@/pages/farm/FarmStep'),
     import('@/pages/auth/LoginPage'),
   ]);
@@ -160,17 +159,5 @@ describe('model snapshot registry', () => {
     });
     expect(captureModelSnapshot()).toBeNull();
     unregister();
-  });
-});
-
-describe('useAnimatedScale', () => {
-  it('settles on the target and stops animating', async () => {
-    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] });
-    const { result } = renderHook(() => useAnimatedScale(1, 0.2));
-    await act(async () => {
-      vi.advanceTimersByTime(5000);
-    });
-    expect(result.current).toBe(1);
-    vi.useRealTimers();
   });
 });

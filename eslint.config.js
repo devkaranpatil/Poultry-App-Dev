@@ -24,13 +24,13 @@ export default tseslint.config(
     },
   },
   {
-    // The rebuilt interface stands on the logic and the 3D engine, never on the screens it replaces. The pieces named
-    // here keep working inside the new farm screen and move under src/app when the old screen goes (plan 5).
+    // The rebuilt interface stands on the logic and the 3D engine, never on the pages and parts from before it. The
+    // pieces named here are the ones the new screens use.
     files: ["src/app/**/*.{ts,tsx}"],
     rules: {
       "no-restricted-imports": ["error", {
         patterns: [{
-          regex: "^@/(pages/(?!farm/(SaveState|SaveToAccount|WelcomeNote)$)|components/(?!farm/scene/|brand/|ErrorBoundary|assistant/FarmVoice$|farm/(EnvironmentPicker|RayPhotoDialog|ReferenceCards|SavedSetupsDialog|SkyBar|ViewportTools|sections/SectionPage|sections/sectionContent)$))",
+          regex: "^@/(pages/(?!farm/(SaveState|SaveToAccount|WelcomeNote)$)|components/(?!farm/scene/|brand/|ErrorBoundary|assistant/FarmVoice$|farm/(LandscapeChoices|RayPhotoDialog|ReferenceCards|SavedSetupsDialog|SkyBar|ViewportTools|sections/SectionFigures|sections/sectionContent)$))",
           message: "src/app may not import the old pages or components (docs/superpowers/specs/2026-12-22-frontend-rebuild-design.md, 5.2).",
         }],
       }],

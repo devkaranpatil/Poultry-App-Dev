@@ -62,7 +62,7 @@ describe('Your data card', () => {
     fireEvent.click(confirm);
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/ accountDeleted'));
     expect(deleteMyAccount).toHaveBeenCalledWith('tok');
-    // The session ends on the home page (Landing.tsx), not here: see e2e/journeys.spec.ts.
+    // The session ends on the home page (HomeScreen.tsx), not here: see e2e/journeys.spec.ts.
     expect(logout).not.toHaveBeenCalled();
   });
 

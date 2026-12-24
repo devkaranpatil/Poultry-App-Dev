@@ -20,8 +20,6 @@ vi.mock('@/services/ai.service', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/services/ai.service')>();
   return { ...actual, getAiStatus: vi.fn().mockResolvedValue({ enabled: false, model: null }) };
 });
-// WebGL is unavailable in jsdom; the 3D viewer is covered by the Playwright suite.
-vi.mock('@/components/farm/MiddlePanel', () => ({ MiddlePanel: () => <div data-testid="viewer" /> }));
 
 const supa = vi.mocked(supabaseModule.supabase.auth);
 const calc = vi.mocked(calculationService);
