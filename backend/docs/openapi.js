@@ -34,6 +34,58 @@ function ok(description, properties = {}) {
 const errorResponse = (description) => ({ description, content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } } });
 const body = (schema, required = true) => ({ required, content: { "application/json": { schema } } });
 const signedIn = [{ bearerAuth: [] }];
+
+/* The farm manager. Every change answers with the farm as it is now. */
+const inPath = (name, schema = { type: "string", format: "uuid" }) => ({ name, in: "path", required: true, schema });
+const farmId = inPath("farmId");
+const flockId = inPath("flockId");
+const stockId = inPath("stockId");
+const onDay = inPath("day", { type: "string", format: "date" });
+const fromDay = inPath("fromDay", { type: "integer", description: "The first day of age of the vaccination in the schedule" });
+const managerRoute = (summary, parameters, { schema, extra = {}, status = 200, security = signedIn, tag = "Farm manager" } = {}) => ({
+  tags: [tag],
+  summary,
+  security,
+  parameters,
+  ...(schema ? { requestBody: body(fromZod(schema)) } : {}),
+  responses: { [status]: ok("The farm as it is now"), ...(schema ? { 400: errorResponse("Invalid") } : {}), 401: errorResponse("Not signed in, or not on this farm any more"), 404: errorResponse("Not found"), ...extra },
+});
+const workerRoute = (summary, parameters, options = {}) => managerRoute(summary, parameters, { ...options, security: [{ workerKey: [] }], tag: "Farm worker" });
+const managerPaths = {
+  "/api/manager/{farmId}": { get: managerRoute("A saved farm's flocks, stock, workers and what needs attention", [farmId]) },
+  "/api/manager/{farmId}/flocks": { post: managerRoute("Start a flock in a shed", [farmId], { schema: schemas.newFlockBody, status: 201, extra: { 409: errorResponse("The shed still has a flock") } }) },
+  "/api/manager/{farmId}/flocks/{flockId}": { delete: managerRoute("Delete a flock and its days", [farmId, flockId]) },
+  "/api/manager/{farmId}/flocks/{flockId}/close": { post: managerRoute("Close a flock when its birds are sold", [farmId, flockId], { schema: schemas.closeFlockBody }) },
+  "/api/manager/{farmId}/flocks/{flockId}/days/{day}": { put: managerRoute("Write or correct a day of the last week", [farmId, flockId, onDay], { schema: schemas.flockDayBody }) },
+  "/api/manager/{farmId}/flocks/{flockId}/vaccinations/{fromDay}": {
+    put: managerRoute("Mark a vaccination as done today", [farmId, flockId, fromDay]),
+    delete: managerRoute("Take the mark back", [farmId, flockId, fromDay]),
+  },
+  "/api/manager/{farmId}/stock": { post: managerRoute("Keep something in stock", [farmId], { schema: schemas.newStockBody, status: 201, extra: { 409: errorResponse("The farm already has a feed stock") } }) },
+  "/api/manager/{farmId}/stock/{stockId}": {
+    patch: managerRoute("Change the level to warn at", [farmId, stockId], { schema: schemas.stockLowBody }),
+    delete: managerRoute("Stop keeping it", [farmId, stockId]),
+  },
+  "/api/manager/{farmId}/stock/{stockId}/moves": { post: managerRoute("Write what came in (more than 0) or was used (less than 0)", [farmId, stockId], { schema: schemas.stockMoveBody }) },
+  "/api/manager/{farmId}/workers": { post: managerRoute("Invite a worker: answers once with the code of a link that works once, for 7 days", [farmId], { schema: schemas.newWorkerBody, status: 201 }) },
+  "/api/manager/{farmId}/workers/{workerId}": { delete: managerRoute("Take a worker off the farm", [farmId, inPath("workerId")]) },
+  "/api/worker/join": {
+    post: {
+      tags: ["Farm worker"],
+      summary: "Join a farm with the code of an invitation; answers with this phone's key",
+      requestBody: body(fromZod(schemas.joinBody)),
+      responses: { 201: ok("Joined", { key: { type: "string" } }), 400: errorResponse("Invalid"), 410: errorResponse("The link has been used or is too old") },
+    },
+  },
+  "/api/worker": { get: workerRoute("Today's work on the farm. Never a money figure", []) },
+  "/api/worker/flocks/{flockId}/days/{day}": { put: workerRoute("Write or correct a day of the last week", [flockId, onDay], { schema: schemas.flockDayBody }) },
+  "/api/worker/flocks/{flockId}/vaccinations/{fromDay}": {
+    put: workerRoute("Mark a vaccination as done today", [flockId, fromDay]),
+    delete: workerRoute("Take the mark back", [flockId, fromDay]),
+  },
+  "/api/worker/stock/{stockId}/moves": { post: workerRoute("Write what came in or was used", [stockId], { schema: schemas.stockMoveBody }) },
+};
+
 const shed = { type: "object", description: "A shed setup, as the workspace saves it (see SavedConfig).", additionalProperties: true };
 
 const projectBody = {
@@ -67,13 +119,15 @@ function buildOpenApi() {
       { name: "Risk", description: "Monte Carlo over prices, mortality, feed conversion, build cost and outbreaks." },
       { name: "Saved farms", description: "The signed-in person's saved setups." },
       { name: "AI", description: "The advisor, answering from official documents and the farm's own figures." },
+      { name: "Farm manager", description: "Flocks, daily entries, vaccinations, stock and workers of a saved farm. Only its owner." },
+      { name: "Farm worker", description: "The same work from a worker's phone, without money figures." },
       { name: "Account", description: "Profile, download my data, delete my account (DPDP)." },
       { name: "Feedback", description: "The in-app feedback form." },
       { name: "Admin", description: "The owner's page. Only confirmed emails in ADMIN_EMAILS; everyone else gets 403." },
       { name: "System", description: "Health and reference data." },
     ],
     components: {
-      securitySchemes: { bearerAuth: { type: "http", scheme: "bearer", description: "A Supabase Auth access token." } },
+      securitySchemes: { workerKey: { type: "apiKey", in: "header", name: "Authorization", description: "\"Worker <key>\": the key a phone got from /api/worker/join." }, bearerAuth: { type: "http", scheme: "bearer", description: "A Supabase Auth access token." } },
       schemas: {
         Error: {
           type: "object",
@@ -255,6 +309,7 @@ function buildOpenApi() {
           responses: { 200: ok("Deleted"), 401: errorResponse("Not signed in"), 404: errorResponse("Not found") },
         },
       },
+      ...managerPaths,
       "/api/ai/status": {
         get: { tags: ["AI"], summary: "Is the advisor available, and how far the document search has loaded", responses: { 200: ok("Status") } },
       },

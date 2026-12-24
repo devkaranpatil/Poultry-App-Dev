@@ -5,6 +5,7 @@
 // are unchanged: timestamps are ISO strings and passwordChangedAt is epoch milliseconds (number).
 
 const { query } = require("../config/db");
+const manager = require("./manager");
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isUuid = (value) => typeof value === "string" && UUID.test(value);
@@ -288,11 +289,12 @@ const account = {
       aiUsage: rows.map((row) => ({ period: row.period, count: Number(row.count) })),
       feedback: sentFeedback,
       batches: loggedBatches,
+      farmManager: await manager.exportFor(user.id),
     };
   },
 
   /**
-   * "Delete my account". Kukkut's own data always goes: its saved farms, AI usage counters, sent feedback and logged batches. The profile and the
+   * "Delete my account". Kukkut's own data always goes: its saved farms, AI usage counters, sent feedback, logged batches and, with its farms, everything of the farm manager. The profile and the
    * Supabase sign-in user are shared with the polyhouse planner (same database), so they go only when no other app's
    * setups remain. The sign-in user is removed directly in auth.users, which the API's connection may change in
    * Supabase; a development database has no auth schema, so there it is reported as not removed.

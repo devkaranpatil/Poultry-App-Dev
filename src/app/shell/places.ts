@@ -1,7 +1,7 @@
-import { FileText, IndianRupee, Landmark, Warehouse, type LucideIcon } from 'lucide-react';
+import { ClipboardCheck, FileText, IndianRupee, Landmark, Warehouse, type LucideIcon } from 'lucide-react';
 
 export interface Place {
-  id: 'farm' | 'pay' | 'loan' | 'report';
+  id: 'farm' | 'today' | 'pay' | 'loan' | 'report';
   /** Under the farm's own address; empty for the farm itself. */
   path: string;
   label: string;
@@ -10,9 +10,10 @@ export interface Place {
   also?: string[];
 }
 
-/** Where a farm's pages are, in the order a farmer needs them. The farm manager will add its own places here. */
+/** Where a farm's pages are, in the order a farmer needs them. */
 export const PLACES: Place[] = [
   { id: 'farm', path: '', label: 'farm.tab.farm', icon: Warehouse },
+  { id: 'today', path: 'today', label: 'work.today', icon: ClipboardCheck },
   { id: 'pay', path: 'pay', label: 'place.pay', icon: IndianRupee, also: ['money/cost', 'money/earnings', 'money/risk'] },
   { id: 'loan', path: 'money/loan', label: 'ws.steps.loan', icon: Landmark },
   { id: 'report', path: 'money/report', label: 'ws.steps.report', icon: FileText, also: ['money/summary'] },

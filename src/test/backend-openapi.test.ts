@@ -26,8 +26,9 @@ type Layer = { route?: { path: string; methods: Record<string, boolean> } };
 /** Every "METHOD /path" the routers serve, with :id written the OpenAPI way ({id}). */
 function servedRoutes(): string[] {
   const out: string[] = [];
-  for (const [prefix, file] of Object.entries(MOUNTS)) {
-    const router = require(file) as { stack: Layer[] };
+  const { farmRouter, workerRouter } = require('../../backend/routes/manager');
+  const routers: Array<[string, { stack: Layer[] }]> = [...Object.entries(MOUNTS).map(([prefix, file]): [string, { stack: Layer[] }] => [prefix, require(file)]), ['/api/manager/:farmId', farmRouter], ['/api/worker', workerRouter]];
+  for (const [prefix, router] of routers) {
     for (const layer of router.stack) {
       if (!layer.route) continue;
       const path = `${prefix}${layer.route.path === '/' ? '' : layer.route.path}`.replace(/:(\w+)/g, '{$1}');
