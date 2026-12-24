@@ -173,8 +173,12 @@ async function snap(page: Page, testInfo: TestInfo, name: string): Promise<Buffe
   return buffer;
 }
 
-/** Every pair of shots must be visibly different (identical renders score about 0). */
+/**
+ * Every pair of shots must be visibly different (identical renders score about 0). Leaves the farm first: a 3D scene
+ * drawn by the processor would go on drawing and starve the comparison, which ran out of time on GitHub.
+ */
 async function allDifferent(page: Page, shots: Record<string, Buffer>, threshold: number) {
+  await page.goto("about:blank");
   const names = Object.keys(shots);
   for (let i = 0; i < names.length; i += 1) {
     for (let j = i + 1; j < names.length; j += 1) {
