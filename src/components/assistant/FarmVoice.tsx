@@ -6,15 +6,16 @@ import { VoiceBar } from '@/components/guide/VoiceBar';
 import { useAuth } from '@/context/AuthContext';
 import { useFarm, useFarmBase } from '@/context/FarmWorkspaceContext';
 import { useI18n } from '@/context/I18nContext';
+import { farmTotals, type FarmTotals } from '@/lib/farmTotals';
 import { formatNumber } from '@/lib/format';
 import { isMoneySubstep } from '@/lib/farmPaths';
 import { ownMoneyAfterLoan } from '@/lib/loan';
 import { calcToFacts } from '@/lib/planConfig';
 import { defaultPoultryAssumptions } from '@/lib/poultryFinance';
+import { birdNames } from '@/lib/shedGroups';
 import { sectionForPart } from '@/lib/farmParts';
 import { readPlace } from '@/lib/spokenAnswers';
 import { readPart } from '@/lib/spokenFarms';
-import { optionKey } from '@/types/farm';
 import { useFarmSwitch } from './useFarmSwitch';
 import { useVoiceGuide } from './useVoiceGuide';
 import { rupees } from './words';
@@ -22,6 +23,7 @@ import { rupees } from './words';
 const TRY = ['order.try.1', 'order.try.2', 'assist.try.2', 'order.try.3', 'assist.try.3'];
 const SAVE_TEXT = { none: 'order.saveLater', saving: 'order.saving', saved: 'order.saved', failed: 'order.saveFailed', conflict: 'order.saveConflict' };
 let visits = 0;
+const moneyOf = ({ financedCost, returns }: FarmTotals) => ({ financedCostInr: financedCost, annualProfitInr: returns.annualProfit });
 
 /** The guide on every farm screen: tells what each one shows, opens them on request, and shows changed farms on the 3D model. */
 export function FarmVoice() {
@@ -37,7 +39,7 @@ export function FarmVoice() {
   const onModel = page === 'home' || isSectionId(page);
 
   const { activeResult, history, act, autosave } = farm;
-  const money = useMemo(() => (activeResult ? { financedCostInr: activeResult.financedCost, annualProfitInr: activeResult.returns.annualProfit } : null), [activeResult]);
+  const money = useMemo(() => (activeResult ? moneyOf(farmTotals(activeResult)) : null), [activeResult]);
   const saveText = t(base === '/demo' ? 'order.saveDemo' : base === '/start/farm' ? 'order.saveGuest' : SAVE_TEXT[autosave.status ?? 'none']);
 
   const switchFarm = useFarmSwitch({ base, autosave });
@@ -82,21 +84,23 @@ export function FarmVoice() {
     canAskAdvisor: isAuthenticated && farm.ai.status?.enabled === true,
   });
 
-  const { displayedResult: result, financials, config } = farm;
+  const { displayedResult: result, config } = farm;
   const story = useMemo(() => {
     if (!farm.isVisualizerReady || !result || farm.busy) return null;
-    const year = t(result.returns.annualProfit < 0 ? 'assist.loss' : 'assist.profit', { amount: rupees(result.returns.annualProfit, t) });
-    const cost = rupees(result.financedCost, t);
-    if (page === 'home') return t('voice.farm', { birds: formatNumber(result.flock.birds), bird: t(optionKey('bird', config.birdType)), place: config.district, cost, year });
+    const totals = farmTotals(result);
+    const { annualProfit } = totals.returns;
+    const year = t(annualProfit < 0 ? 'assist.loss' : 'assist.profit', { amount: rupees(annualProfit, t) });
+    const cost = rupees(totals.financedCost, t);
+    if (page === 'home') return t('voice.farm', { birds: formatNumber(totals.birds), bird: birdNames(config, t), place: config.district, cost, year });
     if (page === 'cost') return t('voice.cost', { cost });
     if (page === 'earnings' || page === 'pay') return t('voice.earnings', { year });
-    if (page === 'loan') return financials ? t('voice.loan', { own: rupees(ownMoneyAfterLoan(financials, farm.loanTerms), t) }) : null;
+    if (page === 'loan') return t('voice.loan', { own: rupees(ownMoneyAfterLoan(totals.returns, farm.loanTerms), t) });
     if (page === 'risk' || page === 'report') return t(`voice.${page}`);
     if (!isSectionId(page)) return null;
     const facts = calcToFacts(config, result);
     const section = facts.sections.find((each) => each.id === page);
     return section ? shortSentence(section, facts, t) : null;
-  }, [farm.isVisualizerReady, farm.busy, farm.loanTerms, result, financials, config, page, t]);
+  }, [farm.isVisualizerReady, farm.busy, farm.loanTerms, result, config, page, t]);
 
   // Nothing to talk about until the farm has a size and a place.
   if (!farm.isVisualizerReady) return null;

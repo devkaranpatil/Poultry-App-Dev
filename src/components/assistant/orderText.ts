@@ -1,4 +1,5 @@
 import type { useI18n } from '@/context/I18nContext';
+import { birdsKept, openBirds } from '@/lib/shedGroups';
 import { FARM_ACTIONS, type FarmAction, type Refusal } from '@/lib/farmActions';
 import { changedFields, type FarmState } from '@/lib/farmState';
 import { flockSize } from '@/lib/flock';
@@ -26,11 +27,12 @@ const NAME: Record<string, string> = {
   bird: 'design.tab.birds', housing: 'design.tab.housing', farmingModel: 'design.farmingModel', roof: 'design.tab.roof', roofSheet: 'design.tab.roofSheet', frame: 'design.tab.frame',
   sideWalls: 'design.tab.sideWalls', entry: 'design.tab.entry', feeding: 'design.tab.feeding', cageTiers: 'design.cageTiers', state: 'left.state', district: 'left.district', category: 'design.category',
   length: 'left.length', width: 'left.width', eavesHeight: 'left.eaves', ridgeHeight: 'left.ridge', sheds: 'start.result.shedCount', floorSpace: 'design.stockingDensity', birds: 'assist.row.birds',
+  addBirds: 'groups.add', openBirds: 'groups.openName', removeBirds: 'groups.openName',
   loanSharePct: 'loan.share', interestPct: 'loan.interest', tenureYears: 'loan.tenure', moratoriumMonths: 'loan.moratorium', loanFrequency: 'loan.frequency',
 };
 /** The options.* group a choice's values are named under. */
 const VALUES: Record<string, string> = {
-  bird: 'bird', housing: 'housing', farmingModel: 'farming', roof: 'roof', roofSheet: 'roofSheet', frame: 'frame', sideWalls: 'sideWalls', entry: 'entry', feeding: 'feeding', category: 'category',
+  bird: 'bird', addBirds: 'bird', openBirds: 'bird', removeBirds: 'bird', housing: 'housing', farmingModel: 'farming', roof: 'roof', roofSheet: 'roofSheet', frame: 'frame', sideWalls: 'sideWalls', entry: 'entry', feeding: 'feeding', category: 'category',
 };
 const MAX_NAMED = 4;
 
@@ -62,13 +64,24 @@ const partOf = (spec: ActionSpec) => (spec.group === 'price' ? 'assumptions' : s
 const read = (farm: FarmState, spec: ActionSpec) => (farm[partOf(spec)] as unknown as Record<string, unknown>)[spec.field];
 
 /** What is different about the farm now, also what followed by itself (another bird brings its own feeding). */
-export function changeText(before: FarmState, after: FarmState, t: TranslateFn): string {
+export function changeText(farm: FarmState, after: FarmState, t: TranslateFn): string {
+  const [had, has] = [birdsKept(farm.config), birdsKept(after.config)];
+  const bird = (value: string) => t(optionKey('bird', value));
+  // Sheds of another bird: what else changed is told about the sheds that are open now.
+  if (has.length > had.length) {
+    const added = has.filter((each) => !had.includes(each));
+    return [...added.map((each) => t('order.addedBirds', { bird: bird(each) })), t('order.holds', { n: formatNumber(flockOf(after.config)) })].join(' ');
+  }
+  if (has.length < had.length) return had.filter((each) => !has.includes(each)).map((each) => t('order.removedBirds', { bird: bird(each) })).join(' ');
+  const opened = farm.config.birdType === after.config.birdType ? null : openBirds(farm, after.config.birdType);
+  const before = opened ?? farm;
   const fields = new Set(changedFields(before, after));
   // Another bird or way of selling brings a whole set of usual prices: said in one sentence, not one by one.
   const newPrices = fields.has('config.birdType') || fields.has('config.farmingModel');
-  const said = FARM_ACTIONS.filter((spec) => spec.kind !== 'birds' && fields.has(`${partOf(spec)}.${spec.field}`) && (spec.group === 'settings' || !newPrices))
+  const said = FARM_ACTIONS.filter((spec) => spec.kind !== 'birds' && spec.group !== 'groups' && fields.has(`${partOf(spec)}.${spec.field}`) && (spec.group === 'settings' || !newPrices))
     .slice(0, MAX_NAMED)
     .map((spec) => t('order.changed', { what: nameOf(spec.id, t), to: valueOf(spec.id, read(after, spec), t), from: valueOf(spec.id, read(before, spec), t) }));
+  if (opened) said.unshift(t('order.openedBirds', { bird: bird(after.config.birdType) }));
   const birds = flockOf(after.config);
   if (birds !== flockOf(before.config)) said.push(t('order.holds', { n: formatNumber(birds) }));
   if (newPrices) said.push(t('order.newPrices'));
@@ -131,7 +144,7 @@ export function questionText(question: ServerQuestion, t: TranslateFn): Asked {
   };
   return {
     ...question,
-    text: t(`order.ask.${question.id}`, { what: question.expects ? nameOf(question.expects, t) : '', bird: question.bird ? t(optionKey('bird', question.bird)) : '' }),
+    text: t(`order.ask.${question.id}`, { what: question.expects ? nameOf(question.expects, t) : '' }),
     choices: question.choices.map((each) => ({ ...each, label: label(each.id) })),
   };
 }

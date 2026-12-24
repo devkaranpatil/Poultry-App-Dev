@@ -39,6 +39,7 @@ export default function FarmStep() {
         onShare={() => void farm.share()}
         onOpenSaved={token && base !== '/start/farm' ? () => farm.setSavedOpen(true) : undefined}
         onUseDesign={farm.patchConfig}
+        onOpenBirds={(bird) => farm.act([{ action: 'openBirds', to: bird }])}
         authToken={token}
       />
     </div>

@@ -17,7 +17,7 @@ const { say } = require('../../backend/services/say');
 const { runPoultryCalculation } = require('../../backend/services/poultry/calculator');
 
 interface Choice { id: string; actions: FarmAction[] }
-interface Question { id: string; choices: Choice[]; expects?: string; bird?: string }
+interface Question { id: string; choices: Choice[]; expects?: string }
 interface Offered { config: FarmConfig; figures: { annualProfitInr: number; financedCostInr: number } }
 type Answer = { kind: string; actions: FarmAction[]; question: Question; note: string | null; proposals: Offered[] };
 
@@ -62,8 +62,43 @@ describe('the request set', () => {
 
 describe('the words', () => {
   it('names every action of the farm', () => {
-    const named = new Set([...Object.keys(words.THINGS), ...Object.keys(words.CHOICES), 'birds', 'sheds', 'state', 'district']);
+    const named = new Set([...Object.keys(words.THINGS), ...Object.keys(words.CHOICES), 'birds', 'sheds', 'state', 'district', 'addBirds', 'openBirds', 'removeBirds']);
     expect(FARM_ACTION_LIST.map((each) => each.id).filter((id) => !named.has(id))).toEqual([]);
+  });
+});
+
+describe('a farm with different birds in different sheds', () => {
+  const added = applyActions(layers, [{ action: 'addBirds', to: 'broiler' }]);
+  if (!added.ok) throw new Error('refused');
+  const both = added.farm; // the broiler sheds are open
+
+  it.each([
+    ['show the layers', 'do openBirds=layer-cage'],
+    ['open the layer sheds', 'do openBirds=layer-cage'],
+    ['लेयर दिखाओ', 'do openBirds=layer-cage'],
+    ['लेयर दाखवा', 'do openBirds=layer-cage'],
+    ['layer shed dikhao', 'do openBirds=layer-cage'],
+    ['switch to layers', 'do openBirds=layer-cage'],
+    ['make the layer shed 20 metres long', 'do openBirds=layer-cage length=20'],
+    ['add 500 layers', 'do openBirds=layer-cage birds+500'],
+    ['remove 200 layers', 'do openBirds=layer-cage birds-200'],
+    ['egg price 6 rupees for layers', 'do openBirds=layer-cage eggInr=6'],
+    ['remove the layers', 'do removeBirds=layer-cage'],
+    ['लेयर हटाओ', 'do removeBirds=layer-cage'],
+    ['लेयर काढा', 'do removeBirds=layer-cage'],
+    ['remove the broilers', 'do removeBirds=broiler'],
+    ['add 100 broilers', 'do birds+100'],
+    ['add 300 desi birds', 'do addBirds=desi birds=300'],
+    ['500 desi birds', 'do bird=desi birds=500'],
+    ['300 देसी मुर्गियां जोड़ो', 'do addBirds=desi birds=300'],
+    ['make it 20 metres long', 'do length=20'],
+    ["don't remove the layers", 'unclear'],
+    ['the layers are sick', 'unclear'],
+    ['why open the layers', 'unclear'],
+  ])('"%s" is %s', (text, expected) => {
+    const answer = tell(text, both);
+    expect(inShort(answer)).toBe(expected);
+    if (answer.kind === 'do') expect(applyActions(both, answer.actions).ok).toBe(true);
   });
 });
 
@@ -87,11 +122,13 @@ describe('questions and their answers', () => {
     for (const choice of question.choices) expect(choice.actions.map((each) => each.action)).toEqual(['length', 'width', 'feedInrPerKg']);
   });
 
-  it('compares the other bird instead of mixing two', () => {
-    const compared = askThen('add 500 layers', 'yes, compare');
-    expect(compared.kind).toBe('offer');
-    expect(compared.proposals[0].config.birdType).toBe('layer-cage');
-    expect(askThen('add 500 layers', 'no, keep mine')).toEqual({ kind: 'do', actions: [] });
+  it.each([
+    ['add 500 layers', 'cages', 'do addBirds=layer-cage birds=500'],
+    ['I want broilers and layers', 'on the floor', 'do addBirds=layer-floor'],
+    ['add 2 sheds of layers', 'cages', 'do addBirds=layer-cage sheds=2'],
+    ['200 broilers and 300 layers', 'cages', 'do birds=200 addBirds=layer-cage birds=300'],
+  ])('"%s", then "%s" gives the other bird its own shed', (first, then, expected) => {
+    expect(inShort(askThen(first, then))).toBe(expected);
   });
 
   it('takes a new order over an old question', () => {

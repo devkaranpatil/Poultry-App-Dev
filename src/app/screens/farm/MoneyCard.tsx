@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useFarm } from '@/context/FarmWorkspaceContext';
 import { useI18n } from '@/context/I18nContext';
 import { isCalculationErrorKey } from '@/hooks/useFarmCalculations';
+import { farmTotals } from '@/lib/farmTotals';
 import { formatINRCompact } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { Button } from '../../ui/Button';
@@ -38,7 +39,8 @@ export function MoneyCard({ payPath, small }: { payPath: string; small: boolean 
       </p>
     );
   }
-  const year = result.returns.annualProfit;
+  const totals = farmTotals(result);
+  const year = totals.returns.annualProfit;
   const loses = year < 0;
   const change = farm.openedYear === null ? 0 : year - farm.openedYear;
   return (
@@ -76,7 +78,7 @@ export function MoneyCard({ payPath, small }: { payPath: string; small: boolean 
             {t('start.result.projectCost')}{' '}
           </span>
         ) : null}
-        <span data-testid="money-cost" className="font-semibold tabular-nums text-foreground">{formatINRCompact(result.cost.projectCost)}</span>{' '}
+        <span data-testid="money-cost" className="font-semibold tabular-nums text-foreground">{formatINRCompact(totals.projectCost)}</span>{' '}
         <span className={cn(small && 'max-lg:sr-only')}>{t('farm3d.toBuild')}</span>
       </span>
     </Link>

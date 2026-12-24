@@ -1,4 +1,5 @@
 import { translate } from '@/context/I18nContext';
+import { farmTotals, type FarmTotals } from '@/lib/farmTotals';
 import { computeLoanPlan, poultryLoanTerms, type LoanPlan, type LoanTerms } from '@/lib/loan';
 import type { PoultryAssumptions, PoultryReturns } from '@/lib/poultryFinance';
 import { assumptionSource } from '@/lib/poultrySources';
@@ -48,6 +49,10 @@ export interface ReportData {
   /** The assumptions the figures were worked out with. */
   assumptions: PoultryAssumptions;
   financials: PoultryReturns;
+  /** All the sheds of a farm with different birds, or null; everything else in the report but the loan is about the open sheds. */
+  whole: (FarmTotals & { names: string[] }) | null;
+  /** What the first page states: the whole farm's birds, cost and year. */
+  totals: FarmTotals;
   /** Bank loan, repayment schedule and debt cover for the project. */
   loan: LoanPlan;
   costItems: Array<{ label: string; amount: number; share: number }>;
@@ -89,6 +94,7 @@ export function buildReportData(input: BuildReportInput): ReportData {
   const cost = result.cost;
   const assumptions = result.assumptions;
   const financials = result.returns;
+  const totals = farmTotals(result);
   const items = [
     { label: tr('cost.civil'), amount: cost.civilCost },
     { label: tr('cost.roofSheet'), amount: cost.roofSheetCost },
@@ -135,7 +141,9 @@ export function buildReportData(input: BuildReportInput): ReportData {
     result,
     assumptions,
     financials,
-    loan: computeLoanPlan(financials.capitalCost, financials.subsidyAmount, financials, input.loanTerms ?? poultryLoanTerms(config.birdType)),
+    whole: totals.kinds.length > 0 ? { ...totals, names: totals.kinds.map((kind) => tr(optionKey('bird', kind.birdType))) } : null,
+    totals,
+    loan: computeLoanPlan(totals.returns.capitalCost, totals.returns.subsidyAmount, totals.returns, input.loanTerms ?? poultryLoanTerms(config.birdType)),
     costItems: items.map((item) => ({ ...item, share: item.amount / itemsTotal })),
     workingItems: [
       { label: tr('cost.chicks', { chicks: wc.chicks.toLocaleString('en-IN') }), amount: wc.chickCost },

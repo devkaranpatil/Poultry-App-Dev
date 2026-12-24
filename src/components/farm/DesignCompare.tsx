@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useI18n } from '@/context/I18nContext';
+import { birdsKept, isMixed } from '@/lib/shedGroups';
 import { formatINRCompact, formatNumber } from '@/lib/format';
 import { computeLoanPlan, poultryLoanTerms, type LoanTerms } from '@/lib/loan';
 import type { PoultryAssumptions } from '@/lib/poultryFinance';
@@ -35,7 +36,7 @@ function choicesFor(kind: Exclude<Kind, 'birds'>, config: FarmConfig): string[] 
   const all: Record<Exclude<Kind, 'birds'>, string[]> = {
     housingSystem: HOUSING_FOR_BIRD[config.birdType],
     farmingModel: isLayerBird(config.birdType) ? [] : ['independent', 'contract'],
-    birdType: BIRD_OPTIONS.map((option) => option.value),
+    birdType: BIRD_OPTIONS.map((option) => option.value).filter((bird) => !birdsKept(config).includes(bird)),
     feedingSystem: feedingFor(config.birdType),
     roofSheet: ROOF_SHEET_OPTIONS.map((option) => option.value).filter((sheet) => sheet !== 'thatch' || config.housingSystem === 'backyard'),
   };
@@ -92,9 +93,9 @@ export function DesignCompare({ config, assumptions, result, loanTerms, onUseDes
     const plan = (r: CalculationResult, terms: LoanTerms) => computeLoanPlan(r.returns.capitalCost, r.returns.subsidyAmount, r.returns, terms);
     if (!other) return null;
     // Another bird has its own loan terms, as the farm sets them when the bird changes.
-    const otherTerms = other.config.birdType === config.birdType ? loanTerms : poultryLoanTerms(other.config.birdType);
+    const otherTerms = other.config.birdType === config.birdType || isMixed(config) ? loanTerms : poultryLoanTerms(other.config.birdType);
     return { mine: plan(result, loanTerms), theirs: plan(other.result, otherTerms) };
-  }, [other, result, loanTerms, config.birdType]);
+  }, [other, result, loanTerms, config]);
 
   const payback = (years: number | null) => (years === null ? t('returns.noPayback') : t('returns.paybackYears', { years: formatNumber(years) }));
   const breakEven = (r: CalculationResult) => {

@@ -2,6 +2,7 @@ import indiaLocations from '../../shared/india-locations.json';
 import poultryLimits from '../../shared/poultry-limits.json';
 import type { PlanSection } from '@/types/plan';
 import type { BatchDates, PoultryAssumptions, PoultryReturns } from '@/lib/poultryFinance';
+import { normalizeGroups } from '@/lib/shedGroups';
 import {
   DEFAULT_POULTRY_CONFIG,
   type BeneficiaryCategory,
@@ -30,8 +31,16 @@ export type {
   SideWalls,
 } from '@/types/poultry';
 
-/** The setup the planner works on: one poultry shed (src/types/poultry.ts). */
-export type FarmConfig = PoultryConfig;
+/** Sheds of another bird on the same farm; state, district and category are the farm's. */
+export interface ShedGroup extends Omit<PoultryConfig, 'state' | 'district' | 'beneficiaryCategory'> {
+  /** Only the prices and rates the farmer changed; the rest are the usual ones for the bird and the state. */
+  prices: Record<string, number>;
+}
+
+/** The setup the planner works on: the open sheds, and the farm's sheds of other birds (absent when there are none). */
+export interface FarmConfig extends PoultryConfig {
+  others?: ShedGroup[];
+}
 
 // Each option's label is the i18n key `options.<group>.<value>`; the first value is the default.
 export const HOUSING_OPTIONS = [{ value: 'open-sided' }, { value: 'environment-controlled' }, { value: 'backyard' }] as const satisfies ReadonlyArray<{ value: HousingSystem }>;
@@ -154,7 +163,8 @@ export function normalizeFarmConfig(config?: Partial<FarmConfig> | null): FarmCo
     state: pickString(input.state, d.state),
     district: pickString(input.district, d.district),
   };
-  return keepCompatible(next);
+  const others = normalizeGroups(input.others, next.birdType);
+  return keepCompatible(others.length > 0 ? { ...next, others } : next);
 }
 
 /**
@@ -325,7 +335,42 @@ export interface ReferenceContext {
   } | null;
 }
 
+/** One kind of bird on a farm that has several. */
+export interface KindFigures {
+  birdType: BirdType;
+  farmingModel: FarmingModel;
+  shedCount: number;
+  birds: number;
+  lengthM: number;
+  widthM: number;
+  capitalCost: number;
+  projectCost: number;
+  financedCost: number;
+  annualRevenue: number;
+  annualOperatingCost: number;
+  annualProfit: number;
+}
+
+/** The money of a year, for one kind of bird or for the whole farm. */
+export type MoneyYear = Pick<PoultryReturns, 'capitalCost' | 'subsidyAmount' | 'netInvestment' | 'annualRevenue' | 'annualOperatingCost' | 'annualProfit' | 'paybackYears'>;
+
+/** All the sheds of a farm with several kinds of birds together. */
+export interface WholeFarm {
+  birds: number;
+  shedCount: number;
+  area: number;
+  capitalCost: number;
+  workingCapital: number;
+  projectCost: number;
+  financedCost: number;
+  returns: MoneyYear;
+  /** The open sheds first. */
+  kinds: KindFigures[];
+}
+
 export interface CalculationResult {
+  /** Only on a farm with several kinds of birds; everything else here is about the open sheds. */
+  farm?: WholeFarm;
   /** Identical sheds this result covers (1 when the farm has one shed). */
   shedCount: number;
   /** The seven farm sections with their cost lines and quantities (backend/services/poultry/sections.js). */

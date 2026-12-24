@@ -18,6 +18,11 @@ const riskRateLimiter = createRateLimiter({
   message: "Too many simulations for now. Please try again in a few minutes.",
 });
 
+const buildCostRange = (results) => ({
+  low: results.reduce((sum, { cost }) => sum + cost.costRange.low, 0),
+  high: results.reduce((sum, { cost }) => sum + cost.costRange.high, 0),
+});
+
 // Mortality, feed conversion, sale and feed prices, build cost and an outbreak chance.
 router.post("/simulate", riskRateLimiter, (req, res) => {
   const parsed = poultryRiskRequest.safeParse(req.body ?? {});
@@ -26,7 +31,7 @@ router.post("/simulate", riskRateLimiter, (req, res) => {
 
   const calculation = runPoultryCalculation(input, assumptions);
   if (calculation.errors) return failure(res, "Validation failed", 400, { errors: calculation.errors }, req);
-  const { config, result } = calculation;
+  const { config, result, kinds = [] } = calculation;
   if (result.flock.birds === 0) return failure(res, "The shed holds no birds", 422, undefined, req);
 
   try {
@@ -35,6 +40,7 @@ router.post("/simulate", riskRateLimiter, (req, res) => {
       flockSize: result.flock.birds,
       projectCost: result.financedCost,
       assumptions: result.assumptions,
+      others: kinds.slice(1).map((kind) => ({ birdType: kind.config.birdType, flockSize: kind.result.flock.birds, projectCost: kind.result.financedCost, assumptions: kind.result.assumptions })),
       ...risk,
       ...options,
     });
@@ -43,7 +49,7 @@ router.post("/simulate", riskRateLimiter, (req, res) => {
       {
         simulation,
         sources: {
-          buildCost: { low: result.cost.costRange.low, high: result.cost.costRange.high },
+          buildCost: buildCostRange(kinds.length > 0 ? kinds.map((kind) => kind.result) : [result]),
           // No poultry price history is stored (the mandi feed has no egg or poultry commodity): the spread is assumed.
           price: { basis: "assumption", sigmaLog: simulation.assumptions.salePriceSigmaLog },
         },

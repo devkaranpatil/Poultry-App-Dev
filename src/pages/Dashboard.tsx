@@ -36,9 +36,10 @@ import { loadGuestFarm } from '@/lib/guestFarm';
 import { loadOpenFarm, newId } from '@/lib/openFarm';
 import { SAVED_FARMS_KEY, useSavedFarms } from '@/hooks/useMyFarms';
 import { isBlankConfig } from '@/hooks/useFarmWorkspace';
+import { farmTotals } from '@/lib/farmTotals';
 import { formatINRCompact, formatNumber } from '@/lib/format';
 import { startTalking } from '@/lib/guideVoice';
-import { flockSize } from '@/lib/flock';
+import { birdNames, birdsOnFarm } from '@/lib/shedGroups';
 import { cn } from '@/lib/utils';
 import { normalizeFarmConfig, optionKey, type FarmConfig } from '@/types/farm';
 
@@ -63,7 +64,7 @@ function SetupCost({ config, assumptions }: { config: FarmConfig; assumptions?: 
   if (cost.isError || !cost.data) return <p className="text-xs text-muted-foreground">{t('dashboard.costFailed')}</p>;
   return (
     <p className="font-display text-lg font-extrabold text-foreground" data-testid="setup-cost">
-      {formatINRCompact(cost.data.cost.capitalCost)}
+      {formatINRCompact(farmTotals(cost.data).capitalCost)}
     </p>
   );
 }
@@ -123,7 +124,7 @@ function SetupCard({
         <div className="flex items-center gap-1.5 text-muted-foreground">
           <Bird className="h-3.5 w-3.5" />
           <dd className="text-foreground">
-            {t(optionKey('bird', config.birdType))} · {formatNumber(flockSize({ ...config, housing: config.housingSystem }) ?? 0)}
+            {birdNames(config, t)} · {formatNumber(birdsOnFarm(config))}
           </dd>
         </div>
         <div className="flex items-center gap-1.5 text-muted-foreground">

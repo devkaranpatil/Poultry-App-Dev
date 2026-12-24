@@ -47,16 +47,28 @@ const STYLE = `
   footer { margin-top: 8mm; font-size: 8.5pt; color: #55645c; }
 `;
 
+/** The farm with all its sheds, kind by kind, and what the pages after it are about. */
+function wholeFarmHtml({ whole, labels }: ReportData, t: ReportTranslate): string {
+  if (!whole) return '';
+  const row = (name: string, birds: number, cost: number, year: number, kind = '') =>
+    `<tr${kind}><td>${esc(name)}</td><td class="n">${esc(num(birds, 0))}</td><td class="n">${esc(rupees(cost))}</td><td class="n">${esc(rupees(year))}</td></tr>`;
+  const head = [t('groups.label'), t('report.print.birds'), t('groups.build'), t('report.print.profitYear')].map((label, index) => `<th${index ? ' class="n"' : ''}>${esc(label)}</th>`).join('');
+  return `<h2>${esc(t('groups.whole'))}</h2>
+<table><thead><tr>${head}</tr></thead><tbody>${whole.kinds.map((kind, index) => row(whole.names[index], kind.birds, kind.projectCost, kind.annualProfit)).join('')}${row(t('groups.whole'), whole.birds, whole.projectCost, whole.returns.annualProfit, ' class="total"')}</tbody></table>
+<p class="meta">${esc(t('groups.wholeHint'))} ${esc(t('groups.only', { bird: labels.bird }))}</p>`;
+}
+
 export function renderReportHtml(data: ReportData, { t, locale }: { t: ReportTranslate; locale: Locale }): string {
-  const { config, result, financials, loan, labels } = data;
+  const { config, result, financials, loan, labels, totals } = data;
   const date = data.generatedAt.toLocaleDateString(`${locale}-IN`, { day: 'numeric', month: 'long', year: 'numeric' });
-  const payback = financials.paybackYears === null ? t('report.print.noPayback') : t('report.print.years', { n: num(financials.paybackYears) });
+  const paybackOf = (years: number | null) => (years === null ? t('report.print.noPayback') : t('report.print.years', { n: num(years) }));
+  const payback = paybackOf(financials.paybackYears);
 
   const keys = [
-    [t('report.print.capitalCost'), rupees(result.cost.capitalCost)],
-    [t('report.print.birds'), num(result.flock.birds, 0)],
-    [t('report.print.profitYear'), rupees(financials.annualProfit)],
-    [t('report.print.payback'), payback],
+    [t('report.print.capitalCost'), rupees(totals.capitalCost)],
+    [t('report.print.birds'), num(totals.birds, 0)],
+    [t('report.print.profitYear'), rupees(totals.returns.annualProfit)],
+    [t('report.print.payback'), paybackOf(totals.returns.paybackYears)],
   ]
     .map(([label, value]) => `<div class="key"><span>${esc(label)}</span><b>${esc(value)}</b></div>`)
     .join('');
@@ -124,6 +136,7 @@ export function renderReportHtml(data: ReportData, { t, locale }: { t: ReportTra
 <p class="meta">${esc(data.location || t('report.print.noLocation'))} · ${esc(date)}</p>
 ${review}
 <div class="keys">${keys}</div>
+${wholeFarmHtml(data, t)}
 <h2>${esc(t('report.print.shed'))}</h2>
 ${shed}
 <h2>${esc(t('report.print.capitalCost'))}</h2>
@@ -164,14 +177,14 @@ const ONE_PAGE_STYLE = `
  * price may fall before a loss, the siting rules not yet confirmed and the heat-stress months.
  */
 export function renderBankSummaryHtml(data: ReportData, { t, locale }: { t: ReportTranslate; locale: Locale }): string {
-  const { config, result, financials, loan, labels, assumptions } = data;
+  const { config, result, financials, loan, labels, assumptions, totals } = data;
   const date = data.generatedAt.toLocaleDateString(`${locale}-IN`, { day: 'numeric', month: 'long', year: 'numeric' });
-  const payback = financials.paybackYears === null ? t('report.print.noPayback') : t('report.print.years', { n: num(financials.paybackYears) });
+  const payback = totals.returns.paybackYears === null ? t('report.print.noPayback') : t('report.print.years', { n: num(totals.returns.paybackYears) });
 
   const keys = [
-    [t('bank.projectCost'), rupees(result.cost.projectCost)],
+    [t('bank.projectCost'), rupees(totals.projectCost)],
     [t('report.print.loanAmount'), rupees(loan.loanAmount)],
-    [t('report.print.profitYear'), rupees(financials.annualProfit)],
+    [t('report.print.profitYear'), rupees(totals.returns.annualProfit)],
     [t('report.print.payback'), payback],
   ]
     .map(([label, value]) => `<div class="key"><span>${esc(label)}</span><b>${esc(value)}</b></div>`)
@@ -185,25 +198,27 @@ export function renderBankSummaryHtml(data: ReportData, { t, locale }: { t: Repo
     : t('bank.noScheme');
 
   const finance = table([
-    [t('report.print.capitalCost'), rupees(result.cost.capitalCost)],
-    [t('report.print.workingTotal'), rupees(result.cost.workingCapital.total)],
-    [t('bank.projectCost'), rupees(result.cost.projectCost)],
+    [t('report.print.capitalCost'), rupees(totals.capitalCost)],
+    [t('report.print.workingTotal'), rupees(totals.projectCost - totals.capitalCost)],
+    [t('bank.projectCost'), rupees(totals.projectCost)],
     [t('bank.ownShare'), rupees(loan.margin)],
     [t('report.print.loanAmount'), rupees(loan.loanAmount)],
   ]);
   // Its own line, not a table cell: a scheme's full name is long, and the figures' column does not wrap.
   const schemeLine = `<p><b>${esc(t('bank.scheme'))}:</b> ${esc(scheme)}</p>`;
 
+  // On a farm with different birds a price is that of the open sheds' bird.
+  const ofBird = data.whole ? ` (${labels.bird})` : '';
   const field = priceFieldOf(financials, assumptions);
   const planPrice = Number((assumptions as unknown as Record<string, number>)[field]);
   const priceText = (value: number) => t(PRICE_KEY[field], { price: num(value, 2) });
   const breakEven = financials.breakEvenPrice;
   const earnings = table([
-    [t('report.print.revenueYear'), rupees(financials.annualRevenue)],
-    [t('report.print.runningYear'), rupees(financials.annualOperatingCost)],
-    [t('report.print.profitYear'), rupees(financials.annualProfit)],
-    [t('bank.planPrice'), Number.isFinite(planPrice) ? priceText(planPrice) : '–'],
-    [t('bank.breakEven'), breakEven === null ? '–' : priceText(breakEven)],
+    [t('report.print.revenueYear'), rupees(totals.returns.annualRevenue)],
+    [t('report.print.runningYear'), rupees(totals.returns.annualOperatingCost)],
+    [t('report.print.profitYear'), rupees(totals.returns.annualProfit)],
+    [`${t('bank.planPrice')}${ofBird}`, Number.isFinite(planPrice) ? priceText(planPrice) : '–'],
+    [`${t('bank.breakEven')}${ofBird}`, breakEven === null ? '–' : priceText(breakEven)],
     [t('report.print.payback'), payback],
   ]);
 
@@ -217,8 +232,8 @@ export function renderBankSummaryHtml(data: ReportData, { t, locale }: { t: Repo
   if (breakEven !== null && Number.isFinite(planPrice) && planPrice > 0) {
     risks.push(
       breakEven < planPrice
-        ? t('bank.headroom', { pct: num(((planPrice - breakEven) / planPrice) * 100, 0) })
-        : t('bank.lossAtPrice', { price: priceText(breakEven) })
+        ? `${t('bank.headroom', { pct: num(((planPrice - breakEven) / planPrice) * 100, 0) })}${ofBird}`
+        : `${t('bank.lossAtPrice', { price: priceText(breakEven) })}${ofBird}`
     );
   }
   const open = data.siting.filter((rule) => !rule.ticked).length;
@@ -241,6 +256,7 @@ export function renderBankSummaryHtml(data: ReportData, { t, locale }: { t: Repo
 <p class="meta">${esc(`${labels.bird}: ${num(result.flock.birds, 0)} · ${labels.housing} · ${num(config.length)} m × ${num(config.width)} m · ${labels.farmingModel}`)}</p>
 ${review}
 <div class="keys">${keys}</div>
+${data.whole ? `<p>${esc(data.whole.names.map((name, index) => `${name}: ${num(data.whole!.kinds[index].birds, 0)}`).join(' · '))}</p>` : ''}
 <h2>${esc(t('bank.finance'))}</h2>
 ${finance}
 ${schemeLine}

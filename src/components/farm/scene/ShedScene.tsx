@@ -4,7 +4,8 @@ import { useThree, type ThreeEvent } from '@react-three/fiber';
 import { OrbitControls, PerspectiveCamera, Html } from '@react-three/drei';
 import type * as THREE from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
-import type { FarmConfig } from '@/types/farm';
+import type { BirdType, FarmConfig } from '@/types/farm';
+import { farmYard } from '@/lib/farmYard';
 import { partForObject, type EditablePart, type FocusTarget, type ResizeKey } from '@/lib/sceneEdit';
 import type { DayClock } from '@/lib/dayClock';
 import { sceneReach, type EnvironmentId } from '@/lib/sceneEnvironment';
@@ -12,6 +13,7 @@ import type { Vec3 } from '@/lib/viewMath';
 import type { CameraRequest } from '../CameraController';
 import { SceneEnvironment } from './SceneEnvironment';
 import { EditHandles, type DragState } from './EditHandles';
+import { OtherSheds } from './OtherSheds';
 import { SelectionOutline } from './SelectionOutline';
 import { ProjectionTestHook } from './canvasHelpers';
 
@@ -80,6 +82,8 @@ interface SceneProps {
   clock: DayClock;
   /** Panning and zooming; off where the view sits in a page that scrolls. */
   movable?: boolean;
+  /** Opens the sheds of another bird; without it they have no names to tap. */
+  onOpenBirds?: (bird: BirdType) => void;
 }
 
 export function Scene({
@@ -107,12 +111,15 @@ export function Scene({
   environment,
   clock,
   movable = true,
+  onOpenBirds,
 }: SceneProps) {
   const orbitControlsRef = useRef<OrbitControlsImpl | null>(null);
   const gl = useThree((state) => state.gl);
   // The starting camera spot only; afterwards config changes must never move the camera.
   const [initialPosition] = useState<Vec3>(() => [config.width * 1.5, config.ridgeHeight * 2, config.length * 1.2]);
-  const reach = sceneReach(config.length, config.width);
+  const { length, width, others } = config;
+  const yard = useMemo(() => farmYard({ length, width, others }), [length, width, others]);
+  const reach = sceneReach(yard.length, yard.width);
   const cameraLimits = useMemo(
     () => ({ minDistance: MIN_CAMERA_DISTANCE, maxDistance: reach.maxDistance }),
     [reach.maxDistance]
@@ -159,7 +166,9 @@ export function Scene({
         reach={reach}
         length={config.length}
         width={config.width}
+        yard={yard}
       />
+      <OtherSheds placed={yard.placed} quality={quality} onOpen={onOpenBirds} />
 
       {/* The shed. Clicking a part selects it, double-clicking frames it. */}
       <group

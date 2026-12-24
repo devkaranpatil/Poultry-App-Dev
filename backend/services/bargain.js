@@ -158,8 +158,9 @@ function variantsOf(config) {
     const contract = config.farmingModel === "contract";
     variants.push({ kind: contract ? "independent" : "contract", change: { farmingModel: contract ? "independent" : "contract" } });
   }
+  const kept = [config, ...(config.others ?? [])].map((each) => each.birdType);
   for (const birdType of Object.keys(NORMS.birdTypes)) {
-    if (birdType !== config.birdType) variants.push({ kind: "bird", change: { birdType, housingSystem: "open-sided", farmingModel: "independent" } });
+    if (!kept.includes(birdType)) variants.push({ kind: "bird", change: { birdType, housingSystem: "open-sided", farmingModel: "independent" } });
   }
   if (config.housingSystem === "environment-controlled") variants.push({ kind: "housing", change: { housingSystem: "open-sided" } });
   if (config.housingSystem !== "backyard") {

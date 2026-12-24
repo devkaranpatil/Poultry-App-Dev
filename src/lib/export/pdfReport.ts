@@ -135,7 +135,7 @@ export async function buildPdfReport(data: ReportData): Promise<JsPdf> {
     margin: { left: PAGE_MARGIN, right: PAGE_MARGIN },
   };
 
-  const { config, labels, result, financials } = data;
+  const { config, labels, result, financials, totals, whole } = data;
   const figures = data.assumptions as unknown as Record<string, number>;
   const layer = financials.product === 'eggs';
   const contract = config.farmingModel === 'contract';
@@ -162,10 +162,10 @@ export async function buildPdfReport(data: ReportData): Promise<JsPdf> {
   y = 56;
 
   const metrics: Array<[string, string]> = [
-    ['Capital cost', money(result.cost.capitalCost)],
-    ['Birds housed', formatNumber(result.flock.birds)],
-    ['Profit a year', money(financials.annualProfit)],
-    ['Payback', financials.paybackYears === null ? 'Does not pay back' : `${formatNumber(financials.paybackYears)} years`],
+    ['Capital cost', money(totals.capitalCost)],
+    ['Birds housed', formatNumber(totals.birds)],
+    ['Profit a year', money(totals.returns.annualProfit)],
+    ['Payback', totals.returns.paybackYears === null ? 'Does not pay back' : `${formatNumber(totals.returns.paybackYears)} years`],
   ];
   const gap = 4;
   const boxWidth = (contentWidth - gap * (metrics.length - 1)) / metrics.length;
@@ -211,6 +211,19 @@ export async function buildPdfReport(data: ReportData): Promise<JsPdf> {
 
   /* ============================== TECHNICAL ============================== */
   partHeading('Part 1 - Technical');
+  if (whole) {
+    sectionHeading('The whole farm', `The loan and the risk are worked out on all the sheds together. The other figures in this report are for these sheds only: ${labels.bird}.`);
+    autoTable(doc, {
+      ...tableStyles,
+      startY: y,
+      head: [['Birds', 'Sheds', 'Housed', 'Cost to start', 'Revenue a year', 'Profit a year']],
+      body: whole.kinds.map((kind, index) => [pdfText(whole.names[index]), `${kind.shedCount} of ${kind.lengthM} m x ${kind.widthM} m`, formatNumber(kind.birds), money(kind.projectCost), money(kind.annualRevenue), money(kind.annualProfit)]),
+      foot: [['The whole farm', '', formatNumber(whole.birds), money(whole.projectCost), money(whole.returns.annualRevenue), money(whole.returns.annualProfit)]],
+      footStyles: { fillColor: BRAND_SOFT, textColor: INK, fontStyle: 'bold' as const },
+      columnStyles: { 2: { halign: 'right' }, 3: { halign: 'right' }, 4: { halign: 'right' }, 5: { halign: 'right' } },
+    });
+    y = lastTableY();
+  }
   sectionHeading('The shed');
   autoTable(doc, {
     ...tableStyles,

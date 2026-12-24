@@ -5,8 +5,11 @@ import { flockSize, lengthForBirds } from '@/lib/flock';
 import { ASSUMPTION_LIMITS, LOAN_LIMITS, type Range } from '@/lib/inputLimits';
 import { PERIODS_PER_YEAR, normalizeLoanTerms, type LoanTerms } from '@/lib/loan';
 import type { PoultryAssumptions } from '@/lib/poultryFinance';
+import type { PoultryConfig } from '@/types/poultry';
+import { addBirds, birdsKept, isMixed, openBirds, removeBirds } from '@/lib/shedGroups';
 import { MIN_RISE, PART_VALUES, isOptionLocked, type OptionPart } from '@/lib/sceneEdit';
 import {
+  BIRD_OPTIONS,
   CAGE_TIER_OPTIONS,
   CATEGORY_OPTIONS,
   DIMENSION_LIMITS,
@@ -16,13 +19,15 @@ import {
   STOCKING_DENSITY_LIMITS,
   isLayerBird,
   keepCompatible,
+  type BirdType,
   type DimensionKey,
   type FarmConfig,
 } from '@/types/farm';
 
 interface ActionSpec {
   id: string;
-  group: 'settings' | 'price' | 'loan';
+  /** `groups`: the sheds of one kind of bird, added, opened or removed. */
+  group: 'settings' | 'price' | 'loan' | 'groups';
   field: string;
   /** `birds` sets the shed's length to hold that many. */
   kind: 'choice' | 'number' | 'birds';
@@ -171,6 +176,19 @@ function choose(farm: FarmState, spec: ActionSpec, { to }: FarmAction, refuse: R
   return accept(put(farm, spec, to));
 }
 
+const GROUP_CHANGE: Record<string, (farm: FarmState, bird: BirdType) => FarmState | null> = { addBirds, openBirds, removeBirds };
+
+/** Adds, opens or removes the sheds of one kind of bird. */
+function changeGroups(farm: FarmState, spec: ActionSpec, { to }: FarmAction, refuse: Refuse): ActionResult {
+  const kept = birdsKept(farm.config);
+  const all = BIRD_OPTIONS.map((option) => option.value) as BirdType[];
+  const suits = spec.id === 'addBirds' ? all.filter((bird) => !kept.includes(bird)) : spec.id === 'removeBirds' && !isMixed(farm.config) ? [] : kept;
+  const bird = all.find((each) => each === to);
+  if (!bird) return refuse('no-such-choice', { suits });
+  const next = GROUP_CHANGE[spec.id](farm, bird);
+  return next ? accept(next) : refuse('does-not-suit', { suits });
+}
+
 /**
  * The farm after a list of actions, in their order: all of them, or none and the reason the first one is refused.
  * The same farm comes back when nothing changes.
@@ -181,7 +199,7 @@ export function applyActions(farm: FarmState, actions: FarmAction[]): ActionResu
     const refuse: Refuse = (reason, more) => ({ ok: false, refusal: { action, reason, ...more } });
     const spec = FARM_ACTIONS.find((each) => each.id === action.action);
     if (!spec) return refuse('unknown');
-    const result = (spec.kind === 'choice' ? choose : spec.kind === 'birds' ? setBirds : setNumber)(next, spec, action, refuse);
+    const result = (spec.group === 'groups' ? changeGroups : spec.kind === 'choice' ? choose : spec.kind === 'birds' ? setBirds : setNumber)(next, spec, action, refuse);
     if (!result.ok) return result;
     next = result.farm;
   }
@@ -192,6 +210,6 @@ export function applyActions(farm: FarmState, actions: FarmAction[]): ActionResu
 export function patchActions(patch: Partial<FarmConfig>): FarmAction[] {
   return FARM_ACTIONS.filter((spec) => spec.group === 'settings' && spec.kind !== 'birds' && patch[spec.field as keyof FarmConfig] !== undefined).map((spec) => ({
     action: spec.id,
-    to: patch[spec.field as keyof FarmConfig],
+    to: patch[spec.field as keyof PoultryConfig],
   }));
 }

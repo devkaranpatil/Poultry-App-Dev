@@ -55,9 +55,9 @@ function buildProjectFacts(config, result) {
     siting: {
       rulesForThisFarm: result.siting.map((rule) => rule.description + (rule.distanceM ? ` (at least ${rule.distanceM} m)` : "")),
       notForThisFarm:
-        result.flock.birds > CPCB_THRESHOLD_BIRDS
+        (result.farm?.birds ?? result.flock.birds) > CPCB_THRESHOLD_BIRDS
           ? null
-          : `The CPCB siting distances and the pollution control consent apply only above ${CPCB_THRESHOLD_BIRDS.toLocaleString("en-IN")} birds, so not to this farm of ${result.flock.birds.toLocaleString("en-IN")}. ` +
+          : `The CPCB siting distances and the pollution control consent apply only above ${CPCB_THRESHOLD_BIRDS.toLocaleString("en-IN")} birds, so not to this farm of ${(result.farm?.birds ?? result.flock.birds).toLocaleString("en-IN")}. ` +
             `The rules in rulesForThisFarm still apply to it: ${result.siting.map((rule) => rule.description).join("; ")}.`,
       // Asked about "a big poultry farm", the model answered for this 1,054-bird farm and left out the 500 m rule
       // (eval, 2026-12-13): the distances for bigger farms are listed, marked as such.
@@ -116,6 +116,20 @@ function buildProjectFacts(config, result) {
       breakEvenUnit: r.product === "eggs" ? "Rs per egg" : config.farmingModel === "contract" ? "Rs per kg growing charge" : "Rs per kg live weight",
     },
     assumptions: result.assumptions,
+    // Only with different birds in different sheds: everything above is about the sheds of flock.birdType alone.
+    ...(result.farm ? { wholeFarm: wholeFarmFacts(result.farm) } : {}),
+  };
+}
+
+function wholeFarmFacts({ birds, shedCount, financedCost, returns, kinds }) {
+  return {
+    note: "This farm keeps different birds in different sheds. The other figures here are for the sheds of flock.birdType only; these are for all the sheds. A question about the farm's total cost or profit is answered from here.",
+    birds,
+    shedCount,
+    financedByFarmerInr: round(financedCost),
+    yearlyProfitInr: round(returns.annualProfit),
+    paybackYears: returns.paybackYears === null ? null : Math.round(returns.paybackYears * 10) / 10,
+    kinds: kinds.map((kind) => ({ birdType: kind.birdType, shedCount: kind.shedCount, birds: kind.birds, financedByFarmerInr: round(kind.financedCost), yearlyProfitInr: round(kind.annualProfit) })),
   };
 }
 

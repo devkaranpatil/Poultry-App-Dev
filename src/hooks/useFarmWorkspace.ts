@@ -18,6 +18,8 @@ import { DEMO_FARM } from '@/lib/demoFarm';
 import { buildShareMessage, whatsappUrl } from '@/lib/shareText';
 import { clearEstimateHandoff, peekEstimateHandoff } from '@/lib/estimateHandoff';
 import { defaultPoultryAssumptions, type PoultryAssumptions, type PoultryReturns } from '@/lib/poultryFinance';
+import { isMixed } from '@/lib/shedGroups';
+import { farmTotals } from '@/lib/farmTotals';
 import { poultryLoanTerms, type LoanTerms } from '@/lib/loan';
 import { clampAssumptions } from '@/lib/inputLimits';
 import { applyActions, patchActions, type ActionResult, type FarmAction } from '@/lib/farmActions';
@@ -420,7 +422,7 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
       commit({
         config: normalizeFarmConfig(next.config),
         assumptions: next.assumptions,
-        loanTerms: next.loanTerms ?? (birdChanged ? poultryLoanTerms(next.config.birdType) : now.loanTerms),
+        loanTerms: next.loanTerms ?? (birdChanged && !isMixed(next.config) ? poultryLoanTerms(next.config.birdType) : now.loanTerms),
       });
       setRestoredConfigVersion((version) => version + 1);
     },
@@ -433,7 +435,7 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
   // Every figure comes from the server's calculation for this setup and these assumptions.
   const financials = displayedResult?.returns ?? null;
   const [openedYear, setOpenedYear] = useState<number | null>(null);
-  const freshYear = activeResult?.returns.annualProfit ?? null;
+  const freshYear = activeResult ? farmTotals(activeResult).returns.annualProfit : null;
   if (openedYear === null && freshYear !== null) setOpenedYear(freshYear);
 
   return {

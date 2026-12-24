@@ -53,5 +53,8 @@
   { "id": "interestPct", "group": "loan", "field": "interestPct", "kind": "number", "unit": "percent" },
   { "id": "tenureYears", "group": "loan", "field": "tenureYears", "kind": "number", "unit": "years" },
   { "id": "moratoriumMonths", "group": "loan", "field": "moratoriumMonths", "kind": "number", "unit": "months" },
-  { "id": "loanFrequency", "group": "loan", "field": "frequency", "kind": "choice" }
+  { "id": "loanFrequency", "group": "loan", "field": "frequency", "kind": "choice" },
+  { "id": "addBirds", "group": "groups", "field": "birdType", "kind": "choice" },
+  { "id": "openBirds", "group": "groups", "field": "birdType", "kind": "choice" },
+  { "id": "removeBirds", "group": "groups", "field": "birdType", "kind": "choice" }
 ]

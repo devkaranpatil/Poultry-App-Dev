@@ -67,6 +67,7 @@ export async function buildExcelWorkbook(data: ReportData): Promise<Workbook> {
   const costSheet = workbook.addWorksheet('Cost');
   const sectionSheet = workbook.addWorksheet('By section');
   const returns = workbook.addWorksheet('Production & returns');
+  const wholeSheet = data.whole ? workbook.addWorksheet('Whole farm') : null;
   const loanSheet = workbook.addWorksheet('Bank loan');
   const compliance = workbook.addWorksheet('Schemes & compliance');
   const climate = workbook.addWorksheet('Climate');
@@ -329,6 +330,37 @@ export async function buildExcelWorkbook(data: ReportData): Promise<Workbook> {
     returns.getCell(`E${r}`).numFmt = INR_FORMAT;
   });
 
+  /* ----------------------------- Whole farm ----------------------------- */
+  // The open sheds follow the sheets before this one; the other sheds are figures from the planner.
+  const WHOLE_COLUMNS = ['birds', 'capitalCost', 'projectCost', 'financedCost', 'annualRevenue', 'annualOperatingCost', 'annualProfit'] as const;
+  const { whole, totals } = data;
+  const wholeTotalRow = 5 + (whole?.kinds.length ?? 0);
+  const wholeRef = (key: (typeof WHOLE_COLUMNS)[number]) => `'Whole farm'!$${'BCDEFGH'[WHOLE_COLUMNS.indexOf(key)]}$${wholeTotalRow}`;
+  if (whole && wholeSheet) {
+    sheetTitle(wholeSheet, 'The whole farm', `The other sheets, except the bank loan, are for these sheds only: ${labels.bird}.`);
+    wholeSheet.columns = [{ width: 26 }, { width: 12 }, ...WHOLE_COLUMNS.slice(1).map(() => ({ width: 18 }))];
+    wholeSheet.getRow(4).values = ['Birds', 'Housed', 'Capital cost', 'Cost to start', 'Financed cost', 'Revenue a year', 'Running cost a year', 'Profit a year'];
+    styleHeaderRow(wholeSheet, 4);
+    const live = { birds: sheetRef('birds'), capitalCost: `Cost!$B$${capitalRow}`, projectCost: `Cost!$B$${projectRow}`, financedCost: sheetRef('financed'), annualRevenue: sheetRef('revenue'), annualOperatingCost: sheetRef('cost'), annualProfit: sheetRef('profit') };
+    whole.kinds.forEach((kind, index) => {
+      const r = 5 + index;
+      wholeSheet.getCell(`A${r}`).value = whole.names[index];
+      WHOLE_COLUMNS.forEach((key, column) => {
+        const cell = wholeSheet.getCell(`${'BCDEFGH'[column]}${r}`);
+        cell.value = index === 0 ? { formula: live[key], result: kind[key] } : kind[key];
+        cell.numFmt = key === 'birds' ? NUMBER_FORMAT : INR_FORMAT;
+      });
+    });
+    wholeSheet.getCell(`A${wholeTotalRow}`).value = 'The whole farm';
+    WHOLE_COLUMNS.forEach((key, column) => {
+      const letter = 'BCDEFGH'[column];
+      const cell = wholeSheet.getCell(`${letter}${wholeTotalRow}`);
+      cell.value = { formula: `SUM(${letter}5:${letter}${wholeTotalRow - 1})`, result: whole.kinds.reduce((sum, kind) => sum + kind[key], 0) };
+      cell.numFmt = key === 'birds' ? NUMBER_FORMAT : INR_FORMAT;
+    });
+    wholeSheet.getRow(wholeTotalRow).font = { bold: true };
+  }
+
   /* ----------------------------- Bank loan ----------------------------- */
   // Same rules as src/lib/loan.ts: interest only during the moratorium, then equal instalments; the subsidy waits in
   // reserve and closes the loan once the balance falls within it (back-ended subsidy).
@@ -339,7 +371,7 @@ export async function buildExcelWorkbook(data: ReportData): Promise<Workbook> {
   styleHeaderRow(loanSheet, 4);
   const L = (row: number) => `$B$${row}`;
   const loanRows: Array<[string, Cell, string, boolean?]> = [
-    ['Financed cost', { formula: sheetRef('financed'), result: loan.projectCost }, INR_FORMAT],
+    ['Financed cost', { formula: whole ? wholeRef('financedCost') : sheetRef('financed'), result: loan.projectCost }, INR_FORMAT],
     ['Loan share (% of cost)', loan.terms.loanSharePct / 100, PCT_FORMAT, true],
     ['Interest (% a year)', loan.terms.interestPct / 100, '0.00%', true],
     ['Repayment years (with moratorium)', loan.terms.tenureYears, '0', true],
@@ -423,12 +455,12 @@ export async function buildExcelWorkbook(data: ReportData): Promise<Workbook> {
   summary.getRow(4).values = ['Metric', 'Value'];
   styleHeaderRow(summary, 4);
   writeRows(summary, 5, [
-    { key: 'bird', label: 'Birds', value: `${labels.bird}: ${birds.toLocaleString('en-IN')}` },
-    { key: 'capital', label: 'Capital cost', value: { formula: `Cost!$B$${capitalRow}`, result: result.cost.capitalCost }, format: INR_FORMAT },
-    { key: 'project', label: 'Project cost (with the first batch)', value: { formula: `Cost!$B$${projectRow}`, result: result.cost.projectCost }, format: INR_FORMAT },
-    { key: 'net', label: 'Net investment', value: { formula: sheetRef('net'), result: financials.netInvestment }, format: INR_FORMAT },
-    { key: 'profit', label: 'Profit a year', value: { formula: sheetRef('profit'), result: financials.annualProfit }, format: INR_FORMAT },
-    { key: 'payback', label: 'Payback (years)', value: { formula: sheetRef('payback'), result: financials.paybackYears ?? 'No payback' }, format: '0.0' },
+    { key: 'bird', label: 'Birds', value: whole ? whole.kinds.map((kind, index) => `${whole.names[index]}: ${kind.birds.toLocaleString('en-IN')}`).join(', ') : `${labels.bird}: ${birds.toLocaleString('en-IN')}` },
+    { key: 'capital', label: 'Capital cost', value: { formula: whole ? wholeRef('capitalCost') : `Cost!$B$${capitalRow}`, result: totals.capitalCost }, format: INR_FORMAT },
+    { key: 'project', label: 'Project cost (with the first batch)', value: { formula: whole ? wholeRef('projectCost') : `Cost!$B$${projectRow}`, result: totals.projectCost }, format: INR_FORMAT },
+    { key: 'net', label: 'Net investment', value: { formula: whole ? `${wholeRef('financedCost')}-MIN(${sheetRef('subsidy')},${wholeRef('financedCost')})` : sheetRef('net'), result: totals.returns.netInvestment }, format: INR_FORMAT },
+    { key: 'profit', label: 'Profit a year', value: { formula: whole ? wholeRef('annualProfit') : sheetRef('profit'), result: totals.returns.annualProfit }, format: INR_FORMAT },
+    { key: 'payback', label: 'Payback (years)', value: { formula: whole ? 'IF(B9>0,B8/B9,"No payback")' : sheetRef('payback'), result: totals.returns.paybackYears ?? 'No payback' }, format: '0.0' },
     { key: 'schemes', label: 'Schemes', value: result.schemes.noneApplies ? 'None applies: bank loan only' : `Up to Rs ${result.schemes.bestAmountInr.toLocaleString('en-IN')} (check the verdicts)` },
     { key: 'siting', label: 'Siting items not confirmed', value: data.siting.filter((rule) => !rule.ticked).length, format: '0' },
   ]);

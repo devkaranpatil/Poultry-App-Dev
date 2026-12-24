@@ -1,5 +1,6 @@
 import { useFarm } from '@/context/FarmWorkspaceContext';
 import { useI18n } from '@/context/I18nContext';
+import { ShedSwitch } from '../../ui/ShedKinds';
 import { flockSize, nextBirds } from '@/lib/flock';
 import { FARM_PARTS, farmPartLabelKey, type FarmPart } from '@/lib/farmParts';
 import { cn } from '@/lib/utils';
@@ -54,6 +55,7 @@ export function FarmControls({ open, onOpen }: { open: FarmPart | null; onOpen: 
     <div className="shrink-0 border-t border-border bg-card">
       {farm.isVisualizerReady ? (
         <div className={cn(open && 'max-lg:hidden')}>
+          <ShedSwitch className="px-3 pt-2.5 sm:px-5" config={farm.config} onOpen={(bird) => farm.act([{ action: 'openBirds', to: bird }])} />
           <BirdsAndLength />
         </div>
       ) : null}

@@ -1,4 +1,5 @@
 import { changedFields, type FarmState } from '@/lib/farmState';
+import { isSameFarm } from '@/lib/shedGroups';
 
 /** One step that can be taken back (or done again): the farm on the other side of it. */
 export interface FarmStep {
@@ -43,6 +44,8 @@ export function change(history: FarmHistory, next: FarmState, at: number, group?
   const { now, past } = history;
   const fields = changedFields(now, next);
   if (fields.length === 0) return history;
+  // Opening other sheds of the farm is looking, not changing.
+  if (isSameFarm(now, next)) return { ...history, now: next };
   // A new farm without a size yet is nothing to go back to.
   if (!hasSize(now)) return { now: next, past, future: [] };
   const last = past[past.length - 1];

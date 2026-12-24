@@ -24,7 +24,8 @@ export function withConfig(farm: FarmState, config: FarmConfig): FarmState {
     return {
       config,
       assumptions: { ...defaultPoultryAssumptions(config.birdType, config.farmingModel, config.state), subsidyInr: farm.assumptions.subsidyInr },
-      loanTerms: birdChanged ? poultryLoanTerms(config.birdType) : farm.loanTerms,
+      // With other birds on the farm the loan is not this bird's alone.
+      loanTerms: birdChanged && !config.others?.length ? poultryLoanTerms(config.birdType) : farm.loanTerms,
     };
   }
   if (before.state === config.state) return { ...farm, config };
@@ -42,6 +43,6 @@ export function changedFields(a: FarmState, b: FarmState): string[] {
   return (['config', 'assumptions', 'loanTerms'] as const).flatMap((part) => {
     const from = a[part] as unknown as Record<string, unknown>;
     const to = b[part] as unknown as Record<string, unknown>;
-    return [...new Set([...Object.keys(from), ...Object.keys(to)])].filter((key) => from[key] !== to[key]).map((key) => `${part}.${key}`);
+    return [...new Set([...Object.keys(from), ...Object.keys(to)])].filter((key) => from[key] !== to[key] && (key !== 'others' || JSON.stringify(from[key]) !== JSON.stringify(to[key]))).map((key) => `${part}.${key}`);
   });
 }

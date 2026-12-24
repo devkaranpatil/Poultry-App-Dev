@@ -47,6 +47,29 @@ const poultryAssumptions = z
 const shortText = z.string().trim().max(80);
 const dimension = z.number().finite().min(0).max(10_000);
 
+/** The sheds of another bird on the same farm (src/types/farm.ts ShedGroup). */
+const savedGroup = z
+  .object({
+    length: dimension,
+    width: dimension,
+    eavesHeight: dimension,
+    ridgeHeight: dimension,
+    housingSystem: shortText,
+    roofType: shortText,
+    frameMaterial: shortText,
+    roofSheet: shortText,
+    sideWalls: shortText,
+    entry: shortText,
+    birdType: shortText,
+    stockingDensity: dimension.nullable(),
+    cageTiers: z.number().int().min(2).max(4),
+    shedCount: z.number().int().min(1).max(50),
+    feedingSystem: shortText,
+    farmingModel: shortText,
+    prices: poultryAssumptions.unwrap(),
+  })
+  .partial();
+
 /**
  * A saved setup may be incomplete (a draft), so every field is optional, but each one that is present must have
  * the right type and a sane size. Unknown keys are dropped, so nothing else ends up in the database.
@@ -74,6 +97,7 @@ const savedConfig = z
       state: shortText,
       stateName: shortText,
       district: shortText,
+      others: z.array(savedGroup).max(3),
       // The farmer's own words about the farm, kept with it so that no column has to be added.
       description: z.string().trim().max(MAX_DESCRIPTION_LENGTH),
       // The farmer's own prices and loan terms; what is missing follows the usual ones.
@@ -165,7 +189,6 @@ const farmBargainRequest = z.object({
 const spokenAction = z.object({ action: z.string().max(40), to: z.union([z.string().max(80), z.number().finite()]).optional(), by: z.number().finite().optional() });
 const openQuestion = z.object({
   id: z.string().max(40),
-  bird: z.string().max(40).optional(),
   expects: z.string().max(40).optional(),
   way: z.union([z.literal(1), z.literal(-1)]).optional(),
   choices: z.array(z.object({ id: z.string().max(80), actions: z.array(spokenAction).max(12) })).max(8),
