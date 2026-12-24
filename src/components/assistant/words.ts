@@ -38,11 +38,14 @@ export function proposalTitle(proposal: Pick<BargainProposal, 'kind' | 'changes'
   return named.length > 0 ? named.join(' · ') : t('assist.kind.asked');
 }
 
+/** A year's result spread over its months, as farmers count their income. */
+export const monthly = (figures: FarmFigures): FarmFigures => ({ ...figures, annualProfitInr: Math.round(figures.annualProfitInr / 12) });
+
 /** What taking a farm does to the money, in two sentences. */
 export function effect(now: FarmFigures, after: FarmFigures, t: TranslateFn): string {
   const diff = after.financedCostInr - now.financedCostInr;
   const cost = Math.abs(diff) < 1000 ? t('assist.costSame') : t(diff < 0 ? 'assist.costLess' : 'assist.costMore', { amount: rupees(diff, t) });
-  return `${cost} ${t('assist.yearChange', { after: yearly(after, t), now: yearly(now, t) })}`;
+  return `${cost} ${t('assist.monthChange', { after: yearly(monthly(after), t), now: yearly(monthly(now), t) })}`;
 }
 
 const NOTES_IN_FRONT = new Set(['cannot-have-both', 'asked-costs-profit']);

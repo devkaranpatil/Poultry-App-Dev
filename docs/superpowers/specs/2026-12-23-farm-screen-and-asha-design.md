@@ -185,8 +185,8 @@ are left out. History is per farm and is not kept after a reload, as now.
 1. The list of actions, `applyActions` and the one undo, under the present screen.
 2. `/api/farm/say` and the request set, then the AI fallback.
 3. The new screen.
-4. Asha acting at once, goals and bargaining, and farms. Built as two plans: 4 (acting at once, questions, Undo) and
-   5 (goals, bargaining, farms). The clean-up in step 5 is therefore plan 6.
+4. Asha acting at once, goals and bargaining, and farms. Built as three plans: 4 (acting at once, questions, Undo),
+   5 (goals and bargaining) and 6 (farms by voice). The clean-up in step 5 is therefore plan 7.
 5. Remove the old farm screen, `/new` and `/api/farm/bargain`; docs.
 
 Each step leaves a working app that the owner can look at. No database change is needed.

@@ -170,7 +170,20 @@ const openQuestion = z.object({
   way: z.union([z.literal(1), z.literal(-1)]).optional(),
   choices: z.array(z.object({ id: z.string().max(80), actions: z.array(spokenAction).max(12) })).max(8),
 });
+// What the farmer wants and what is ruled out so far (services/talk.js), kept by the browser.
+const farmTalk = z.object({
+  goal: z.enum(["words", "size", "longer", "bird", "none"]),
+  wish: z.string().max(500).optional(),
+  budgetInr: finite.min(0).optional(),
+  land: farmBargainRequest.shape.land,
+  without: z.array(z.string().max(40)).max(12),
+  skipped: z.array(z.enum(["budget", "land"])).max(4),
+  maxCostInr: finite.min(0).optional(),
+  maxBirds: finite.min(0).optional(),
+  shown: z.object({ birds: finite.min(0), costInr: finite.min(0) }).optional(),
+});
 const farmSayRequest = farmBargainRequest.extend({
+  talk: farmTalk.nullable().optional(),
   loanTerms: z
     .object({ loanSharePct: finite, interestPct: finite, tenureYears: finite, moratoriumMonths: finite, frequency: z.string().max(20) })
     .partial()

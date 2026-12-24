@@ -264,6 +264,9 @@ export function readReply(said: string) {
   return REPLIES.find(([, pattern]) => pattern.test(text))?.[0] ?? null;
 }
 
+/** "No" and nothing more, which answers "how much money do you have?"; "cancel" and "leave it" end the question instead. */
+export const isPlainNo = (said: string) => /^(no|नहीं|नही|नाही|नको)$/.test(spoken(said));
+
 const FARM_ORDERS: Array<['redo' | 'save' | 'start-over', RegExp]> = [
   ['redo', /^(redo( (it|that))?|do (it|that) again|फिर से (करो|कर दो)|दोबारा करो|पुन्हा करा|परत तेच करा)$/],
   ['save', /^(please )?save( (it|this|my farm|the farm|this farm))?( please)?$|^((मेरा |यह )?फार्म )?(सेव|सहेज|save) ?(करो|कर दो|लो|दो)$|^((माझा |हा )?फार्म )?(सेव|जतन|save) ?(करा|कर)$/],

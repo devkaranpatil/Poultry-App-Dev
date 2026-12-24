@@ -3,6 +3,7 @@
 // the rules cannot read is "unclear" and goes to the advisor. Every farm offered is run through the poultry
 // calculator, so no figure here is estimated.
 
+const LIMITS = require("../../shared/poultry-limits.json");
 const { NORMS } = require("../data/poultry/norms");
 const { OPTION_WORDS, clientConfig, figures, scenarioSetup } = require("./whatIf");
 const { withEnglishFarmingTerms } = require("./assistant/search");
@@ -170,17 +171,21 @@ function variantsOf(config) {
 }
 
 /**
- * @param {{ text: string, config: object, assumptions?: object, land?: object|null, runCalculation: Function }} input
+ * @param {{ text: string, wish?: object, allowed?: Function, config: object, assumptions?: object, land?: object|null, runCalculation: Function }} input
+ *   `wish` stands in for the words; `allowed` leaves out farms that break a limit of the talk (services/talk.js)
  * @returns {{ kind: "unclear" } | { kind: "invalid", errors: object }
  *   | { kind: "answer", note: string|null, now: object, proposals: Array<{ kind: string, changes: object[], config: object, assumptions: object, figures: object, land: object|null }> }}
  */
-function bargain({ text, config: rawConfig, assumptions = {}, land = null, runCalculation }) {
+function bargain({ text, wish: given, allowed = () => true, config: rawConfig, assumptions = {}, land = null, runCalculation }) {
   const base = runCalculation(rawConfig, assumptions);
   if (base.errors) return { kind: "invalid", errors: base.errors };
   const current = { config: base.config, assumptions: base.result.assumptions };
   const now = figures(base.result);
-  const wish = readWish(text, current);
+  const wish = given ?? readWish(text, current);
   if (!wish) return { kind: "unclear" };
+  // "I have 30 lakh and want 20,000 a month": the income is the goal, the money a limit on it.
+  const limitInr = wish.profitInr && wish.budgetInr ? wish.budgetInr : Infinity;
+  const fits = (p) => p.figures.financedCostInr <= limitInr && allowed(p);
 
   let refusal = null;
   const tried = new Map();
@@ -204,11 +209,17 @@ function bargain({ text, config: rawConfig, assumptions = {}, land = null, runCa
     tried.set(key, made);
     return made;
   };
-  const answer = (proposals, note = null) => ({ kind: "answer", note, now, proposals: proposals.filter(Boolean).slice(0, MAX_PROPOSALS) });
+  /** `about`: the farm the note speaks of; without it among the farms offered, the note would be wrong. */
+  const answer = (proposals, note = null, about = null) => {
+    const found = proposals.filter(Boolean);
+    const left = found.filter(fits);
+    const said = about && !left.includes(about) ? null : note;
+    return { kind: "answer", note: found.length > 0 && left.length === 0 ? "nothing-left" : said, now, proposals: left.slice(0, MAX_PROPOSALS) };
+  };
   const profit = (p) => p.figures.annualProfitInr;
   const cost = (p) => p.figures.financedCostInr;
-  /** One of each kind, best first, so three proposals are three different ideas. */
-  const distinct = (list) => list.filter((p, i) => list.findIndex((other) => other.kind === p.kind) === i);
+  /** One of each kind, best first, so three proposals are three different ideas: the best that keeps to the limits, where one does. */
+  const distinct = (list) => list.filter((p) => p === (list.find((other) => other.kind === p.kind && fits(other)) ?? list.find((other) => other.kind === p.kind)));
 
   const askedBirds = birdsWanted(wish.birds, now.birds);
   const fixed = { ...wish.change, ...wish.prices };
@@ -243,14 +254,20 @@ function bargain({ text, config: rawConfig, assumptions = {}, land = null, runCa
   const others = variants.filter((v) => v.kind === "bird" || v.kind === "contract" || v.kind === "independent");
 
   // "I only have 15 lakh": the biggest farm of each kind that the money starts.
-  if (wish.budgetInr) {
+  if (wish.budgetInr && !wish.profitInr) {
     if (now.financedCostInr <= wish.budgetInr && !askedBirds && Object.keys(fixed).length === 0) return answer([], "within-budget");
-    const within = (d) => cost(d) <= wish.budgetInr;
+    const within = (d) => cost(d) <= wish.budgetInr && fits(d);
     const same = sized("smaller", {}, within, true);
     const rest = others.map((v) => sized(v.kind, v.change, within, true)).filter((d) => d && profit(d) > (same ? profit(same) : 0));
     const found = [same, ...distinct(rest.sort((a, b) => profit(b) - profit(a)))].filter(Boolean);
     return answer(found, found.length === 0 ? "budget-too-small" : null);
   }
+
+  /** More of the same birds would only lose more: said, because "a bigger farm" is the first thing one thinks of. */
+  const withMoreLoses = (found) => {
+    const more = now.annualProfitInr < 0 ? design("bigger", { birds: birdsWanted({ times: 1.25 }, now.birds) }) : null;
+    return more && profit(more) < now.annualProfitInr ? { ...found, moreLoses: true } : found;
+  };
 
   // "I want to earn 10 lakh a year": the smallest farm of each kind that earns it.
   if (wish.profitInr) {
@@ -258,7 +275,7 @@ function bargain({ text, config: rawConfig, assumptions = {}, land = null, runCa
     const same = sized(now.annualProfitInr >= wish.profitInr ? "smaller" : "bigger", {}, earns, false);
     const rest = others.map((v) => sized(v.kind, v.change, earns, false)).filter(Boolean);
     const found = [same, ...distinct(rest.sort((a, b) => cost(a) - cost(b)))].filter(Boolean);
-    return answer(found, found.length === 0 ? "profit-out-of-reach" : null);
+    return withMoreLoses(answer(found, found.length === 0 ? "profit-out-of-reach" : null));
   }
 
   const explicit = askedBirds !== null || Object.keys(fixed).length > 0;
@@ -271,6 +288,15 @@ function bargain({ text, config: rawConfig, assumptions = {}, land = null, runCa
   const floor = now.annualProfitInr;
   const tries = variants.map((v) => design(v.kind, withBirds(v.change))).filter(Boolean);
   if (askedBirds === null) tries.push(...[["smaller", 0.75], ["bigger", 1.25]].map(([kind, times]) => design(kind, { ...fixed, birds: birdsWanted({ times }, now.birds) })).filter(Boolean));
+
+  // "I don't like the size", "another bird": every one of them, whatever it earns.
+  if (wish.goals.includes("size")) return answer(tries.filter((p) => p.kind === "smaller" || p.kind === "bigger"));
+  // The length itself, because more birds could also mean one more shed.
+  if (wish.goals.includes("longer")) {
+    const lengths = [1.25, 1.5, 2].map((times) => Math.min(LIMITS.length.max, Math.round(current.config.length * times * 2) / 2));
+    return answer([...new Set(lengths)].map((lengthM) => design("bigger", { lengthM })));
+  }
+  if (wish.goals.includes("bird")) return answer(tries.filter((p) => p.kind === "bird").sort((a, b) => profit(b) - profit(a)));
 
   let good = tries;
   if (wish.keepProfit) good = good.filter((p) => profit(p) >= floor * 0.995);
@@ -288,12 +314,13 @@ function bargain({ text, config: rawConfig, assumptions = {}, land = null, runCa
     const metAlready = (!wish.keepProfit || profit(asked) >= floor * 0.995) && (!wish.goals.includes("profit") || profit(asked) > floor) && (!wish.goals.includes("cost") || cost(asked) < now.financedCostInr);
     // Losing less is not earning: a farm that still loses money is shown beside the ones that do not.
     if (metAlready) return answer(profit(asked) < 0 ? [asked, ...found.filter((p) => profit(p) > 0)] : [asked]);
-    if (found.length > 0) return answer([asked, ...found], "asked-costs-profit");
+    if (found.length > 0) return answer([asked, ...found], "asked-costs-profit", asked);
     // Nothing gives both: the nearest to it, when another way loses less than the farm asked for.
     const closest = tries.filter((p) => profit(p) > profit(asked) + Math.abs(profit(asked)) * 0.02).sort(byProfit)[0];
-    return answer([asked, closest], "cannot-have-both");
+    return answer([asked, closest], "cannot-have-both", asked);
   }
-  return answer(found, found.length === 0 ? "nothing-better" : null);
+  const best = answer(found, found.length === 0 ? "nothing-better" : null);
+  return wish.goals.includes("profit") ? withMoreLoses(best) : best;
 }
 
 /** Whether the words are about what the farm earns: never the name of a price. */

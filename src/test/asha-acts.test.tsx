@@ -362,3 +362,120 @@ describe('with the voice on', () => {
     expect(engine.speak).not.toHaveBeenCalled();
   });
 });
+
+describe('a goal and the bargaining over it', () => {
+  const talk = { goal: 'words' as const, wish: 'I want more profit', without: [], skipped: [] };
+  const figures = (birds: number, costInr: number) => ({ birds, capitalCostInr: costInr, financedCostInr: costInr, subsidyInr: 0, netInvestmentInr: costInr, annualProfitInr: 240000, paybackYears: 3, breakEvenPrice: 100, product: 'meat' as const });
+  const farmOf = (birds: number, costInr: number) => ({ kind: 'contract' as const, changes: [], config: normalizeFarmConfig({ ...PUNE, farmingModel: 'contract' }), assumptions: defaultPoultryAssumptions('broiler', 'contract', 'Maharashtra'), figures: figures(birds, costInr), land: null });
+  const money = { kind: 'ask' as const, question: { id: 'budget', choices: [{ id: 'skip', actions: [] }] }, talk };
+  const offer = { kind: 'offer' as const, note: null, now: { ...figures(1000, 500000), annualProfitInr: -120000 }, proposals: [farmOf(2000, 900000)], talk: { ...talk, budgetInr: 1000000 } };
+  const lastSent = () => say.mock.calls[say.mock.calls.length - 1];
+
+  it('asks for the money, sends the answer with the talk, and tells the result a month', async () => {
+    await open();
+    const before = middle.config;
+    say.mockResolvedValueOnce(money).mockResolvedValueOnce({ ...offer, moreLoses: true });
+    await type('I want more profit');
+    expect(line()).toBe('How much money can you start with, your own and a loan together?');
+    await type('10 lakh');
+    expect(lastSent()[1]).toMatchObject({ question: { id: 'budget' }, talk });
+    expect(line()).toContain('More of the same birds would only lose more money.');
+    expect(line()).toContain('Each month: a profit of ₹20,000, where now it is a loss of ₹10,000.');
+    expect(within(screen.getByTestId('proposal')).getByText('Profit a month')).toBeInTheDocument();
+    fireEvent.click(box().getByRole('button', { name: 'Keep mine' }));
+    expect(middle.config).toEqual(before);
+  });
+
+  it('takes "I don\'t know" by button, by its words and by a plain no', async () => {
+    await open();
+    for (const answer of [() => act(async () => void fireEvent.click(box().getByRole('button', { name: "I don't know" }))), () => type("I don't know"), () => type('no')]) {
+      say.mockResolvedValueOnce(money);
+      await type('I want more profit');
+      say.mockResolvedValueOnce(offer);
+      await answer();
+      expect(['skip', 'no']).toContain(lastSent()[0]);
+      expect(screen.getByTestId('proposal')).toBeInTheDocument();
+      await type('no');
+    }
+  });
+
+  it('sends the farm on offer along, and keeps it when nothing is left', async () => {
+    await open();
+    say.mockResolvedValueOnce(offer);
+    await type('I want more profit');
+    say.mockResolvedValueOnce({ ...offer, note: 'nothing-left', proposals: [] });
+    await type('no cages');
+    expect(lastSent()[1].talk).toMatchObject({ budgetInr: 1000000, shown: { birds: 2000, costInr: 900000 } });
+    expect(line()).toContain('No farm I can work out fits all of that.');
+    expect(screen.getByTestId('proposal')).toBeInTheDocument();
+  });
+
+  it('forgets the talk on "start over", and sends no farm that is no longer on offer', async () => {
+    await open();
+    say.mockResolvedValue(offer);
+    await type('I want more profit');
+    await type('no');
+    await type('I want more profit');
+    expect(lastSent()[1].talk).toMatchObject({ budgetInr: 1000000, shown: undefined });
+    await type('start over');
+    await type('I want more profit');
+    expect(lastSent()[1].talk).toBeNull();
+  });
+
+  it.each(['cancel', 'nope', 'रहने दो', 'राहू दे'])('ends the money question on "%s", and does not send it on', async (text) => {
+    await open();
+    say.mockResolvedValueOnce(money);
+    await type('I want more profit');
+    const sent = say.mock.calls.length;
+    await type(text);
+    expect(say.mock.calls).toHaveLength(sent);
+    expect(line()).toContain('your farm stays as it is.');
+  });
+
+  it('keeps what an order allows again', async () => {
+    await open();
+    say.mockResolvedValueOnce({ ...offer, talk: { ...talk, without: ['contract'] } });
+    await type('I want more profit');
+    say.mockResolvedValueOnce({ kind: 'do', actions: [{ action: 'farmingModel', to: 'contract' }], talk });
+    await type('switch to contract');
+    say.mockResolvedValueOnce(offer);
+    await type('I want more profit');
+    expect(lastSent()[1].talk).toMatchObject({ without: [] });
+  });
+
+  it('can bargain over a farm the advisor worked out, apart from the goal before it', async () => {
+    vi.mocked(aiService.getAiStatus).mockResolvedValue({ enabled: true, model: 'm' });
+    await open({ signedIn: true });
+    await act(async () => undefined);
+    say.mockResolvedValueOnce({ ...offer, talk: { ...offer.talk, without: ['layer-cage'] } });
+    await type('I want more profit');
+    const advised = farmOf(3000, 700000);
+    let written = () => {};
+    const writing = new Promise<void>((resolve) => (written = resolve));
+    vi.mocked(aiService.streamChat).mockImplementationOnce(async (_token, _context, _messages, onText, _signal, onSources) => {
+      await writing;
+      onText('Contract earns more.');
+      onSources?.([], [], { baseline: figures(1000, 500000), scenario: advised.figures, design: { config: advised.config, assumptions: advised.assumptions } } as unknown as aiService.AiScenario, {} as never);
+      return 'Contract earns more.';
+    });
+    say.mockResolvedValueOnce({ kind: 'unclear' });
+    await type('Why is contract farming better?');
+    await act(async () => written());
+    expect(screen.getByTestId('proposal')).toBeInTheDocument();
+    say.mockResolvedValueOnce({ ...offer, note: 'nothing-left', proposals: [] });
+    await type('too costly');
+    expect(lastSent()[1].talk).toMatchObject({ goal: 'none', budgetInr: 1000000, without: ['layer-cage'], shown: { birds: 3000, costInr: 700000 } });
+    expect(lastSent()[1].talk).not.toHaveProperty('wish');
+  });
+
+  it('asks what is wrong with a farm that is not liked', async () => {
+    await open();
+    say.mockResolvedValueOnce({ kind: 'ask', question: { id: 'what-wrong', choices: ['cost', 'income', 'size', 'bird'].map((id) => ({ id, actions: [] })) }, talk: { ...talk, goal: 'none' } });
+    await type("I don't like this farm");
+    expect(line()).toBe('What is wrong with it?');
+    say.mockResolvedValueOnce(offer);
+    await act(async () => void fireEvent.click(box().getByRole('button', { name: 'The cost' })));
+    expect(lastSent()[0]).toBe('cost');
+    expect(screen.getByTestId('proposal')).toBeInTheDocument();
+  });
+});
