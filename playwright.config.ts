@@ -77,13 +77,15 @@ export default defineConfig({
     },
     {
       command: BUILT
-        ? `npx vite build --outDir ${BUILT} --emptyOutDir && npx vite preview --outDir ${BUILT} --port ${WEB_PORT} --strictPort`
+        ? `npx vite build --mode development --outDir ${BUILT} --emptyOutDir && npx vite preview --outDir ${BUILT} --port ${WEB_PORT} --strictPort`
         : `npx vite --port ${WEB_PORT} --strictPort`,
       url: WEB_URL,
       // Never reuse whatever already listens on the port: it may be another app.
       reuseExistingServer: false,
       timeout: 120_000,
       env: {
+        // The 3D tests look into the scene through hooks that a production build leaves out.
+        ...(BUILT ? { NODE_ENV: "development" } : {}),
         VITE_API_BASE_URL: `http://localhost:${API_PORT}`,
         VITE_SUPABASE_URL: AUTH_URL,
         VITE_SUPABASE_PUBLISHABLE_KEY: AUTH_KEY,
