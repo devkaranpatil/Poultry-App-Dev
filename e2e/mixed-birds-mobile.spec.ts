@@ -7,7 +7,7 @@ for (const language of ["en", "hi", "mr"]) {
     await page.addInitScript((locale) => window.localStorage.setItem("farm.locale", locale), language);
     await page.goto("/demo/chickens");
     await page.getByTestId("part-editor").getByRole("button", { name: /^\+/ }).first().click();
-    await page.goBack();
+    await page.locator('header a[href="/demo"]').click();
     await expect(page.getByTestId("money-card")).toBeVisible();
     const sheds = page.getByTestId("shed-switch").getByRole("button");
     await expect(sheds).toHaveCount(2);

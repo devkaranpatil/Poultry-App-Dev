@@ -1626,6 +1626,7 @@ export const messages: Record<Locale, Record<string, string>> = {
     "groups.add": "Add another bird",
     "groups.addHint": "It gets its own shed. The sheds you have stay as they are.",
     "groups.remove": "Remove the sheds for {bird}",
+    "groups.kept": "Has its own shed on this farm",
     "groups.whole": "The whole farm",
     "groups.wholeHint": "All the sheds together. The loan and the risk are worked out on this.",
     "groups.only": "The figures below are for these sheds only: {bird}.",
