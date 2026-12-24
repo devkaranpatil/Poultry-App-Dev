@@ -187,7 +187,7 @@ export function DayScreen<T extends WorkDay>({ work, data, flock, asked, onDone 
 }
 
 /** The vaccinations of a flock and the days written. `children`: what only the farmer can do with it. */
-export function FlockScreen<T extends WorkDay>({ work, data, flock, about, children }: { work: Work<T, WorkApi<T>>; data: T; flock: WorkFlock; about?: ReactNode; children?: ReactNode }) {
+export function FlockScreen<T extends WorkDay>({ work, data, flock, ended = false, about, children }: { work: Work<T, WorkApi<T>>; data: T; flock: WorkFlock; /** Its birds are sold: nothing is due any more. */ ended?: boolean; about?: ReactNode; children?: ReactNode }) {
   const { t, language } = useI18n();
   // The first one is given at the hatchery.
   const vaccinations = flock.vaccinations?.filter((each) => each.fromDay > 0) ?? null;
@@ -204,7 +204,7 @@ export function FlockScreen<T extends WorkDay>({ work, data, flock, about, child
             {vaccinations.length === 0 ? <p className="mt-2 text-copy-17">{t('work.noneDue')}</p> : null}
             <ul className="mt-2 divide-y divide-border">
               {vaccinations.map((each) => {
-                const late = !each.doneOn && each.to < data.today;
+                const late = !ended && !each.doneOn && each.to < data.today;
                 const when = each.from === each.to ? dayName(each.from, language) : `${dayName(each.from, language)} – ${dayName(each.to, language)}`;
                 return (
                   <li key={each.fromDay} className="flex items-center gap-3 py-3">
@@ -214,7 +214,7 @@ export function FlockScreen<T extends WorkDay>({ work, data, flock, about, child
                         {each.doneOn ? t('work.doneOn', { day: dayName(each.doneOn, language) }) : late ? t('work.wasDue', { day: when }) : when} · {each.route}
                       </span>
                     </span>
-                    {each.doneOn || each.from <= data.today ? (
+                    {!ended && (each.doneOn || each.from <= data.today) ? (
                       <Button
                         kind={each.doneOn ? 'quiet' : 'plain'}
                         disabled={work.busy}

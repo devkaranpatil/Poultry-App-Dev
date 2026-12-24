@@ -352,7 +352,7 @@ export default function TodayScreen() {
   if (open === 'day' && flock && !flock.closedOn) return <DayScreen key={`${flock.id}${search.get('day')}`} {...ready} flock={flock} asked={search.get('day')} onDone={home} />;
   if (open === 'flock' && flock) {
     return (
-      <FlockScreen key={flock.id} {...ready} flock={flock} about={t(flock.closedOn ? 'work.flockEnd' : 'work.flockNow', { birds: formatNumber(flock.birdsNow), days: flock.ageDays, deaths: formatNumber(flock.deaths) }) + (flock.readyOn && !flock.closedOn ? ` · ${t('work.readyOn', { day: dayName(flock.readyOn, language) })}` : '')}>
+      <FlockScreen key={flock.id} {...ready} flock={flock} ended={flock.closedOn !== null} about={t(flock.closedOn ? 'work.flockEnd' : 'work.flockNow', { birds: formatNumber(flock.birdsNow), days: flock.ageDays, deaths: formatNumber(flock.deaths) }) + (flock.readyOn && !flock.closedOn ? ` · ${t('work.readyOn', { day: dayName(flock.readyOn, language) })}` : '')}>
         <EndFlock {...ready} flock={flock} onDone={home} />
       </FlockScreen>
     );

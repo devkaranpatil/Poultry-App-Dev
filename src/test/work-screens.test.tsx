@@ -97,6 +97,14 @@ describe('Today, for the farmer', () => {
     expect(screen.getByText('A veterinarian sets the final schedule.')).toBeInTheDocument();
   });
 
+  it('offers nothing to do for a flock that has ended', async () => {
+    server.mockImplementation(() => ({ body: { manager: { ...farm, alerts: [], flocks: [{ ...flock, closedOn: '2026-12-24' }] } } }));
+    openToday('?do=flock&flock=f1');
+    expect(await screen.findByText(/996 birds at the end, 4 died/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Done/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'End this flock' })).toBeNull();
+  });
+
   it('deletes a flock only after asking again', async () => {
     openToday('?do=flock&flock=f1');
     fireEvent.click(await screen.findByRole('button', { name: 'Delete this flock' }));
