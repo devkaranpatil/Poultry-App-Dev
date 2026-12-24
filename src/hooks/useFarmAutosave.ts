@@ -16,6 +16,8 @@ export interface FarmAutosave {
   status: SaveStatus;
   /** After a conflict: keep this device's farm too, as a new one. */
   keepMine: () => void;
+  /** Saves now what is still waiting, before the farm is left. What stands in the way, or null when nothing is lost by leaving. */
+  finish: () => Promise<'failed' | 'conflict' | null>;
   /** The farm's id in the account, once it is there. */
   savedId: () => string | null;
 }
@@ -133,7 +135,14 @@ export function useFarmAutosave({ on, token, owner, ready, name, config, assumpt
     void save();
   }, [save]);
 
+  const finish = useCallback(async () => {
+    await save();
+    // An unfinished farm has nothing to save yet, and an untouched one nothing to lose.
+    if (now.current.key === savedKey.current || !now.current.ready) return null;
+    return stopped.current ? 'conflict' : 'failed';
+  }, [save]);
+
   const savedId = useCallback(() => (farm.current.onServer ? farm.current.id : null), []);
 
-  return { status: allowed && token ? status : null, keepMine, savedId };
+  return { status: allowed && token ? status : null, keepMine, finish, savedId };
 }

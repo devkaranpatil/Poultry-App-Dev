@@ -5,9 +5,12 @@ import { defineConfig, devices } from "@playwright/test";
  * in-memory Postgres (PGlite) and a mock of Supabase Auth, so they never touch development or
  * production data and never send email.
  */
-const API_PORT = 5391;
-const WEB_PORT = 5390;
-const AUTH_PORT = 5392;
+// A second run beside the first takes its own ports, and with E2E_BUILT the built site: two dev servers in one folder
+// would share a cache. E2E_PORT=5490 E2E_BUILT=1 npx playwright test goals
+const WEB_PORT = Number(process.env.E2E_PORT) || 5390;
+const API_PORT = WEB_PORT + 1;
+const AUTH_PORT = WEB_PORT + 2;
+const BUILT = process.env.E2E_BUILT ? `test-results-${WEB_PORT}/site` : null;
 const AUTH_URL = `http://localhost:${AUTH_PORT}`;
 const WEB_URL = `http://localhost:${WEB_PORT}`;
 const AUTH_KEY = "e2e-publishable-key";
@@ -16,6 +19,7 @@ const isCI = Boolean(process.env.CI);
 
 export default defineConfig({
   testDir: "./e2e",
+  outputDir: BUILT ? `test-results-${WEB_PORT}/output` : undefined,
   fullyParallel: false,
   forbidOnly: isCI,
   retries: isCI ? 1 : 0,
@@ -72,12 +76,16 @@ export default defineConfig({
       },
     },
     {
-      command: `npx vite --port ${WEB_PORT} --strictPort`,
+      command: BUILT
+        ? `npx vite build --mode development --outDir ${BUILT} --emptyOutDir && npx vite preview --outDir ${BUILT} --port ${WEB_PORT} --strictPort`
+        : `npx vite --port ${WEB_PORT} --strictPort`,
       url: WEB_URL,
       // Never reuse whatever already listens on the port: it may be another app.
       reuseExistingServer: false,
       timeout: 120_000,
       env: {
+        // The 3D tests look into the scene through hooks that a production build leaves out.
+        ...(BUILT ? { NODE_ENV: "development" } : {}),
         VITE_API_BASE_URL: `http://localhost:${API_PORT}`,
         VITE_SUPABASE_URL: AUTH_URL,
         VITE_SUPABASE_PUBLISHABLE_KEY: AUTH_KEY,

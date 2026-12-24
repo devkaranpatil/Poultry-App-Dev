@@ -27,6 +27,7 @@ export default defineConfig({
         "**/coverage/**",
         "**/playwright-report/**",
         "**/test-results/**",
+        "**/test-results-*/**",
         "**/*.log",
       ],
     },

@@ -15,7 +15,7 @@ import { bargainFarm, sayToFarm, type BargainNote, type BargainProposal, type Fa
 import { normalizeFarmConfig, type FarmConfig } from '@/types/farm';
 import type { FarmFigures, PlanLand, SectionId } from '@/types/plan';
 import { changeText, moneyText, questionText, type Money } from './orderText';
-import { choiceSaid, isQuestion, readMove, readOwnAnswer, tryOrder, type FarmHands, type OpenQuestion } from './orders';
+import { choiceSaid, isQuestion, readMove, readOwnAnswer, tryOrder, type FarmHands, type GuideCommand, type OpenQuestion } from './orders';
 import { leadText, proposalText } from './words';
 
 /** A farm the guide can change, with everything needed to put it back. */
@@ -67,8 +67,8 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
   history?: Pick<FarmUndo, 'canUndo' | 'back' | 'undo'>;
   /** The farm to show in place of the farmer's own while it is offered; null puts their own back. */
   onPreview?: (config: FarmConfig | null) => void;
-  /** What the page itself can do ("show me the water"); true when it did. */
-  onCommand?: (said: string) => boolean;
+  /** What the page itself can do ("show me the water"); true when it did, or what it still has to do. */
+  onCommand?: (said: string) => boolean | GuideCommand;
   /** The part of the farm on the screen, which a question is probably about. */
   section?: SectionId;
   ai: AiAssistant;
@@ -222,8 +222,8 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
 
   // What is true when an answer arrives, not when it was asked for.
   const whole = `${base}${JSON.stringify(farm?.loanTerms ?? null)}`;
-  const latest = useRef({ whole, carryOut });
-  latest.current = { whole, carryOut };
+  const latest = useRef({ whole, carryOut, ask, tell });
+  latest.current = { whole, carryOut, ask, tell };
 
   const askAdvisor = (wish: string) => {
     setOffered(null);
@@ -252,6 +252,24 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
     return found.kind === 'answer' ? { ...found, kind: 'offer' } : found;
   };
 
+  /** Does what the page takes on itself; a newer order stops it. */
+  const run = async (command: GuideCommand) => {
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    const { signal } = controller;
+    setQuestion(null);
+    setOffered(null);
+    setWorking(true);
+    try {
+      await command({ tell: (text) => latest.current.tell(text), ask: (next) => latest.current.ask(next), signal });
+    } catch {
+      if (!signal.aborted) latest.current.tell(t('assist.failed'));
+    } finally {
+      if (!signal.aborted) setWorking(false);
+    }
+  };
+
   const send = async (text: string, open: OpenQuestion | null = asked) => {
     const typed = text.trim().slice(0, 500);
     const narrows = open !== null && TALK_QUESTIONS.has(open.id);
@@ -275,7 +293,7 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
     if (canUndo && reply === 'undo') return undo();
     setAnswerAt(null);
     if (hands) {
-      const read = open && !narrows && choiceSaid(open, wish);
+      const read = open && !narrows && (choiceSaid(open, wish) ?? open.read?.(wish));
       if (read) return answerWith(read);
       // "No" to "how much money do you have?" is an answer to it.
       if (open && reply === 'no' && (!narrows || open.id === 'what-wrong' || !isPlainNo(wish))) return carryOut([]);
@@ -295,7 +313,9 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
         return tell(t('order.startedOver'));
       }
     }
-    if (onCommand?.(wish)) {
+    const command = onCommand?.(wish);
+    if (typeof command === 'function') return run(command);
+    if (command) {
       setQuestion(null);
       return setOffered(null);
     }
@@ -352,6 +372,7 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
     setAwaited(null);
     stop();
     setHeard(choice.label);
+    if (choice.run) return void run(choice.run);
     carryOut(choice.actions);
   };
 

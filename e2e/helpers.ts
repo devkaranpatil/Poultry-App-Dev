@@ -1,7 +1,9 @@
 import { expect, type Page } from "@playwright/test";
 
 export const PASSWORD = "e2e-password-123";
-export const MOCK_AUTH_URL = "http://localhost:5392";
+const WEB_PORT = Number(process.env.E2E_PORT) || 5390;
+export const API_URL = `http://localhost:${WEB_PORT + 1}`;
+export const MOCK_AUTH_URL = `http://localhost:${WEB_PORT + 2}`;
 export const SESSION_KEY = "farm.auth.session";
 
 /** A fresh address per test so runs never collide in the e2e database. */

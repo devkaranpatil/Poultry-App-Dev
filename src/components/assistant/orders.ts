@@ -1,7 +1,7 @@
 import type { useI18n } from '@/context/I18nContext';
 import { applyActions, type ActionResult, type FarmAction } from '@/lib/farmActions';
 import type { FarmState } from '@/lib/farmState';
-import { placeIn, readReply, soundOf, spoken, tidy } from '@/lib/spokenAnswers';
+import { isNamed, placeIn, readReply, spoken, tidy } from '@/lib/spokenAnswers';
 import { refusalQuestion, type Asked, type Money } from './orderText';
 
 type TranslateFn = ReturnType<typeof useI18n>['t'];
@@ -20,8 +20,17 @@ export interface FarmHands {
   saveText: string;
 }
 
+/** Something the page does for the guide that takes time or asks back: open another farm. A newer order aborts it. */
+export type GuideCommand = (guide: { tell: (text: string) => void; ask: (question: OpenQuestion) => void; signal: AbortSignal }) => void | Promise<void>;
+
+/** An answer that can be tapped; `run` when it does something other than change the farm. */
+export type OpenChoice = Asked['choices'][number] & { run?: GuideCommand };
+
 /** A question still open, with what the browser needs to understand its answer. */
-export interface OpenQuestion extends Asked {
+export interface OpenQuestion extends Omit<Asked, 'choices'> {
+  choices: OpenChoice[];
+  /** Which choice the words mean, for a question that knows better than its labels. */
+  read?: (said: string) => OpenChoice | null;
   /** Asked by the browser itself, so its answer is read here and not by the server. */
   local?: boolean;
   /** A move to this state waits for its district. */
@@ -57,14 +66,6 @@ export const choiceSaid = (question: OpenQuestion, said: string) => question.cho
 
 /** What is moved has to be the farm: a door or a water tank is moved too. */
 const THE_FARM = /\b(farm|district|state)\b|फार्म|खेत|शेत|जिल[ाे]|जिल्ह|राज्य|जगह|ठिकाण/;
-/** A name by its sound without the short a, which Devanagari does not write: "नागपुर" and "Nagpur". */
-const skeleton = (name: string) => soundOf(name).replace(/a/g, '');
-/** Whether the name itself was said, not only something that sounds a little like it ("side" and Sidhi). */
-const isNamed = (text: string, name: string) => {
-  const words = text.split(/\s+/);
-  const wanted = skeleton(name);
-  return words.some((_, from) => words.slice(from).some((__, more) => skeleton(words.slice(from, from + more + 1).join('')) === wanted));
-};
 const MOVING = /\b(move|shift|district|state)\b|ले (जाओ|चलो|जाना)|जिल[ाे]|राज्य|जगह बदल|हलव|जिल्ह|ठिकाण बदल|फार्म.*(में है|मध्ये आहे|त आहे)$/;
 
 /** "फार्म पुणे में ले जाओ": the server knows places in English letters only. */

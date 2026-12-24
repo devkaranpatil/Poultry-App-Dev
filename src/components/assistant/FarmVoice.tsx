@@ -11,8 +11,11 @@ import { isMoneySubstep } from '@/lib/farmPaths';
 import { ownMoneyAfterLoan } from '@/lib/loan';
 import { calcToFacts } from '@/lib/planConfig';
 import { defaultPoultryAssumptions } from '@/lib/poultryFinance';
+import { sectionForPart } from '@/lib/farmParts';
 import { readPlace } from '@/lib/spokenAnswers';
+import { readPart } from '@/lib/spokenFarms';
 import { optionKey } from '@/types/farm';
+import { useFarmSwitch } from './useFarmSwitch';
 import { useVoiceGuide } from './useVoiceGuide';
 import { rupees } from './words';
 
@@ -27,7 +30,7 @@ export function FarmVoice() {
   const farm = useFarm();
   const base = useFarmBase();
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const { pathname, state } = useLocation();
   // Each opening of a farm is its own talk.
   const [key] = useState(() => `farm${(visits += 1)}`);
   const page = pathname.slice(base.length + 1).replace(/^money\//, '') || 'home';
@@ -36,6 +39,8 @@ export function FarmVoice() {
   const { activeResult, history, act, autosave } = farm;
   const money = useMemo(() => (activeResult ? { financedCostInr: activeResult.financedCost, annualProfitInr: activeResult.returns.annualProfit } : null), [activeResult]);
   const saveText = t(base === '/demo' ? 'order.saveDemo' : base === '/start/farm' ? 'order.saveGuest' : SAVE_TEXT[autosave.status ?? 'none']);
+
+  const switchFarm = useFarmSwitch({ base, autosave });
 
   const guide = useVoiceGuide({
     hands: {
@@ -57,6 +62,16 @@ export function FarmVoice() {
     history: farm.history,
     onPreview: farm.setPreview,
     onCommand: (said) => {
+      const part = readPart(said);
+      if (part) {
+        // As a tap on the part does it: closing it is one step back, however many were opened.
+        const onPart = isSectionId(page);
+        navigate(`${base}/${sectionForPart(part)}`, { replace: onPart, state: { part, partOpened: page === 'home' || (onPart && state?.partOpened === true) } });
+        return true;
+      }
+      // Before the places: "open my Nagpur farm" also has the word "farm" in it.
+      const change = switchFarm(said);
+      if (change) return change;
       const place = readPlace(said);
       if (!place) return false;
       navigate(place === 'home' ? base : isMoneySubstep(place) ? `${base}/money/${place}` : `${base}/${place}`);

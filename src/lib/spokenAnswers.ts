@@ -116,6 +116,15 @@ export function soundOf(name: string): string {
   return SPELT[sound] ?? sound;
 }
 
+/** A name by its sound without the short a, which Devanagari does not write: "नागपुर" and "Nagpur". */
+const skeleton = (name: string) => soundOf(name).replace(/a/g, '');
+/** Whether the name itself was said, not only something that sounds a little like it ("side" and Sidhi). */
+export const isNamed = (text: string, name: string) => {
+  const words = text.split(/\s+/);
+  const wanted = skeleton(name);
+  return words.some((_, from) => words.slice(from).some((__, more) => skeleton(words.slice(from, from + more + 1).join('')) === wanted));
+};
+
 function distance(a: string, b: string): number {
   let row = Array.from({ length: b.length + 1 }, (_, i) => i);
   for (let i = 1; i <= a.length; i += 1) {
