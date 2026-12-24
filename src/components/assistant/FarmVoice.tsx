@@ -11,7 +11,9 @@ import { isMoneySubstep } from '@/lib/farmPaths';
 import { ownMoneyAfterLoan } from '@/lib/loan';
 import { calcToFacts } from '@/lib/planConfig';
 import { defaultPoultryAssumptions } from '@/lib/poultryFinance';
+import { sectionForPart } from '@/lib/farmParts';
 import { readPlace } from '@/lib/spokenAnswers';
+import { readPart } from '@/lib/spokenFarms';
 import { optionKey } from '@/types/farm';
 import { useFarmSwitch } from './useFarmSwitch';
 import { useVoiceGuide } from './useVoiceGuide';
@@ -28,7 +30,7 @@ export function FarmVoice() {
   const farm = useFarm();
   const base = useFarmBase();
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const { pathname, state } = useLocation();
   // Each opening of a farm is its own talk.
   const [key] = useState(() => `farm${(visits += 1)}`);
   const page = pathname.slice(base.length + 1).replace(/^money\//, '') || 'home';
@@ -60,6 +62,13 @@ export function FarmVoice() {
     history: farm.history,
     onPreview: farm.setPreview,
     onCommand: (said) => {
+      const part = readPart(said);
+      if (part) {
+        // As a tap on the part does it: closing it is one step back, however many were opened.
+        const onPart = isSectionId(page);
+        navigate(`${base}/${sectionForPart(part)}`, { replace: onPart, state: { part, partOpened: page === 'home' || (onPart && state?.partOpened === true) } });
+        return true;
+      }
       // Before the places: "open my Nagpur farm" also has the word "farm" in it.
       const change = switchFarm(said);
       if (change) return change;

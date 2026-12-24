@@ -211,3 +211,23 @@ describe('open a saved farm', () => {
     expect(line()).toContain('So I stay on this farm for now.');
   });
 });
+
+describe('open a part of the shed', () => {
+  const part = () => screen.getByTestId('part-editor').getAttribute('data-part');
+  it('opens the part itself, also from another part and from a money page', async () => {
+    await openMine();
+    await type('show me the roof');
+    expect(part()).toBe('roof');
+    await type('show me the side walls');
+    expect(part()).toBe('sideWalls');
+    expect(at()).toBe('/farm/sheds');
+    await type('show me the cost');
+    expect(at()).toBe('/farm/money/cost');
+    await type('दरवाज़ा दिखाओ');
+    expect(part()).toBe('entry');
+    // A tap after that is not taken back by what was asked before.
+    fireEvent.click(within(screen.getByRole('group', { name: 'Parts of the farm' })).getByRole('button', { name: 'Frame' }));
+    expect(part()).toBe('frame');
+    expect(put).not.toHaveBeenCalled();
+  });
+});

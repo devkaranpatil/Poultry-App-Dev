@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { isSectionId } from '@/components/farm/sections/sectionContent';
@@ -20,12 +20,17 @@ const Farm3D = lazy(() => import('./Farm3D'));
 /** Which part is open. The address says it, so links, the guide and the Back button open the same things as a tap. */
 function useOpenPart(): [FarmPart | null, (part: FarmPart | null) => void] {
   const { param } = useParams();
-  const { state } = useLocation();
+  const { state, key } = useLocation();
   // This screen opened the part on top of the bare farm, so closing it is one step back.
   const steppedIn = state?.partOpened === true;
   const base = useFarmBase();
   const navigate = useNavigate();
-  const [shedPart, setShedPart] = useState<FarmPart>('size');
+  // Seven parts share the address of the shed: the guide says which one it opens.
+  const asked = param === 'sheds' ? (state?.part as FarmPart | undefined) : undefined;
+  const [shedPart, setShedPart] = useState<FarmPart>(asked ?? 'size');
+  useEffect(() => {
+    if (asked) setShedPart(asked);
+  }, [asked, key]);
   const open = param === 'sheds' ? shedPart : isSectionId(param) ? partForSection(param) : null;
   const setOpen = useCallback(
     (part: FarmPart | null) => {
