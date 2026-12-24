@@ -66,6 +66,8 @@ describe('another bird on the farm screen', () => {
     await waitFor(() => expect(cost()).toBe(alone));
 
     fireEvent.click(screen.getByRole('button', { name: /^\+ Layers? .*cage/i }));
+    // The bird can't be chosen for these sheds too, and the reason is the true one.
+    expect(screen.getByText('Has its own shed on this farm')).toBeInTheDocument();
     await act(async () => void fireEvent.click(screen.getByRole('button', { name: /^Remove the sheds for .*cage/i })));
     expect(birdsKept(middle.config!)).toEqual([bird]);
   });

@@ -1727,6 +1727,7 @@ export const hi: Record<string, string> = {
   "groups.add": "एक और पक्षी जोड़ें",
   "groups.addHint": "उसे अपना अलग शेड मिलेगा। आपके अभी के शेड वैसे ही रहेंगे।",
   "groups.remove": "{bird} के शेड हटाएँ",
+  "groups.kept": "इस फार्म पर इसका अपना शेड है",
   "groups.whole": "पूरा फार्म",
   "groups.wholeHint": "सभी शेड मिलाकर। लोन और जोखिम इसी पर निकाले गए हैं।",
   "groups.only": "नीचे के आंकड़े सिर्फ़ इन शेड के हैं: {bird}।",

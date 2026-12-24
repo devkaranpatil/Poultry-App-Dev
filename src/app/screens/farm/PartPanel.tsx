@@ -88,7 +88,7 @@ function OptionSettings({ part }: { part: OptionPart }) {
         onChange={(value) => editModel({ [CONFIG_FIELD[part]]: value } as Partial<FarmConfig>)}
         options={PART_VALUES[part].map((value) => {
           const locked = isOptionLocked(part, value, config);
-          return { value, label: t(optionKey(OPTION_GROUP[part], value)), hint: locked ? t('farm3d.locked') : undefined, disabled: locked, picture: <PartPicture part={part} value={value} /> };
+          return { value, label: t(optionKey(OPTION_GROUP[part], value)), hint: locked ? t(part === 'birds' && birdsKept(config).some((bird) => bird === value) ? 'groups.kept' : 'farm3d.locked') : undefined, disabled: locked, picture: <PartPicture part={part} value={value} /> };
         })}
       />
       {/* What the choice means, with its price and where that comes from. What a bird means is told by its own settings. */}
