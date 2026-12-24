@@ -80,10 +80,13 @@ for (const language of ["en", "hi", "mr"]) {
     await page.goto("/demo/sheds");
     const card = page.getByTestId("farm-picture").getByRole("alert");
     await expect(card).toBeVisible({ timeout: 20_000 });
-    const [cardBox, picture, guide, undo] = await Promise.all([card, page.getByTestId("farm-picture"), page.getByTestId("voice-bar"), page.getByTestId("viewport-undo")].map(box));
-    expect(cardBox.y + cardBox.height).toBeLessThanOrEqual(picture.y + picture.height);
-    expect(overlap(cardBox, guide)).toBe(false);
-    expect(overlap(cardBox, undo)).toBe(false);
+    // The guide and the tools may come after the card: measured once all are there and stand still.
+    await expect(async () => {
+      const [cardBox, picture, guide, undo] = await Promise.all([card, page.getByTestId("farm-picture"), page.getByTestId("voice-bar"), page.getByTestId("viewport-undo")].map(box));
+      expect(cardBox.y + cardBox.height).toBeLessThanOrEqual(picture.y + picture.height);
+      expect(overlap(cardBox, guide)).toBe(false);
+      expect(overlap(cardBox, undo)).toBe(false);
+    }).toPass({ timeout: 10_000 });
   });
 }
 
