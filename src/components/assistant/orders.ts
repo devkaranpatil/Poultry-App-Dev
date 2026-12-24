@@ -20,8 +20,17 @@ export interface FarmHands {
   saveText: string;
 }
 
+/** Something the page does for the guide that takes time or asks back: open another farm. A newer order aborts it. */
+export type GuideCommand = (guide: { tell: (text: string) => void; ask: (question: OpenQuestion) => void; signal: AbortSignal }) => void | Promise<void>;
+
+/** An answer that can be tapped; `run` when it does something other than change the farm. */
+export type OpenChoice = Asked['choices'][number] & { run?: GuideCommand };
+
 /** A question still open, with what the browser needs to understand its answer. */
-export interface OpenQuestion extends Asked {
+export interface OpenQuestion extends Omit<Asked, 'choices'> {
+  choices: OpenChoice[];
+  /** Which choice the words mean, for a question that knows better than its labels. */
+  read?: (said: string) => OpenChoice | null;
   /** Asked by the browser itself, so its answer is read here and not by the server. */
   local?: boolean;
   /** A move to this state waits for its district. */

@@ -71,9 +71,16 @@ export function VoiceBar({ guide, story, storyKey, leads = false, where, example
 
   // The page's own story, when the guide is not in the middle of something else.
   const quiet = !busy && !listening && !guide.offer && !guide.question && !guide.answer;
+  // Not over an answer already given here: the story waits for the figures, and the farmer may have asked before them.
+  const answeredOn = useRef<string>();
+  useEffect(() => {
+    if (guide.said) answeredOn.current = storyKey;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the page it was said on, not the one opened after it
+  }, [guide.said]);
   useEffect(() => {
     if (!story || !quiet || told.has(storyKey)) return;
     told.add(storyKey);
+    if (answeredOn.current === storyKey) return;
     tell(story);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `tell` is new on every render
   }, [story, storyKey, quiet]);

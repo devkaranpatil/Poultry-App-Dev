@@ -13,6 +13,7 @@ import { calcToFacts } from '@/lib/planConfig';
 import { defaultPoultryAssumptions } from '@/lib/poultryFinance';
 import { readPlace } from '@/lib/spokenAnswers';
 import { optionKey } from '@/types/farm';
+import { useFarmSwitch } from './useFarmSwitch';
 import { useVoiceGuide } from './useVoiceGuide';
 import { rupees } from './words';
 
@@ -37,6 +38,8 @@ export function FarmVoice() {
   const money = useMemo(() => (activeResult ? { financedCostInr: activeResult.financedCost, annualProfitInr: activeResult.returns.annualProfit } : null), [activeResult]);
   const saveText = t(base === '/demo' ? 'order.saveDemo' : base === '/start/farm' ? 'order.saveGuest' : SAVE_TEXT[autosave.status ?? 'none']);
 
+  const switchFarm = useFarmSwitch({ base, autosave });
+
   const guide = useVoiceGuide({
     hands: {
       farm: { config: farm.config, assumptions: farm.assumptions, loanTerms: farm.loanTerms },
@@ -57,6 +60,9 @@ export function FarmVoice() {
     history: farm.history,
     onPreview: farm.setPreview,
     onCommand: (said) => {
+      // Before the places: "open my Nagpur farm" also has the word "farm" in it.
+      const change = switchFarm(said);
+      if (change) return change;
       const place = readPlace(said);
       if (!place) return false;
       navigate(place === 'home' ? base : isMoneySubstep(place) ? `${base}/money/${place}` : `${base}/${place}`);
