@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useI18n } from '@/context/I18nContext';
 import { spaceFor, flockSize } from '@/lib/flock';
+import { houseLabel } from '@/lib/farmLand';
 import { compareHouseIds } from '@/lib/houseRules';
 import { fitOnLand } from '@/lib/landFit';
 import { houseFootprints } from '@/lib/shedGroups';
@@ -40,10 +41,9 @@ export function useLandViews(config: FarmConfig, look: (request: LookRequest) =>
   const everyShed = useMemo(() => [config, ...(config.others ?? [])].sort((a, b) => compareHouseIds(a.id, b.id)), [config]);
   const houses = useMemo<NamedHouse[]>(
     () =>
-      // A house's number is its place in the order of ids, on the plan and in the reports too.
-      everyShed.map(({ id, name, birdType, shedCount, eavesHeight, ridgeHeight, roofType, roofSheet, housingSystem }, i) => ({
+      everyShed.map(({ id, name, birdType, shedCount, eavesHeight, ridgeHeight, roofType, roofSheet, housingSystem }) => ({
         id,
-        name: name ?? t('land.view.live.house', { n: i + 1 }),
+        name: houseLabel(config, id, t),
         named: Boolean(name),
         birdType,
         shedCount,
@@ -53,7 +53,7 @@ export function useLandViews(config: FarmConfig, look: (request: LookRequest) =>
         roofSheet,
         housingSystem,
       })),
-    [everyShed, t]
+    [config, everyShed, t]
   );
 
   // Placed again only when the land or a house's size or number changes: up to 500 sheds are tried.

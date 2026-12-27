@@ -2,6 +2,7 @@
  * Every name over a farm of several houses, or on its land: parts, houses, metres and alerts, placed together so that
  * none covers another. A farm of one house without land keeps its own two sets (PartLabels, ShedAlertMarks).
  */
+import { houseLabel } from '@/lib/farmLand';
 import { useI18n } from '@/context/I18nContext';
 import type { PlacedShed } from '@/lib/farmYard';
 import { optionKey, type BirdType, type FarmConfig } from '@/types/farm';
@@ -54,18 +55,17 @@ export function SceneNames({ config, houses, placed, fit, whole, onOpenPart, ope
     alerted = alertPlaces(config, placed);
     if (onOpenHouse) {
       for (const { shed, x } of placed) {
-        const number = houses.findIndex((house) => house.id === shed.id) + 1;
-        const own = houses[number - 1];
+        const own = houses.find((house) => house.id === shed.id);
         const twice = houses.filter((house) => house.birdType === shed.birdType).length > 1;
         const sheds = shed.shedCount === 1 ? t('groups.shedsOne') : t('groups.sheds', { count: shed.shedCount });
         // Unnamed, a house of its own bird is known by the bird, as ever; two of one bird need their numbers.
         const bird = t(optionKey('bird', shed.birdType));
-        const name = own?.named ? own.name : twice ? `${t('land.view.live.house', { n: number })} · ${bird}` : bird;
+        const name = own?.named ? own.name : twice ? `${houseLabel(config, shed.id, t)} · ${bird}` : bird;
         labels.push({
           id: shed.id,
           at: [x, shed.ridgeHeight + 1, 0],
           tappable: true,
-          node: <OtherShedName house={shed.id} bird={shed.birdType} words={`${name} · ${sheds}`} onOpen={() => onOpenHouse(shed.id)} />,
+          node: <OtherShedName house={shed.id} words={`${name} · ${sheds}`} onOpen={() => onOpenHouse(shed.id)} />,
         });
       }
     }

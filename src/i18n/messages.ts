@@ -2151,7 +2151,6 @@ export const messages: Record<Locale, Record<string, string>> = {
     "land.view.live.ages": "Broiler age",
     "land.view.live.allAges": "All ages",
     "land.view.live.age": "Day {from} to {to}",
-    "land.view.live.house": "House {n}",
     "land.view.live.more": "Details",
     "land.view.live.less": "Hide",
     // land: view (end)

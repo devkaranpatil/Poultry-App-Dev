@@ -2,6 +2,7 @@ import { createRef, type ReactNode } from 'react';
 import { act, advance, createRoot, extend, type ReconcilerRoot } from '@react-three/fiber';
 import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { OtherSheds } from '@/components/farm/scene/OtherSheds';
 import { CameraController } from '@/components/farm/CameraController';
 import { BirdFlock } from '@/components/farm/scene/ShedInterior';
 import { buildInteriorLayout, buildShedLayout } from '@/components/farm/scene/shedLayout';
@@ -123,6 +124,16 @@ describe('two houses of one bird', () => {
     expect(open.mock.calls).toEqual([['h2'], ['h3']]);
     // The parts of the open shed and the other houses' names share one layer, which keeps them apart.
     expect(holder.querySelectorAll('[data-label="part-roof"], [data-label="h2"]')).toHaveLength(2);
+  });
+
+  it('has one building for each other house, found by its id and not its bird', async () => {
+    const farm = houses();
+    const state = await draw(<OtherSheds placed={farmYard(farm).placed} quality="lite" />);
+    const found: string[] = [];
+    state.scene.traverse((each) => each.name.startsWith('other-shed-') && found.push(each.name));
+    expect(found.sort()).toEqual(['other-shed-h2', 'other-shed-h3']);
+    await show(farm, vi.fn());
+    expect(button('h2').dataset.testid).toBe('other-shed-h2');
   });
 
   it('numbers two unnamed houses of one bird, and gives each its own badge', async () => {
