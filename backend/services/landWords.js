@@ -11,7 +11,7 @@ const { LAND_UNITS, readLand } = require("./talk");
 /** The most characters /api/farm/say takes. Longer text is no single wish, and some patterns are slow on it. */
 const MAX_CHARS = 500;
 const M_PER_FT = 0.3048;
-/** Which bird the farm's own shed keeps, to know whether a bird named beside "this shed" is that one. */
+/** The kind of bird each one is: "layers in cages" is a layer. */
 const FAMILY = { broiler: "broiler", "layer-cage": "layer", "layer-floor": "layer", desi: "desi" };
 
 /** Whole words in either script. words() takes the beginning of a Devanagari word, which for short ones is too much. */
@@ -81,7 +81,7 @@ const ONE = /^(?:one|ek|एक)$/;
 
 /** Sizes, birds and land hold every number of a sentence; anything left over makes the sentence unreadable. */
 const JOINED = /^ ?(?:(?:m|mtrs?|met(?:er|re)s?|ft|feet|foot|मीटर|मी|फुट|फूट|फीट|फिट) ?)?(?:by|into|bay|gun[aei]|गुणा|गुना|गुणिले|गुणिला|बाय|बाई|बाइ) ?$/;
-const PER_ONE = exact("an?|per|each|every|prati|har", "प्रति|हर|दर");
+const PER_ONE = exact("an?|per|each|every|prati|har", "प्रति|हर|दर|एका");
 const HALF_WORD = exact("half(?: an?)?|aadh[aei]|adh[aei]|ardh[aei]", "आधा|आधे|आधी|अर्धा|अर्धे|अर्धी");
 
 const placesOf = (text, pattern) => [...text.matchAll(new RegExp(`(?:${pattern.source})[\\u0900-\\u097f]*`, "g"))].map((match) => ({ start: match.index, end: match.index + match[0].length }));
@@ -156,6 +156,17 @@ function birdIn(whole) {
   return named.length === 1 ? { bird: named[0] } : has(whole, LAYERS) ? { birdFamily: "layer" } : {};
 }
 
+/**
+ * The size as the two sides of the land, when the word for land stands nearer to it than any shed; else null. "A shed
+ * 100 by 200 feet on my land" is a size of the shed.
+ */
+function sidesOfLand(whole, size) {
+  const at = { start: size.spans[0].start, end: size.spans[size.spans.length - 1].end };
+  const isLands = nearestGap(at, placesOf(whole, LAND)) < nearestGap(at, [SHED, HOUSE].flatMap((pattern) => placesOf(whole, pattern)));
+  if (!isLands || !(size.bare?.length === 2 || (size.size?.lengthM && size.size.widthM))) return null;
+  return { land: size.size, bare: size.bare, isSides: true, isFloor: false, numbers: size.numbers, spans: size.spans };
+}
+
 /* ------------------------------ which wish ------------------------------ */
 
 const WHOLE = (pattern) => new RegExp(`(?:${pattern.source})[\\u0900-\\u097f]*`, "g");
@@ -176,16 +187,16 @@ const HOW_MANY = words("how (?:many|much)|kitn[aei]|kiti", "कितन|कि�
 const MOST = words("what(?: is|'s) the (?:maximum|max|most|highest)(?: number(?: of)?)?|(?:maximum|max) (?:how many|kitn[aei]|kiti)|(?:zyada|jyada) se (?:zyada|jyada)(?= kitn)|jast(?:it)? jast(?= kiti)", "(?:ज्यादा से ज्यादा|अधिकतम)(?= कितन)|(?:जास्तीत जास्त|जास्ती जास्त)(?= किती)");
 /** A place a flock can stand in: with "how many birds in this shed" one of the words for fitting is needed too. */
 const FITTING = words(
-  "fit|fits|keep|put|hold|holds|house|kept|placed|accommodate|raise|rear|stay|live|go|come|build|place|stand|aa|aay?en?g[ie]|aye?n?g[ie]|aati|aate|aa?sakt[aei]|rakh\\w*|paal\\w*|pal(?:an)?|baith\\w*|sama\\w*|ban|banenge|bana|lagenge|bast[ie]l|basel|basu|mavt[ie]l|mavel|raht[ie]l|thev\\w*|yet[ie]l|yeu|pal(?:u|ta|ata|ava)|bandh\\w*",
+  "fit|fits|keep|put|hold|holds|house|kept|placed|accommodate|raise|rear|stay|live|go|come|build|place|stand|aa|aay?en?g[ie]|aye?n?g[ie]|aati|aate|aa?sakt[aei]|rakh\\w*|paal\\w*|pal(?:an)?|baith\\w*|sama\\w*|ban|banenge|bana\\w*|lagenge|bast[ie]l|basel|basu|mavt[ie]l|mavel|raht[ie]l|thev\\w*|yet[ie]l|yeu|pal(?:u|ta|ata|ava)|bandh\\w*",
   "आ(?![\\u0900-\\u097f])|आए|आये|आती|आते|रख|रह|पाल|पाळ|बैठ|समा|फिट|बन|बना|लगेंग|बसत|बसे|बसू|बसव|माव|राह|ठेव|येत|येऊ|बांध"
 );
 const THIS_PLACE = exact("this (?:size|space|place|area)|is (?:size|jagah)|itn[ei] (?:mein|me|jagah(?: mein)?)|ya jaget|hya jaget", "इस (?:साइज|जगह)|इतने में|इतनी जगह|(?:या|ह्या) (?:जागेत|जागेमध्ये|साईजमध्ये)|इतक्या जागेत");
 const FIT_SMALL = setOf(
   COMMON, OURS, IS,
   "can could will would do does it be you if when there inside per each the this that and aur have has got own size space area capacity open poultry make made possible tell number per",
-  "is iss us ye yeh ye is ho hoga hogi honge hongi hon hu hun hoon sakta sakti sakte sake sakenge jayega jayegi jayenge jayengi kya agar to toh andar batao bataiye bata do dijiye mujhe hum paas banau karu",
+  "is iss us ye yeh ye is ho hoga hogi liye honge hongi hon hu hun hoon sakta sakti sakte sake sakenge jayega jayegi jayenge jayengi kya agar to toh andar batao bataiye bata do dijiye mujhe hum paas banau karu",
   "ya hya hi he jar tar shakto shakte shakta shaktat shakel shaktil hotil hoil sanga aani ani kay aat asel tyat",
-  "इस उस यह ये हो होगा होगी होंगे होंगी हूं सकता सकती सकते सके सकेंगे सकेंगी जाएगा जाएगी जाएंगे जाएंगी जायेंगी जायेंगे क्या अगर यदि तो अंदर बताओ बताइए बताइये बता दो दीजिए मुझे मैं हम उसमें इसमें पास और प्रति",
+  "इस उस यह ये हो होगा होगी होंगे होंगी हूं सकता सकती सकते सके सकेंगे सकेंगी जाएगा जाएगी जाएंगे जाएंगी जायेंगी जायेंगे क्या अगर यदि तो अंदर बताओ बताइए बताइये बता दो दीजिए मुझे मैं हम लिए लिये उसमें इसमें पास और प्रति",
   "या ह्या त्या हा ही हे जर तर शकतो शकते शकता शकतात शकेल शकतील शकतिल होतील होईल सांगा आणि काय आत असेल त्यात यात मी आम्ही मला आम्हाला प्रति"
 );
 /** Birds that are there already are counted, not fitted in. */
@@ -193,7 +204,10 @@ const COUNTING = new RegExp(`${words("(?:do|did) (?:i|we|you) have|are there|hav
 /** "How many more birds" is not how many in all; "और" between two things is only "and". */
 const HOW_MANY_MORE = words("(?:how many|kitn[aei]|kiti) (?:more|aur|ankhi|aankhi|ajun)|^(?:aur|ankhi|aankhi|ajun)|(?:mein|me|madhe|madhye) (?:aur|ankhi|aankhi|ajun)", "(?:कितनी|कितने|किती) (?:और|आणखी|अजून)|^(?:और|आणखी|अजून)|(?:में|मध्ये) (?:और|आणखी|अजून)|शेडमध्ये (?:आणखी|अजून)");
 /** A yes or no about a number of birds: "can 5000 birds fit in this shed?" */
-const ASKS = new RegExp(`^(?:can|could|will|would)(?! you(?![a-z]))(?![a-z])|\\?\\s*$|${exact("kya", "क्या").source}|(?:तील|ेल|हे|कतो|कते|कता|ात) का\\s*\\??$|(?:[tl]il|el|he|to|ta|te) ka\\s*\\??$`);
+const SHOULD = words("should|chahiye|chaiye|havet|havya", "चाहिए|हवे|हव्या|पाहिज");
+/** "I want to keep 10000 birds on 1 acre" is as good as asking whether they fit. */
+const WANTS_TO = words("want to|chaht[aie]", "चाहत");
+const ASKS = new RegExp(`(?:^|[,.] ?)(?:can|could|will|would)(?! you(?![a-z]))(?![a-z])|\\?\\s*$|${exact("kya", "क्या").source}|(?:तील|ेल|हे|कतो|कते|कता|ात) का\\s*\\??$|(?:[tl]il|el|he|to|ta|te) ka\\s*\\??$`);
 
 const HAVE = words(
   "(?:i|we)(?:'ve got| have got|'ve| have| own)(?! to(?![a-z]))|(?:mer[ei]|hamar[ei]|humar[ei]|apn[ei]) paa?s|(?:majh?ya|mazya|aa?mchya) ?(?:kade|javal)",
@@ -268,36 +282,42 @@ function askedFor(whole) {
   return found;
 }
 
+/** The wish about its land; when the sides have no unit, that question with what else was read. */
+const aboutLand = ({ land }, { kind, ...more }) => (land.bare ? { kind: "ask-unit", numbers: land.bare, about: "land", ...more } : { kind, land: land.land, ...more });
+
 function readFit(said) {
-  const { whole, land, size, birds, bird, spans } = said;
+  const { whole, land, size, birds, bird, spans, sides } = said;
   const isCount = has(whole, HOW_MANY) || has(whole, MOST);
-  if ((!isCount && (birds === undefined || !has(whole, ASKS))) || has(whole, COUNTING) || has(whole, HOW_MANY_MORE) || has(whole, ANOTHER) || bird === null) return null;
-  const known = [HOW_MANY, MOST, FITTING, THIS_PLACE, HAVE, ...(size ? [LENGTH, WIDTH] : [])].map(WHOLE);
-  if (!isAllKnown(whole, spans, [...known, ...BIRD_THINGS, ...PLACE_THINGS, ...LAND_THINGS], FIT_SMALL)) return null;
+  if (has(whole, COUNTING) || has(whole, HOW_MANY_MORE) || has(whole, ANOTHER) || bird === null || isCount === (birds !== undefined)) return null;
+  // "Is 1 acre enough for 10000 birds?" and "I want to keep 10000 birds on 1 acre" are only read with the land named.
+  const isEnough = Boolean(land) && !isCount && has(whole, ENOUGH) && (/^is /.test(whole) || has(whole, ASKS));
+  const isWanted = Boolean(land) && !isCount && (has(whole, WANTS_TO) || has(whole, WANTING));
+  if (!isCount && !isEnough && !(has(whole, FITTING) && (has(whole, ASKS) || isWanted || /^is it possible /.test(whole)))) return null;
+  if (has(whole, SHOULD) && !(isCount && has(whole, FITTING))) return null;
+  const known = [HOW_MANY, MOST, FITTING, THIS_PLACE, HAVE, SHOULD, ...(isEnough ? [ENOUGH] : []), ...(isWanted ? [WANTS_TO] : [])].map(WHOLE);
+  if (!isAllKnown(whole, spans, [...known, ...sides, ...BIRD_THINGS, ...PLACE_THINGS, ...LAND_THINGS], FIT_SMALL)) return null;
   const asked = askedFor(whole);
+  const told = { ...bird, ...(birds === undefined ? {} : { birds }) };
   if (land) {
-    // The wish has no place for a number of birds or a size beside the land, and none is dropped in silence.
-    if (birds !== undefined || size || (land.isFloor && !has(whole, LAND))) return null;
-    const wants = asked.birds === asked.sheds ? {} : { wants: asked.birds ? "birds" : "sheds" };
-    return { kind: "fit-land", land: land.land, ...bird, ...wants };
+    if (size || (land.isFloor && !has(whole, LAND))) return null;
+    const wants = !isCount || asked.birds === asked.sheds ? {} : { wants: asked.birds ? "birds" : "sheds" };
+    return aboutLand(said, { kind: "fit-land", ...told, ...wants });
   }
-  if (has(whole, LAND) || has(whole, FIELD) || (isCount && birds !== undefined) || (isCount && asked.sheds && !asked.birds)) return null;
-  // "How many layers fit in this shed" on a broiler farm is about another bird, which the wish cannot carry.
-  const family = bird.birdFamily ?? FAMILY[bird.bird];
-  if (family !== undefined && (family !== FAMILY[said.birdType] || (bird.bird && bird.bird !== said.birdType))) return null;
-  if (size?.bare) return { kind: "ask-unit", numbers: size.bare };
+  if (has(whole, LAND) || has(whole, FIELD) || (isCount && asked.sheds && !asked.birds)) return null;
+  if (size?.bare) return { kind: "ask-unit", numbers: size.bare, about: "fit-shed", ...told };
   if (size && !(size.size.lengthM && size.size.widthM)) return null;
   if (!size && (!has(whole, FITTING) || !(has(whole, SHED) || has(whole, HOUSE) || has(whole, THIS_PLACE)))) return null;
-  return { kind: "fit-shed", ...size?.size, ...(birds === undefined ? {} : { birds }) };
+  return { kind: "fit-shed", ...told, ...size?.size };
 }
 
-function readMoreProfit({ whole, land, size, birds, spans }) {
+function readMoreProfit(said) {
+  const { whole, land, size, birds, spans, sides } = said;
   if (!land || size || birds !== undefined || !has(whole, PROFIT) || !has(whole, ASKS_FOR) || (land.isFloor && !has(whole, LAND))) return null;
   // "I want 100 acres and more profit": land that is wanted is not there.
   const [{ start, end }] = land.spans;
   if (/(?<![a-z])(?:want|need|chahiye) $/.test(whole.slice(0, start)) || LAND_WANTED.test(whole.slice(end))) return null;
   const known = [PROFIT, MORE_OF, ASKS_FOR, HAVE, FARM].map(WHOLE);
-  return isAllKnown(whole, spans, [...known, ...PLACE_THINGS, ...LAND_THINGS], PROFIT_SMALL) ? { kind: "more-profit", land: land.land } : null;
+  return isAllKnown(whole, spans, [...known, ...sides, ...PLACE_THINGS, ...LAND_THINGS], PROFIT_SMALL) ? aboutLand(said, { kind: "more-profit" }) : null;
 }
 
 function readShort({ whole, land, size, birds, spans }) {
@@ -308,16 +328,17 @@ function readShort({ whole, land, size, birds, spans }) {
   return isAllKnown(whole, spans, [...[ENOUGH, SHORT, NONE, LAND].map(WHOLE), ...PLACE_THINGS, ...BIRD_THINGS], SHORT_SMALL) ? { kind: "land-short" } : null;
 }
 
-function readFill({ whole, land, size, birds, bird, spans }) {
+function readFill(said) {
+  const { whole, land, size, birds, bird, spans, sides } = said;
   const isFill = has(whole, FILL) || (has(whole, ALL) && has(whole, BUILD));
   if (!isFill || size || birds !== undefined || bird === null || Object.keys(bird).length > 0 || (has(whole, STATING) && !has(whole, WANTING) && !has(whole, ALL))) return null;
   if (!(has(whole, SHED) || has(whole, HOUSE)) || !(land || has(whole, LAND))) return null;
-  if (!isAllKnown(whole, spans, [...[FILL, ALL, BUILD].map(WHOLE), ...PLACE_THINGS, ...LAND_THINGS], FILL_SMALL)) return null;
+  if (!isAllKnown(whole, spans, [...[FILL, ALL, BUILD].map(WHOLE), ...sides, ...PLACE_THINGS, ...LAND_THINGS], FILL_SMALL)) return null;
   // "Fill 2 acres with sheds" names its land, which only the question about that land can carry.
-  return land ? { kind: "fit-land", land: land.land, wants: "sheds" } : { kind: "fill-land" };
+  return land ? aboutLand(said, { kind: "fit-land", wants: "sheds" }) : { kind: "fill-land" };
 }
 
-function readAddHouse({ whole, land, size, birds, bird, spans }) {
+function readAddHouse({ whole, land, size, birds, bird, spans, sides }) {
   const isSecond = has(whole, SECOND) && (has(whole, ONE_OF) || has(whole, ADD));
   if (land || size === "doubt" || bird === null || has(whole, MANY) || has(whole, COMPARING) || !(isSecond || has(whole, ANOTHER))) return null;
   const isHouse = has(whole, HOUSE);
@@ -326,40 +347,45 @@ function readAddHouse({ whole, land, size, birds, bird, spans }) {
   if (!isHouse && !(has(whole, SHED) && isNamed) && !((has(whole, HOME) || has(whole, FARM)) && birds !== undefined)) return null;
   // "Build a new house" may be the family's own.
   if (!isNamed && Object.keys(bird).length === 0 && !has(whole, ADDING) && !has(whole, FOR_BIRDS)) return null;
-  if (!isAllKnown(whole, spans, [...[SECOND, ANOTHER, ADD, HOME, FARM, CAPACITY, POULTRY, ...(size ? [LENGTH, WIDTH] : [])].map(WHOLE), ...PLACE_THINGS, ...BIRD_THINGS], ADD_SMALL)) return null;
+  if (!isAllKnown(whole, spans, [...[SECOND, ANOTHER, ADD, HOME, FARM, CAPACITY, POULTRY].map(WHOLE), ...sides, ...PLACE_THINGS, ...BIRD_THINGS], ADD_SMALL)) return null;
   // "Another shed and 500 birds" may be 500 more for the farm.
   if (birds !== undefined && new RegExp(`(?:${AND.source}) $`).test(whole.slice(0, spans[0].start))) return null;
-  if (size?.bare) return { kind: "ask-unit", numbers: size.bare };
-  return { kind: "add-house", ...bird, ...(birds === undefined ? {} : { birds }), ...size?.size };
+  const told = { ...bird, ...(birds === undefined ? {} : { birds }) };
+  return size?.bare ? { kind: "ask-unit", numbers: size.bare, about: "add-house", ...told } : { kind: "add-house", ...told, ...size?.size };
 }
 
-function readSetLand({ whole, land, size, birds, spans }) {
+function readSetLand(said) {
+  const { whole, land, size, birds, spans, sides } = said;
   if (!land || size || birds !== undefined) return null;
   const isNamed = has(whole, LAND) || has(whole, FIELD);
   if (land.isFloor && !has(whole, LAND)) return null;
-  if (!has(whole, HAVE) && !(isNamed && has(whole, MINE) && has(whole, STATING)) && !(isNamed && has(whole, SET))) return null;
-  return isAllKnown(whole, spans, [...[HAVE, MINE, SET].map(WHOLE), ...LAND_THINGS], SET_SMALL) ? { kind: "set-land", land: land.land } : null;
+  // "Plot 100 by 200 feet" can only be the farmer's; "2 acres" alone may be the answer to a question.
+  if (!land.isSides && !has(whole, HAVE) && !(isNamed && has(whole, MINE) && has(whole, STATING)) && !(isNamed && has(whole, SET))) return null;
+  return isAllKnown(whole, spans, [...[HAVE, MINE, SET].map(WHOLE), ...sides, ...LAND_THINGS], SET_SMALL) ? aboutLand(said, { kind: "set-land" }) : null;
 }
 
 /**
  * @param {string} text  what was said
- * @param {{ birdType?: string }} [farm]  the bird of the open shed
- * @returns {object | null}  the wish (LandWish in docs/superpowers/plans/2026-12-27-land-and-houses.md), or null
+ * @returns {object | null}  the wish, or null: `fit-shed`, `fit-land`, `set-land`, `more-profit`, `add-house`, `fill-land`,
+ *   `land-short` with what was named (LandWish in docs/superpowers/plans/2026-12-27-land-and-houses.md), or `ask-unit`
+ *   with the numbers, what they are `about` ("fit-shed", "add-house", "land") and what else was read
  */
-function readLandWish(text, { birdType } = {}) {
+function readLandWish(text) {
   if (typeof text !== "string" || text.length > MAX_CHARS) return null;
   const whole = clean(text);
   // "-2 acres" is no amount.
   if (!whole || /(?:^|\s)[-−]\s*\d/.test(whole)) return null;
   // "Ek aur shed": one is only "a" unless a unit follows it.
   const all = withUnits(whole).filter((number) => !(ONE.test(whole.slice(number.start, number.end)) && number.unit === null && !LAND_UNITS.some(([, unit]) => unit.exec(number.after)?.index === 0)));
-  const land = landIn(whole, all);
-  if (land === "doubt") return null;
-  const size = sizeIn(whole, all.filter((number) => !land?.numbers.includes(number)));
-  if (size === "doubt") return null;
+  const named = landIn(whole, all);
+  if (named === "doubt") return null;
+  const measured = sizeIn(whole, all.filter((number) => !named?.numbers.includes(number)));
+  if (measured === "doubt") return null;
+  const land = named ?? (measured && sidesOfLand(whole, measured));
+  const size = land?.isSides ? null : measured;
   const rest = all.filter((number) => !land?.numbers.includes(number) && !size?.numbers.includes(number));
   if (rest.length > 1 || rest.some((number) => !isOfBirds(number))) return null;
-  const said = { whole, birdType, land, size, birds: rest[0]?.value, bird: birdIn(whole), spans: [...(rest[0] ? [rest[0]] : []), ...(size?.spans ?? []), ...(land?.spans ?? [])] };
+  const said = { whole, sides: measured ? [LENGTH, WIDTH].map(WHOLE) : [], land, size, birds: rest[0]?.value, bird: birdIn(whole), spans: [...(rest[0] ? [rest[0]] : []), ...(size?.spans ?? []), ...(land?.spans ?? [])] };
   const asked = readFit(said) ?? readMoreProfit(said);
   if (asked) return asked;
   // The rest are told or ordered; asked as a question they are something else: "do I have enough land?"

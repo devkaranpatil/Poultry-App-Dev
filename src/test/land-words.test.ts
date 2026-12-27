@@ -19,6 +19,10 @@ const house = (more: object = {}) => ({ kind: 'add-house', ...more });
 const shed = (more: object = {}) => ({ kind: 'fit-shed', ...more });
 const FILL = { kind: 'fill-land' };
 const SHORT = { kind: 'land-short' };
+const unit = (about: string, more: object = {}, numbers = [30, 100]) => ({ kind: 'ask-unit', numbers, about, ...more });
+const holds = (n: number, birds: number, more: object = {}) => ({ kind: 'fit-land', land: acres(n), birds, ...more });
+/** 100 by 200 feet, the longer side as the length. */
+const PLOT = { lengthM: 60.96, widthM: 30.48 };
 
 /** Every row of the design's section 8, in four languages. mr-latin is Marathi in Roman letters. */
 const UNDERSTOOD: Record<string, Record<string, Array<[string, object]>>> = {
@@ -102,6 +106,89 @@ const UNDERSTOOD: Record<string, Record<string, Array<[string, object]>>> = {
       ['majhyakade 2 ekar jamin ahe, kiti shed bastil', onLand(2, 'sheds')],
       ['2 ekar madhe kiti kombdya thevu shakto', onLand(2, 'birds')],
     ],
+  },
+  'whether so many fit on the land': {
+    en: [
+      ['can I keep 10000 birds on 1 acre', holds(1, 10000)],
+      ['can 10,000 chikens fit in 1 acer?', holds(1, 10000)],
+      ['will 5,000 layers fit on half an acre', holds(0.5, 5000, { birdFamily: 'layer' })],
+      ['is it possible to keep 10000 birds on an acre', holds(1, 10000)],
+      ['I have 1 acre, can I keep 10000 broilers?', holds(1, 10000, { bird: 'broiler' })],
+      ['I have 1 acre, can I keep 10000 birds', holds(1, 10000)],
+      ['is 1 acre enough for 10000 birds', holds(1, 10000)],
+      ['I want to fit 10000 birds in 1 acers', holds(1, 10000)],
+    ],
+    hi: [
+      ['एक एकड़ में 10000 मुर्गियां रख सकते हैं क्या', holds(1, 10000)],
+      ['क्या 1 एकड़ में दस हजार मुर्गियां आ सकती हैं', holds(1, 10000)],
+      ['1 एकड़ जमीन पर 10000 मुर्गियां आएंगी क्या?', holds(1, 10000)],
+      ['मेरे पास 2 एकड़ है, क्या 5000 लेयर रख सकता हूं', holds(2, 5000, { birdFamily: 'layer' })],
+      ['क्या आधा एकड़ में 5000 ब्रॉयलर पाल सकते हैं', holds(0.5, 5000, { bird: 'broiler' })],
+    ],
+    mr: [
+      ['1 एकरात 10000 कोंबड्या बसतील का', holds(1, 10000)],
+      ['एका एकरात दहा हजार पक्षी राहतील का?', holds(1, 10000)],
+      ['एक एकरमध्ये 10000 पक्षी ठेवू शकतो का', holds(1, 10000)],
+      ['माझ्याकडे 2 एकर आहे, 5000 लेयर ठेवता येतील का', holds(2, 5000, { birdFamily: 'layer' })],
+      ['अर्धा एकर जमिनीवर 5000 गावरान कोंबड्या मावतील का', holds(0.5, 5000, { bird: 'desi' })],
+    ],
+    hinglish: [
+      ['1 acre me 10000 murgi aa sakti hai kya', holds(1, 10000)],
+      ['kya 1 acre mein 10 hazar murgi rakh sakte hain', holds(1, 10000)],
+      ['ek acre me 10000 birds aayenge kya', holds(1, 10000)],
+      ['mere paas 2 acre hai, kya 5000 layer rakh sakta hu', holds(2, 5000, { birdFamily: 'layer' })],
+      ['aadha acre mein 5000 broiler paal sakte hai kya?', holds(0.5, 5000, { bird: 'broiler' })],
+    ],
+    'mr-latin': [['1 ekar madhe 10000 kombdya bastil ka', holds(1, 10000)], ['1 ekar madhe 10000 pakshi thevu shakto ka', holds(1, 10000)]],
+  },
+  'how many birds there should be': {
+    en: [['how many birds should I keep on 2 acres', onLand(2, 'birds')], ['I have 2 acres, how many chickens should I keep?', onLand(2, 'birds')], ['how many sheds should I build on 2 acres', onLand(2, 'sheds')]],
+    hi: [['2 एकड़ में कितनी मुर्गियां रखनी चाहिए', onLand(2, 'birds')], ['मेरे पास 2 एकड़ है कितनी मुर्गियां रखूं', onLand(2, 'birds')], ['2 एकड़ में कितने शेड बनाने चाहिए', onLand(2, 'sheds')]],
+    mr: [['2 एकरात किती कोंबड्या ठेवाव्यात', onLand(2, 'birds')], ['2 एकरमध्ये किती पक्षी ठेवायला हवे', onLand(2, 'birds')], ['2 एकरवर किती शेड बांधावेत', onLand(2, 'sheds')]],
+    hinglish: [['2 acre mein kitni murgi rakhni chahiye', onLand(2, 'birds')], ['mere paas 2 acre hai kitne birds rakhu', onLand(2, 'birds')], ['2 acre me kitne shed banane chahiye', onLand(2, 'sheds')]],
+  },
+  'another bird in the shed': {
+    en: [['how many layers fit in this shed', shed({ birdFamily: 'layer' })], ['how many desi birds can I keep in my shed', shed({ bird: 'desi' })], ['will 500 layers in cages fit in this shed', shed({ bird: 'layer-cage', birds: 500 })], ['how many broilers fit in 30 by 100 feet', shed({ bird: 'broiler', ...FEET })]],
+    hi: [['इस शेड में कितने लेयर आएंगे', shed({ birdFamily: 'layer' })], ['इस शेड में कितनी देसी मुर्गियां रख सकते हैं', shed({ bird: 'desi' })], ['क्या इस शेड में 500 ब्रॉयलर आएंगे', shed({ bird: 'broiler', birds: 500 })]],
+    mr: [['या शेडमध्ये किती लेयर बसतील', shed({ birdFamily: 'layer' })], ['या शेडमध्ये किती गावरान कोंबड्या राहतील', shed({ bird: 'desi' })], ['या शेडमध्ये 500 ब्रॉयलर बसतील का', shed({ bird: 'broiler', birds: 500 })]],
+    hinglish: [['is shed mein kitne layer aayenge', shed({ birdFamily: 'layer' })], ['mere shed me kitni desi murgi rakh sakte hai', shed({ bird: 'desi' })], ['is shed me 500 broiler aa sakte hai kya', shed({ bird: 'broiler', birds: 500 })]],
+  },
+  'land by its sides': {
+    en: [
+      ['plot 100 by 200 feet', { kind: 'set-land', land: PLOT }],
+      ['my land is 60 m by 40 m', { kind: 'set-land', land: { lengthM: 60, widthM: 40 } }],
+      ['my plot is 200 feet long and 100 feet wide', { kind: 'set-land', land: PLOT }],
+      ['I have a 100x200 ft plot', { kind: 'set-land', land: PLOT }],
+      ['how many birds on a plot 100 by 200 feet', { kind: 'fit-land', land: PLOT, wants: 'birds' }],
+      ['how many sheds fit on a 100 by 200 feet plot', { kind: 'fit-land', land: PLOT, wants: 'sheds' }],
+      ['can 5000 birds fit on a plot 100 by 200 feet', { kind: 'fit-land', land: PLOT, birds: 5000 }],
+      ['plot 100 by 200', unit('land', {}, [100, 200])],
+      ['how many layers on a plot 100 by 200', unit('land', { birdFamily: 'layer', wants: 'birds' }, [100, 200])],
+    ],
+    hi: [
+      ['मेरी जमीन 100 बाय 200 फुट है', { kind: 'set-land', land: PLOT }],
+      ['मेरे पास 100 गुणा 200 फीट का प्लॉट है', { kind: 'set-land', land: PLOT }],
+      ['100 बाय 200 फुट की जमीन पर कितनी मुर्गियां आएंगी', { kind: 'fit-land', land: PLOT, wants: 'birds' }],
+      ['मेरी जमीन 100 बाय 200 है', unit('land', {}, [100, 200])],
+    ],
+    mr: [
+      ['माझी जमीन 100 बाय 200 फूट आहे', { kind: 'set-land', land: PLOT }],
+      ['माझ्याकडे 100 बाय 200 फुटांचा प्लॉट आहे', { kind: 'set-land', land: PLOT }],
+      ['100 बाय 200 फूट जमिनीवर किती शेड बसतील', { kind: 'fit-land', land: PLOT, wants: 'sheds' }],
+      ['माझा प्लॉट 100 बाय 200 आहे', unit('land', {}, [100, 200])],
+    ],
+    hinglish: [
+      ['meri zameen 100 by 200 feet hai', { kind: 'set-land', land: PLOT }],
+      ['mere paas 100x200 ft ka plot hai', { kind: 'set-land', land: PLOT }],
+      ['100 by 200 feet ke plot par kitni murgi aayegi', { kind: 'fit-land', land: PLOT, wants: 'birds' }],
+      ['mera plot 100 by 200 hai', unit('land', {}, [100, 200])],
+    ],
+  },
+  'what is kept while the unit is asked': {
+    en: [['add another house of 5000 layers 30 by 100', unit('add-house', { birdFamily: 'layer', birds: 5000 })], ['will 2000 broilers fit in 30 by 100', unit('fit-shed', { bird: 'broiler', birds: 2000 })], ['can 5000 birds fit on a plot 30 by 100', unit('land', { birds: 5000 })]],
+    hi: [['एक और शेड 30 बाय 100 का बनाओ 5000 मुर्गियों का', unit('add-house', { birds: 5000 })], ['30 बाय 100 में कितनी देसी मुर्गियां आएंगी', unit('fit-shed', { bird: 'desi' })], ['30 बाय 100 के शेड में 2000 मुर्गियां आएंगी क्या', unit('fit-shed', { birds: 2000 })]],
+    mr: [['नवीन शेड 30 बाय 100 बांधा 5000 पक्ष्यांसाठी', unit('add-house', { birds: 5000 })], ['30 बाय 100 मध्ये किती लेयर बसतील', unit('fit-shed', { birdFamily: 'layer' })], ['30 बाय 100 शेडमध्ये 2000 पक्षी राहतील का', unit('fit-shed', { birds: 2000 })]],
+    hinglish: [['ek aur shed 30 by 100 ka banao 5000 murgi ka', unit('add-house', { birds: 5000 })], ['30 by 100 me kitne layer aayenge', unit('fit-shed', { birdFamily: 'layer' })], ['30x100 me 2000 murgi aayegi kya', unit('fit-shed', { birds: 2000 })]],
   },
   'the land there is': {
     en: [
@@ -209,24 +296,24 @@ const UNDERSTOOD: Record<string, Record<string, Array<[string, object]>>> = {
   },
   'sizes without a unit': {
     en: [
-      ['how many birds in 30 by 100', { kind: 'ask-unit', numbers: [30, 100] }],
-      ['how many chickens fit in a 30x100 shed', { kind: 'ask-unit', numbers: [30, 100] }],
-      ['add another house 30 by 100', { kind: 'ask-unit', numbers: [30, 100] }],
+      ['how many birds in 30 by 100', unit('fit-shed')],
+      ['how many chickens fit in a 30x100 shed', unit('fit-shed')],
+      ['add another house 30 by 100', unit('add-house')],
     ],
     hi: [
-      ['30 बाय 100 में कितनी मुर्गियां आएंगी', { kind: 'ask-unit', numbers: [30, 100] }],
-      ['30 गुणा 100 के शेड में कितनी मुर्गियां', { kind: 'ask-unit', numbers: [30, 100] }],
-      ['एक और शेड 30 बाय 100 का बनाओ', { kind: 'ask-unit', numbers: [30, 100] }],
+      ['30 बाय 100 में कितनी मुर्गियां आएंगी', unit('fit-shed')],
+      ['30 गुणा 100 के शेड में कितनी मुर्गियां', unit('fit-shed')],
+      ['एक और शेड 30 बाय 100 का बनाओ', unit('add-house')],
     ],
     mr: [
-      ['30 बाय 100 मध्ये किती पक्षी', { kind: 'ask-unit', numbers: [30, 100] }],
-      ['30 गुणिले 100 शेडमध्ये किती कोंबड्या बसतील', { kind: 'ask-unit', numbers: [30, 100] }],
-      ['नवीन शेड 30 बाय 100 बांधा', { kind: 'ask-unit', numbers: [30, 100] }],
+      ['30 बाय 100 मध्ये किती पक्षी', unit('fit-shed')],
+      ['30 गुणिले 100 शेडमध्ये किती कोंबड्या बसतील', unit('fit-shed')],
+      ['नवीन शेड 30 बाय 100 बांधा', unit('add-house')],
     ],
     hinglish: [
-      ['30 by 100 mein kitni murgi aayegi', { kind: 'ask-unit', numbers: [30, 100] }],
-      ['30x100 ke shed me kitni murgi', { kind: 'ask-unit', numbers: [30, 100] }],
-      ['ek aur shed 30 by 100 ka banao', { kind: 'ask-unit', numbers: [30, 100] }],
+      ['30 by 100 mein kitni murgi aayegi', unit('fit-shed')],
+      ['30x100 ke shed me kitni murgi', unit('fit-shed')],
+      ['ek aur shed 30 by 100 ka banao', unit('add-house')],
     ],
   },
 };
@@ -251,10 +338,8 @@ describe('what a farmer says about land and houses', () => {
     expect(read('I have 10000 sqft land').land.areaSqm).toBeCloseTo(929.03, 1);
   });
 
-  it('answers for this shed only about its own bird', () => {
-    expect(read('how many layers fit in this shed', 'layer-cage')).toEqual(shed());
-    expect(read('how many layers fit in this shed', 'broiler')).toBeNull();
-    expect(read('how many broilers fit in this shed')).toEqual(shed());
+  it('keeps the size of "add another shed 20 metres long"', () => {
+    expect(read('add another shed 20 metres long')).toEqual(house({ lengthM: 20 }));
   });
 });
 
@@ -269,28 +354,31 @@ const NOT_THIS: Record<string, string[]> = {
     'do not fill my land with sheds', 'fill my land with water', 'fill the feeders', 'fill my land',
     'do not add another house', 'should I add another house', 'can I add another house of 5000 birds', 'the second shed is 40 metres long', 'make the second shed 40 metres long', 'I have a second shed 40 metres long',
     'my brother has another house of 5000 birds', 'add another shed', 'add 2 more houses', 'add a shed with 500 birds', 'add another shed and 500 birds', 'another 5000 birds', 'another house 2 metres longer', 'build a new house', 'add another house for my family', 'add another shed 20 metres from the road',
-    'how many more birds can I fit in this shed', 'how many birds should I keep on 2 acres', 'how much profit from 2 acres', 'my land is 2 acres short', 'I have more than 2 acres', 'I have only 2 acres', 'I have no land',
+    'how many more birds can I fit in this shed', 'how much profit from 2 acres', 'my land is 2 acres short', 'I have more than 2 acres', 'I have only 2 acres', 'I have no land',
     'I want 100 acres and more profit', 'I want more profit', 'I do not want more profit from 2 acres', 'I want to earn 20000 a month from 2 acres', 'my 2 acres make more profit',
     // no unit, two amounts, or a number the wish has no place for
     'I have 100', 'how many birds in 100', 'I have 2 or 3 acres', 'I have 2-3 acres', 'I have 2 acres here and 3 acres there', 'I have -2 acres', 'I have 0 acres', 'I have 2 acres and 5 lakh',
-    'can I keep 10000 birds on 1 acre', 'how many birds in 3 sheds', 'how many birds fit in 1000 sq ft', 'how many birds fit in a 100 feet shed', 'how many birds fit on a plot 100 by 200 feet',
-    'how many birds in 30 by 100 by 10 feet', 'how many broilers and layers on 2 acres', '2 acres', '', '   ',
+    'how many birds in 3 sheds', 'how many birds fit in 1000 sq ft', 'how many birds fit in a 100 feet shed',
+    'how many birds in 30 by 100 by 10 feet',
+    '10000 birds died on 1 acre', 'I sold 1 acre', 'shed 100 by 200 feet', 'can 10000 birds die on 1 acre', 'I have 10000 birds on 1 acre', 'my neighbour keeps 10000 birds on 1 acre', 'should I keep 10000 birds on 1 acre?', 'keep 10000 birds on 1 acre',
+    'is 1 acre enough for 10000 mango trees', 'can I keep 100 cows on 1 acre', 'how many sheds for 10000 birds on 2 acres', 'I do not want to keep 10000 birds on 1 acre', 'can I sell 10000 birds on 1 acre',
+    'the shed on my land is 100 by 200 feet', 'build a shed 100 by 200 feet on my land', 'I want a plot 100 by 200 feet', 'my land is 100 feet wide', 'I sold a plot 100 by 200 feet', 'is my plot 100 by 200 feet?', 'my neighbour has a plot 100 by 200 feet', 'the road on my land is 100 by 200 feet', 'my 2 acre plot is 100 by 200 feet', 'how many layers died in this shed', 'how many broilers and layers on 2 acres', '2 acres', '', '   ',
   ],
   hi: [
     'तीन और शेड जोड़ो', 'शेड 20 मीटर लंबा करो', '2 एकड़ में पानी भर गया', 'मेरे पड़ोसी के पास 100 एकड़ है', 'क्या 2 एकड़ गेहूं के लिए काफी है', 'मेरे पास 2 एकड़ नहीं है', 'एक एकड़ की कीमत कितनी है',
-    'इस शेड में और कितनी मुर्गियां आएंगी', '2 एकड़ में कितना मुनाफा होगा', 'मेरे पास 2 एकड़ जमीन थी', 'मुझे 2 एकड़ जमीन चाहिए', 'मुझे 100 एकड़ जमीन चाहिए और ज्यादा मुनाफा', 'क्या जमीन लीज पर लूं', 'मुझे 10 लाख का कर्ज चाहिए', 'कितनी मुर्गियां मर गईं', 'कितने अंडे', 'सिंचाई कैसे करूं', '500 लेयर और डालो',
+    'इस शेड में और कितनी मुर्गियां आएंगी', '2 एकड़ में कितना मुनाफा होगा', 'मेरे पास 2 एकड़ जमीन थी', 'मुझे 2 एकड़ जमीन चाहिए', 'मुझे 100 एकड़ जमीन चाहिए और ज्यादा मुनाफा', '1 एकड़ में 10000 मुर्गियां मर गईं', '1 एकड़ में 10000 मुर्गियां हैं क्या', 'मैंने 1 एकड़ बेच दी', 'शेड 100 बाय 200 फुट', 'जमीन पर 100 बाय 200 फुट का शेड बनाओ', 'मेरे भाई का प्लॉट 100 बाय 200 फुट है', 'क्या जमीन लीज पर लूं', 'मुझे 10 लाख का कर्ज चाहिए', 'कितनी मुर्गियां मर गईं', 'कितने अंडे', 'सिंचाई कैसे करूं', '500 लेयर और डालो',
     'मेरे भाई के पास 2 एकड़ जमीन है', 'भाई के पास 5 एकड़ है', 'मेरे पास 2 एकड़ गेहूं है', 'क्या मेरी जमीन कम है', 'मेरी जमीन कम नहीं है', 'जमीन कम करो', 'मेरे पास काफी जमीन है',
     'जमीन शेड से मत भरो', 'दूसरा शेड 40 मीटर लंबा करो', 'एक और शेड मत बनाओ', 'एक और शेड जोड़ो', 'क्या एक और शेड बनाऊं 5000 मुर्गियों का', 'शेड में कितनी मुर्गियां हैं', '2 एकड़ या 3 एकड़ में कितनी मुर्गियां',
   ],
   mr: [
     'आणखी 3 शेड जोडा', 'शेड 20 मीटर लांब करा', '2 एकर पाण्याखाली गेले', 'माझ्या शेजाऱ्याकडे 100 एकर आहे', '2 एकर गव्हासाठी पुरेसे आहे का', 'माझ्याकडे 2 एकर नाही', 'एका एकरची किंमत किती',
-    'जमीन भाड्याने घेऊ का', 'मला 10 लाखाचे कर्ज हवे', 'किती कोंबड्या मेल्या', 'किती अंडी', 'पाणी कसे द्यायचे', '500 लेयर जोडा',
+    '1 एकरात 10000 कोंबड्या मेल्या', 'मी 1 एकर विकले', 'शेड 100 बाय 200 फूट', 'माझ्या भावाचा प्लॉट 100 बाय 200 फूट आहे', 'जमीन भाड्याने घेऊ का', 'मला 10 लाखाचे कर्ज हवे', 'किती कोंबड्या मेल्या', 'किती अंडी', 'पाणी कसे द्यायचे', '500 लेयर जोडा',
     'माझ्या भावाकडे 2 एकर जमीन आहे', 'माझ्याकडे पुरेशी जमीन आहे', 'माझ्याकडे पुरेशी जमीन आहे का', 'माझी जमीन कमी नाही', 'जमीन शेडने भरू नका', 'आणखी एक शेड बांधू नका', 'आणखी एक शेड बांधा',
     'दुसरे शेड 40 मीटर लांब करा', 'शेडमध्ये किती पक्षी आहेत', 'माझ्याकडे 2 एकर गहू आहे',
   ],
   hinglish: [
     '3 aur shed jodo', 'shed ko 20 meter lamba karo', '2 acre mein paani bhar gaya', 'mere padosi ke paas 100 acre hai', 'mere bhai ke paas 2 acre hai', 'bhai ke paas 5 acre hai', 'mere paas 2 acre nahi hai',
-    'ek acre ka daam kitna hai', 'zameen lease par lu kya', 'mujhe 10 lakh ka loan chahiye', 'kitni murgi mar gayi', 'kitne ande', 'sinchai kaise kare', '500 layer aur daalo',
+    'ek acre ka daam kitna hai', '1 acre me 10000 murgi mar gayi', 'maine 1 acre bech diya', 'shed 100 by 200 feet', 'mere bhai ka plot 100 by 200 feet hai', 'zameen lease par lu kya', 'mujhe 10 lakh ka loan chahiye', 'kitni murgi mar gayi', 'kitne ande', 'sinchai kaise kare', '500 layer aur daalo',
     'kya meri zameen kam hai', 'zameen kam karo', 'ek naya ghar banao', 'ek aur shed jodo', 'dusra shed 40 meter lamba karo', 'majhyakade 2 ekar nahi', 'shed me kitni murgi hai',
   ],
 };
