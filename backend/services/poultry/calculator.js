@@ -8,7 +8,8 @@ const { sitingRulesFor } = require("../../data/poultry/siting");
 const { NORMS, sqftPerBird } = require("../../data/poultry/norms");
 const { flockSize, spaceFor } = require("../flock");
 const { validatePoultryConfig } = require("../../validators/poultryValidator");
-const { MAX_HOUSES, cleanHouseName, fillHouseIds, houseIdProblem, landProblem, normalizeFarmLand } = require("../../validators/houseRules");
+const { HOUSE_FIELDS, MAX_HOUSES, PLACE_FIELDS, cleanHouseName, fillHouseIds, houseIdProblem, landProblem, normalizeFarmLand, pick } = require("../../validators/houseRules");
+const { POULTRY_ASSUMPTION_FIELDS } = require("../../validators/requestSchemas");
 const { calculateShedCost, nabardComparison, shedVolume, productOf, defaultPrices } = require("./costModel");
 const { assessHeatStress } = require("./heatStress");
 const { defaultAssumptions, computePoultryReturns, batchCalendar } = require("./production");
@@ -29,25 +30,24 @@ const numberOrNull = (value) => (value === null || value === undefined || value 
  * h1, h2, ... in their order; a bad id, name or land is left for the checks to refuse.
  */
 function normalizePoultryConfig(input = {}) {
-  const config = normalizeShed(input);
+  const config = normalizeShed(pick(input, [...HOUSE_FIELDS, ...PLACE_FIELDS]));
   // One more than allowed is enough to refuse the farm; the rest of a longer list is not looked at.
-  const others = Array.isArray(input.others) ? input.others.slice(0, MAX_HOUSES).map((group) => normalizeShed(group ?? {})) : [];
+  const others = Array.isArray(input.others) ? input.others.slice(0, MAX_HOUSES).map((group) => ({ ...normalizeShed(pick(group, HOUSE_FIELDS)), prices: pricesOf(group) })) : [];
   const [id, ...otherIds] = fillHouseIds([config.id, ...others.map((each) => each.id)]);
   config.id = id;
-  delete config.others;
   // The other houses stand at the same place; the farm's own fields are not repeated in them.
   if (others.length > 0) {
-    config.others = others.map(({ stateName, state, district, beneficiaryCategory, land, others: _nested, ...shed }, index) => ({ ...shed, id: otherIds[index], prices: pricesOf(shed) }));
+    config.others = others.map(({ stateName, district, beneficiaryCategory, ...shed }, index) => ({ ...shed, id: otherIds[index] }));
   }
-  if (config.land === undefined || config.land === null) delete config.land;
-  else if (!landProblem(config.land)) config.land = normalizeFarmLand(config.land);
+  const { land } = input;
+  if (land !== undefined && land !== null) config.land = landProblem(land) ? land : normalizeFarmLand(land);
   return config;
 }
 
 /** The prices the farmer changed for a house: only the numbers among them. */
-const pricesOf = ({ prices }) => Object.fromEntries(Object.entries(prices ?? {}).filter(([, price]) => Number.isFinite(price)));
+const pricesOf = (group) => Object.fromEntries(Object.entries(pick(group?.prices, POULTRY_ASSUMPTION_FIELDS)).filter(([, price]) => Number.isFinite(price)));
 
-/** The fields of one house, whichever it is. */
+/** One house, whichever it is, from its known fields. */
 function normalizeShed(input) {
   const config = {
     ...input,

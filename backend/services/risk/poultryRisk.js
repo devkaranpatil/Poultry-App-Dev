@@ -26,6 +26,9 @@ const DEFAULT_OUTBREAK_CHANCE_PCT = 2;
 // An outbreak loses one batch of meat birds; a layer flock is culled half-way through its cycle on average.
 const LAYER_OUTBREAK_YEAR_SHARE = 0.5;
 
+/** The most years of a house one run works out: 20,000 trials of 15 years for four houses. */
+const MAX_HOUSE_YEARS = 20_000 * 15 * 4;
+
 const round = (value) => (value === null ? null : Math.round(value));
 const round1 = (value) => (value === null ? null : Math.round(value * 10) / 10);
 const share = (count, total) => Math.round((count / total) * 1000) / 1000;
@@ -82,7 +85,8 @@ function kindModel({ birdType, flockSize, assumptions: planned }, options) {
  */
 function simulatePoultryRisk(input) {
   const years = input.years ?? 5;
-  const trials = input.trials ?? 5000;
+  // More houses take fewer trials; `trials` in the answer is how many were run.
+  const trials = Math.min(input.trials ?? 5000, Math.floor(MAX_HOUSE_YEARS / (years * (1 + (input.others?.length ?? 0)))));
   const rate = (input.discountRatePct ?? 10) / 100;
   const band = input.costBand ?? DEFAULT_COST_BAND;
   const random = createRandom(input.seed ?? 1);

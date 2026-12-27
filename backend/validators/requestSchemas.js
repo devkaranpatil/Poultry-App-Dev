@@ -7,7 +7,7 @@
 ===================================================== */
 
 const { z } = require("zod");
-const { LAND_LIMITS, MAX_HOUSES, cleanHouseName, houseIdProblem, isHouseId, landProblem, normalizeFarmLand } = require("./houseRules");
+const { HOUSE_FIELDS, LAND_FIELDS, LAND_LIMITS, MAX_HOUSES, PLACE_FIELDS, cleanHouseName, houseIdProblem, isHouseId, isPlain, landProblem, normalizeFarmLand, pick } = require("./houseRules");
 
 const MAX_NAME_LENGTH = 120;
 const MAX_DESCRIPTION_LENGTH = 500;
@@ -195,24 +195,60 @@ const sectionId = z.enum(["sheds", "water", "feed", "chickens", "manure", "clima
 
 /* ------------------------------------ poultry ------------------------------------ */
 
-/** The numbers of a shed that are measured or counted, as a message names them. */
+/** The fields of a farm that are numbers and words, as a message names them. */
 const SHED_NUMBERS = { length: "Length", width: "Width", eavesHeight: "Eaves height", ridgeHeight: "Ridge height", shedCount: "Number of sheds", stockingDensity: "Stocking density", cageTiers: "Cage tiers" };
+const SHED_WORDS = {
+  birdType: "Bird type", housingSystem: "Housing system", roofType: "Roof type", frameMaterial: "Frame", roofSheet: "Roof sheet", sideWalls: "Side walls", entry: "Entry",
+  feedingSystem: "Feeding system", farmingModel: "Farming model", beneficiaryCategory: "Beneficiary category", state: "State", stateName: "State", district: "District",
+};
 const MAX_NUMBER_CHARS = 20;
-const isNoNumber = (value) => (typeof value === "string" ? value.length > MAX_NUMBER_CHARS : typeof value === "object" && value !== null);
+const MAX_WORD_CHARS = 80;
+const isLongOrList = (value, longest) => (typeof value === "string" ? value.length > longest : typeof value === "object" && value !== null);
+
+/** What must never reach the calculator from one house, or null: long text, a list or an object where a value belongs. */
+function valueProblem(shed) {
+  const number = Object.keys(SHED_NUMBERS).find((field) => isLongOrList(shed[field], MAX_NUMBER_CHARS));
+  if (number) return `${SHED_NUMBERS[number]} must be a number`;
+  const word = Object.keys(SHED_WORDS).find((field) => isLongOrList(shed[field], MAX_WORD_CHARS));
+  return word ? `${SHED_WORDS[word]} selection is invalid` : null;
+}
+
+/** The other houses with their known fields and prices, or what is wrong with them. */
+function readOthers(others) {
+  if (!Array.isArray(others)) return { problem: "The other houses must be a list" };
+  // Counted before any of it is read.
+  if (others.length + 1 > MAX_HOUSES) return { problem: `A farm can have at most ${MAX_HOUSES} houses` };
+  const read = [];
+  for (const each of others) {
+    if (!isPlain(each)) return { problem: "Each house must have its own settings" };
+    const house = pick(each, HOUSE_FIELDS);
+    const problem = valueProblem(house);
+    if (problem) return { problem };
+    const prices = poultryAssumptions.unwrap().safeParse(each.prices ?? {});
+    if (!prices.success) return { problem: `Prices of a house: ${firstIssue(prices.error)}` };
+    read.push({ ...house, prices: prices.data });
+  }
+  return { read };
+}
 
 /**
- * A farm sent to be worked out. The calculator checks its values field by field; here only what must never reach it is
- * refused: text of any length, a list or an object where a number belongs. Short text such as "30" is a number.
+ * A farm sent to be worked out. Only the fields it is worked out from get through, and none as a value that could
+ * keep the server busy; the calculator then checks the values field by field. Short text such as "30" is a number.
  */
-const farmConfig = z.record(z.string(), z.unknown(), { error: "A shed configuration is required" }).superRefine((config, context) => {
-  const others = Array.isArray(config.others) ? config.others.slice(0, MAX_HOUSES) : [];
-  for (const shed of [config, ...others]) {
-    const wrong = Object.keys(SHED_NUMBERS).find((field) => isNoNumber(shed?.[field]));
-    if (!wrong) continue;
-    context.addIssue({ code: "custom", message: `${SHED_NUMBERS[wrong]} must be a number`, path: [wrong] });
-    return;
-  }
-});
+const unread = z.unknown().optional();
+const farmConfig = z
+  .object(Object.fromEntries([...HOUSE_FIELDS, ...PLACE_FIELDS, "land", "others"].map((field) => [field, unread])), { error: "A shed configuration is required" })
+  .transform((config, context) => {
+    const { others, land, ...own } = config;
+    const { read, problem } = others === undefined || others === null ? {} : readOthers(others);
+    const wrong = problem ?? valueProblem(own);
+    if (wrong) {
+      context.addIssue({ code: "custom", message: wrong });
+      return z.NEVER;
+    }
+    // Land that is no land is passed on as it is, for the calculator to refuse in its own words.
+    return { ...own, ...(land === undefined ? {} : { land: isPlain(land) ? pick(land, LAND_FIELDS) : land }), ...(read ? { others: read } : {}) };
+  });
 
 const poultryCalculateRequest = z.object({
   config: farmConfig,
@@ -384,6 +420,7 @@ module.exports = {
   poultryRiskRequest,
   farmPlanRequest,
   farmBargainRequest,
+  farmConfig,
   farmSayRequest,
   farmOrderRequest,
   farmCompareRequest,

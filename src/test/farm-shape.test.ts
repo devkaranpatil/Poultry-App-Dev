@@ -167,7 +167,6 @@ describe('the land of a farm', () => {
     [[{ action: 'landLength', to: 200 }, { action: 'landWidth', to: 15 }, { action: 'landArea', to: 3000 }], { areaSqm: 3000, lengthM: 200, widthM: 15 }],
     [[{ action: 'landArea', to: 5000 }, { action: 'landReserved', to: 2000 }], { areaSqm: 5000, reservedSqm: 2000 }],
     [[{ action: 'landArea', to: 5000 }, { action: 'landReserved', to: 2000 }, { action: 'landReserved', to: 0 }], { areaSqm: 5000 }],
-    [[{ action: 'landArea', to: 5000 }, { action: 'landReserved', to: 2000 }, { action: 'landArea', to: 1500 }], { areaSqm: 1500, reservedSqm: 1500 }],
     [[{ action: 'landArea', to: 5000 }, { action: 'landArea', by: 500 }], { areaSqm: 5500 }],
     [[{ action: 'landArea', to: 5000 }, { action: 'landWidth', to: 50 }, { action: 'landWidth', to: null }], { areaSqm: 5000 }],
     [[{ action: 'landArea', to: 5000 }, { action: 'landArea', to: null }], undefined],

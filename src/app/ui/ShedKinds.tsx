@@ -1,6 +1,7 @@
 import { useI18n } from '@/context/I18nContext';
 import { formatINR, formatINRCompact, formatNumber } from '@/lib/format';
 import type { FarmTotals } from '@/lib/farmTotals';
+import { compareHouseIds } from '@/lib/houseRules';
 import { birdsKept } from '@/lib/shedGroups';
 import { cn } from '@/lib/utils';
 import { optionKey, type BirdType, type FarmConfig } from '@/types/farm';
@@ -63,7 +64,7 @@ export function WholeFarmTable({ totals, className }: { totals: FarmTotals; clas
           </thead>
           <tbody>
             {/* The same order whichever sheds are open. */}
-            {[...totals.kinds].sort((a, b) => a.birdType.localeCompare(b.birdType)).map((kind) => (
+            {[...totals.kinds].sort((a, b) => compareHouseIds(a.id, b.id)).map((kind) => (
               <tr key={kind.id} className="border-t border-border">
                 <th scope="row" className="py-3 text-left font-normal">
                   {t(optionKey('bird', kind.birdType))}

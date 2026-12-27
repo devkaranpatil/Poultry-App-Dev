@@ -1,6 +1,21 @@
 // What a house's id and name and the farmer's land may be. The browser keeps the same rules in src/lib/houseRules.ts
 // (src/test/farm-shape.test.ts holds the two equal); it puts right what is refused here.
 
+/**
+ * Every field a farm is worked out from; nothing else of a request gets through (src/types/farm.ts ShedGroup and
+ * FarmConfig). `stateName` is the server's name for `state`. A new field is added here and in requestSchemas.js.
+ */
+const HOUSE_FIELDS = [
+  "id", "name", "length", "width", "eavesHeight", "ridgeHeight", "housingSystem", "roofType", "frameMaterial", "roofSheet", "sideWalls", "entry",
+  "birdType", "stockingDensity", "cageTiers", "shedCount", "feedingSystem", "farmingModel",
+];
+const PLACE_FIELDS = ["state", "stateName", "district", "beneficiaryCategory"];
+const LAND_FIELDS = ["areaSqm", "lengthM", "widthM", "reservedSqm"];
+
+const isPlain = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+/** These fields of an object, where it has them; nothing of anything else. */
+const pick = (value, fields) => (isPlain(value) ? Object.fromEntries(fields.filter((field) => value[field] !== undefined).map((field) => [field, value[field]])) : {});
+
 const MAX_HOUSES = 10;
 const MAX_HOUSE_NAME = 40;
 /** Up to 500 acres, as the setup questions take; at least a metre each way. */
@@ -9,6 +24,11 @@ const LAND_LIMITS = { areaSqm: { min: 1, max: 2_023_430 }, side: { min: 1, max: 
 const HOUSE_ID = /^[a-z0-9]{1,8}$/i;
 // Control characters, line breaks, halves of a character, and marks that turn the direction of the text around them.
 const UNSAFE = /[\p{Cc}\p{Cs}\u2028\u2029\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/gu;
+// Marks nobody can see. The two joiners stay, because Hindi and Marathi are written with them; alone they are no name.
+const INVISIBLE = /[\u00AD\u200B\u2060\uFEFF\u{E0000}-\u{E007F}]/gu;
+const JOINERS = /\u200C|\u200D/g;
+/** Longer text is not a name and is not read to its end. */
+const MAX_READ = 500;
 
 const isHouseId = (value) => typeof value === "string" && HOUSE_ID.test(value);
 const isMissing = (value) => value === undefined || value === null;
@@ -37,8 +57,9 @@ function houseIdProblem(ids) {
 /** The farmer's name for a house as plain text on one line; undefined when nothing is left of it. */
 function cleanHouseName(value) {
   if (typeof value !== "string") return undefined;
-  const line = value.replace(UNSAFE, " ").replace(/\s+/g, " ").trim();
-  return [...line].slice(0, MAX_HOUSE_NAME).join("").trim() || undefined;
+  const line = value.slice(0, MAX_READ).replace(INVISIBLE, "").replace(UNSAFE, " ").replace(/\s+/g, " ").trim();
+  const name = [...line].slice(0, MAX_HOUSE_NAME).join("").trim();
+  return name.replace(JOINERS, "").trim() ? name : undefined;
 }
 
 const within = (value, { min, max }) => typeof value === "number" && Number.isFinite(value) && value >= min && value <= max;
@@ -68,4 +89,4 @@ function normalizeFarmLand(land) {
   };
 }
 
-module.exports = { LAND_LIMITS, MAX_HOUSES, MAX_HOUSE_NAME, cleanHouseName, compareHouseIds, fillHouseIds, houseIdProblem, isHouseId, landProblem, normalizeFarmLand };
+module.exports = { HOUSE_FIELDS, LAND_FIELDS, LAND_LIMITS, PLACE_FIELDS, MAX_HOUSES, MAX_HOUSE_NAME, cleanHouseName, compareHouseIds, fillHouseIds, houseIdProblem, isHouseId, isPlain, landProblem, normalizeFarmLand, pick };
