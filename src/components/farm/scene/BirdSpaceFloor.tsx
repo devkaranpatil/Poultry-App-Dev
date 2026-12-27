@@ -58,7 +58,7 @@ export function BirdSpaceFloor({ words = true, clear, beside = false, ...space }
 
   const blocks = useMemo(() => {
     let z = length / 2;
-    return spaceFigures({ length, width, birds: 0, sqftPerBird, normSqftPerBird, normSource, ages, quality: 'lite' }, t).map((figure) => {
+    return spaceFigures({ length, width, birds: 0, sqftPerBird, normSqftPerBird, normSource, ages, quality: 'lite' }, t, beside).map((figure) => {
       const side = squareSide(figure.sqft);
       const size = side * BLOCK_SIDE;
       const x = -width / 2 - 1.5 - size / 2;

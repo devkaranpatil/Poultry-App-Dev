@@ -9,6 +9,7 @@ import { useFarmManager } from '@/hooks/useWork';
 import { alertsByHouse } from '@/lib/work';
 import { houses } from '@/lib/shedGroups';
 import { ViewWords } from '@/components/farm/scene/ViewWords';
+import { photoCamera } from '@/components/farm/scene/landView';
 import { useI18n } from '@/context/I18nContext';
 import { SECTION_VIEW } from '@/lib/farmSections';
 import { isScenePart, type FarmPart } from '@/lib/farmParts';
@@ -50,10 +51,10 @@ export default function Farm3D({ part, onOpen, tools }: { part: FarmPart | null;
     last.current = part;
     const section = part ? LOOK_AT[part] : undefined;
     // The parts about the floor's space and the land are seen in their own views.
-    const scope = (part as string) === 'space' ? 'space' : (part as string) === 'land' ? 'land' : null;
+    const scope = part === 'space' || part === 'land' ? part : null;
     const move = () => {
       if (scope) lookAt(scope);
-      else if (before && ['space', 'land'].includes(before)) goToView('auto');
+      else if (before === 'space' || before === 'land') goToView('auto');
       else if (section) goToView(SECTION_VIEW[section]);
       else if (isMobile && isScenePart(part)) requestCamera({ kind: 'frame', part });
       else if (part === null ? isMobile || LOOK_AT[before!] : (before && LOOK_AT[before]) || scopeNow.current !== 'shed') goToView('auto');
@@ -62,6 +63,9 @@ export default function Farm3D({ part, onOpen, tools }: { part: FarmPart | null;
     return () => window.clearTimeout(timer);
   }, [part, previewing, isMobile, goToView, lookAt, requestCamera]);
 
+  // A number on all the land that is the open house's own goes back to its shed.
+  const openHouse = (id: string) => (id === config.id ? lookAt('shed') : farm.act([{ action: 'openHouse', to: id }]));
+  const photo = land.photo;
   // The names stand around the outside of the shed; from inside it they would hang in the air. On a phone the picture
   // is small while a part is open, and the list of parts is right under it.
   const named = !previewing && (part === null || (!isMobile && !LOOK_AT[part]));
@@ -70,19 +74,21 @@ export default function Farm3D({ part, onOpen, tools }: { part: FarmPart | null;
   return (
     <div className="absolute inset-0">
       <div className="absolute inset-0 isolate">
-        <SceneCanvas controller={controller} openedPart={part ? LABELLED[part] : null} onOpenPart={named ? (opened) => onOpen(opened === 'feed' ? 'feeding' : opened) : undefined} alerts={named || allLand ? alerts : undefined} onOpenHouse={named || allLand ? (id) => farm.act([{ action: 'openHouse', to: id }]) : undefined} />
+        <SceneCanvas controller={controller} openedPart={part ? LABELLED[part] : null} onOpenPart={named ? (opened) => onOpen(opened === 'feed' ? 'feeding' : opened) : undefined} alerts={named || allLand ? alerts : undefined} onOpenHouse={named || allLand ? openHouse : undefined} />
       </div>
       <div className="absolute right-3 top-3 z-10 flex gap-2">
         {tools}
         <ViewMenu controller={controller} />
       </div>
-      <ViewWords land={land} onLook={lookAt} />
+      <ViewWords land={land} onLook={lookAt} onOpenHouse={openHouse} alerts={alerts} />
       {dragState ? (
         <p aria-live="polite" data-testid="drag-readout" className="pointer-events-none absolute left-1/2 top-20 z-10 -translate-x-1/2 rounded-xl bg-foreground px-4 py-2 text-copy-17 font-semibold tabular-nums text-background">
           {dragState.text} <span className="font-normal opacity-80">{t('viewport.dragCancel')}</span>
         </p>
       ) : null}
-      {photoOpen ? <RayPhotoDialog view={liveView} bird={config.birdType} onClose={() => setPhotoOpen(false)} /> : null}
+      {photoOpen ? (
+        <RayPhotoDialog view={liveView} bird={config.birdType} onClose={() => setPhotoOpen(false)} frame={photo ? (live, aspect) => photoCamera(photo.box, live, aspect, photo.azimuth) : undefined} />
+      ) : null}
     </div>
   );
 }

@@ -50,7 +50,7 @@ async function draw(node: ReactNode) {
 describe('the camera and the names', () => {
   it('fits the land again when the picture changes shape, as when a panel opens beside it', async () => {
     const controls = createRef<never>();
-    const request = { id: 1, kind: 'look' as const, box: { x0: -100, x1: 100, z0: -50, z1: 50 }, polar: 0.45, insets: { top: 0, bottom: 0 } };
+    const request = { id: 1, kind: 'look' as const, box: { x0: -100, x1: 100, z0: -50, z1: 50 }, polar: 0.45, insets: { top: 0, bottom: 0 }, keep: false };
     const limits = { minDistance: 2, maxDistance: 5000 };
     const view = () => <CameraController config={DEFAULT_CONFIG} orbitControlsRef={controls} request={request} reducedMotion limits={limits} />;
     const state = await draw(view());
@@ -102,7 +102,7 @@ const named = (farm: FarmConfig) =>
 describe('names and what covers the picture', () => {
   it('stay clear of the parts that are covered', async () => {
     const labels = [{ id: 'high', at: [0, 9, 0] as [number, number, number], node: <span>a</span> }, { id: 'low', at: [0, -9, 0] as [number, number, number], node: <span>b</span> }];
-    const state = await draw(<SpreadLabels labels={labels} zIndexRange={[1, 0]} clear={{ top: 0.3, bottom: 0.3 }} />);
+    const state = await draw(<SpreadLabels labels={labels} zIndexRange={[1, 0]} clear={{ top: 192, bottom: 192 }} />);
     state.camera.position.set(0, 0, 25);
     state.camera.lookAt(0, 0, 0);
     await act(async () => advance(1));
@@ -117,12 +117,14 @@ describe('names and what covers the picture', () => {
 describe('two houses of one bird', () => {
   const show = async (farm: FarmConfig, onOpenHouse: (id: string) => void, extra: Partial<Parameters<typeof SceneNames>[0]> = {}) => {
     const fit = farm.land ? fitOnLand(farm.land, houseFootprints(farm)) : null;
-    await draw(
+    drawn = await draw(
       <I18nProvider>
         <SceneNames config={farm} houses={named(farm)} placed={farmYard(farm).placed} fit={fit} whole={false} openedPart={null} onOpenPart={() => {}} onOpenHouse={onOpenHouse} {...extra} />
       </I18nProvider>
     );
   };
+  let drawn: Awaited<ReturnType<typeof draw>>;
+  const state = () => drawn;
   const button = (id: string) => holder.querySelector<HTMLButtonElement>(`button[data-house="${id}"]`)!;
 
   it('names each beside the open shed and opens each by its own id', async () => {
@@ -160,6 +162,9 @@ describe('two houses of one bird', () => {
 
   it('on land, names every house and the metres when all of it is looked at, and no parts', async () => {
     const farm = houses({ land: { areaSqm: 20000, lengthM: 200, widthM: 100 } });
+    await show(farm, vi.fn(), { whole: true });
+    // A wide picture: a phone's has the houses' numbers alone (land-view-fixes).
+    await act(async () => state().setSize(1000, 640));
     await show(farm, vi.fn(), { whole: true });
     const ids = [...holder.querySelectorAll<HTMLElement>('[data-label]')].map((each) => each.dataset.label);
     expect(ids).toEqual(expect.arrayContaining(['h1', 'h2', 'h3', 'land-width', 'land-length', 'land-edge']));
@@ -214,11 +219,11 @@ describe('the View menu and the words over the picture', () => {
   it('says how full the land is, how many sheds it cannot draw and how much is short', () => {
     open(others({ ...shed, shedCount: 4, land: { areaSqm: 1600, lengthM: 40, widthM: 40 } } as FarmConfig));
     // In the usual view the screen says it under the picture (FarmWarnings), so nothing lies over the shed.
-    expect(document.body).not.toHaveTextContent(/We could not place/);
+    expect(document.body).not.toHaveTextContent(/did not fit|We could not place/);
     fireEvent.click(screen.getByTestId('view-land'));
     const words = screen.getByTestId('land-words');
     expect(words).toHaveTextContent(/Sheds stand on [\d,]+ sq m of 1,600 sq m\./);
-    expect(words).toHaveTextContent(/We could not place \d+ sheds, so they are not drawn./);
+    expect(words).toHaveTextContent(/\d+ sheds did not fit\. Only the open one is drawn, beside your land\./);
     expect(words).toHaveTextContent(/more land is needed/);
     expect(within(words).queryByRole('button', { name: 'See all your land' })).toBeNull();
   });
@@ -245,7 +250,7 @@ describe('the View menu and the words over the picture', () => {
     Object.assign(window, { innerWidth: 360 });
     open(others({ ...shed, shedCount: 4, land: { areaSqm: 1600, lengthM: 40, widthM: 40 } } as FarmConfig));
     fireEvent.click(screen.getByTestId('view-land'));
-    const warning = within(screen.getByTestId('land-words')).getByText(/We could not place/);
+    const warning = within(screen.getByTestId('land-words')).getByText(/did not fit/);
     expect(warning.closest('.sr-only')).not.toBeNull();
   });
 

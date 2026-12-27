@@ -2,6 +2,7 @@
  * Every name over a farm of several houses, or on its land: parts, houses, metres and alerts, placed together so that
  * none covers another. A farm of one house without land keeps its own two sets (PartLabels, ShedAlertMarks).
  */
+import { useThree } from '@react-three/fiber';
 import { houseLabel } from '@/lib/farmLand';
 import { useI18n } from '@/context/I18nContext';
 import type { PlacedShed } from '@/lib/farmYard';
@@ -16,6 +17,9 @@ import { houseSpots } from './houseSpots';
 import { partSpots, type ModelPart } from './partSpots';
 import { alertPlaces, alertSpots, type AlertedHouse, type SceneAlerts } from './alertSpots';
 import { OtherShedName } from './OtherSheds';
+
+/** A picture narrower than this (px) is a phone's. */
+const NARROW = 500;
 
 export type NamedHouse = LandHouse & { birdType: BirdType; shedCount: number; named: boolean };
 
@@ -38,6 +42,9 @@ interface SceneNamesProps {
 
 export function SceneNames({ config, houses, placed, fit, whole, onOpenPart, openedPart, onOpenHouse, alerts, clear }: SceneNamesProps) {
   const { t } = useI18n();
+  // On a phone all the land has room for the houses' numbers alone; its sides are said in the words.
+  const narrow = useThree((state) => state.size.width < NARROW);
+  const bare = whole && narrow;
   const labels: SceneLabel[] = [];
   if (onOpenPart && !whole) labels.push(...partSpots(config, openedPart, onOpenPart, t));
   let alerted: AlertedHouse[] = [];
@@ -45,12 +52,13 @@ export function SceneNames({ config, houses, placed, fit, whole, onOpenPart, ope
     const place = plotInScene(fit, config.id);
     const moved = <T extends SceneLabel>(label: T): T => ({ ...label, at: [label.at[0] + place.x, label.at[1], label.at[2] + place.z] });
     // Over the open shed its parts have their names; its own would only stand among them.
-    labels.push(...houseSpots(fit, houses, config.id, place, t, onOpenHouse).filter((label) => whole || label.id !== config.id).map(moved));
-    if (whole) labels.push(...groundSpots(fit, t).map(({ id, at, words }) => moved({ id, at, node: <GroundWords>{words}</GroundWords> })));
+    labels.push(...houseSpots(fit, houses, config.id, place, t, onOpenHouse, bare).filter((label) => whole || label.id !== config.id).map(moved));
+    if (whole && !bare) labels.push(...groundSpots(fit, t).map(({ id, at, words }) => moved({ id, at, node: <GroundWords>{words}</GroundWords> })));
     alerted = houses.flatMap((house): AlertedHouse[] => {
       const row = mainRow(fit.placed.filter((shed) => shed.houseId === house.id));
       const at: [number, number, number] | null =
-        house.id === config.id && !whole ? [0, house.ridgeHeight + 2.2, 0] : row ? [(row.x0 + row.x1) / 2 + place.x, house.ridgeHeight + 4.2, (row.z0 + row.z1) / 2 + place.z] : null;
+        // The open shed is drawn whether or not it has a place: its badge stands over it in both views.
+        house.id === config.id ? [0, house.ridgeHeight + 2.2, 0] : row ? [(row.x0 + row.x1) / 2 + place.x, house.ridgeHeight + 4.2, (row.z0 + row.z1) / 2 + place.z] : null;
       return at ? [{ id: house.id, birdType: house.birdType, at }] : [];
     });
   } else {

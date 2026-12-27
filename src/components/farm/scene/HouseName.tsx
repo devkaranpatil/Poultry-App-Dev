@@ -11,9 +11,11 @@ interface HouseNameProps {
   /** Many houses: on a phone there is room for their numbers only. */
   crowded: boolean;
   onOpen?: () => void;
+  /** A narrow picture of all the land: the number of the plan from above and nothing else. */
+  numbersOnly?: boolean;
 }
 
-export function HouseName({ house, number, sheds, open, crowded, onOpen }: HouseNameProps) {
+export function HouseName({ house, number, sheds, open, crowded, onOpen, numbersOnly = false }: HouseNameProps) {
   const label = (
     <span
       className={cn(
@@ -21,9 +23,15 @@ export function HouseName({ house, number, sheds, open, crowded, onOpen }: House
         open ? 'border-card bg-primary text-primary-foreground' : 'border-primary bg-card text-foreground transition-transform group-hover/shed:scale-110 motion-reduce:transition-none'
       )}
     >
-      <span className={cn(house.named === false && (crowded ? 'sm:hidden' : 'hidden'))}>{number}</span>
-      <span className={cn('truncate', crowded && 'hidden sm:inline')}>{house.name}</span>
-      {crowded || !sheds ? null : <span className="shrink-0">· {sheds}</span>}
+      {numbersOnly ? (
+        <span className="min-w-4 text-center">{number}</span>
+      ) : (
+        <>
+          <span className={cn(house.named === false && (crowded ? 'sm:hidden' : 'hidden'))}>{number}</span>
+          <span className={cn('truncate', crowded && 'hidden sm:inline')}>{house.name}</span>
+          {crowded || !sheds ? null : <span className="shrink-0">· {sheds}</span>}
+        </>
+      )}
     </span>
   );
   if (!onOpen) return <div aria-hidden="true">{label}</div>;
@@ -32,7 +40,8 @@ export function HouseName({ house, number, sheds, open, crowded, onOpen }: House
     <button
       type="button"
       tabIndex={-1}
-      aria-hidden="true"
+      aria-hidden={numbersOnly ? undefined : true}
+      aria-label={numbersOnly ? [`${number}. ${house.name}`, sheds].filter(Boolean).join(', ') : undefined}
       title={house.name}
       data-testid={`land-house-${house.id}`}
       onPointerDown={(event) => event.stopPropagation()}

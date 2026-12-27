@@ -2,7 +2,7 @@
  * What a 3D farm view looks at besides the shed (all the land, or the birds' space on the floor), with the farm's houses
  * and their places on the land worked out for it.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '@/context/I18nContext';
 import { spaceFor, flockSize } from '@/lib/flock';
 import { houseLabel } from '@/lib/farmLand';
@@ -11,7 +11,7 @@ import { fitOnLand } from '@/lib/landFit';
 import { houseFootprints } from '@/lib/shedGroups';
 import type { FarmConfig } from '@/types/farm';
 import { BROILER_SPACE_BY_AGE, usualSpace, type BirdSpace } from './birdSpace';
-import { doorEnd, groundBoxes, type Box, type Insets } from './landView';
+import { doorEnd, groundBoxes, planAzimuth, type Box, type Insets } from './landView';
 import type { NamedHouse } from './SceneNames';
 
 export type ViewScope = 'shed' | 'land' | 'space';
@@ -19,15 +19,16 @@ export type ViewScope = 'shed' | 'land' | 'space';
 export type AgeChoice = 'all' | number;
 
 /**
- * What covers the picture: on a phone, the money card above and the bar of words below; on a wider screen, the words in
- * their column at the left.
+ * What covers the picture, in pixels: on a phone the money card and the buttons above and the guide's corner below; on a
+ * wider screen the words in their column at the left too. "See all your land" takes a second row of buttons.
  */
-const INSETS: Record<'phone' | 'wide', Insets> = {
-  phone: { top: 0.29, bottom: 0.4, short: { top: 0.38, bottom: 0.28 } },
-  wide: { top: 0.14, bottom: 0.1, leftPx: 300 },
-};
+const INSETS = {
+  phone: { top: 128, bottom: 80 },
+  phoneFar: { top: 180, bottom: 80 },
+  wide: { top: 72, bottom: 52, left: 300 },
+} satisfies Record<string, Insets>;
 
-export type LookRequest = { box: Box; polar: number; insets: Insets };
+export type LookRequest = { box: Box; polar: number; azimuth?: number; insets: Insets; keep: boolean };
 
 export function useLandViews(config: FarmConfig, look: (request: LookRequest) => void, quality: BirdSpace['quality'], phone: boolean) {
   const { t } = useI18n();
@@ -65,20 +66,28 @@ export function useLandViews(config: FarmConfig, look: (request: LookRequest) =>
   // Without land there is no whole of it to look at.
   const scope: ViewScope = asked === 'land' && !fit ? 'shed' : asked;
 
-  // The camera is sent again when the view, the open house or the size of what is looked at changes, never for a redraw.
+  // The camera is sent again when the view is opened or what it looks at moves or changes size, never for a redraw.
+  const opened = scope === 'shed' ? null : `${scope}|${config.id}|${showAll}`;
+  const side = (box: Box) => [box.x0, box.x1, box.z0, box.z1].map(Math.round);
   const target =
     scope === 'land' && boxes
-      ? JSON.stringify(['land', config.id, showAll, boxes.whole.x1 - boxes.whole.x0, boxes.whole.z1 - boxes.whole.z0])
+      ? JSON.stringify([opened, boxes.far, side(boxes.whole), side(boxes.built)])
       : scope === 'space'
-        ? JSON.stringify(['space', config.id, config.length, config.width])
+        ? JSON.stringify([opened, config.length, config.width])
         : null;
-  const insets = INSETS[phone ? 'phone' : 'wide'];
+  const insets = phone ? (scope === 'land' && boxes?.far ? INSETS.phoneFar : INSETS.phone) : INSETS.wide;
+  const shown = useRef<string | null>(null);
   useEffect(() => {
+    const keep = shown.current === opened;
+    shown.current = opened;
     if (!target) return;
-    if (scope === 'land' && boxes) look({ box: boxes.far && !showAll ? boxes.built : boxes.whole, polar: 0.45, insets });
-    else if (scope === 'space') look({ box: doorEnd(config, phone), polar: 0.3, insets });
+    if (scope === 'land' && boxes) look({ box: boxes.far && !showAll ? boxes.built : boxes.whole, polar: 0.45, azimuth: planAzimuth(fit!.plot), insets, keep });
+    else if (scope === 'space') look({ box: doorEnd(config, phone), polar: 0.3, insets, keep });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the target says when to look again
   }, [target, look, insets]);
+
+  /** The ground a photo is to show; null in the other views, where it is taken as the screen shows them. */
+  const photo = scope === 'land' && boxes ? { box: boxes.far && !showAll ? boxes.built : boxes.whole, azimuth: planAzimuth(fit!.plot) } : null;
 
   const space = useMemo<BirdSpace>(() => {
     const { length, width, birdType, housingSystem, stockingDensity } = config;
@@ -96,7 +105,7 @@ export function useLandViews(config: FarmConfig, look: (request: LookRequest) =>
     };
   }, [config, age, quality]);
 
-  return { phone, insets, openId: config.id, scope, setScope, showAll, setShowAll, far: boxes?.far ?? false, age, setAge, houses, fit, space };
+  return { phone, insets, photo, openId: config.id, scope, setScope, showAll, setShowAll, far: boxes?.far ?? false, age, setAge, houses, fit, space };
 }
 
 export type LandViews = ReturnType<typeof useLandViews>;

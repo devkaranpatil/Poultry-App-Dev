@@ -59,6 +59,17 @@ const CAMERA_PRIORITY = -0.75;
 
 const toVec = (vector: THREE.Vector3): Vec3 => [vector.x, vector.y, vector.z];
 
+/** All four corners of this ground are in the picture. */
+function inSight(camera: THREE.Camera, box: { x0: number; x1: number; z0: number; z1: number }): boolean {
+  camera.updateMatrixWorld();
+  return [box.x0, box.x1].every((x) =>
+    [box.z0, box.z1].every((z) => {
+      const at = new THREE.Vector3(x, 0, z).project(camera);
+      return Math.abs(at.x) <= 1 && Math.abs(at.y) <= 1 && at.z < 1;
+    })
+  );
+}
+
 /**
  * Moves the camera when the view asks: named views, framing a part, the gizmo axes, numpad orbit
  * steps and zoom. Moves swing around the target with an eased curve (instant for reduced motion); a
@@ -76,6 +87,8 @@ export function CameraController({ config, orbitControlsRef, request, reducedMot
   const handledRef = useRef<number | null>(null);
   /** The size a 'look' was fitted to, while the farmer has not moved the view since. */
   const fittedRef = useRef<string | null>(null);
+  /** The farmer has moved the view since it was last fitted. */
+  const turnedRef = useRef(false);
   const transitionRef = useRef<{ from: View; to: View; elapsed: number; duration: number; slope: number } | null>(null);
 
   // The overview stands back in a narrow 3D view, so the whole shed and the grips at its ends are on screen.
@@ -139,6 +152,7 @@ export function CameraController({ config, orbitControlsRef, request, reducedMot
     const stop = () => {
       transitionRef.current = null;
       fittedRef.current = null;
+      turnedRef.current = true;
     };
     controls.addEventListener('start', stop);
     return () => controls.removeEventListener('start', stop);
@@ -151,6 +165,12 @@ export function CameraController({ config, orbitControlsRef, request, reducedMot
     const refit = handledRef.current === request.id && request.kind === 'look' && fittedRef.current !== null && fittedRef.current !== picture;
     if (handledRef.current === request.id && !refit) return;
     handledRef.current = request.id;
+    // The same view looked at again, as when a size is stepped: a view the farmer has turned stays while it shows it all.
+    if (request.kind === 'look' && request.keep && turnedRef.current && inSight(camera, request.box)) {
+      fittedRef.current = null;
+      return;
+    }
+    turnedRef.current = request.kind !== 'look' && request.kind !== 'preset';
     fittedRef.current = request.kind === 'look' ? picture : null;
     // A view asked for before the first frame takes the place of the opening one.
     if (orbitControlsRef.current) initializedRef.current = true;
@@ -179,7 +199,7 @@ export function CameraController({ config, orbitControlsRef, request, reducedMot
         next = zoomView(current, request.factor, limits, houseBox(latest));
         break;
       case 'look':
-        next = fitBoxView(request.box, { fov: camera.fov, aspect: size.width / Math.max(size.height, 1), polar: request.polar, insets: insetsAt(request.insets, size.height, size.width)! });
+        next = fitBoxView(request.box, { fov: camera.fov, aspect: size.width / Math.max(size.height, 1), polar: request.polar, azimuth: request.azimuth, insets: insetsAt(request.insets, size.height, size.width) });
         break;
       default:
         return;

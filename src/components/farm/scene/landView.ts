@@ -2,10 +2,11 @@
  * What the camera frames on the farmer's land and over the open shed's floor, and how far the scene must reach for it.
  * Free of the canvas, so that a phone's frame can be checked by a test.
  */
+import * as THREE from 'three';
 import { sceneReach, type SceneReach } from '@/lib/sceneEnvironment';
 import type { Vec3, View } from '@/lib/viewMath';
 import type { LandFit } from '@/types/land';
-import { groundOf, plotInScene, type Ground } from './birdSpace';
+import { groundOf, planTurned, plotInScene, type Ground } from './birdSpace';
 
 export type Box = Ground;
 
@@ -37,15 +38,11 @@ export function doorEnd({ length, width }: { length: number; width: number }, ph
   return { x0: -width / 2 - 1.5 - (phone ? 10 : 5), x1: width / 2 + 0.5, z0: length / 2 - deep, z1: length / 2 + (phone ? 1 : 2.5) };
 }
 
-/** Parts of the picture that other things cover: of its height at the top and bottom, of its width at the left. */
+/** Parts of the picture that other things cover, at the top, the bottom and the left. */
 export interface Insets {
   top: number;
   bottom: number;
   left?: number;
-  /** The same for a column of fixed width (px), which is a larger share of a narrower picture. */
-  leftPx?: number;
-  /** On a short picture. */
-  short?: { top: number; bottom: number; left?: number };
 }
 
 export interface FitOptions {
@@ -55,27 +52,34 @@ export interface FitOptions {
   insets?: Insets;
   /** Angle down from straight up. */
   polar?: number;
+  /** The side it is seen from; left out, the ground's long side is laid along the screen's. */
+  azimuth?: number;
 }
 
 /** Room left at the sides. */
 const SIDE = 0.95;
 
-/** Under this height (px) the picture is short: the words fold to their buttons and leave more of it covered above. */
-const SHORT_PICTURE = 360;
+/** The most of a picture that may be taken as covered: in a very small one, something must be left to fit into. */
+const MOST_COVERED = 0.75;
 
-/** What covers a picture of this height. */
-export function insetsAt(insets: Insets | undefined, height: number, width = 0): Insets | undefined {
-  if (insets?.short && height < SHORT_PICTURE) return insets.short;
-  return insets?.leftPx && width ? { ...insets, left: insets.leftPx / width } : insets;
+/** What is covered, given in pixels, as shares of a picture of this size. */
+export function insetsAt(covered: Insets | undefined, height: number, width: number): Insets | undefined {
+  if (!covered) return undefined;
+  const tall = Math.max(height, 1);
+  const scale = Math.min(1, (MOST_COVERED * tall) / Math.max(covered.top + covered.bottom, 1));
+  return { top: (covered.top * scale) / tall, bottom: (covered.bottom * scale) / tall, left: (covered.left ?? 0) / Math.max(width, 1) };
 }
 
+/** The side the land is looked at from, so that left, right, near and far are those of the plan from above (LandPlan). */
+export const planAzimuth = (plot: { lengthM: number; widthM: number }) => (planTurned(plot) ? -Math.PI / 2 : 0);
+
 /** The view that has all of this ground inside the free part of the frame, its long side along the screen's long side. */
-export function fitBoxView(box: Box, { fov, aspect, insets = { top: 0, bottom: 0 }, polar = 0.5 }: FitOptions): View {
+export function fitBoxView(box: Box, { fov, aspect, insets = { top: 0, bottom: 0 }, polar = 0.5, azimuth: from }: FitOptions): View {
   const [dx, dz] = [box.x1 - box.x0, box.z1 - box.z0];
   // Turned a quarter only when that lays the ground the way the free part of the screen lies: on a phone that part is
   // wider than it is tall, though the picture is not.
   const free = (aspect * (1 - (insets.left ?? 0))) / (1 - insets.top - insets.bottom);
-  const azimuth = (free < 1 ? dx > dz : dz > dx) ? Math.PI / 2 : 0;
+  const azimuth = from ?? ((free < 1 ? dx > dz : dz > dx) ? Math.PI / 2 : 0);
   const tan = Math.tan((fov * Math.PI) / 360);
   const back: Vec3 = [Math.sin(polar) * Math.sin(azimuth), Math.cos(polar), Math.sin(polar) * Math.cos(azimuth)];
   const right: Vec3 = [Math.cos(azimuth), 0, -Math.sin(azimuth)];
@@ -101,6 +105,19 @@ export function fitBoxView(box: Box, { fov, aspect, insets = { top: 0, bottom: 0
   const distance = Math.max(2, ...points.map((p) => dot(p, back)), ...across.distances, ...high.distances);
   const target = centre.map((v, i) => v - (right[i] * across.shift + up[i] * high.shift) * distance) as Vec3;
   return { position: target.map((v, i) => v + back[i] * distance) as Vec3, target };
+}
+
+/** The camera for a photo of this ground: all of it, with nothing kept free for what lies over the live picture. */
+export function photoCamera(box: Box, live: THREE.PerspectiveCamera, aspect: number, azimuth: number): THREE.PerspectiveCamera {
+  const view = fitBoxView(box, { fov: live.fov, aspect, polar: 0.45, azimuth });
+  const camera = live.clone();
+  camera.aspect = aspect;
+  camera.position.set(...view.position);
+  camera.lookAt(...view.target);
+  camera.far = Math.max(live.far, camera.position.distanceTo(new THREE.Vector3(...view.target)) * 4);
+  camera.updateProjectionMatrix();
+  camera.updateMatrixWorld();
+  return camera;
 }
 
 /** How far the lights, fog, ground and zoom reach for a farm on its land; as today while the plot is near the sheds. */

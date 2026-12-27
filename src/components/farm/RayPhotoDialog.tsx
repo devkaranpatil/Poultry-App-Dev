@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
+import type { PerspectiveCamera } from 'three';
 import { Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -14,7 +15,17 @@ const LIMIT_MS = 45_000;
 type Stage = 'preparing' | 'drawing' | 'done' | 'failed';
 
 /** The ray-traced photo of the present view: it clears as it is drawn, and can be saved at any time. */
-export function RayPhotoDialog({ view, bird, onClose }: { view: MutableRefObject<LiveView | null>; bird: BirdType; onClose: () => void }) {
+interface RayPhotoDialogProps {
+  view: MutableRefObject<LiveView | null>;
+  bird: BirdType;
+  onClose: () => void;
+  /** The camera for the photo, when the live one is framed round what lies over the picture. */
+  frame?: (live: PerspectiveCamera, aspect: number) => PerspectiveCamera;
+}
+
+export function RayPhotoDialog({ view, bird, onClose, frame: framed }: RayPhotoDialogProps) {
+  // Taken once, when the photo starts: a later redraw must not start it again.
+  const framing = useRef(framed);
   const { t } = useI18n();
   const canvas = useRef<HTMLCanvasElement>(null);
   const [stage, setStage] = useState<Stage>('preparing');
@@ -31,7 +42,9 @@ export function RayPhotoDialog({ view, bird, onClose }: { view: MutableRefObject
         // Let the dialog paint first: copying the scene holds the page for a moment.
         await new Promise((resolve) => window.setTimeout(resolve, 60));
         if (stopped || !canvas.current || !view.current) return;
-        const ready = await startRayPhoto(canvas.current, view.current.scene, view.current.camera, bird, closing.signal);
+        const { scene, camera } = view.current;
+        const from = framing.current?.(camera, canvas.current.width / canvas.current.height) ?? camera;
+        const ready = await startRayPhoto(canvas.current, scene, from, bird, closing.signal);
         if (stopped) {
           ready.dispose();
           return;

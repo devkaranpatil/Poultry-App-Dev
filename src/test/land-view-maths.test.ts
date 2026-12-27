@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { doorEnd, fitBoxView, groundBoxes, insetsAt, landReach, type Box } from '@/components/farm/scene/landView';
+import { doorEnd, fitBoxView, groundBoxes, landReach, type Box } from '@/components/farm/scene/landView';
 import { fitOnLand } from '@/lib/landFit';
 import { sceneReach } from '@/lib/sceneEnvironment';
 import type { HouseFootprint } from '@/types/land';
@@ -8,22 +8,6 @@ import type { HouseFootprint } from '@/types/land';
 const house = (id: string, shedCount = 1, length = 45, width = 7.6): HouseFootprint => ({ id, birdType: 'broiler', shedCount, length, width, birds: 1000 * shedCount });
 const PHONE = 360 / 460;
 const INSETS = { top: 0.18, bottom: 0.2 };
-
-describe('what covers a short picture', () => {
-  it('is more of it: the card at the top covers a larger share', () => {
-    const insets = { top: 0.29, bottom: 0.37, short: { top: 0.38, bottom: 0.28 } };
-    expect(insetsAt(insets, 405)).toBe(insets);
-    expect(insetsAt(insets, 210)).toBe(insets.short);
-    expect(insetsAt({ top: 0.14, bottom: 0.1 }, 210)).toEqual({ top: 0.14, bottom: 0.1 });
-    expect(insetsAt(undefined, 210)).toBeUndefined();
-  });
-
-  it('keeps a column of fixed width clear, a larger share of a narrower picture', () => {
-    const insets = { top: 0.14, bottom: 0.1, leftPx: 300 };
-    expect(insetsAt(insets, 600, 1200)).toMatchObject({ left: 0.25 });
-    expect(insetsAt(insets, 600, 900)!.left).toBeCloseTo(1 / 3);
-  });
-});
 
 /** Where the corners of the box land on the screen, from -1 to 1. */
 function corners(box: Box, aspect: number, fov = 45, left = 0) {

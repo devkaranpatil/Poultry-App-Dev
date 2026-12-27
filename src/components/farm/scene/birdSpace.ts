@@ -125,17 +125,22 @@ export function floorGrid(space: BirdSpace): SpaceGrid | null {
 }
 
 /** The figures of the picture in words, one for each block beside the shed. */
-export function spaceFigures(space: BirdSpace, t: Translate): Array<{ key: string; sqft: number; tight: boolean; words: string }> {
+export function spaceFigures(space: BirdSpace, t: Translate, short = false): Array<{ key: string; sqft: number; tight: boolean; words: string }> {
+  // `short`: a phone's names for the blocks, which must leave the blocks to be seen. The source stays named.
   const { sqftPerBird, normSqftPerBird, normSource, ages = [] } = space;
   const usual = () => {
     const n = feet(normSqftPerBird!);
+    if (short) {
+      if (!normSource?.verified) return t('land.view.live.blockUsual', { n, verify: t('mark.verify') });
+      return normSource.name ? t('land.view.live.blockBy', { n, by: normSource.name }) : t('land.view.live.blockOfficial', { n });
+    }
     if (!normSource?.verified) return t('land.view.space.usual', { n, verify: t('mark.verify') });
     return normSource.name ? t('land.view.space.officialBy', { n, by: normSource.name }) : t('land.view.space.official', { n });
   };
   return [
-    { key: 'now', sqft: sqftPerBird, tight: lessSpacePct(sqftPerBird, normSqftPerBird) > 0, words: t('land.view.space.now', { n: feet(sqftPerBird) }) },
+    { key: 'now', sqft: sqftPerBird, tight: lessSpacePct(sqftPerBird, normSqftPerBird) > 0, words: t(short ? 'land.view.live.blockNow' : 'land.view.space.now', { n: feet(sqftPerBird) }) },
     ...(normSqftPerBird === null ? [] : [{ key: 'usual', sqft: normSqftPerBird, tight: false, words: usual() }]),
-    ...ages.map((age) => ({ key: `day-${age.fromDay}`, sqft: age.sqftPerBird, tight: false, words: t('land.view.space.age', { by: age.by, from: age.fromDay, to: age.toDay, n: feet(age.sqftPerBird) }) })),
+    ...ages.map((age) => ({ key: `day-${age.fromDay}`, sqft: age.sqftPerBird, tight: false, words: t(short ? 'land.view.live.blockAge' : 'land.view.space.age', { by: age.by, from: age.fromDay, to: age.toDay, n: feet(age.sqftPerBird) }) })),
   ].filter((figure) => known(figure.sqft));
 }
 
@@ -161,6 +166,9 @@ export function spaceWords(space: BirdSpace, t: Translate): { warning: string | 
 }
 
 /* ------------------------------------------------------------------------------------------------ land */
+
+/** Sheds lie across the screen where the plot allows it, in the plan from above and in 3D alike. */
+export const planTurned = ({ lengthM, widthM }: { lengthM: number; widthM: number }) => lengthM * 1.3 >= widthM;
 
 /** A piece of ground in metres from the plot's middle; z runs along the sheds. */
 export interface Ground {
