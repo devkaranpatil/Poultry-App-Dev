@@ -42,6 +42,10 @@ export interface Insets {
   top: number;
   bottom: number;
   left?: number;
+  /** The same for a column of fixed width (px), which is a larger share of a narrower picture. */
+  leftPx?: number;
+  /** On a short picture. */
+  short?: { top: number; bottom: number; left?: number };
 }
 
 export interface FitOptions {
@@ -57,6 +61,15 @@ export interface FitOptions {
 const SIDE = 0.95;
 
 /** The view that has all of this ground inside the free part of the frame, its long side along the screen's long side. */
+/** Under this height (px) the picture is short: the words fold to their buttons and leave more of it covered above. */
+const SHORT_PICTURE = 360;
+
+/** What covers a picture of this height. */
+export function insetsAt(insets: Insets | undefined, height: number, width = 0): Insets | undefined {
+  if (insets?.short && height < SHORT_PICTURE) return insets.short;
+  return insets?.leftPx && width ? { ...insets, left: insets.leftPx / width } : insets;
+}
+
 export function fitBoxView(box: Box, { fov, aspect, insets = { top: 0, bottom: 0 }, polar = 0.5 }: FitOptions): View {
   const [dx, dz] = [box.x1 - box.x0, box.z1 - box.z0];
   // Turned a quarter only when that lays the ground the way the free part of the screen lies: on a phone that part is

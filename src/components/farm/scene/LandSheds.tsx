@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils';
 import type { ShedGroup } from '@/types/farm';
 import type { LandFit, PlacedOnLand } from '@/types/land';
 import { mainRow, plotInScene, spreadLabels } from './birdSpace';
-import type { Insets } from './landView';
+import { insetsAt, type Insets } from './landView';
 import { InstanceSet } from './instanceSet';
 import { InstancedPart } from './instancing';
 import { LOW_WALL, PLINTH, PLINTH_APRON, buildShedLayout, type RenderQuality, type ShedLayout } from './shedLayout';
@@ -131,7 +131,8 @@ export function SpreadLabels({ labels, zIndexRange, clear }: { labels: SceneLabe
       point.project(camera);
       return { id, ahead, x: ((point.x + 1) / 2) * view.width, y: ((1 - point.y) / 2) * view.height, ...(sizes.get(id) ?? UNMEASURED) };
     });
-    const [top, bottom, left] = [(clear?.top ?? 0) * view.height, (clear?.bottom ?? 0) * view.height, (clear?.left ?? 0) * view.width];
+    const covered = insetsAt(clear, view.height, view.width);
+    const [top, bottom, left] = [(covered?.top ?? 0) * view.height, (covered?.bottom ?? 0) * view.height, (covered?.left ?? 0) * view.width];
     const key = `${view.width}|${view.height}|${top}|${bottom}|${left}|${lines.size}|${wanted.map((w) => `${w.id},${w.ahead},${w.x.toFixed(1)},${w.y.toFixed(1)},${w.width},${w.height}`).join('|')}`;
     if (key === placed.current.key) return;
     // A name that would be wholly out of sight stays there; one cut by the edge of the view is brought in.

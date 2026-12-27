@@ -24,7 +24,7 @@ import {
 } from '@/lib/viewMath';
 import { ORBIT_STEP } from '@/lib/viewportKeys';
 import { partBounds } from './scene/partBounds';
-import { fitBoxView } from './scene/landView';
+import { fitBoxView, insetsAt } from './scene/landView';
 import type { LookRequest } from './scene/useLandViews';
 
 export type { CameraPreset } from '@/lib/viewMath';
@@ -74,6 +74,8 @@ export function CameraController({ config, orbitControlsRef, request, reducedMot
   configRef.current = config;
   const initializedRef = useRef(false);
   const handledRef = useRef<number | null>(null);
+  /** The size a 'look' was fitted to, while the farmer has not moved the view since. */
+  const fittedRef = useRef<string | null>(null);
   const transitionRef = useRef<{ from: View; to: View; elapsed: number; duration: number; slope: number } | null>(null);
 
   // The overview stands back in a narrow 3D view, so the whole shed and the grips at its ends are on screen.
@@ -136,14 +138,20 @@ export function CameraController({ config, orbitControlsRef, request, reducedMot
     if (!controls) return undefined;
     const stop = () => {
       transitionRef.current = null;
+      fittedRef.current = null;
     };
     controls.addEventListener('start', stop);
     return () => controls.removeEventListener('start', stop);
   });
 
   useEffect(() => {
-    if (!request || handledRef.current === request.id) return;
+    if (!request) return;
+    const picture = `${size.width}x${size.height}`;
+    // The picture changed shape under a view fitted to it (a panel opened beside it): it is fitted again.
+    const refit = handledRef.current === request.id && request.kind === 'look' && fittedRef.current !== null && fittedRef.current !== picture;
+    if (handledRef.current === request.id && !refit) return;
     handledRef.current = request.id;
+    fittedRef.current = request.kind === 'look' ? picture : null;
     // A view asked for before the first frame takes the place of the opening one.
     if (orbitControlsRef.current) initializedRef.current = true;
     const current = currentView();
@@ -171,7 +179,7 @@ export function CameraController({ config, orbitControlsRef, request, reducedMot
         next = zoomView(current, request.factor, limits, houseBox(latest));
         break;
       case 'look':
-        next = fitBoxView(request.box, { fov: camera.fov, aspect: size.width / Math.max(size.height, 1), polar: request.polar, insets: request.insets });
+        next = fitBoxView(request.box, { fov: camera.fov, aspect: size.width / Math.max(size.height, 1), polar: request.polar, insets: insetsAt(request.insets, size.height, size.width)! });
         break;
       default:
         return;

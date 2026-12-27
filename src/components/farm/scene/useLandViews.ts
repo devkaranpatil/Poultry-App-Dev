@@ -22,11 +22,10 @@ export type AgeChoice = 'all' | number;
  * What covers the picture: on a phone, the money card above and the bar of words below; on a wider screen, the words in
  * their column at the left.
  */
-const INSETS: Record<'phone' | 'wide', Insets> = { phone: { top: 0.29, bottom: 0.37 }, wide: { top: 0.14, bottom: 0.1, left: 0.24 } };
-
-const SHORT: Insets = { top: 0.29, bottom: 0.46 };
-/** The usual view: only the warning, at the bottom. */
-const WARNED: Insets = { top: 0, bottom: 0.36 };
+const INSETS: Record<'phone' | 'wide', Insets> = {
+  phone: { top: 0.29, bottom: 0.4, short: { top: 0.38, bottom: 0.28 } },
+  wide: { top: 0.14, bottom: 0.1, leftPx: 300 },
+};
 
 export type LookRequest = { box: Box; polar: number; insets: Insets };
 
@@ -73,9 +72,7 @@ export function useLandViews(config: FarmConfig, look: (request: LookRequest) =>
       : scope === 'space'
         ? JSON.stringify(['space', config.id, config.length, config.width])
         : null;
-  // On a phone the warning about sheds left out makes the bar taller, and in the usual view stands over the picture.
-  const short = Boolean(fit && fit.unplaced > 0);
-  const insets = phone && short ? (scope === 'shed' ? WARNED : SHORT) : INSETS[phone ? 'phone' : 'wide'];
+  const insets = INSETS[phone ? 'phone' : 'wide'];
   useEffect(() => {
     if (!target) return;
     if (scope === 'land' && boxes) look({ box: boxes.far && !showAll ? boxes.built : boxes.whole, polar: 0.45, insets });
@@ -99,7 +96,7 @@ export function useLandViews(config: FarmConfig, look: (request: LookRequest) =>
     };
   }, [config, age, quality]);
 
-  return { phone, insets, warned: phone && short, openId: config.id, scope, setScope, showAll, setShowAll, far: boxes?.far ?? false, age, setAge, houses, fit, space };
+  return { phone, insets, openId: config.id, scope, setScope, showAll, setShowAll, far: boxes?.far ?? false, age, setAge, houses, fit, space };
 }
 
 export type LandViews = ReturnType<typeof useLandViews>;

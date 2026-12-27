@@ -101,8 +101,6 @@ interface SceneProps {
   space: BirdSpace;
   /** What covers the picture while the land or the floor is looked at. */
   insets: Insets;
-  /** A warning stands over the usual view too. */
-  warned: boolean;
   onOpenPart?: (part: ModelPart) => void;
   openedPart: ModelPart | null;
   /** What needs attention in the farm manager, over the shed it is about. */
@@ -141,7 +139,6 @@ export function Scene({
   fit,
   space,
   insets,
-  warned,
   onOpenPart,
   openedPart,
 }: SceneProps) {
@@ -232,7 +229,7 @@ export function Scene({
           openedPart={openedPart}
           onOpenHouse={onOpenHouse}
           alerts={alerts}
-          clear={scope === 'land' || warned ? insets : undefined}
+          clear={scope === 'land' ? insets : undefined}
         />
       ) : alerts ? (
         <ShedAlertMarks config={config} placed={beside.placed} alerts={alerts} />

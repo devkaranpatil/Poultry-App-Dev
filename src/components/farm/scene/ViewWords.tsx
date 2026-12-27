@@ -5,6 +5,7 @@
 import { Check, TriangleAlert, X } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import { useI18n } from '@/context/I18nContext';
+import { cn } from '@/lib/utils';
 import { formatNumber } from '@/lib/format';
 import { Button } from '../../../app/ui/Button';
 import { BROILER_SPACE_BY_AGE, plotParts, spaceFigures, spaceWords } from './birdSpace';
@@ -39,15 +40,24 @@ function Card({ title, testId, phone, lead, words, choices, actions, onBack }: C
   const [open, setOpen] = useState(false);
   const rest = useId();
   const shown = !phone || open;
-  return (
+  // On a phone between the buttons over the picture and the guide's corner; on a wider screen a column at the left.
+  // Opened on a short picture it takes all of it, as there is no room between.
+  const place = !phone
+    ? 'bottom-16 left-3 top-32 w-72 items-start'
+    : cn('inset-x-3 bottom-20 top-[4.25rem] items-end justify-end', open && '[@container(max-height:360px)]:inset-1');
+  const card = (
     <section
       aria-label={title}
       data-testid={testId}
-      className="pointer-events-auto max-h-full w-full space-y-2 overflow-y-auto rounded-2xl border border-border bg-card/95 p-3 text-copy-14 leading-snug text-foreground shadow-elevated"
+      className={cn(
+        'pointer-events-auto max-h-full w-full space-y-2 overflow-y-auto rounded-2xl border border-border bg-card/95 p-3 text-copy-14 leading-snug text-foreground shadow-elevated',
+        // On a short picture the folded card is its buttons alone, at the side.
+        phone && !open && '[@container(max-height:360px)]:w-auto [@container(max-height:360px)]:p-1.5'
+      )}
     >
       <div className="flex items-center gap-2">
         {/* On a phone the way to the whole plot takes the title's place: the card must stay low. */}
-        <h2 className={phone && actions ? 'sr-only' : 'min-w-0 flex-1 text-copy-15 font-semibold'}>{title}</h2>
+        <h2 className={cn(phone && actions ? 'sr-only' : 'min-w-0 flex-1 text-copy-15 font-semibold', phone && !open && '[@container(max-height:360px)]:sr-only')}>{title}</h2>
         {phone && actions ? <div className="min-w-0 flex-1">{actions}</div> : null}
         {phone ? (
           <Button kind="plain" className="px-3 text-copy-14" aria-expanded={open} aria-controls={rest} onClick={() => setOpen(!open)}>
@@ -58,13 +68,19 @@ function Card({ title, testId, phone, lead, words, choices, actions, onBack }: C
           <X aria-hidden />
         </Button>
       </div>
-      {lead}
+      {lead ? <div className={cn(phone && !open && '[@container(max-height:360px)]:sr-only')}>{lead}</div> : null}
       <div id={rest} className={shown ? 'space-y-2' : 'sr-only'}>
         {words}
       </div>
       {shown ? choices : null}
       {phone ? null : actions}
     </section>
+  );
+  // The wrapper is measured by the card, to fold it further on a short picture.
+  return (
+    <div className={cn('pointer-events-none absolute inset-0 z-10 [container-type:size]', phone && open && 'z-50')}>
+      <div className={cn('absolute flex', place)}>{card}</div>
+    </div>
   );
 }
 
@@ -75,18 +91,8 @@ export function ViewWords({ land, onLook }: { land: LandViews; onLook: (scope: V
   const unplaced = fit && fit.unplaced > 0 ? (fit.unplaced === 1 ? t('land.view.unplacedOne') : t('land.view.unplaced', { count: formatNumber(fit.unplaced) })) : null;
   const back = () => onLook('shed');
 
-  if (scope === 'shed') {
-    // Sheds left out must be said in the usual view too, where their place on the land is simply empty.
-    return unplaced ? (
-      <div className="pointer-events-none absolute inset-x-3 bottom-20 z-10 flex justify-center">
-        <div className="pointer-events-auto max-w-md rounded-2xl border border-border bg-card/95 px-3 py-1.5 text-copy-14 leading-snug shadow-soft">
-          <Warning>{unplaced}</Warning>
-        </div>
-      </div>
-    ) : null;
-  }
-  // On a phone above the guide's corner and the line about sheds alike this one; on a wider screen a column at the left.
-  const place = phone ? 'inset-x-3 bottom-20 max-h-[60%] items-end' : 'bottom-16 left-3 top-32 w-72 items-start';
+  // In the usual view the screen says under the picture what does not fit (FarmWarnings).
+  if (scope === 'shed') return null;
   let card: ReactNode = null;
   if (scope === 'land' && fit) {
     const parts = plotParts(fit);
@@ -100,7 +106,8 @@ export function ViewWords({ land, onLook }: { land: LandViews; onLook: (scope: V
         testId="land-words"
         phone={phone}
         onBack={back}
-        lead={unplaced ? <Warning>{unplaced}</Warning> : null}
+        // A phone has this line under the picture already; a screen reader still gets it with the rest.
+        lead={unplaced ? phone ? <div className="sr-only"><Warning>{unplaced}</Warning></div> : <Warning>{unplaced}</Warning> : null}
         words={
           <>
             <p>{t('land.view.live.used', { used: formatNumber(Math.round(fit.shedSqm)), total: formatNumber(Math.round(area)) })}</p>
@@ -160,5 +167,5 @@ export function ViewWords({ land, onLook }: { land: LandViews; onLook: (scope: V
       />
     );
   }
-  return card ? <div className={`pointer-events-none absolute z-10 flex ${place}`}>{card}</div> : null;
+  return card;
 }

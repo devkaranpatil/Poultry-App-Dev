@@ -48,6 +48,18 @@ async function draw(node: ReactNode) {
 }
 
 describe('the camera and the names', () => {
+  it('fits the land again when the picture changes shape, as when a panel opens beside it', async () => {
+    const controls = createRef<never>();
+    const request = { id: 1, kind: 'look' as const, box: { x0: -100, x1: 100, z0: -50, z1: 50 }, polar: 0.45, insets: { top: 0, bottom: 0 } };
+    const limits = { minDistance: 2, maxDistance: 5000 };
+    const view = () => <CameraController config={DEFAULT_CONFIG} orbitControlsRef={controls} request={request} reducedMotion limits={limits} />;
+    const state = await draw(view());
+    const wide = state.camera.position.length();
+    await act(async () => state.setSize(200, 800));
+    await draw(view());
+    expect(state.camera.position.length()).toBeGreaterThan(wide * 1.3);
+  });
+
   it('moves the camera before the names are placed, so they never lag a frame behind', async () => {
     const controls = createRef<never>();
     const limits = { minDistance: 2, maxDistance: 500 };
@@ -201,11 +213,12 @@ describe('the View menu and the words over the picture', () => {
 
   it('says how full the land is, how many sheds it cannot draw and how much is short', () => {
     open(others({ ...shed, shedCount: 4, land: { areaSqm: 1600, lengthM: 40, widthM: 40 } } as FarmConfig));
-    // Said in the usual view too.
-    expect(document.body).toHaveTextContent(/We could not place \d+ sheds, so they are not drawn./);
+    // In the usual view the screen says it under the picture (FarmWarnings), so nothing lies over the shed.
+    expect(document.body).not.toHaveTextContent(/We could not place/);
     fireEvent.click(screen.getByTestId('view-land'));
     const words = screen.getByTestId('land-words');
     expect(words).toHaveTextContent(/Sheds stand on [\d,]+ sq m of 1,600 sq m\./);
+    expect(words).toHaveTextContent(/We could not place \d+ sheds, so they are not drawn./);
     expect(words).toHaveTextContent(/more land is needed/);
     expect(within(words).queryByRole('button', { name: 'See all your land' })).toBeNull();
   });
@@ -226,6 +239,14 @@ describe('the View menu and the words over the picture', () => {
     expect(words).not.toHaveTextContent('day 0 to 18: 0.5');
     fireEvent.click(within(words).getByRole('button', { name: 'All ages' }));
     expect(words).toHaveTextContent('day 0 to 18: 0.5');
+  });
+
+  it('on a phone leaves the warning about sheds to the line under the picture, and still says it to a screen reader', () => {
+    Object.assign(window, { innerWidth: 360 });
+    open(others({ ...shed, shedCount: 4, land: { areaSqm: 1600, lengthM: 40, widthM: 40 } } as FarmConfig));
+    fireEvent.click(screen.getByTestId('view-land'));
+    const warning = within(screen.getByTestId('land-words')).getByText(/We could not place/);
+    expect(warning.closest('.sr-only')).not.toBeNull();
   });
 
   it('offers all of a large plot and the way back to its sheds', () => {
