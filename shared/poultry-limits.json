@@ -8,5 +8,12 @@
   "openShedRecommendedWidth": 7.6,
   "plannerMaxShedLength": 60,
   "plannerShedGap": 10,
-  "shedCount": { "min": 1, "max": 50 }
+  "shedCount": { "min": 1, "max": 50 },
+  "landSqm": { "min": 1, "max": 2023430 },
+  "houses": { "max": 10 },
+  "birdsGap": 30.48,
+  "edgeGapSmall": 5,
+  "edgeGapLarge": 10,
+  "edgeGapAboveBirds": 5000,
+  "plannerMaxBirds": 50000
 }

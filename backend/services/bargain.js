@@ -9,7 +9,7 @@ const { OPTION_WORDS, clientConfig, figures, scenarioSetup } = require("./whatIf
 const { withEnglishFarmingTerms } = require("./assistant/search");
 const { UNITS } = require("./orderWords");
 const { numbersAsDigits } = require("./spokenNumbers");
-const { checkLand, footprintOf } = require("./poultry/shedLayout");
+const { checkLand } = require("./poultry/shedLayout");
 
 const MIN_BIRDS = 20;
 const MAX_BIRDS = 50000;
@@ -204,7 +204,7 @@ function bargain({ text, wish: given, allowed = () => true, config: rawConfig, a
             config: clientConfig(calc.config),
             assumptions: calc.result.assumptions,
             figures: figures(calc.result),
-            land: checkLand(footprintOf(calc.config), land),
+            land: checkLand(calc.config, land),
           }
         : null;
     tried.set(key, made);
