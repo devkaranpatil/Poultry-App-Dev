@@ -46,6 +46,12 @@ interface CameraControllerProps {
   limits: { minDistance: number; maxDistance: number };
 }
 
+/**
+ * The camera moves after the orbit controls have updated (drei, -1) and before anything places itself by the camera
+ * (the names over the picture, -0.5; drei's Html, 0). Below 0, so React Three Fiber still does the drawing.
+ */
+const CAMERA_PRIORITY = -0.75;
+
 const toVec = (vector: THREE.Vector3): Vec3 => [vector.x, vector.y, vector.z];
 
 /**
@@ -117,7 +123,7 @@ export function CameraController({ config, orbitControlsRef, request, reducedMot
     if (initializedRef.current || !orbitControlsRef.current) return;
     initializedRef.current = true;
     apply(viewFor('auto'));
-  });
+  }, CAMERA_PRIORITY);
 
   // The user taking hold of the view stops a move in progress, so the camera never fights them.
   useEffect(() => {
@@ -171,7 +177,7 @@ export function CameraController({ config, orbitControlsRef, request, reducedMot
     apply(interpolateView(transition.from, transition.to, easeFrom(t, transition.slope)));
     if (t >= 1) transitionRef.current = null;
     invalidate();
-  });
+  }, CAMERA_PRIORITY);
 
   return null;
 }
