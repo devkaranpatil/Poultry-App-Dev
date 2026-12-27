@@ -63,9 +63,9 @@ export function WholeFarmTable({ totals, className }: { totals: FarmTotals; clas
             </tr>
           </thead>
           <tbody>
-            {/* The same order whichever sheds are open. */}
-            {[...totals.kinds].sort((a, b) => compareHouseIds(a.id, b.id)).map((kind) => (
-              <tr key={kind.id} className="border-t border-border">
+            {/* The same order whichever sheds are open. An answer from before houses had ids (one kind per bird) keeps its own. */}
+            {(totals.kinds.every((kind) => kind.id) ? [...totals.kinds].sort((a, b) => compareHouseIds(a.id, b.id)) : totals.kinds).map((kind) => (
+              <tr key={kind.id ?? kind.birdType} className="border-t border-border">
                 <th scope="row" className="py-3 text-left font-normal">
                   {t(optionKey('bird', kind.birdType))}
                 </th>

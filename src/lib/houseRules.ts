@@ -15,7 +15,8 @@ const HOUSE_ID = /^[a-z0-9]{1,8}$/i;
 const UNSAFE = /[\p{Cc}\p{Cs}\u2028\u2029\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/gu;
 // Marks nobody can see. The two joiners stay, because Hindi and Marathi are written with them; alone they are no name.
 const INVISIBLE = /[\u00AD\u200B\u2060\uFEFF\u{E0000}-\u{E007F}]/gu;
-const JOINERS = /\u200C|\u200D/g;
+// What shows nothing on its own: everything Unicode lets a font leave out (the joiners, Hangul fillers) and the empty Braille cell.
+const UNSEEN = /[\p{Default_Ignorable_Code_Point}\u2800\u3164]/gu;
 /** Longer text is not a name and is not read to its end. */
 const MAX_READ = 500;
 
@@ -58,7 +59,7 @@ export function cleanHouseName(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined;
   const line = value.slice(0, MAX_READ).replace(INVISIBLE, '').replace(UNSAFE, ' ').replace(/\s+/g, ' ').trim();
   const name = [...line].slice(0, MAX_HOUSE_NAME).join('').trim();
-  return name.replace(JOINERS, '').trim() ? name : undefined;
+  return name.replace(UNSEEN, '').trim() ? name : undefined;
 }
 
 const within = (value: unknown, { min, max }: { min: number; max: number }): value is number =>

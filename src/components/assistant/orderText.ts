@@ -107,7 +107,7 @@ export function refusalQuestion({ action, reason, limits, suits }: Refusal, acti
   const id = action.action;
   const what = nameOf(id, t);
   /** The whole order with this one part put right, so nothing else that was said is lost. */
-  const instead = (to: string | number) => actions.map((each) => (each === action ? { action: id, to } : each));
+  const instead = (to: string | number) => (actions.includes(action) ? actions.map((each) => (each === action ? { action: id, to } : each)) : [...actions, { action: id, to }]);
   const spec = specOf(id);
   if (reason === 'outside-limits' && limits && spec) {
     const now = id === 'birds' ? flockOf(farm.config) : Number(read(farm, spec));

@@ -1,4 +1,5 @@
 import { MAX_HOUSES, compareHouseIds, landKey, nextHouseId } from '@/lib/houseRules';
+import { isAcceptedAssumption } from '@/lib/inputLimits';
 import { poultryLoanTerms } from '@/lib/loan';
 import { flockSize } from '@/lib/flock';
 import { defaultPoultryAssumptions, type PoultryAssumptions } from '@/lib/poultryFinance';
@@ -156,7 +157,7 @@ const sorted = (group: ShedGroup) => [
   Object.entries(group.prices).sort(([a], [b]) => a.localeCompare(b)),
 ];
 
-/** The other houses from a saved farm or a link: whole and valid. An id is passed on as it came: normalizeFarmConfig sees to them all. */
+/** The other houses from a saved farm or a link: whole and valid, with the prices the server accepts. An id is passed on as it came: normalizeFarmConfig sees to them all. */
 export function normalizeGroups(value: unknown): ShedGroup[] {
   if (!Array.isArray(value)) return [];
   const groups: ShedGroup[] = [];
@@ -165,7 +166,7 @@ export function normalizeGroups(value: unknown): ShedGroup[] {
     if (!each || typeof each !== 'object' || typeof each.birdType !== 'string') continue;
     const shed = shedOf(normalizeFarmConfig({ ...each, others: undefined }));
     if (shed.birdType !== each.birdType) continue;
-    const prices = Object.entries((each.prices ?? {}) as Record<string, unknown>).filter((entry): entry is [string, number] => typeof entry[1] === 'number' && Number.isFinite(entry[1]) && entry[0] !== 'subsidyInr');
+    const prices = Object.entries((each.prices ?? {}) as Record<string, unknown>).filter((entry): entry is [string, number] => entry[0] !== 'subsidyInr' && isAcceptedAssumption(entry[0], entry[1]));
     groups.push({ ...shed, id: each.id, prices: Object.fromEntries(prices) });
   }
   return groups;

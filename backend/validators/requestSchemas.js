@@ -20,7 +20,8 @@ const firstIssue = (error) => error.issues[0]?.message || "Invalid request";
 
 /* ------------------------------------ prices and rates ------------------------------------ */
 
-const finite = z.number({ error: "Must be a number" }).finite();
+// Only for what is no number: a number out of range keeps the message of its own check.
+const finite = z.number({ error: (issue) => (issue.code === "invalid_type" ? "Must be a number" : undefined) }).finite();
 
 // Every editable planning assumption (backend/services/poultry/production.js). Unknown keys are dropped.
 const POULTRY_ASSUMPTION_FIELDS = [
@@ -35,10 +36,11 @@ const PERCENT_FIELDS = ["mortalityPct", "layingMortalityPct", "insurancePctOfChi
 const poultryAssumptions = z
   .object(
     Object.fromEntries(
-      POULTRY_ASSUMPTION_FIELDS.map((field) => [
-        field,
-        (PERCENT_FIELDS.includes(field) ? finite.min(0).max(100) : finite.min(0).max(100_000_000)).optional(),
-      ])
+      POULTRY_ASSUMPTION_FIELDS.map((field) => {
+        const max = PERCENT_FIELDS.includes(field) ? 100 : 100_000_000;
+        const outside = `${field} must be between 0 and ${max}`;
+        return [field, finite.min(0, outside).max(max, outside).optional()];
+      })
     )
   )
   .default({});

@@ -258,19 +258,34 @@ function draftLand(draft: LandDraft, spec: ActionSpec, action: FarmAction, refus
   return next.lengthM !== undefined && next.widthM !== undefined ? { ...next, areaSqm: areaOf(next.lengthM, next.widthM) } : next;
 }
 
-/** The actions of a list that were the last to set a side and the reserve. */
-interface LandAsked { last: FarmAction; side?: FarmAction; reserve?: FarmAction }
+/** What a list of actions said of the land and did not take back: the area, the sides (the last one said is last) and the reserve. */
+interface LandAsked { last: FarmAction; areaSqm?: number; sides: { field: LandSide; metres: number; action: FarmAction }[]; reserve?: FarmAction }
+
+function noteLand(asked: LandAsked | null, field: keyof FarmLand, action: FarmAction, draft: LandDraft): LandAsked {
+  const isSet = action.to !== null;
+  const before: LandAsked = { ...(asked ?? { sides: [] }), last: action };
+  if (field === 'reservedSqm') return { ...before, reserve: isSet ? action : undefined };
+  if (field === 'areaSqm') return isSet ? { ...before, areaSqm: draft.areaSqm } : { ...before, areaSqm: undefined, sides: [] };
+  const others = before.sides.filter((each) => each.field !== field);
+  return { ...before, sides: isSet ? [...others, { field, metres: draft[field]!, action }] : others };
+}
 
 /** The farm with the land a list of actions came to. A reserve from before is cut to land that is now smaller, which is said. */
-function settleLand(farm: FarmState, draft: LandDraft, { last, side, reserve }: LandAsked): ActionResult {
+function settleLand(farm: FarmState, drafted: LandDraft, { last, areaSqm: areaSaid, sides: said, reserve }: LandAsked): ActionResult {
   const refuse = (action: FarmAction, reason: Refusal['reason'], limits?: Range): ActionResult => ({ ok: false, refusal: { action, reason, ...(limits ? { limits } : {}) } });
+  const side = said[said.length - 1];
+  // An area and one side said together are the land, whichever was said first and whatever the land was before.
+  const draft: LandDraft = areaSaid !== undefined && said.length === 1 ? { areaSqm: areaSaid, reservedSqm: drafted.reservedSqm, [side.field]: side.metres } : drafted;
   const { areaSqm, reservedSqm = 0, ...sides } = draft;
   if (areaSqm === 0) return Object.keys(sides).length > 0 || reservedSqm > 0 ? refuse(last, 'needs-land-area') : accept(putLand(farm, null));
+  // Two sides that make too much land are put right by the last one; an area left without them, by itself.
+  const { min, max } = LAND_LIMITS.areaSqm;
+  const hasBoth = sides.lengthM !== undefined && sides.widthM !== undefined;
+  if ((areaSqm < min || areaSqm > max) && !(side && hasBoth)) return refuse({ action: 'landArea', to: areaSqm }, 'outside-limits', { min, max });
   if (side) {
-    const field: LandSide = side.action === 'landLength' ? 'lengthM' : 'widthM';
-    const limits = sideLimits(draft, field);
-    const value = draft[field];
-    if (value !== undefined && (value < limits.min || value > limits.max)) return refuse(side, 'outside-limits', limits);
+    const limits = sideLimits(draft, side.field);
+    const value = draft[side.field];
+    if (value !== undefined && (value < limits.min || value > limits.max)) return refuse(side.action, 'outside-limits', limits);
   }
   if (reserve && reservedSqm > areaSqm) return refuse(reserve, 'outside-limits', { min: 0, max: areaSqm });
   const kept = Math.min(reservedSqm, areaSqm);
@@ -307,8 +322,7 @@ export function applyActions(farm: FarmState, actions: FarmAction[]): ActionResu
       const land = draftLand(draft, spec, action, refuse);
       if ('ok' in land) return land;
       draft = land;
-      const isSet = action.to !== null;
-      asked = { ...asked, last: action, ...(spec.field === 'reservedSqm' ? { reserve: isSet ? action : undefined } : spec.field !== 'areaSqm' && isSet ? { side: action } : {}) };
+      asked = noteLand(asked, spec.field as keyof FarmLand, action, draft);
       continue;
     }
     const result = handlerFor(spec)(next, spec, action, refuse);
