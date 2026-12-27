@@ -145,7 +145,7 @@ export async function buildPdfReport(data: ReportData): Promise<JsPdf> {
   const money = (value: number) => formatINRPlain(value);
   // A name in letters jsPDF cannot draw (Hindi, Marathi) is shown by the house's number, and the page says so.
   const report = buildLandReport(config, result, en, (name) => toPdfText(name).printable);
-  const unshown = report.houses.some((house) => house.named && house.label.endsWith(' *'));
+  const unshown = report.houses.some((house) => house.unshown);
   // "These sheds only" names the open house the same way, so two houses of one bird are not mixed up.
   const open = report.houses.find((house) => house.open);
 
@@ -220,8 +220,6 @@ export async function buildPdfReport(data: ReportData): Promise<JsPdf> {
     sectionHeading(en('report.tight.title'));
     bullets(report.warnings, WARN);
     paragraph(en('report.tight.effect'), 9.5, WARN);
-    // With no list of houses below, the note on names that cannot be drawn goes here.
-    if (report.houses.length === 0 && report.warnings.some((each) => each.includes(' *'))) paragraph(en('report.land.unprintable'), 8, MUTED);
   }
 
   /* ============================== TECHNICAL ============================== */
@@ -263,7 +261,7 @@ export async function buildPdfReport(data: ReportData): Promise<JsPdf> {
           }
         : {}),
       footStyles: { fillColor: BRAND_SOFT, textColor: INK, fontStyle: 'bold' as const },
-      columnStyles: { 0: { cellWidth: 9 }, 1: { cellWidth: 32 }, 2: { cellWidth: 17 }, 3: { cellWidth: 29 }, 4: { cellWidth: 15, halign: 'right' }, 5: { halign: 'right' }, 6: { halign: 'right' }, 7: { halign: 'right' } },
+      columnStyles: { 0: { cellWidth: 9 }, 1: { cellWidth: 26 }, 2: { cellWidth: 17 }, 3: { cellWidth: 29 }, 4: { cellWidth: 21, halign: 'right' }, 5: { halign: 'right' }, 6: { halign: 'right' }, 7: { halign: 'right' } },
     });
     y = lastTableY();
     if (unshown) paragraph(en('report.land.unprintable'), 8, MUTED);

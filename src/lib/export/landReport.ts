@@ -18,8 +18,10 @@ export interface ReportHouse {
   label: string;
   /** The label with its number before it, for lists where no number column says it. */
   title: string;
-  /** The farmer gave this house the name in `label`. */
+  /** The farmer gave this house a name. */
   named: boolean;
+  /** It has a name this form cannot draw, so `label` is the number with a mark. */
+  unshown: boolean;
   bird: string;
   open: boolean;
   shedCount: number;
@@ -77,6 +79,7 @@ export function buildLandReport(
       label,
       title: named ? `${number}. ${label}` : label,
       named: Boolean(name),
+      unshown: Boolean(name) && !named,
       bird: tr(optionKey('bird', house.birdType)),
       open: house.open,
       shedCount: house.shedCount,
@@ -111,9 +114,10 @@ function landLines(config: FarmConfig, result: CalculationResult, fit: ReturnTyp
   const planner = sourceById('planner-default')!.document;
   const dahd = sourceById('dahd-biosecurity-general-2015')!.document;
   const cpcb = result.siting.find((rule) => rule.id === 'boundary')?.source.document ?? 'CPCB Environmental Guidelines for Poultry Farms';
+  const one = sheds === 1;
   const fits = fit.fits
-    ? tr('report.land.fits', { n: sheds })
-    : `${tr('report.land.unplaced', { k: fit.unplaced, n: sheds })} ${tr('report.land.method')}`;
+    ? tr(one ? 'report.land.fitsOne' : 'report.land.fits', { n: sheds })
+    : `${tr(one ? 'report.land.unplacedOne' : 'report.land.unplaced', { k: fit.unplaced, n: sheds })} ${tr('report.land.method')}`;
   return [
     [tr('report.land.area'), tr('report.land.areaValue', { sqm: num(land.areaSqm, 0), acres: num(land.areaSqm / SQM_PER_ACRE, 2), sqft: num(land.areaSqm * SQFT_PER_SQM, 0) })],
     [tr('report.land.sides'), land.lengthM && land.widthM ? tr('report.land.sidesValue', { a: num(land.lengthM), b: num(land.widthM) }) : tr('report.land.square')],
@@ -133,7 +137,11 @@ function landLines(config: FarmConfig, result: CalculationResult, fit: ReturnTyp
 
 /** "2 × 30 m × 7 m", and how many of them stand on the land when the land is known. */
 export const sizeText = (house: ReportHouse) => `${house.shedCount} × ${num(house.lengthM)} m × ${num(house.widthM)} m`;
-export const placedText = (house: ReportHouse, tr: Translate) => (house.placed === null ? '' : tr('report.land.placed', { k: house.placed, n: house.shedCount }));
+export const placedText = (house: ReportHouse, tr: Translate) => {
+  if (house.placed === null) return '';
+  if (house.shedCount === 1) return tr(house.placed ? 'report.land.placedOne' : 'report.land.notPlacedOne');
+  return tr('report.land.placed', { k: house.placed, n: house.shedCount });
+};
 export const shedsText = (house: ReportHouse, tr: Translate) => sizeText(house) + (house.placed === null ? '' : ` (${placedText(house, tr)})`);
 
 /** The heading over the land and the houses. */

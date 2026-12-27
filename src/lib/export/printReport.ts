@@ -55,12 +55,15 @@ const STYLE = `
   table.land td:first-child { width: 32%; color: #55645c; }
   table.long { break-inside: auto; }
   tr { break-inside: avoid; }
+  /* A heading, the line under it and a table's head row go to the next page with what follows them. */
+  h2 + .meta { break-after: avoid; }
+  thead { break-after: avoid; }
   .note ul { margin: 1mm 0; }
   .note p { margin: 1mm 0 0; }
 `;
 
 /** The land, then every house in a row of its own, and on a farm of several the whole farm under them. */
-function landHousesHtml({ whole, landReport, openName }: ReportData, t: ReportTranslate): string {
+function landHousesHtml({ whole, landReport, openName }: ReportData, t: ReportTranslate, onBankPage = false): string {
   const { land, houses } = landReport;
   if (houses.length === 0) return '';
   const money = (value: number | null) => (value === null ? '–' : rupees(value));
@@ -77,7 +80,7 @@ function landHousesHtml({ whole, landReport, openName }: ReportData, t: ReportTr
   return `<style>h2 { padding-top: 1.5mm; }</style>
 <h2>${esc(landHeading(landReport, Boolean(whole), t))}</h2>
 ${landTable}<table class="houses long"><thead><tr>${head}</tr></thead><tbody>${rows}${total}</tbody></table>
-${whole ? `<p class="meta">${esc(t('groups.wholeHint'))} ${esc(t('groups.only', { bird: openName }))}</p>` : ''}`;
+${whole ? `<p class="meta">${esc(t('groups.wholeHint'))}${onBankPage ? '' : ` ${esc(t('groups.only', { bird: openName }))}`}</p>` : ''}`;
 }
 
 /** Houses kept tighter than the official figure, told in words at the top of the page. */
@@ -294,7 +297,7 @@ ${earnings}
 <h2>${esc(t('report.print.loan'))}</h2>
 ${repayment}
 <h2>${esc(t('bank.risk'))}</h2>
-<ul>${risks.map((item) => `<li>${esc(item)}</li>`).join('')}</ul>${data.landReport.houses.length ? `\n${landHousesHtml(data, t)}` : ''}
+<ul>${risks.map((item) => `<li>${esc(item)}</li>`).join('')}</ul>${data.landReport.houses.length ? `\n${landHousesHtml(data, t, true)}` : ''}
 <footer>${esc(t('report.print.disclaimer'))}</footer>
 </body>
 </html>`;

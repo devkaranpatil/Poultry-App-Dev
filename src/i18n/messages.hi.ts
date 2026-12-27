@@ -2049,9 +2049,9 @@ export const hi: Record<string, string> = {
   // Only the guide task writes here.
   // land: guide (end)
   // land: report (start)
-  "report.land.title": "ज़मीन और शेड-समूह",
-  "report.land.houses": "इस फार्म का शेड-समूह",
-  "report.land.house": "शेड-समूह {n}",
+  "report.land.title": "ज़मीन और मुर्गीघर",
+  "report.land.houses": "इस फार्म का मुर्गीघर",
+  "report.land.house": "मुर्गीघर {n}",
   "report.land.area": "ज़मीन",
   "report.land.areaValue": "{acres} एकड़ ({sqm} m², {sqft} वर्ग फुट)",
   "report.land.sides": "लंबाई और चौड़ाई",
@@ -2062,7 +2062,9 @@ export const hi: Record<string, string> = {
   "report.land.nothing": "कुछ नहीं",
   "report.land.fit": "क्या शेड बैठते हैं?",
   "report.land.fits": "हाँ। सभी {n} शेड बैठ गए।",
+  "report.land.fitsOne": "हाँ। शेड बैठ गया।",
   "report.land.unplaced": "नहीं। {n} में से {k} शेड नहीं बैठ पाए।",
+  "report.land.unplacedOne": "नहीं। शेड नहीं बैठ पाया।",
   "report.land.method": "हो सकता है कोई बेहतर बनावट हमसे छूट गई हो।",
   "report.land.edge": "किनारे पर खाली जगह",
   "report.land.edgeSmall": "{m} m, {birds} पक्षियों तक। स्रोत: {source} (जाँचें)।",
@@ -2074,7 +2076,9 @@ export const hi: Record<string, string> = {
   "report.land.notCounted": "गिना नहीं गया",
   "report.land.notCountedValue": "रास्ते, गोदाम और खाद की जगह, जब तक आप उनके लिए ज़मीन न छोड़ें।",
   "report.land.placed": "{n} में से {k} बैठे",
-  "report.col.house": "शेड-समूह",
+  "report.land.placedOne": "बैठ गया",
+  "report.land.notPlacedOne": "नहीं बैठा",
+  "report.col.house": "मुर्गीघर",
   "report.col.sheds": "शेड और नाप",
   "report.col.revenue": "साल की आमदनी",
   "report.tight.title": "जगह कम है",

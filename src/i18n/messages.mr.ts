@@ -2036,9 +2036,9 @@ export const mr: Record<string, string> = {
   // Only the guide task writes here.
   // land: guide (end)
   // land: report (start)
-  "report.land.title": "जमीन आणि शेड-गट",
-  "report.land.houses": "या फार्मवरील शेड-गट",
-  "report.land.house": "शेड-गट {n}",
+  "report.land.title": "जमीन आणि कोंबडीघरे",
+  "report.land.houses": "या फार्मवरील कोंबडीघर",
+  "report.land.house": "कोंबडीघर {n}",
   "report.land.area": "जमीन",
   "report.land.areaValue": "{acres} एकर ({sqm} m², {sqft} चौ. फूट)",
   "report.land.sides": "लांबी आणि रुंदी",
@@ -2049,7 +2049,9 @@ export const mr: Record<string, string> = {
   "report.land.nothing": "काही नाही",
   "report.land.fit": "शेड बसतात का?",
   "report.land.fits": "होय. सर्व {n} शेड बसले.",
+  "report.land.fitsOne": "होय. शेड बसले.",
   "report.land.unplaced": "नाही. {n} पैकी {k} शेड बसवता आले नाहीत.",
+  "report.land.unplacedOne": "नाही. शेड बसवता आले नाही.",
   "report.land.method": "एखादी चांगली मांडणी आमच्याकडून राहिली असू शकते.",
   "report.land.edge": "कडेला मोकळी जागा",
   "report.land.edgeSmall": "{m} m, {birds} पक्ष्यांपर्यंत. स्रोत: {source} (तपासा).",
@@ -2061,7 +2063,9 @@ export const mr: Record<string, string> = {
   "report.land.notCounted": "धरलेले नाही",
   "report.land.notCountedValue": "रस्ते, गोदाम आणि खताची जागा, तुम्ही त्यासाठी जमीन न ठेवल्यास.",
   "report.land.placed": "{n} पैकी {k} बसले",
-  "report.col.house": "शेड-गट",
+  "report.land.placedOne": "बसले",
+  "report.land.notPlacedOne": "बसले नाही",
+  "report.col.house": "कोंबडीघर",
   "report.col.sheds": "शेड आणि माप",
   "report.col.revenue": "वर्षाचे उत्पन्न",
   "report.tight.title": "जागा कमी आहे",
