@@ -13,13 +13,25 @@ interface HouseNameProps {
   onOpen?: () => void;
   /** A narrow picture of all the land: the number of the plan from above and nothing else. */
   numbersOnly?: boolean;
+  /** The number sits on its house, small; a tap goes to the number nearest to it. */
+  pinned?: boolean;
 }
 
-export function HouseName({ house, number, sheds, open, crowded, onOpen, numbersOnly = false }: HouseNameProps) {
+/** The number on a house whose middle is nearest to a tap; numbers on small houses stand closer than a finger is wide. */
+function nearest(x: number, y: number): HTMLElement | null {
+  const away = (element: HTMLElement) => {
+    const { left, top, width, height } = element.getBoundingClientRect();
+    return Math.hypot(left + width / 2 - x, top + height / 2 - y);
+  };
+  return [...document.querySelectorAll<HTMLElement>('[data-pinned]')].reduce<HTMLElement | null>((best, each) => (!best || away(each) < away(best) ? each : best), null);
+}
+
+export function HouseName({ house, number, sheds, open, crowded, onOpen, numbersOnly = false, pinned = false }: HouseNameProps) {
   const label = (
     <span
       className={cn(
-        'flex max-w-48 gap-1 whitespace-nowrap rounded-full border-2 px-2.5 py-1 text-label-13 font-semibold shadow-elevated',
+        'flex max-w-48 gap-1 whitespace-nowrap rounded-full border-2 text-label-13 font-semibold shadow-elevated',
+        pinned ? 'h-7 min-w-7 items-center justify-center px-1' : 'px-2.5 py-1',
         open ? 'border-card bg-primary text-primary-foreground' : 'border-primary bg-card text-foreground transition-transform group-hover/shed:scale-110 motion-reduce:transition-none'
       )}
     >
@@ -44,11 +56,15 @@ export function HouseName({ house, number, sheds, open, crowded, onOpen, numbers
       aria-label={numbersOnly ? [`${number}. ${house.name}`, sheds].filter(Boolean).join(', ') : undefined}
       title={house.name}
       data-testid={`land-house-${house.id}`}
+      data-pinned={pinned || undefined}
       onPointerDown={(event) => event.stopPropagation()}
       onPointerUp={(event) => event.stopPropagation()}
       onClick={(event) => {
         event.stopPropagation();
-        onOpen();
+        // A key press has no place of its own.
+        const other = pinned && event.detail > 0 ? nearest(event.clientX, event.clientY) : null;
+        if (other && other !== event.currentTarget) other.click();
+        else onOpen();
       }}
       className="group/shed flex min-h-11 min-w-11 items-center justify-center"
     >

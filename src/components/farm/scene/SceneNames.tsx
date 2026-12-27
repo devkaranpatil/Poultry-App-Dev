@@ -50,7 +50,11 @@ export function SceneNames({ config, houses, placed, fit, whole, onOpenPart, ope
   let alerted: AlertedHouse[] = [];
   if (fit) {
     const place = plotInScene(fit, config.id);
-    const moved = <T extends SceneLabel>(label: T): T => ({ ...label, at: [label.at[0] + place.x, label.at[1], label.at[2] + place.z] });
+    const moved = <T extends SceneLabel>(label: T): T => ({
+      ...label,
+      at: [label.at[0] + place.x, label.at[1], label.at[2] + place.z],
+      pin: label.pin && { x0: label.pin.x0 + place.x, x1: label.pin.x1 + place.x, z0: label.pin.z0 + place.z, z1: label.pin.z1 + place.z },
+    });
     // Over the open shed its parts have their names; its own would only stand among them.
     labels.push(...houseSpots(fit, houses, config.id, place, t, onOpenHouse, bare).filter((label) => whole || label.id !== config.id).map(moved));
     if (whole && !bare) labels.push(...groundSpots(fit, t).map(({ id, at, words }) => moved({ id, at, node: <GroundWords>{words}</GroundWords> })));

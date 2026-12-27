@@ -20,12 +20,12 @@ export type AgeChoice = 'all' | number;
 
 /**
  * What covers the picture, in pixels: on a phone the money card and the buttons above and the guide's corner below; on a
- * wider screen the words in their column at the left too. "See all your land" takes a second row of buttons.
+ * wider screen the words in their column at the left and the guide's bar below. "See all your land" takes a second row of buttons.
  */
 const INSETS = {
   phone: { top: 128, bottom: 80 },
   phoneFar: { top: 180, bottom: 80 },
-  wide: { top: 72, bottom: 52, left: 300 },
+  wide: { top: 72, bottom: 84, left: 300 },
 } satisfies Record<string, Insets>;
 
 export type LookRequest = { box: Box; polar: number; azimuth?: number; insets: Insets; keep: boolean };

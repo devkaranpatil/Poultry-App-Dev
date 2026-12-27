@@ -313,8 +313,8 @@ function linedUp(labels: Label[], picture: { width: number; height: number }): L
  * Moves names apart so that none lies on another and all are inside the picture; names with room keep their places. The
  * caller draws a line from a name that has moved to its place.
  */
-export function spreadLabels(labels: Label[], picture: { width: number; height: number }): Array<{ x: number; y: number }> {
-  const done: Label[] = [];
+export function spreadLabels(labels: Label[], picture: { width: number; height: number }, held: Label[] = []): Array<{ x: number; y: number }> {
+  const done: Label[] = [...held];
   const within = (at: number, size: number, all: number) => (size >= all ? all / 2 : Math.min(Math.max(at, size / 2), all - size / 2));
   // Lining up can put a name on one that was clear of it, so every place is checked once more.
   for (const label of linedUp(labels, picture)) {
@@ -335,5 +335,37 @@ export function spreadLabels(labels: Label[], picture: { width: number; height: 
     }
     done.push(best);
   }
-  return done.map(({ x, y }) => ({ x, y }));
+  return done.slice(held.length).map(({ x, y }) => ({ x, y }));
+}
+
+/** A number that stays on its house: the house's part of the picture, which its middle may not leave. */
+export interface Pinned {
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+}
+
+/** Between the middles of two numbers, so that the circles do not cover each other. */
+const APART = 30;
+/** How far from its house's middle a number is ever looked for: room for a ring of others round the middle. */
+const REACH = 60;
+
+/** Each number in the middle of its house; one that would lie on another moves, but only within its own house. */
+export function pinLabels(houses: Pinned[]): Array<{ x: number; y: number }> {
+  const done: Array<{ x: number; y: number }> = [];
+  for (const { x0, x1, y0, y1 } of houses) {
+    const middle = { x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
+    const room = (at: { x: number; y: number }) => Math.min(APART, ...done.map((other) => Math.hypot(other.x - at.x, other.y - at.y)));
+    const away = (at: { x: number; y: number }) => Math.hypot(at.x - middle.x, at.y - middle.y);
+    // Every 3 px of a small house; a house that fills the screen needs no finer search than one number's width.
+    const steps = (from: number, to: number, around: number) => {
+      const [low, high] = [Math.max(from, around - REACH), Math.min(to, around + REACH)];
+      return Array.from({ length: Math.ceil((high - low) / 3) + 1 }, (_, i) => Math.min(low + i * 3, high));
+    };
+    // The nearest place to the middle with room; where the house has none, the place with the most.
+    const places = [middle, ...steps(x0, x1, middle.x).flatMap((x) => steps(y0, y1, middle.y).map((y) => ({ x, y })))].sort((a, b) => away(a) - away(b));
+    done.push(places.reduce((best, at) => (room(at) > room(best) ? at : best)));
+  }
+  return done;
 }

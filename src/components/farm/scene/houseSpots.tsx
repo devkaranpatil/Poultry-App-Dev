@@ -5,6 +5,8 @@ import type { LandHouse, SceneLabel } from './LandSheds';
 
 /** Pixels from a house's place up to its number: half the number's button and half a small shed. */
 const LIFT = 36;
+/** From this many houses, numbers on a narrow picture sit on the houses themselves. */
+const PIN_FROM = 4;
 
 /**
  * A name for each house with a place on the land, at the middle of its longest row, and for the open house wherever it
@@ -19,6 +21,8 @@ export function houseSpots(
   onOpenHouse?: (id: string) => void,
   numbersOnly = false
 ): SceneLabel[] {
+  // Many houses on a narrow picture: each number stays on its own, as there is no room for lines between them.
+  const pinned = numbersOnly && houses.length >= PIN_FROM;
   return houses.flatMap((house, i): SceneLabel[] => {
     const open = house.id === openHouseId;
     const sheds = fit.placed.filter((shed) => shed.houseId === house.id);
@@ -32,11 +36,12 @@ export function houseSpots(
     return [
       {
         id: house.id,
-        at: [x, house.ridgeHeight + 1.5, z],
+        at: [x, house.ridgeHeight + (pinned ? 0 : 1.5), z],
         tappable: Boolean(openHouse),
         // A number is as large as a small shed on a phone: it stands above, so the shed is seen.
-        lift: numbersOnly ? LIFT : undefined,
-        node: <HouseName house={house} number={i + 1} sheds={words} open={open} crowded={houses.length > 4} numbersOnly={numbersOnly} onOpen={openHouse} />,
+        lift: numbersOnly && !pinned ? LIFT : undefined,
+        pin: pinned ? (row ?? { x0: x, x1: x, z0: z, z1: z }) : undefined,
+        node: <HouseName house={house} number={i + 1} sheds={words} open={open} crowded={houses.length > 4} numbersOnly={numbersOnly} pinned={pinned} onOpen={openHouse} />,
       },
     ];
   });

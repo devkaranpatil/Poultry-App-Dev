@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { useI18n } from '@/context/I18nContext';
 import type { ShedGroup } from '@/types/farm';
 import type { LandFit, PlacedOnLand } from '@/types/land';
-import { plotInScene, spreadLabels } from './birdSpace';
+import { pinLabels, plotInScene, spreadLabels, type Ground } from './birdSpace';
 import { houseSpots } from './houseSpots';
 import { insetsAt, type Insets } from './landView';
 import { InstanceSet } from './instanceSet';
@@ -74,12 +74,17 @@ export interface SceneLabel {
   tappable?: boolean;
   /** How far above its place the name stands, in pixels. */
   lift?: number;
+  /** A number that stays on this ground, its house's, in the same metres as `at`. */
+  pin?: Ground;
 }
 
 interface Size {
   width: number;
   height: number;
 }
+/** A number on a house is drawn about this wide; what takes its tap is larger. */
+const NUMBER = 28;
+
 /** Until the browser has measured a name, it counts as the smallest thing a finger can tap. */
 const UNMEASURED: Size = { width: 44, height: 44 };
 
@@ -126,30 +131,47 @@ export function SpreadLabels({ labels, zIndexRange, clear }: { labels: SceneLabe
     group.current?.updateWorldMatrix(true, false);
     const forward = camera.getWorldDirection(new THREE.Vector3());
     const point = new THREE.Vector3();
-    const wanted = labels.map(({ id, at, lift = 0 }) => {
+    const onPicture = (x: number, y: number, z: number) => {
+      point.set(x, y, z);
+      group.current?.localToWorld(point).project(camera);
+      return { x: ((point.x + 1) / 2) * view.width, y: ((1 - point.y) / 2) * view.height };
+    };
+    const wanted = labels.map(({ id, at, lift = 0, pin }) => {
+      // The house's ground at the height of its roof, as seen.
+      const corners = pin ? [pin.x0, pin.x1].flatMap((x) => [pin.z0, pin.z1].map((z) => onPicture(x, at[1], z))) : null;
+      const area = corners && {
+        x0: Math.min(...corners.map((c) => c.x)),
+        x1: Math.max(...corners.map((c) => c.x)),
+        y0: Math.min(...corners.map((c) => c.y)),
+        y1: Math.max(...corners.map((c) => c.y)),
+      };
       point.set(...at);
       group.current?.localToWorld(point);
       const ahead = (point.x - camera.position.x) * forward.x + (point.y - camera.position.y) * forward.y + (point.z - camera.position.z) * forward.z > 0;
       point.project(camera);
       const [x, y] = [((point.x + 1) / 2) * view.width, ((1 - point.y) / 2) * view.height];
       // A lifted name stands above its place, with its line down to it.
-      return { id, ahead, anchor: [x, y], x, y: y - lift, ...(sizes.get(id) ?? UNMEASURED) };
+      return { id, ahead, area, anchor: [x, y], x, y: y - lift, ...(sizes.get(id) ?? UNMEASURED) };
     });
     const covered = insetsAt(clear, view.height, view.width);
     const [top, bottom, left] = [(covered?.top ?? 0) * view.height, (covered?.bottom ?? 0) * view.height, (covered?.left ?? 0) * view.width];
-    const key = `${view.width}|${view.height}|${top}|${bottom}|${left}|${lines.size}|${wanted.map((w) => `${w.id},${w.ahead},${w.x.toFixed(1)},${w.y.toFixed(1)},${w.width},${w.height}`).join('|')}`;
+    const key = `${view.width}|${view.height}|${top}|${bottom}|${left}|${lines.size}|${wanted.map((w) => `${w.id},${w.ahead},${w.x.toFixed(1)},${w.y.toFixed(1)},${w.width},${w.height},${w.area ? `${w.area.x0.toFixed(1)},${w.area.y0.toFixed(1)},${w.area.x1.toFixed(1)},${w.area.y1.toFixed(1)}` : ''}`).join('|')}`;
     if (key === placed.current.key) return;
     // A name that would be wholly out of sight stays there; one cut by the edge of the view is brought in.
-    const seen = wanted.filter((w) => w.ahead && Math.abs(w.x - view.width / 2) < (view.width + w.width) / 2 && Math.abs(w.y - view.height / 2) < (view.height + w.height) / 2);
+    const pinned = wanted.filter((w) => w.ahead && w.area);
+    const nailed = pinLabels(pinned.map((w) => w.area!));
+    const seen = wanted.filter((w) => w.ahead && !w.area && Math.abs(w.x - view.width / 2) < (view.width + w.width) / 2 && Math.abs(w.y - view.height / 2) < (view.height + w.height) / 2);
     // Inside the part of the view that nothing else covers.
-    const moved = spreadLabels(seen.map((w) => ({ ...w, x: w.x - left, y: w.y - top })), { width: view.width - left, height: view.height - top - bottom }).map((spot) => ({ x: spot.x + left, y: spot.y + top }));
+    const moved = spreadLabels(seen.map((w) => ({ ...w, x: w.x - left, y: w.y - top })), { width: view.width - left, height: view.height - top - bottom }, nailed.map((at) => ({ x: at.x - left, y: at.y - top, width: NUMBER, height: NUMBER }))).map((spot) => ({ x: spot.x + left, y: spot.y + top }));
     const spots = new Map<string, [number, number]>(wanted.map((w) => [w.id, [w.x, w.y]]));
     seen.forEach((w, i) => spots.set(w.id, [moved[i].x, moved[i].y]));
+    pinned.forEach((w, i) => spots.set(w.id, [nailed[i].x, nailed[i].y]));
     for (const w of wanted) {
       const line = lines.get(w.id);
       const [x, y] = spots.get(w.id)!;
       if (!line) continue;
-      const [toX, toY] = w.anchor;
+      // A number on its house needs no line.
+      const [toX, toY] = w.area ? [x, y] : w.anchor;
       line.style.width = `${Math.hypot(toX - x, toY - y)}px`;
       line.style.transform = `rotate(${Math.atan2(toY - y, toX - x)}rad)`;
     }
