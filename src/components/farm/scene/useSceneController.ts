@@ -204,11 +204,11 @@ export function useSceneController({
         goToView('auto');
         return;
       }
+      // The open part stays open: its panel may be what asked for this view. Nothing can be picked in it (see `editing`).
       setFocusHighlight(null);
-      setSelectedPart(null);
       setScope(next);
     },
-    [goToView, setScope, setSelectedPart]
+    [goToView, setScope]
   );
 
   // A farm section points the camera at its part of the model: once per change, so the farmer can still look around.

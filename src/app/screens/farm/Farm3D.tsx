@@ -41,6 +41,9 @@ export default function Farm3D({ part, onOpen, tools }: { part: FarmPart | null;
   // The camera goes to the part that was opened and comes back when it closes. On a phone the panel takes part of the
   // screen, so the view is fitted again to the room it has left.
   const last = useRef<FarmPart | null>(null);
+  // Read when the camera moves, and no reason to move it again: a change of view must not cancel a move on its way.
+  const scopeNow = useRef(land.scope);
+  scopeNow.current = land.scope;
   useEffect(() => {
     if (last.current === part || previewing) return undefined;
     const before = last.current;
@@ -53,11 +56,11 @@ export default function Farm3D({ part, onOpen, tools }: { part: FarmPart | null;
       else if (before && ['space', 'land'].includes(before)) goToView('auto');
       else if (section) goToView(SECTION_VIEW[section]);
       else if (isMobile && isScenePart(part)) requestCamera({ kind: 'frame', part });
-      else if (part === null ? isMobile || LOOK_AT[before!] : (before && LOOK_AT[before]) || land.scope !== 'shed') goToView('auto');
+      else if (part === null ? isMobile || LOOK_AT[before!] : (before && LOOK_AT[before]) || scopeNow.current !== 'shed') goToView('auto');
     };
     const timer = window.setTimeout(move, isMobile ? 300 : 0);
     return () => window.clearTimeout(timer);
-  }, [part, previewing, isMobile, goToView, lookAt, land.scope, requestCamera]);
+  }, [part, previewing, isMobile, goToView, lookAt, requestCamera]);
 
   // The names stand around the outside of the shed; from inside it they would hang in the air. On a phone the picture
   // is small while a part is open, and the list of parts is right under it.

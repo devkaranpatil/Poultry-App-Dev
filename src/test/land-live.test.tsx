@@ -3,6 +3,8 @@ import { act, advance, createRoot, extend, type ReconcilerRoot } from '@react-th
 import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CameraController } from '@/components/farm/CameraController';
+import { BirdFlock } from '@/components/farm/scene/ShedInterior';
+import { buildInteriorLayout, buildShedLayout } from '@/components/farm/scene/shedLayout';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { SpreadLabels } from '@/components/farm/scene/LandSheds';
 import { SceneNames } from '@/components/farm/scene/SceneNames';
@@ -222,5 +224,34 @@ describe('the View menu and the words over the picture', () => {
     fireEvent.click(within(words()).getByRole('button', { name: 'See all your land' }));
     fireEvent.click(within(words()).getByRole('button', { name: 'Back to the sheds' }));
     expect(within(words()).getByRole('button', { name: 'See all your land' })).toBeInTheDocument();
+  });
+});
+
+describe('a farm part opened beside the picture', () => {
+  it('is not closed by looking at the floor or the land', async () => {
+    const changed = vi.fn();
+    let lookAt!: (scope: 'space') => void;
+    function Probe() {
+      lookAt = useSceneController({ config: others(shed as FarmConfig), isReady: true, selectedPart: null, onSelectedPartChange: changed }).lookAt;
+      return null;
+    }
+    render(<I18nProvider><Probe /></I18nProvider>);
+    await act(async () => lookAt('space'));
+    expect(changed).not.toHaveBeenCalled();
+  });
+});
+
+describe('leaving the birds out of the picture', () => {
+  it('frees the flock’s own buffers, not only its shapes', async () => {
+    const layout = buildShedLayout({ length: 14, width: 7, eavesHeight: 2.1, ridgeHeight: 3.5, roofType: 'gable' });
+    const interior = buildInteriorLayout({ length: 14, width: 7, birdType: 'broiler', feedingSystem: 'manual', cageTiers: 3, birds: 1054, quality: 'high' });
+    const state = await draw(<BirdFlock layout={layout} interior={interior} quality="high" />);
+    const flock: THREE.InstancedMesh[] = [];
+    state.scene.traverse((each) => (each as THREE.InstancedMesh).isInstancedMesh && flock.push(each as THREE.InstancedMesh));
+    expect(flock).toHaveLength(3);
+    const freed = vi.fn();
+    for (const mesh of flock) mesh.addEventListener('dispose' as never, freed);
+    await draw(null);
+    expect(freed).toHaveBeenCalledTimes(3);
   });
 });
