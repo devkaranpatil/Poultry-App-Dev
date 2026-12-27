@@ -5,7 +5,7 @@ Free regions often answer "Out of host capacity" for VM.Standard.A1.Flex. This s
 Oracle has room. It stops when the server exists and prints its public IP.
 
 Everything it creates is Always Free: one VCN, one internet gateway, one subnet, one A1.Flex server within the
-4 OCPU / 24 GB allowance, and a 50 GB boot volume within the 200 GB allowance.
+2 OCPU / 12 GB allowance, and a 50 GB boot volume within the 200 GB allowance.
 
 Needs: pip install oci, and ~/.oci/config with an API key (see docs/deploy.md).
 Run:   python deploy/oracle/claim_instance.py --ssh-key ~/.ssh/kukkut_oracle.pub
@@ -119,14 +119,14 @@ def public_ip(compute, net, compartment: str, instance_id: str) -> str | None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--ssh-key", required=True, type=pathlib.Path, help="public SSH key for the ubuntu user")
-    parser.add_argument("--ocpus", type=float, default=4)
-    parser.add_argument("--memory-gb", type=float, default=24)
+    parser.add_argument("--ocpus", type=float, default=2)
+    parser.add_argument("--memory-gb", type=float, default=12)
     parser.add_argument("--boot-gb", type=int, default=50)
     parser.add_argument("--retry-seconds", type=int, default=60)
     args = parser.parse_args()
 
-    if args.ocpus > 4 or args.memory_gb > 24 or args.boot_gb > 200:
-        sys.exit("Refusing: that is above the Always Free allowance (4 OCPU, 24 GB, 200 GB of disk)")
+    if args.ocpus > 2 or args.memory_gb > 12 or args.boot_gb > 200:
+        sys.exit("Refusing: that is above the Always Free allowance (2 OCPU, 12 GB, 200 GB of disk)")
 
     config = oci.config.from_file()
     compartment = config["tenancy"]
