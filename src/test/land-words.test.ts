@@ -17,6 +17,8 @@ const has = (n: number) => ({ kind: 'set-land', land: acres(n) });
 const profit = (n: number) => ({ kind: 'more-profit', land: acres(n) });
 const house = (more: object = {}) => ({ kind: 'add-house', ...more });
 const shed = (more: object = {}) => ({ kind: 'fit-shed', ...more });
+/** A question: Task 5 offers and does not act. */
+const ASKED = { asked: true };
 const FILL = { kind: 'fill-land' };
 const SHORT = { kind: 'land-short' };
 const unit = (about: string, more: object = {}, numbers = [30, 100]) => ({ kind: 'ask-unit', numbers, about, ...more });
@@ -109,6 +111,8 @@ const UNDERSTOOD: Record<string, Record<string, Array<[string, object]>>> = {
   },
   'whether so many fit on the land': {
     en: [
+      ['10000 birds in 1 acre possible or not', holds(1, 10000)],
+      ['my land is only 10 guntha is it enough for 2000 birds', { kind: 'fit-land', land: { guntha: 10 }, birds: 2000 }],
       ['can I keep 10000 birds on 1 acre', holds(1, 10000)],
       ['can 10,000 chikens fit in 1 acer?', holds(1, 10000)],
       ['will 5,000 layers fit on half an acre', holds(0.5, 5000, { birdFamily: 'layer' })],
@@ -276,16 +280,22 @@ const UNDERSTOOD: Record<string, Record<string, Array<[string, object]>>> = {
   },
   'several houses': {
     en: [
-      ['can i add multiple poultry houses', house()],
-      ['how do I add more poultry houses', house()],
-      ['can I have two houses on my land', house()],
+      ['can i add another poultry house', house(ASKED)],
+      ['how can we build another chicken house', house(ASKED)],
+      ['can I add another house of 5000 birds', house({ birds: 5000, ...ASKED })],
+      ['how to add another poultry house', house(ASKED)],
+      ['add a layer house beside my broiler house', house({ birdFamily: 'layer' })],
+      ['can i add multiple poultry houses', house(ASKED)],
+      ['how do I add more poultry houses', house(ASKED)],
+      ['can I have two houses on my land', house(ASKED)],
       ['multiple poultry house for my land', house()],
       ['add more poultry houses', house()],
-      ['can I build several layer houses on my land?', house({ birdFamily: 'layer' })],
+      ['can I build several layer houses on my land?', house({ birdFamily: 'layer', ...ASKED })],
     ],
-    hi: [['क्या मैं एक से ज्यादा मुर्गीघर बना सकता हूं', house()], ['और मुर्गीघर कैसे जोड़ें', house()], ['क्या मेरी जमीन पर दो पोल्ट्री शेड बन सकते हैं', house()]],
-    mr: [['मी अनेक पोल्ट्री हाऊस जोडू शकतो का', house()], ['आणखी पोल्ट्री हाऊस कसे जोडायचे', house()], ['माझ्या जमिनीवर दोन पोल्ट्री शेड बांधू शकतो का', house()]],
-    hinglish: [['kya main multiple poultry house bana sakta hu', house()], ['aur poultry house kaise jodu', house()], ['meri zameen par do poultry house ban sakte hai kya', house()]],
+    hi: [
+      ['क्या हम नया मुर्गीघर बना सकते हैं', house(ASKED)],['क्या मैं एक से ज्यादा मुर्गीघर बना सकता हूं', house(ASKED)], ['और मुर्गीघर कैसे जोड़ें', house(ASKED)], ['क्या मेरी जमीन पर दो पोल्ट्री शेड बन सकते हैं', house(ASKED)]],
+    mr: [['मी अनेक पोल्ट्री हाऊस जोडू शकतो का', house(ASKED)], ['आणखी पोल्ट्री हाऊस कसे जोडायचे', house(ASKED)], ['माझ्या जमिनीवर दोन पोल्ट्री शेड बांधू शकतो का', house(ASKED)]],
+    hinglish: [['kya main multiple poultry house bana sakta hu', house(ASKED)], ['aur poultry house kaise jodu', house(ASKED)], ['meri zameen par do poultry house ban sakte hai kya', house(ASKED)]],
   },
   'no space on the land': {
     en: [
@@ -320,7 +330,7 @@ const UNDERSTOOD: Record<string, Record<string, Array<[string, object]>>> = {
       ['5000 पक्ष्यांचे आणखी एक शेड बांधा', house({ birds: 5000 })],
       ['अजून एक पोल्ट्री हाऊस जोडा', house()],
       ['नवीन शेड 30 बाय 100 फूट बांधा', house(FEET)],
-      ['दुसरे ब्रॉयलर शेड 40 मीटर लांब हवे', house({ bird: 'broiler', lengthM: 40 })],
+      ['आणखी एक ब्रॉयलर शेड 40 मीटर लांब हवे', house({ bird: 'broiler', lengthM: 40 })],
     ],
     hinglish: [
       ['ek aur house add karo 5000 birds ka', house({ birds: 5000 })],
@@ -335,6 +345,54 @@ const UNDERSTOOD: Record<string, Record<string, Array<[string, object]>>> = {
     mr: [['माझी जमीन शेडने भरा', FILL], ['संपूर्ण जमिनीवर शेड बांधा', FILL], ['सगळ्या जमिनीवर शेड उभारा', FILL]],
     hinglish: [['meri zameen shed se bhar do', FILL], ['poori zameen par shed banao', FILL], ['saari jameen pe shed bana do', FILL]],
     'mr-latin': [['majhi jamin shed ne bhara', FILL]],
+  },
+  'more birds on the same land': {
+    en: [
+      ['fit more birds in the same land', { ...FILL, ...ASKED }],
+      ['is there a way to keep more birds on the same land', { ...FILL, ...ASKED }],
+      ['how to increase birds on same land', { ...FILL, ...ASKED }],
+      ['how to fit more chickens in same land', { ...FILL, ...ASKED }],
+      ['I want more birds on the same land', { ...FILL, ...ASKED }],
+      ['can I keep more birds without buying land', { ...FILL, ...ASKED }],
+      ['how do I keep more hens on the same plot', { ...FILL, ...ASKED }],
+      ['how can i raise more birds without buying more land', { ...FILL, ...ASKED }],
+      ['i want to keep more birds in the same land', { ...FILL, ...ASKED }],
+    ],
+    hi: [
+      ['उसी जमीन पर ज्यादा मुर्गियां कैसे रखें', { ...FILL, ...ASKED }],
+      ['इतनी ही जमीन में और मुर्गियां कैसे पालें', { ...FILL, ...ASKED }],
+      ['क्या मैं बिना जमीन खरीदे ज्यादा मुर्गियां रख सकता हूं', { ...FILL, ...ASKED }],
+      ['मुझे उसी जमीन पर ज्यादा मुर्गियां चाहिए', { ...FILL, ...ASKED }],
+      ['जमीन खरीदे बिना और मुर्गियां कैसे रखूं', { ...FILL, ...ASKED }],
+    ],
+    mr: [
+      ['त्याच जमिनीत जास्त कोंबड्या कशा ठेवायच्या', { ...FILL, ...ASKED }],
+      ['तेवढ्याच जमिनीवर जास्त पक्षी कसे ठेवू', { ...FILL, ...ASKED }],
+      ['जमीन न घेता जास्त कोंबड्या ठेवता येतील का', { ...FILL, ...ASKED }],
+      ['मला त्याच जमिनीवर जास्त पक्षी हवे', { ...FILL, ...ASKED }],
+      ['याच जमिनीत आणखी कोंबड्या ठेवू शकतो का', { ...FILL, ...ASKED }],
+    ],
+    hinglish: [
+      ['same land par aur murgi kaise badhaye', { ...FILL, ...ASKED }],
+      ['usi zameen me zyada murgi kaise rakhe', { ...FILL, ...ASKED }],
+      ['utni hi zameen me aur murgi kaise rakhu', { ...FILL, ...ASKED }],
+      ['bina zameen kharide zyada murgi rakh sakta hu kya', { ...FILL, ...ASKED }],
+      ['mujhe usi zameen par zyada murgi chahiye', { ...FILL, ...ASKED }],
+      ['isi jamin par jyada birds kaise paale', { ...FILL, ...ASKED }],
+      ['same land me zyada murgi kaise rakhe', { ...FILL, ...ASKED }],
+    ],
+  },
+  'an offer to fill the land': {
+    en: [['can i fill my land with sheds', { ...FILL, ...ASKED }], ['how do I fill my land with sheds', { ...FILL, ...ASKED }], ['can you fill my land with sheds', FILL]],
+    hi: [['क्या मैं पूरी जमीन पर शेड बना सकता हूं', { ...FILL, ...ASKED }], ['क्या मेरी पूरी जमीन पर शेड बन सकते हैं', { ...FILL, ...ASKED }], ['पूरी जमीन पर शेड कैसे बनाएं', { ...FILL, ...ASKED }]],
+    mr: [['मी संपूर्ण जमिनीवर शेड बांधू शकतो का', { ...FILL, ...ASKED }], ['सगळ्या जमिनीवर शेड कसे बांधायचे', { ...FILL, ...ASKED }], ['सर्व जमिनीवर शेड बांधा', FILL]],
+    hinglish: [['kya main puri zameen par shed bana sakta hu', { ...FILL, ...ASKED }], ['puri zameen par shed kaise banau', { ...FILL, ...ASKED }], ['saari zameen par shed bana sakte hai kya', { ...FILL, ...ASKED }]],
+  },
+  'quarters and halves of land': {
+    en: [['i have ½ acre', has(0.5)], ['i have 2½ acres', has(2.5)], ['i have 1/4 acre', has(0.25)]],
+    hi: [['मेरे पास सवा दो एकड़ है', has(2.25)], ['मेरे पास पौने दो एकड़ है', has(1.75)], ['मेरे पास सवा एकड़ है', has(1.25)]],
+    mr: [['माझ्याकडे साडेतीन एकर आहे', has(3.5)], ['माझ्याकडे सव्वा एकर आहे', has(1.25)], ['माझ्याकडे पाऊण एकर आहे', has(0.75)]],
+    hinglish: [['mere paas do acre hai', has(2)], ['mere paas sava do acre hai', has(2.25)], ['mere paas paune do acre hai', has(1.75)], ['do acre me kitni murgi', onLand(2, 'birds')]],
   },
   'too little land': {
     en: [['I do not have enough land', SHORT], ["i dont have enuf land for sheds", SHORT], ['not enough land', SHORT], ['my land is too small', SHORT], ['we are short of land', SHORT]],
@@ -404,7 +462,7 @@ const NOT_THIS: Record<string, string[]> = {
     'I have multiple poultry houses', 'my neighbour has multiple poultry houses', 'should I add more poultry houses', 'how many houses can I have on my land', 'remove multiple poultry houses', 'do not add more poultry houses', 'how much do more poultry houses cost', 'can I put more birds in poultry house', 'my land is small but not bad', 'he has 2 acres', 'is my land small what should I do', 'can i get 100 acres i want more profit', 'I have 2 acres what should I do', 'I got 2 acres on lease', 'can I sell two houses on my land', 'add two houses for my sons', 'can I add multiple sheds',
     'not enough space for my birds', 'not enough space in the shed on my land', 'there is no space left in my shed', 'there is enough space on my land', 'is there no space on my land', 'no space on the road to my land', 'not enough water on my land',
     'do not fill my land with sheds', 'fill my land with water', 'fill the feeders', 'fill my land',
-    'do not add another house', 'should I add another house', 'can I add another house of 5000 birds', 'the second shed is 40 metres long', 'make the second shed 40 metres long', 'I have a second shed 40 metres long',
+    'do not add another house', 'should I add another house', 'the second shed is 40 metres long', 'make the second shed 40 metres long', 'I have a second shed 40 metres long',
     'my brother has another house of 5000 birds', 'add another shed', 'add 2 more houses', 'add a shed with 500 birds', 'add another shed and 500 birds', 'another 5000 birds', 'another house 2 metres longer', 'build a new house', 'add another house for my family', 'add another shed 20 metres from the road',
     'how many more birds can I fit in this shed', 'how much profit from 2 acres', 'my land is 2 acres short', 'I have more than 2 acres', 'I have only 2 acres', 'I have no land',
     'I want 100 acres and more profit', 'I want more profit', 'I do not want more profit from 2 acres', 'I want to earn 20000 a month from 2 acres', 'my 2 acres make more profit',
@@ -415,23 +473,80 @@ const NOT_THIS: Record<string, string[]> = {
     '10000 birds died on 1 acre', 'I sold 1 acre', 'shed 100 by 200 feet', 'can 10000 birds die on 1 acre', 'I have 10000 birds on 1 acre', 'my neighbour keeps 10000 birds on 1 acre', 'should I keep 10000 birds on 1 acre?', 'keep 10000 birds on 1 acre',
     'is 1 acre enough for 10000 mango trees', 'can I keep 100 cows on 1 acre', 'how many sheds for 10000 birds on 2 acres', 'I do not want to keep 10000 birds on 1 acre', 'can I sell 10000 birds on 1 acre',
     'the shed on my land is 100 by 200 feet', 'build a shed 100 by 200 feet on my land', 'I want a plot 100 by 200 feet', 'my land is 100 feet wide', 'I sold a plot 100 by 200 feet', 'is my plot 100 by 200 feet?', 'my neighbour has a plot 100 by 200 feet', 'the road on my land is 100 by 200 feet', 'my 2 acre plot is 100 by 200 feet', 'how many layers died in this shed', 'how many broilers and layers on 2 acres', '2 acres', '', '   ',
+    // round 4: birds or length for a shed that stands, what is told, what is short beside the land, ranges
+    'add 500 birds to second shed', 'add 10 metres length to second shed', 'add new birds in house', 'new shed holds 5000 birds', 'new shed capacity 5000 birds', 'another shed holding 5000 birds',
+    'not enough birds on my land', 'small shed on my land', 'i use all my land for sheds', 'sheds cover my land', 'we cover the land with sheds', 'how many birds do i keep in this shed',
+    'how many birds i kept in this shed', 'do teen acre', 'i need money for 2 acres', 'i want to earn 2 acres', 'increase profit per acre', 'i have 2,3 acres',
+    'i have 2,5 acres', 'how much is 2 acres', 'how many cages fit in this shed', 'more birds on less land', 'more birds', 'i have 5 acres good money and need houses',
+    'add 300 birds in the new shed', 'put 1000 layers in the second shed', 'increase the new shed by 5 metres length', 'bring one more bird to the house', 'we need new hens in the poultry house', 'the new shed has 3000 birds',
+    'my new shed is 40 metres long', 'another shed was built for 3000 birds', 'not enough water on my land for birds', 'my land has few birds', 'less feed on my land', 'the whole land is covered with sheds',
+    'i built sheds on all my land', 'how many birds did i put in this shed', 'how many hens were in this shed last month', 'how many sheds have i built on 2 acres', 'i have two three acres', 'i need a loan for 2 acres',
+    'i have 3,4 acres', 'how much for 2 acres', 'how many drinkers fit in this shed', 'more birds on more land', 'can i add 500 birds to another shed', 'another shed needs 5000 birds',
+    'i want 5000 birds in another house', 'want one more shed like the second shed', 'new house for my family 40 feet long', 'add another house 40 feet from the road', 'build another house near my house', 'build a poultry house',
+    'a second broiler shed for 5000 birds is ready', 'one more shed fell down', 'i built another shed 40 metres long', 'we want to sell another shed 40 metres long', 'do i need another poultry house', 'does another poultry house make profit',
+    'is another poultry house possible', 'another poultry house costs how much', 'can another poultry house fit', 'my land is short and wide', 'my land is small for wheat', 'my land is not small for sheds',
+    'land is cheap', 'no land', 'no more land', 'i have no more land', 'we do not want more land', 'i do not want more land',
+    'i do not need more land', 'do not use any more land', 'do not buy more land', 'there is no more land to buy', 'no space for land', 'how is the profit on 2 acres',
+    'i want more profit on 2 acres of land than last year', 'i have 2 acres and more income', '2 acres give more income how', 'how can i earn more', 'i have 2 acres how much more profit can i make', 'how many birds can i sell on 2 acres',
+    'how many birds will i lose on 2 acres', 'how many sheds can i sell', 'how many birds can go sick in this shed', 'how many birds will come tomorrow in this shed', 'how many chickens should i put in one cage', 'how many eggs can this shed hold',
+    'can this shed hold 500 kg', 'is 2 acres enough for sheds', 'is 5000 birds enough for 2 acres', 'are 5000 birds enough for 2 acres', 'can 500 more birds fit in this shed', 'fill the shed with birds on my land',
+    'fill my land with sheds and birds', 'can the land be filled with sheds', 'do i fill my land with sheds', 'should i fill my land with sheds', 'i want to use all my land for wheat and sheds', 'make half my land sheds',
+    'build sheds on half my land', 'set aside 2 acres of my land', 'make 2 acres of my land into sheds', 'i have 2 acres i have 3 acres', 'i have half', 'i have 2 plots',
+    'i have a plot', 'i have 2 sheds on 2 acres', 'change 2 acres of land', 'put sheds on 2 acres of land', 'more birds without land', 'more birds without buying feed',
+    'same land more birds how', 'less birds on the same land', 'fewer birds same land want', 'i want 500 more birds on the same land', 'can i keep more layers on the same land',
+    'can i build more sheds on the same land',
+    // written after the rules, before they were tried
+    'move 400 birds into another shed', 'i want 400 more birds in the new house', 'make the new house 10 feet longer', 'extend another shed to 50 metres', 'dusra shed 10 meter aur lamba banao', 'i want another bird for my poultry house',
+    'buy new chicks for the poultry house', 'another house was full with 5000 birds', 'one more shed is ready for 5000 birds', 'a new shed can hold 5000 birds', 'feed is not enough on my land', 'the shed on my land is too small',
+    'my land has not enough sheds', 'no space for more birds in the shed on my land', 'my land is full of sheds', 'all of my land is under sheds', 'we fill all our land with sheds every year', 'how many birds have been in this shed',
+    'how many hens did this shed hold', 'how many sheds were built on 5 acres', 'can i keep 10000 birds on two three acres', 'i need a subsidy for 5 acres', 'how many feeders can i put in this shed', 'profit of 2 acres',
   ],
   hi: [
     'तीन और शेड जोड़ो', 'शेड 20 मीटर लंबा करो', '2 एकड़ में पानी भर गया', 'मेरे पड़ोसी के पास 100 एकड़ है', 'क्या 2 एकड़ गेहूं के लिए काफी है', 'मेरे पास 2 एकड़ नहीं है', 'एक एकड़ की कीमत कितनी है',
     'इस शेड में और कितनी मुर्गियां आएंगी', '2 एकड़ में कितना मुनाफा होगा', 'मेरे पास 2 एकड़ जमीन थी', 'मुझे 2 एकड़ जमीन चाहिए', 'मुझे 100 एकड़ जमीन चाहिए और ज्यादा मुनाफा', '1 एकड़ में 10000 मुर्गियां मर गईं', '1 एकड़ में 10000 मुर्गियां हैं क्या', 'मैंने 1 एकड़ बेच दी', 'शेड 100 बाय 200 फुट', 'जमीन पर 100 बाय 200 फुट का शेड बनाओ', 'मेरे भाई का प्लॉट 100 बाय 200 फुट है', 'और फार्म जोड़ो', 'मेरे पास दो मुर्गीघर हैं', 'और मुर्गीघर मत जोड़ो', 'मुर्गियों के लिए जगह नहीं है', 'शेड में जगह नहीं है', 'मेरी जमीन पर पानी नहीं है', 'क्या मेरी जमीन पर जगह नहीं है', 'क्या जमीन लीज पर लूं', 'मुझे 10 लाख का कर्ज चाहिए', 'कितनी मुर्गियां मर गईं', 'कितने अंडे', 'सिंचाई कैसे करूं', '500 लेयर और डालो',
     'मेरे भाई के पास 2 एकड़ जमीन है', 'भाई के पास 5 एकड़ है', 'मेरे पास 2 एकड़ गेहूं है', 'क्या मेरी जमीन कम है', 'मेरी जमीन कम नहीं है', 'जमीन कम करो', 'मेरे पास काफी जमीन है',
     'जमीन शेड से मत भरो', 'दूसरा शेड 40 मीटर लंबा करो', 'एक और शेड मत बनाओ', 'एक और शेड जोड़ो', 'क्या एक और शेड बनाऊं 5000 मुर्गियों का', 'शेड में कितनी मुर्गियां हैं', '2 एकड़ या 3 एकड़ में कितनी मुर्गियां',
+    // round 4: birds or length for a shed that stands, what is told, what is short beside the land, ranges
+    'नए शेड में 10 मीटर लंबाई जोड़ो', 'नए शेड को 40 मीटर लंबा करो', 'नए शेड में 5000 मुर्गियां डालो', 'मुर्गीघर में एक और मुर्गी जोड़ो', 'मेरी जमीन पर मुर्गियां कम हैं', 'मेरी जमीन कमजोर है',
+    'जमीन से कमाई', 'जमीन पर सब्सिडी', '2 एकड़ का कमरा', 'पूरी जमीन पर शेड बनाए हैं', '2 एकड़ में कितने शेड बनाए हैं', 'मेरे पास एक दो एकड़ है',
+    'दूसरे शेड में 200 ब्रॉयलर डालो', 'नए शेड की लंबाई 30 मीटर रखो', 'मुर्गीघर के लिए नई मुर्गियां चाहिए', 'नए शेड में 3000 मुर्गियां हैं', 'मेरी जमीन पर पानी कम है', 'मेरी जमीन पर शेड छोटा है',
+    'मेरी जमीन का कमरा', 'जमीन का सर्वेक्षण करो', 'जमीनदार के पास 2 एकड़ है', 'सारी जमीन पर शेड बन गए', 'इस शेड में कितनी मुर्गियां डाली थीं', '2 एकड़ में कितनी मुर्गियां पाल रखी हैं',
+    'मेरे पास पांच छह एकड़ जमीन है', 'एक और शेड गिर गया', 'एक नया शेड 5000 मुर्गियों का है', 'एक नया शेड 5000 मुर्गियों का बना है', 'मेरी जमीन छोटी नहीं है', 'मुझे ज्यादा जमीन नहीं चाहिए',
+    'मेरे पास ज्यादा जमीन नहीं है', 'जमीन ज्यादा नहीं है', 'क्या इस शेड में 500 मुर्गियां और आएंगी', '2 एकड़ में कितनी मुर्गियां होती हैं', 'कितनी मुर्गियां आएंगी', 'इस शेड में कितने लोग आएंगे',
+    'पूरी जमीन पर शेड मत बनाओ', 'पूरी जमीन पर शेड क्यों बनाऊं', 'पूरी जमीन पर शेड बनाना सही है', 'पूरी जमीन पर शेड बनाना गलत है', 'मेरी आधी जमीन पर शेड बनाओ',
+    // written after the rules, before they were tried
+    'दूसरे मुर्गीघर में 700 लेयर रखो', 'नया शेड 10 मीटर और लंबा बनाओ', 'दुसरे शेड 10 मीटर वाढवा', 'पोल्ट्री हाउस में नए चूजे डालो', 'मुर्गीघर में एक नया पंखा लगाओ', 'एक और शेड में 5000 मुर्गियां आती हैं',
+    'जमीन पर मजदूर कम हैं', 'मेरी जमीन में मिट्टी कम है', 'जमीनदारी कम है', 'मेरे पास 2 एकड़ कमल है', '2 एकड़ से कमरे चाहिए', 'जमीन की कमान संभालो',
+    'सब्जी के लिए जमीन पर शेड बनाओ', 'पूरी जमीन शेड से भर गई है', 'सारी जमीन पर शेड लगे हैं', 'इस शेड में कितनी मुर्गियां आई थीं', '2 एकड़ में कितने शेड लगे हैं', 'तीन चार एकड़ में कितने शेड बनेंगे',
   ],
   mr: [
     'आणखी 3 शेड जोडा', 'शेड 20 मीटर लांब करा', '2 एकर पाण्याखाली गेले', 'माझ्या शेजाऱ्याकडे 100 एकर आहे', '2 एकर गव्हासाठी पुरेसे आहे का', 'माझ्याकडे 2 एकर नाही', 'एका एकरची किंमत किती',
     '1 एकरात 10000 कोंबड्या मेल्या', 'मी 1 एकर विकले', 'शेड 100 बाय 200 फूट', 'माझ्या भावाचा प्लॉट 100 बाय 200 फूट आहे', 'आणखी फार्म जोडा', 'माझ्याकडे दोन पोल्ट्री हाऊस आहेत', 'आणखी पोल्ट्री हाऊस जोडू नका', 'कोंबड्यांसाठी जागा नाही', 'शेडमध्ये जागा नाही', 'जमीन भाड्याने घेऊ का', 'मला 10 लाखाचे कर्ज हवे', 'किती कोंबड्या मेल्या', 'किती अंडी', 'पाणी कसे द्यायचे', '500 लेयर जोडा',
     'माझ्या भावाकडे 2 एकर जमीन आहे', 'माझ्याकडे पुरेशी जमीन आहे', 'माझ्याकडे पुरेशी जमीन आहे का', 'माझी जमीन कमी नाही', 'जमीन शेडने भरू नका', 'आणखी एक शेड बांधू नका', 'आणखी एक शेड बांधा',
     'दुसरे शेड 40 मीटर लांब करा', 'शेडमध्ये किती पक्षी आहेत', 'माझ्याकडे 2 एकर गहू आहे',
+    // round 4: birds or length for a shed that stands, what is told, what is short beside the land, ranges
+    'नवीन शेडमध्ये 5000 कोंबड्या टाका', 'माझ्या जमिनीवर शेड कमी आहेत', 'माझी जमीन कमकुवत आहे', 'सर्व जमिनीवर शेड बांधला आहे', 'या शेडमध्ये किती कोंबड्या ठेवल्या आहेत', 'माझ्याकडे एक दोन एकर आहे',
+    'दुसऱ्या शेडमध्ये 300 कोंबड्या सोडा', 'नवीन शेडला 20 मीटर लांबी द्या', 'कोंबडीघरात आणखी एक कोंबडी सोडा', 'नवीन शेडमध्ये 3000 पक्षी आहेत', 'माझ्या जमिनीवर पाणी कमी आहे', 'जमीन की कमी नहीं है',
+    'माझ्या जमिनीत शेतमजूर कमी आहेत', 'माझ्याकडे 2 एकर शेतमजूर आहेत', 'संपूर्ण जमिनीवर शेड आहेत', 'सगळी जमीन शेडने भरली आहे', 'या शेडमध्ये किती पक्षी ठेवले होते', '2 एकरात किती शेड उभारले',
+    'माझ्याकडे दोन तीन एकर जमीन आहे', 'नवीन शेड 5000 पक्ष्यांचे आहे', 'आणखी एक शेड 5000 पक्ष्यांचे बांधले', 'जमीन कमी करा', 'जमीन पुरेशी आहे', '2 एकरातून नफा मिळतो',
+    'या शेडमध्ये किती कोंबड्या होत्या',
+    // written after the rules, before they were tried
+    'नवीन कोंबडीघरात 700 लेअर ठेवा', 'कोंबडीघरासाठी नवीन पिल्ले हवीत', 'आणखी एक शेड 5000 पक्ष्यांचे झाले', 'जमिनीवर कोंबड्या पुरेशा नाहीत', 'माझ्याकडे 2 एकर शेततळे आहे', 'माझी जमीन सर्वात चांगली आहे',
+    'सगळ्या जमिनीवर शेड बांधले आहेत', 'या शेडमध्ये किती पक्षी बसले', 'दोन तीन एकरात किती कोंबड्या बसतील',
   ],
   hinglish: [
     '3 aur shed jodo', 'shed ko 20 meter lamba karo', '2 acre mein paani bhar gaya', 'mere padosi ke paas 100 acre hai', 'mere bhai ke paas 2 acre hai', 'bhai ke paas 5 acre hai', 'mere paas 2 acre nahi hai',
     'ek acre ka daam kitna hai', '1 acre me 10000 murgi mar gayi', 'maine 1 acre bech diya', 'shed 100 by 200 feet', 'mere bhai ka plot 100 by 200 feet hai', 'aur farm jodo', 'mere paas do poultry house hai', 'aur poultry house mat jodo', 'murgi ke liye jagah nahi hai', 'shed me jagah nahi hai', 'zameen lease par lu kya', 'mujhe 10 lakh ka loan chahiye', 'kitni murgi mar gayi', 'kitne ande', 'sinchai kaise kare', '500 layer aur daalo',
     'kya meri zameen kam hai', 'zameen kam karo', 'ek naya ghar banao', 'ek aur shed jodo', 'dusra shed 40 meter lamba karo', 'majhyakade 2 ekar nahi', 'shed me kitni murgi hai',
+    // round 4: birds or length for a shed that stands, what is told, what is short beside the land, ranges
+    'dusre shed me 500 murgi jodo', 'murgi ghar me nayi murgi chahiye', 'naye shed me 5000 murgi', 'puri jamin par shed bana hai', 'is shed me kitni murgi rakhi hai', 'mere paas do teen acre jamin hai',
+    'do teen acre me kitni murgi', 'mere paas 2 acre hai paisa chahiye', 'dusre shed me 200 murgi aur dalo', 'naye shed ki lambai 30 meter karo', 'poultry house me nayi murgi dalo', 'naya shed 3000 murgi ka hai',
+    'meri zameen par bijli nahi hai', 'zameen par murgi kam ho gayi', 'puri zameen par shed bane hue hai', 'is shed me kitni murgi thi', '2 acre me kitne shed bane hai', 'mere paas teen char acre zameen hai',
+    '5 6 acre me kitni murgi aayegi', '2 acre ke liye paise chahiye', 'ek aur shed 5000 murgi ka hai', 'ek naya shed 5000 murgi ka banaya', 'ek naya shed 5000 murgi ka ban raha hai', 'kya mujhe ek aur poultry house chahiye',
+    'is shed me 500 murgi aur aayegi kya',
+    // written after the rules, before they were tried
+    'naye murgighar me 700 layer rakho', 'murgi ghar ke liye ek aur murgi lao', 'ek aur shed me 5000 murgi hai', 'zameen par paani kaafi nahi hai', 'zameen par ghar chota hai', 'meri puri zameen shed se bhari hai',
+    'hamne 2 acre me kitne shed banaye', 'char panch acre me kitni murgi rakh sakte hai', 'mujhe 5 acre se paisa kamana hai',
   ],
 };
 

@@ -1,12 +1,13 @@
 // Reads what a farmer says about land, space and houses ("how many birds on 2 acres", "मेरे पास 5 एकड़ जमीन है",
 // "add another house of 5,000 birds") into one wish. Rules only: no calculator, no state, no AI. As in orders.js, every
 // word and every number of the sentence must be known to the wish it is read as, or nothing is read at all: "I have 2
-// acres flooded", "my neighbour has 100 acres". What today's orders understand is not read here.
+// acres flooded", "my neighbour has 100 acres". A bag of known words is not enough: each wish also has its order of
+// words, so that "add 500 birds to the second shed" is no new house. What is doubtful is null and goes on to the model.
 
 const { namedIn, withUnits, wordsOf } = require("./orders");
-const { BIRDS, CHOICES, LAYERS, SHED, STATING, UNITS, WANTING, YES_OR_NO, words } = require("./orderWords");
+const { BIRDS, CHOICES, LAYERS, NOT, SHED, TELLING, UNITS, YES_OR_NO, words } = require("./orderWords");
 const { fold, tidy } = require("./spokenNumbers");
-const { LAND_UNITS, readLand } = require("./talk");
+const { HALF_OF_ONE, LAND_UNITS, readLand } = require("./talk");
 
 /** The most characters /api/farm/say takes. Longer text is no single wish, and some patterns are slow on it. */
 const MAX_CHARS = 500;
@@ -14,59 +15,109 @@ const M_PER_FT = 0.3048;
 /** The kind of bird each one is: "layers in cages" is a layer. */
 const FAMILY = { broiler: "broiler", "layer-cage": "layer", "layer-floor": "layer", desi: "desi" };
 
-/** Whole words in either script. words() takes the beginning of a Devanagari word, which for short ones is too much. */
-const exact = (latin, devanagari) => words(latin, devanagari && `(?:${devanagari})(?![\\u0900-\\u097f])`);
+/* ------------------------------ whole words ------------------------------ */
+
+const NO_MORE = "(?![\\u0900-\\u097f])";
+/** What a noun may end with in Hindi and Marathi: "एकरात", "जमिनीवर", "मुर्गियों", "पक्ष्यांसाठी". Never any letters: "कमजोर" is not "कम". */
+const ENDING = `(?:र|ऱ|ेयर)?(?:ियां|ियों|ियो|ं|्यां|्या|्स|ां|ों|ो|ी|ा|े|ि|ु)?(?:त|ला|ना|चा|ची|चे|च्या|चं|ने|नी|साठी|मध्ये|मधे|मधील|वर|तून|वरून|तील|तल्या)?${NO_MORE}`;
+/** So that a pattern can stand inside another one. */
+const grouped = (pattern) => new RegExp(`(?:${pattern.source})`);
+/** Words said in just these forms. */
+const exact = (latin, devanagari = "") => grouped(words(latin, devanagari && `(?:${devanagari})${NO_MORE}`));
+/** Nouns, with their endings. */
+const noun = (latin, devanagari) => grouped(words(latin, `(?:${devanagari})${ENDING}`));
+/** A pattern of orderWords.js, which takes any word that begins with it, kept to that word and its endings. */
+const ended = (pattern) => new RegExp(`(?:${pattern.source})(?:${ENDING}|${NO_MORE})`);
+
 const has = (text, pattern) => text.search(pattern) !== -1;
 const setOf = (...lists) => new Set(fold(lists.join(" ")).split(/\s+/).filter(Boolean));
+const everywhere = new Map();
+const placesOf = (text, pattern) => {
+  if (!everywhere.has(pattern)) everywhere.set(pattern, new RegExp(pattern.source, "g"));
+  return [...text.matchAll(everywhere.get(pattern))].map((match) => ({ start: match.index, end: match.index + match[0].length }));
+};
+
+/* ------------------------------ spelling ------------------------------ */
 
 /** Spelling slips and other ways of writing one thing, put right before anything is read. */
 const SLIPS = [
   [/[’‘′`]/g, "'"],
   [/(\d) ?'(?!s)/g, "$1 ft "],
   [/(\d) ?(?:sq\.? ?ft|sft)(?![a-z])/g, "$1 sq ft"],
-  [/(?<![\d/.])1\/2(?![\d/])/g, "half"],
+  [/(?<![\d/.])(\d+) ?(?:½| 1\/2(?![\d/]))/g, "$1.5"],
+  [/½|(?<![\d/.])1\/2(?![\d/])/g, " half "],
+  [/(?<![\d/.])(?:¼|1\/4(?![\d/]))/g, "0.25 "],
+  [/(?<![\d/.])(?:¾|3\/4(?![\d/]))/g, "0.75 "],
   [/(?<!\d)2 ?nd(?![a-z])/g, "second"],
-  [words("acers?|aceres?|accers?|accres?|acr|acrs|akers?|ackers?|ekad|ekkad|ekker|ekkar|akar"), "acres"],
-  [exact("", "एकड|एक्कर|ऐकर|एकङ"), "एकर"],
-  [words("gunthe|gunte|guntha's"), "guntha"],
-  [words("hectors?|hecters?|hectors"), "hectares"],
-  [words("chikens?|chickens?s|chikkens?|chickins?|chikan|chicken's|chicks?ens?"), "chickens"],
-  [words("brids?|birds's|bird's"), "birds"],
-  [words("murg[aei]|murgh?iy?[ao]n?|murgion|murgiyo"), "murgi"],
-  [words("broilars?|broylers?|boilers?|brollers?"), "broiler"],
+  [exact("acre|acers?|aceres?|accers?|accres?|acr|acrs|akers?|ackers?|ekad|ekkad|ekar|ekker|ekkar|akar", "एकड|एक्कर|ऐकर|एकङ"), "acres"],
+  [exact("gunth[ae]s?|gunt[ae]s?"), "guntha"],
+  [exact("hect[oe]rs?"), "hectares"],
+  [exact("chick[ei]ns?|chik+[ea]ns?|chickenss"), "chickens"],
+  [exact("brids?|birds?'s"), "birds"],
+  [exact("murg[aei]|murgh?iy?[ao]n?|murgion|murgiyo"), "murgi"],
+  [exact("broi?lars?|broylers?|boilers?|brollers?"), "broiler"],
   [words("", "बॉयलर|बोयलर|ब्रोयलर|बॉइलर|ब्रॉइलर"), "ब्रॉयलर"],
   [words("", "लेअर"), "लेयर"],
-  [words("feets?|foots|futt?|fuut"), "feet"],
-  [words("meeters?|miters?|mitars?|mitr|meters"), "meter"],
-  [words("addmore"), "add more"],
-  [words("howmany|how meny|how mny"), "how many"],
-  [words("anoth[ae]r|anather|anothr"), "another"],
-  [words("enuf|enogh|enoug"), "enough"],
-  [words("proffit|profitt|prof?its?"), "profit"],
-  [words("dont"), "don't"],
-  [words("hav"), "have"],
-  [words("poltry|poultri|poltery|poultary|paultry"), "poultry"],
-  [words("muje|mujko"), "mujhe"],
-  [/(?<![a-z])ek or(?![a-z])/, "ek aur"],
-  [new RegExp(`(?<=(?:${fold("एकड़|एकर|गुंठा|जमीन|कम|छोटी")}) )हे(?![\\u0900-\\u097f])`, "g"), "है"],
+  [exact("feets?|foots|futt?|fuut"), "feet"],
+  [exact("meeters?|miters?|mitars?|mitr|meters"), "meter"],
+  [exact("addmore"), "add more"],
+  [exact("how ?m[ae]?ny"), "how many"],
+  [exact("anoth[ae]r|anather|anothr"), "another"],
+  [exact("enuf|enogh|enoug"), "enough"],
+  [exact("prof+it+s?|profts?"), "profit"],
+  [exact("(?:do|did) not|dont|don't"), "do not"],
+  [/(?<![a-z])(is|are|does|have|has)n'?t(?![a-z])/g, "$1 not"],
+  [exact("hav"), "have"],
+  [exact("poltry|poultri|poltery|poultary|paultry"), "poultry"],
+  [exact("mujh?e|mujh?ko"), "mujhe"],
+  [exact("jam[ei]+n|zam[ei]+n|jamee?ni"), "zameen"],
+  [exact("jyada|jada|zyaada|jyaada"), "zyada"],
+  [exact("ahet|aahet|aahe"), "ahe"],
+  [exact("mere pa+s|mera pa+s"), "mere paas"],
+  [exact("ham?a?re pa+s|humare pa+s"), "hamare paas"],
+  [exact("maj?h?ya ?kade|mazya ?kade"), "majhyakade"],
+  [exact("ek or"), "ek aur"],
+  [new RegExp(`(?<=(?:${fold("एकड़|एकर|गुंठा|जमीन|कम|छोटी")}) )हे${NO_MORE}`), "है"],
   [exact("", "हु"), "हूं"],
   // "Batao na": please.
   [/ (?:na|ना)(?=[ ?.!।]*$)/, ""],
   // "He" for "hai" after what it can follow, never the English word at the start.
-  [/(?<=(?:acres|acre|guntha|land|kam|\w+n[aei]|chh?oti|thodi|jam[ie]+n|zam[ie]+n) )he(?![a-z])/, "hai"],
+  [/(?<=(?:acres|guntha|land|kam|\w+n[aei]|chh?oti|thodi|zameen) )he(?![a-z])/, "hai"],
+  // "साडेतीन" is written as one word too.
+  [new RegExp(`(?<![\\u0900-\\u097f])(${fold("साडे|साढ़े")})(?=[\\u0900-\\u097f])`), "$1 "],
 ].map(([pattern, by]) => [new RegExp(pattern.source, "g"), by]);
-/** "बता दो", "भर दो": दो is "please" here too, beside the verbs readNumbers knows. */
-const PLEASE = new RegExp(`(${fold("भर|बता|बनवा|लगवा|करवा|बंधवा|समझा")}) दो(?![\\u0900-\\u097f])`, "g");
+/** "Bana do", "बना दो": "do" and "दो" after a verb are "please", not two. */
+const PLEASE = [
+  [/(?<![a-z])(bana|kar|jod|bhar|bata|laga|rakh|daal|dal|banva|likh) ?do(?![a-z])/g, "$1 dijiye"],
+  [new RegExp(`(?<![\\u0900-\\u097f])(${fold("बना|कर|जोड़|जोड|भर|बता|लगा|रख|डाल|बनवा|लिख")}) ?(?:दो|दे|दें|दीजिये)${NO_MORE}`, "g"), "$1 दीजिए"],
+];
+
+/** Small numbers in words. "Do" is English too, so it is a number only before a unit of land. */
+const SMALL = Object.fromEntries(
+  Object.entries({ 1: "one ek एक", 2: "two do don दो दोन", 3: "three teen tin तीन", 4: "four char chaar चार", 5: "five panch paanch पांच पाच", 6: "six chhe che saha छह छः सहा", 7: "seven saat sat सात", 8: "eight aath ath आठ", 9: "nine nau नौ नऊ", 10: "ten das daha दस दहा" }).flatMap(([value, said]) => fold(said).split(" ").map((word) => [word, Number(value)]))
+);
+const SMALL_WORD = `(?<![a-z\\u0900-\\u097f])(?:${Object.keys(SMALL).join("|")})(?![a-z\\u0900-\\u097f])`;
+const UNIT_NEXT = `(?= (?:${LAND_UNITS.map(([, pattern]) => pattern.source).join("|")}))`;
+const TWO_BEFORE_UNIT = new RegExp(`(?<![a-z])(?:do|don)(?![a-z])${UNIT_NEXT}`, "g");
+/** "सवा दो एकड़" is 2.25 and "पौने दो एकड़" 1.75; alone before the unit they are 1.25 and 0.75. */
+const QUARTERS = new RegExp(`(?:(?<![a-z])(sava|savva|paune|pauna|paun|pavne)|(?<![\\u0900-\\u097f])(${fold("सवा|सव्वा|पौने|पौना|पाऊण|पावणे|पौन")}))(?: (${SMALL_WORD}|\\d+(?![\\d.])))?${UNIT_NEXT}`, "g");
+/** "Do teen acre", "एक दो एकड़": two or three, which is no number. */
+const RANGE = new RegExp(`(?:${SMALL_WORD}|(?<![\\d.])\\d{1,3}) (?:${SMALL_WORD}|\\d{1,2}(?![\\d.]))(?! (?:hundred|thousand|lakh|sau|hazar|hajar|${fold("सौ|शे|हजार|लाख")}))`);
+/** "2,3 acres" is no 23. */
+const isOddComma = (text) => (text.replace(/[०-९]/g, "0").match(/\d[\d,]*,\d+/g) ?? []).some((number) => !/^\d{1,3}(?:,\d{2,3})*,\d{3}$/.test(number));
+
 /** "bhai", but not "bhai ke paas": whose land it is matters. */
 const VOCATIVE = /^(?:(?:bhai|bhaiya|bhau|dada|sir|asha|ravi|hello|hi|hey|ok|okay|namaste|भाई|भैया|भाऊ|दादा|नमस्ते|नमस्कार|आशा|रवि|रवी)(?:(?: ji| जी)?[,!.]| ji(?![a-z])| जी(?![\u0900-\u097f])| (?!k[eiao](?![a-z])|n[ea](?![a-z])|ch[aiey]|l[aei](?![a-z])|के|की|का|को|ने|ला|चा|ची|चे|च्या|कडे)) ?)+|,? (?:bhai|bhaiya|bhau|sir|भाई|भैया|भाऊ)(?: ji| जी)?[.?!।]*$/g;
-
 const clean = (text) => {
   let whole = tidy(text);
-  for (const [pattern, by] of SLIPS) whole = whole.replace(pattern, by);
+  for (const [pattern, by] of [...SLIPS, ...PLEASE]) whole = whole.replace(pattern, by);
   return whole
     .replace(/\s+/g, " ")
     .replace(/(\d|(?<![a-z])(?:feet|ft|meters?|metres?|m)|फुट|फूट|मीटर) ?[x×*] ?(?=\d)/g, "$1 by ")
-    .replace(PLEASE, "$1")
+    .replace(QUARTERS, (_, latin, devanagari, number) => {
+      const by = /^(?:s|स)/.test(latin ?? devanagari) ? 0.25 : -0.25;
+      return String((number ? (SMALL[number] ?? Number(number)) : 1) + by);
+    })
     .replace(VOCATIVE, "")
     .replace(/\s+/g, " ")
     .trim();
@@ -74,35 +125,42 @@ const clean = (text) => {
 
 /* ------------------------------ things ------------------------------ */
 
-const LAND = words("land|lands|plot|farm ?land|zameen|zamin|jameen|jamin|jamee?n", "जमीन|जमिन|प्लॉट|प्लाट");
+const LAND = noun("land|lands|plot|farm ?land|zameen", "जमीन|जमिन|प्लॉट|प्लाट");
 /** Land under crops is land too, but "my farm" is not: that may be the sheds. */
-const FIELD = words("agricultur(?:al|e)|farming|khet|kheti|shet|sheti", "खेत|शेत");
-const HOUSE = words("(?:(?:poultry|chicken|bird|hen) )?(?:houses?|coops?)|murgi ?(?:ghar|khana)|kombdi ?ghar", "मुर्गीघर|मुर्गी घर|मुर्गीखाना|मुर्गी खाना|पोल्ट्री (?:हाउस|हाऊस|शेड)|कोंबडीघर|कोंबडी घर|हाउस|हाऊस|कुक्कुट ?गृह");
+const FIELD = noun("agricultur(?:al|e)|khet|kheti|shet|sheti", "खेत|शेत");
+const HOUSE = noun("(?:(?:poultry|chickens?|birds?|hen) )?(?:houses?|coops?)|murgi ?(?:ghar|khana)|kombdi ?ghar", "मुर्गी ?घर|मुर्गी ?खान|पोल्ट्री (?:हाउस|हाऊस|शेड)|कोंबडी ?घर|हाउस|हाऊस|कुक्कुट ?गृह");
 /** "Ghar" is also the family's own home, so it counts only with its birds. */
-const HOME = exact("ghar", "घर");
-const FARM = exact("(?:poultry )?farms?|(?:poultry )?faarm", "(?:पोल्ट्री )?(?:फार्म|फ़ार्म)");
-const MANY = words("sheds|houses|coops|farms");
-const POULTRY = words("poultry", "पोल्ट्री|कुक्कुट");
-const LENGTH = words("length|long|lengthy|lamb[aei]\\w*|laamb\\w*", "लंब|लम्ब|लांब");
-const WIDTH = words("width|wide|breadth|broad|chaud\\w*|chaur\\w*|rund\\w*", "चौड़|चौड|रुंद");
-const CAPACITY = words("capacity|kshamta|kshamata", "क्षमता|क्षमते|कैपेसिटी|कपॅसिटी");
+const HOME = noun("ghar", "घर");
+const FARM = noun("(?:poultry )?farms?|(?:poultry )?faarm", "(?:पोल्ट्री )?(?:फार्म)");
+const POULTRY = exact("poultry", "पोल्ट्री|कुक्कुट");
+const SHEDS = ended(SHED);
+const HENS = ended(BIRDS);
+const LAYER = ended(LAYERS);
+const KINDS = [LAYER, ...Object.values(CHOICES.bird).map(ended)];
+const LENGTH = exact("length|long|lamb[aei]", "लंबा|लंबी|लंबे|लंबाई|लम्बा|लम्बाई|लांब|लांबी|लांबीचे|लांबीचा");
+const WIDTH = exact("width|wide|breadth|broad|chaud[aei]|chaur[aei]|rund|rundi", "चौड़ा|चौड़ी|चौड़े|चौड़ाई|चौडा|चौडी|चौडाई|रुंद|रुंदी");
+const CAPACITY = exact("(?:birds? )?capacity|kshamta|kshamata", "क्षमता|क्षमतेचे|क्षमतेचा|कैपेसिटी|कपॅसिटी");
 const AND = exact("and|aur|ani|aani", "और|आणि|व");
 const ONE = /^(?:one|ek|एक)$/;
+/** "50 m", "50 metres", "50 मीटर": the units of a size, with their endings. */
+const SIZE_UNIT = { m: ended(UNITS.m), ft: ended(UNITS.ft) };
 
 /** Sizes, birds and land hold every number of a sentence; anything left over makes the sentence unreadable. */
 const JOINED = /^ ?(?:(?:m|mtrs?|met(?:er|re)s?|ft|feet|foot|मीटर|मी|फुट|फूट|फीट|फिट) ?)?(?:by|into|bay|gun[aei]|गुणा|गुना|गुणिले|गुणिला|बाय|बाई|बाइ) ?$/;
+/** One of the unit without a number: "an acre", "एका एकरात". */
 const PER_ONE = exact("an?|per|each|every|prati|har", "प्रति|हर|दर|एका");
-const HALF_WORD = exact("half(?: an?)?|aadh[aei]|adh[aei]|ardh[aei]", "आधा|आधे|आधी|अर्धा|अर्धे|अर्धी");
+const PER = exact("per|each|every|prati|har", "प्रति|हर|दर");
+const HALF_WORD = new RegExp(`(?:${HALF_OF_ONE.source})${NO_MORE}`);
 
-const placesOf = (text, pattern) => [...text.matchAll(new RegExp(`(?:${pattern.source})[\\u0900-\\u097f]*`, "g"))].map((match) => ({ start: match.index, end: match.index + match[0].length }));
 const nearestGap = (number, spots) => Math.min(...spots.map((at) => (at.end <= number.start ? number.start - at.end : Math.max(0, at.start - number.end))));
+const LAND_UNIT = LAND_UNITS.map(([unit, pattern]) => [unit, ended(pattern)]);
 
 /**
  * The land named, with the numbers and words it takes: `{ land, spans }`, null when none is, "doubt" when it cannot be
  * told (two amounts, a unit without one). readLand() turns the amounts into the planner's shape, so both read alike.
  */
 function landIn(whole, numbers) {
-  const units = LAND_UNITS.flatMap(([unit, pattern]) => placesOf(whole, pattern).map((at) => ({ unit, ...at }))).sort((a, b) => a.start - b.start);
+  const units = LAND_UNIT.flatMap(([unit, pattern]) => placesOf(whole, pattern).map((at) => ({ unit, ...at }))).sort((a, b) => a.start - b.start);
   if (units.length === 0) return null;
   const parts = [];
   for (const unit of units) {
@@ -115,7 +173,8 @@ function landIn(whole, numbers) {
   const isOne = parts.every((part, i) => i === 0 || (part.unit !== parts[i - 1].unit && /^[ ,]*(?:(?:and|aur|ani|aani|और|आणि|व) )?$/.test(whole.slice(parts[i - 1].end, part.start))));
   const names = { acres: "acres", guntha: "guntha", hectares: "hectares", sqft: "sq ft" };
   const land = isOne ? readLand(parts.map((part) => `${part.amount} ${names[part.unit]}`).join(" and ")) : null;
-  return land ? { land, isFloor: parts.every((part) => part.unit === "sqft"), numbers: parts.map((part) => part.number).filter(Boolean), spans: [{ start: parts[0].start, end: parts[parts.length - 1].end }] } : "doubt";
+  const isEach = parts.some((part) => !part.number && has(whole.slice(part.start, part.end), PER));
+  return land ? { land, isEach, isFloor: parts.every((part) => part.unit === "sqft"), numbers: parts.map((part) => part.number).filter(Boolean), spans: [{ start: parts[0].start, end: parts[parts.length - 1].end }] } : "doubt";
 }
 
 const isLong = (number) => number.unit === "m" || number.unit === "ft";
@@ -151,19 +210,20 @@ function sizeIn(whole, numbers) {
 
 function endOfUnit(whole, number) {
   const from = number.end + (whole.slice(number.end).length - whole.slice(number.end).trimStart().length);
-  const unit = new RegExp(`(?:${UNITS[number.unit].source})[\\u0900-\\u097f]*`).exec(whole.slice(from));
+  const unit = SIZE_UNIT[number.unit].exec(whole.slice(from));
   return from + (unit?.index === 0 ? unit[0].length : 0);
 }
 
-const BIRD_NAMES = [LAYERS, BIRDS, ...Object.values(CHOICES.bird)];
+const BIRD_NAMES = [HENS, ...KINDS];
 /** "5000 birds", "5000 broiler", "5000 capacity". */
 const isOfBirds = (number) => number.unit === null && !number.half && Number.isInteger(number.value) && [...BIRD_NAMES, CAPACITY].some((pattern) => pattern.exec(number.after)?.index === 0);
 
-/** The one kind of bird named, as part of the wish; null when two are. */
+/** The one kind of bird named, as part of the wish; null when two are. "How many cages" are no birds. */
 function birdIn(whole) {
   const named = namedIn(whole, CHOICES.bird);
-  if (named.length > 1 || (named.length === 1 && FAMILY[named[0]] !== "layer" && has(whole, LAYERS))) return null;
-  return named.length === 1 ? { bird: named[0] } : has(whole, LAYERS) ? { birdFamily: "layer" } : {};
+  if (named.length > 1 || (named.length === 1 && FAMILY[named[0]] !== "layer" && has(whole, LAYER))) return null;
+  if (named[0] === "layer-cage" && !has(whole, LAYER) && !has(whole, HENS)) return null;
+  return named.length === 1 ? { bird: named[0] } : has(whole, LAYER) ? { birdFamily: "layer" } : {};
 }
 
 /**
@@ -172,135 +232,109 @@ function birdIn(whole) {
  */
 function sidesOfLand(whole, size) {
   const at = { start: size.spans[0].start, end: size.spans[size.spans.length - 1].end };
-  const isLands = nearestGap(at, placesOf(whole, LAND)) < nearestGap(at, [SHED, HOUSE].flatMap((pattern) => placesOf(whole, pattern)));
+  const isLands = nearestGap(at, placesOf(whole, LAND)) < nearestGap(at, [SHEDS, HOUSE].flatMap((pattern) => placesOf(whole, pattern)));
   if (!isLands || !(size.bare?.length === 2 || (size.size?.lengthM && size.size.widthM))) return null;
   return { land: size.size, bare: size.bare, isSides: true, isFloor: false, numbers: size.numbers, spans: size.spans };
 }
 
-/* ------------------------------ which wish ------------------------------ */
+/* ------------------------------ how it is said ------------------------------ */
 
-const WHOLE = (pattern) => new RegExp(`(?:${pattern.source})[\\u0900-\\u097f]*`, "g");
-/** Whether every word is known: inside a span, in one of the patterns, or one of the small words. */
-function isAllKnown(whole, spans, patterns, small) {
+/** The words left once numbers, sizes and `patterns` are taken out. */
+function restOf(whole, spans, patterns) {
   const kept = whole.split("");
-  for (const { start, end } of spans) kept.fill(" ", start, end);
-  for (const pattern of patterns) for (const at of whole.matchAll(pattern)) kept.fill(" ", at.index, at.index + at[0].length);
-  return wordsOf(kept.join("")).every((word) => small.has(word));
+  for (const { start, end } of [...spans, ...patterns.flatMap((pattern) => placesOf(whole, pattern))]) kept.fill(" ", start, end);
+  return wordsOf(kept.join(""));
 }
+const isAllKnown = (whole, spans, patterns, small) => restOf(whole, spans, patterns).every((word) => small.has(word));
 
 /** Small words of politeness and place that are in every wish. */
-const COMMON = "please pls plz sir ji kindly so well then now just total altogether about around nearly of in on for with to at a an one i we me us ka ki ke ko mein me main par pe se hi madhe madhye var sathi la cha chi che chya जी कृपया का की के को में पर से ही कुल एकूण लगभग करीब सुमारे मध्ये मधे वर साठी ला चा ची चे च्या एक ek";
+const COMMON = "please pls plz sir ji kindly so well then now just total altogether about around nearly of in on for with to at a an one i we me us ka ki ke ko mein me main par pe se hi madhe madhye var sathi la cha chi che chya dijiye जी कृपया का की के को में पर से ही कुल एकूण लगभग करीब सुमारे मध्ये मधे वर साठी ला चा ची चे च्या एक ek दीजिए";
 const OURS = "my our mera meri mere hamara hamari hamare apna apni apne majha majhi majhe maza mazi maze amchi amcha amche मेरा मेरी मेरे हमारा हमारी हमारे अपना अपनी अपने माझा माझी माझे माझ्या आमचा आमची आमचे आमच्या";
-const IS = "is hai hain ahe aahe ahet aahet है हैं आहे आहेत";
+const IS = "is hai hain ahe है हैं आहे आहेत";
 
-const HOW_MANY = words("how (?:many|much)|kitn[aei]|kiti", "कितन|किती");
-const MOST = words("what(?: is|'s) the (?:maximum|max|most|highest)(?: number(?: of)?)?|(?:maximum|max) (?:how many|kitn[aei]|kiti)|(?:zyada|jyada) se (?:zyada|jyada)(?= kitn)|jast(?:it)? jast(?= kiti)", "(?:ज्यादा से ज्यादा|अधिकतम)(?= कितन)|(?:जास्तीत जास्त|जास्ती जास्त)(?= किती)");
-/** A place a flock can stand in: with "how many birds in this shed" one of the words for fitting is needed too. */
-const FITTING = words(
-  "fit|fits|keep|put|hold|holds|house|kept|placed|accommodate|raise|rear|stay|live|go|come|build|place|stand|aa|aay?en?g[aie]|aye?n?g[aie]|aati|aate|aa?sakt[aei]|rakh\\w*|paal\\w*|pal(?:an)?|baith\\w*|sama\\w*|ban|banenge|bana\\w*|lagenge|bast[ie]l|basel|basu|mavt[ie]l|mavel|raht[ie]l|thev\\w*|yet[ie]l|yeu|pal(?:u|ta|ata|ava)|bandh\\w*",
-  "आ(?![\\u0900-\\u097f])|आए|आये|आती|आते|रख|रह|पाल|पाळ|बैठ|समा|फिट|बन|बना|लगेंग|बसत|बसे|बसू|बसव|माव|राह|ठेव|येत|येऊ|बांध"
-);
-const THIS_PLACE = exact("this (?:size|space|place|area)|is (?:size|jagah)|itn[ei] (?:mein|me|jagah(?: mein)?)|ya jaget|hya jaget", "इस (?:साइज|जगह)|इतने में|इतनी जगह|(?:या|ह्या) (?:जागेत|जागेमध्ये|साईजमध्ये)|इतक्या जागेत");
-const FIT_SMALL = setOf(
-  COMMON, OURS, IS,
-  "can could will would do does it be you if when there inside per each the this that and aur have has got own size space area capacity open poultry make made possible tell number per",
-  "is iss us ye yeh ye is ho hoga hogi liye honge hongi hon hu hun hoon sakta sakti sakte sake sakenge jayega jayegi jayenge jayengi kya agar to toh andar batao bataiye bata do dijiye mujhe hum paas banau karu",
-  "ya hya hi he jar tar shakto shakte shakta shaktat shakel shaktil hotil hoil sanga aani ani kay aat asel tyat",
-  "इस उस यह ये हो होगा होगी होंगे होंगी हूं सकता सकती सकते सके सकेंगे सकेंगी जाएगा जाएगी जाएंगे जाएंगी जायेंगी जायेंगे क्या अगर यदि तो अंदर बताओ बताइए बताइये बता दो दीजिए मुझे मैं हम लिए लिये उसमें इसमें पास और प्रति",
-  "या ह्या त्या हा ही हे जर तर शकतो शकते शकता शकतात शकेल शकतील शकतिल होतील होईल सांगा आणि काय आत असेल त्यात यात मी आम्ही मला आम्हाला प्रति"
-);
-/** Birds that are there already are counted, not fitted in. */
-const COUNTING = new RegExp(`${words("(?:do|did) (?:i|we|you) have|are there|have i|have we").source}|(?:${BIRDS.source}|${SHED.source})[\\u0900-\\u097f]* (?:${exact("hain?|ahet|aahet", "हैं|है|आहेत|आहे").source})`);
-/** "How many more birds" is not how many in all; "और" between two things is only "and". */
-const HOW_MANY_MORE = words("(?:how many|kitn[aei]|kiti) (?:more|aur|ankhi|aankhi|ajun)|^(?:aur|ankhi|aankhi|ajun)|(?:mein|me|madhe|madhye) (?:aur|ankhi|aankhi|ajun)", "(?:कितनी|कितने|किती) (?:और|आणखी|अजून)|^(?:और|आणखी|अजून)|(?:में|मध्ये) (?:और|आणखी|अजून)|शेडमध्ये (?:आणखी|अजून)");
-/** A yes or no about a number of birds: "can 5000 birds fit in this shed?" */
-const SHOULD = words("should|chahiye|chaiye|havet|havya", "चाहिए|हवे|हव्या|पाहिज");
-/** "I want to keep 10000 birds on 1 acre" is as good as asking whether they fit. */
-const WANTS_TO = words("want to|chaht[aie]", "चाहत");
-const ASKS = new RegExp(`(?:^|[,.] ?)(?:can|could|will|would)(?! you(?![a-z]))(?![a-z])|(?<![a-z])(?:can|could) (?:i|we)(?![a-z])|\\?\\s*$|${exact("kya", "क्या").source}|(?:तील|ेल|हे|कतो|कते|कता|ात) का\\s*\\??$|(?:[tl]il|el|he|to|ta|te) ka\\s*\\??$`);
+/** "Can I", "how do I", "sakta hu", "शकतो": asked, and to be answered with an offer. */
+const MODAL = exact("(?:can|could) (?:i|we)|how (?:can|do|could) (?:i|we)|how to|sakt[aei]|shakt[oae]|kaise|kase|kas[ai]|kashi", "सकता|सकते|सकती|शकतो|शकते|शकता|कैसे|कसे|कसा|कशी|कशा");
+const CAN_YOU = /^(?:please )?(?:can|could|will|would) you(?![a-z])/;
+/** A yes or no asked in any other way: "should I", "क्या", "आहे का". */
+const YES_NO_WORD = new RegExp(`${exact("kya", "क्या").source}|\\?\\s*$|(?:ahe|nahi|il|el) ka\\s*$|(?:आहे|आहेत|नाही|तील|ेल|ऊ|ू) का\\s*$`);
+/** "order" for what is told or ordered, "asked" for what an offer answers, null for any other question. */
+const mannerOf = (whole) => (CAN_YOU.test(whole) ? "order" : has(whole, MODAL) ? "asked" : has(whole, YES_NO_WORD) || has(whole, YES_OR_NO) ? null : "order");
 
-const HAVE = words(
-  "(?:i|we)(?: am having| are having|'ve got| have got| got|'ve| have| own)(?! to(?![a-z]))|(?:mer[ei]|hamar[ei]|humar[ei]|apn[ei]) paa?s|(?:majh?ya|mazya|aa?mchya) ?(?:kade|javal)",
+const WANT = exact("want|need|chahiye|chaiye|chaht[aei]|hav[ai]|havet|havya|pahije|pahijet", "चाहिए|चाहता|चाहते|चाहती|हवा|हवी|हवे|हवेत|हव्या|हव्यात|हवं|पाहिजे|पाहिजेत");
+/** "Banana hai", "बांधायचे आहे": wanted, though "hai" alone tells how things are. */
+const TO_DO = exact("(?:bana|banva|rakh|paal|pal|kama|bhar|laga|jod|kar)n[aei] (?:hai|hain)|(?:bandh|thev|vadhv)ay(?:cha|chi|che|chya) (?:ahe)", "(?:बना|बनवा|रख|पाल|कमा|भर|लगा|जोड़|कर)न(?:ा|ी|े) (?:है|हैं)|(?:बांधाय|ठेवाय|भराय|कमवाय|कराय)(?:चा|ची|चे|च्या) (?:आहे|आहेत)");
+/** A verb that orders or wishes a building, never one that tells of it: "बनाओ", but not "बना है" or "बांधला आहे". */
+const BUILD_IT = exact(
+  "add(?: kar(?:o|na|u))?|build|make|put up|construct|jodo|jodna|jodu|jod dijiye|jode|joda|banao|bana dijiye|banva dijiye|banvao|banana|banane|banau|bana(?= sakt)|ban(?= sakt)|lagao|laga dijiye|lagana|bandha(?! hai)|bandhu(?= shakt)|bandhaych[aei]|ubhara|ubara",
+  "जोड़ो|जोड़ें|जोड़ना|जोड़ दीजिए|जोड़ूं|जोडा|जोडू(?= शक)|जोडायच(?:ा|ी|े)|ऐड|ॲड|बनाओ|बनाएं|बनाना|बनाने|बनाइए|बना दीजिए|बना(?= सक)|बन(?= सक)|बनवाओ|बनवाना|बनवा दीजिए|लगाओ|लगाना|लगा दीजिए|बांधा(?! है)|बांधू(?= शक)|बांधायच(?:ा|ी|े)|उभारा"
+);
+
+const HAVE = exact(
+  "(?:i|we)(?: am having| are having|'ve got| have got| got|'ve| have| own)(?! to(?![a-z]))|(?:mere|hamare|apne) paas|(?:majhya|amchya|aamchya) ?(?:kade|javal)",
   "(?:मेरे|हमारे|अपने) पास|(?:माझ्या|आमच्या) ?(?:कडे|जवळ|पाशी)"
 );
-const MINE = words("my|our|mer[ai]|hamar[ai]|apn[ai]|maj?h?[iz]?i|majh[aie]|maz[aie]|aa?mch[aie]", "मेरा|मेरी|हमारी|हमारा|अपनी|माझी|माझा|माझे|आमची|आमचा|आमचे");
-const SET = exact("set|change|make|put|note|kar\\w*|rakho|theva|kara|likho|liha", "करो|करें|कर दो|कर दीजिए|कर|रखो|लिखो|करा|ठेवा|लिहा|धरा|मानो");
-const SET_SMALL = setOf(
+/** Names for phrase(), all of whole words. */
+const NAMES = {
+  LAND, HOUSE, HAVE, WANT,
+  SHED: new RegExp(`${SHEDS.source}|${HOUSE.source}`),
+  HENS: new RegExp(BIRD_NAMES.map((each) => each.source).join("|")),
+  NOT: ended(NOT),
+  MANY: exact("enough|sufficient|adequate|much|more|any|any more|no more|kaa?fi|paryapt|pure?sh[aei]|puresh[ie]", "काफी|पर्याप्त|पुरेशी|पुरेसे|पुरेसी|पुरेशा|पुरेसा"),
+  ENOUGH: exact("enough|sufficient|adequate|kaa?fi|paryapt|pure?sh[aei]|puresh[ie]", "काफी|पर्याप्त|पुरेशी|पुरेसे|पुरेसी|पुरेसा"),
+  SMALL: exact("short|small|little|less|insufficient|inadequate|kam|kami|thodi|chh?oti|lahan|apuri", "कम|कमी|छोटी|छोटा|थोड़ी|थोडी|लहान|अपुरी|अपुरा"),
+  VERY: exact("very|too|so|really|bahut|bohot|khup|far|itni", "बहुत|खूप|फार|फारच|इतनी|इतकी"),
+  ROOM: exact("space|room|jagah|jaga", "जगह|जागा"),
+  ON: exact("on|in|par|pe|mein|me|var|madhe", "पर|में|वर|मध्ये"),
+  MY: exact("my|our|the|this", ""),
+  LEFT: exact("left|remaining|bach[aiey]|bachi|urli|urla", "बची|बचा|उरली|उरला|शिल्लक"),
+};
+/** A pattern in which the words in capitals stand for those of NAMES: "NOT ENOUGH LAND". */
+const phrase = (text) => new RegExp(text.replace(/[A-Z]{2,}/g, (name) => `(?:${NAMES[name].source})`));
+
+const HOW_MANY = exact("(?:how (?:many|much)|kitn[aei]|kiti)(?: (?:maximum|max))?", "कितना|कितनी|कितने|किती");
+const MOST = exact("what(?: is|'s) the (?:maximum|max|most|highest)(?: number(?: of)?)?|(?:maximum|max)(?= (?:how many|kitn[aei]|kiti))|zyada se zyada(?= kitn)|jast(?:it)? jast(?= kiti)", "(?:ज्यादा से ज्यादा|अधिकतम)(?= कितन)|(?:जास्तीत जास्त|जास्ती जास्त)(?= किती)");
+
+/* ------------------------------ how many fit ------------------------------ */
+
+/** Words of fitting in, which ask what could be: "aayengi", "बसतील". */
+const FITS = exact(
+  "fit|fits|hold|holds|accommodate|go|come|possible|be (?:kept|placed|raised|built)|aay?en?g[aie]|aye?n?g[aie]|rahen?g[aie]|baithen?g[aie]|samay?en?g[aie]|banen?g[aie]|lagen?g[aie]|hon?g[aie]|rakhu|rakhun|rakhen|banau|bast[ie]l|basel|mavt[ie]l|mavel|raht[ie]l|yet[ie]l|hotil|thevavyat|bandhavet",
+  "फिट|आएगा|आएगी|आएंगी|आएंगे|आयेंगी|आयेंगे|रहेंगी|रहेंगे|बैठेंगी|बैठेंगे|समाएंगी|समाएंगे|बनेंगे|बनेंगी|बनेगा|लगेंगे|लगेंगी|होंगी|होंगे|रखूं|रखें|पालूं|पालें|बनाऊं|बनाएं|बसतील|बसेल|मावतील|मावेल|राहतील|राहील|येतील|होतील|ठेवाव्यात|ठेवाव्या|ठेवावेत|ठेवावीत|बांधावेत|बांधावीत"
+);
+/** Verbs that only ask what could be beside "can", "should" or "sakte": alone they count what is there. */
+const KEEPS = exact(
+  "keep|put|raise|rear|stay|live|build|place|make|house|aa|rakh|paal|pal(?:an)?|baith|sama|reh|rah|ban|bana|laga|ho|bandhu|thevu|thevta|palu|basu",
+  "आ|रख|पाल|बैठ|समा|रह|बन|बना|लगा|हो|बांधू|बांधता|ठेवू|ठेवता|पाळू|पाळता|बसू|बसवू|राहू"
+);
+const COULD = exact("can|could|will|would|should|possible|sak[ae]n?|sakt[aei]|sakenge|shakt[oae]|shakt[ae]t|shakel|shaktil|jay?en?g[aie]|yetil|to", "सकता|सकते|सकती|सकें|सकेंगे|सकेंगी|शकतो|शकते|शकता|शकतात|शकेल|शकतील|जाएंगी|जाएंगे|जायेंगी|जायेंगे|जाएगी|येतील|येईल");
+/** "रखनी चाहिए", "ठेवायला हवे", "रखनी हैं": what should be or is wished. */
+const TO_KEEP = exact("rakhn[aei]|paaln[aei]|banan[ae]|thevaych[aei]|thevaychya|thevayla|bandhayla|bandhaych[aei]", "रखना|रखनी|रखने|पालना|पालनी|पालने|बनाना|बनाने|बनानी|ठेवायला|ठेवायचे|ठेवायच्या|ठेवायची|बांधायला|बांधायचे|पाळायला|पाळायच्या");
+const SHOULD = exact("should|chahiye|chaiye|havet|havya|pahijet?", "चाहिए|हवे|हवेत|हव्यात|पाहिजे|पाहिजेत");
+const WISHED = new RegExp(`${exact("(?:i|we) want to|chaht[aei]", "चाहता|चाहते|चाहती").source}|(?:${TO_KEEP.source}) (?:${exact("hai|hain|ahe", "है|हैं|आहे|आहेत").source})`);
+/** A yes or no about a number of birds: "can 5000 birds fit in this shed?" */
+const ASKS = new RegExp(`(?:^|[,.] ?)(?:can|could|will|would)(?! you(?![a-z]))(?![a-z])|(?<![a-z])(?:can|could) (?:i|we)(?![a-z])|(?:^|[ ,])is (?:it|this|that) (?:possible|enough)(?![a-z])|possible\\s*$|\\?\\s*$|${exact("kya", "क्या").source}|(?:तील|ेल|हे|कतो|कते|कता|ात) का\\s*$|(?:[tl]il|el|he|to|ta|te) ka\\s*$`);
+const THIS_PLACE = exact("this (?:size|space|place|area)|is (?:size|jagah)|itn[ei] (?:mein|me|jagah(?: mein)?)|h?ya jaget", "इस (?:साइज|जगह)|इतने में|इतनी जगह|(?:या|ह्या) (?:जागेत|जागेमध्ये|साईजमध्ये)|इतक्या जागेत");
+/** Birds that are there already are counted, not fitted in; "how many more" are not all. */
+const COUNTING = phrase(`${exact("(?:do|did) (?:i|we|you) have|are there|have i|have we").source}|(?:HENS|SHED) ${exact("hai|hain|ahe", "हैं|है|आहेत|आहे").source}`);
+const HOW_MANY_MORE = exact("(?:how many|kitn[aei]|kiti) (?:more|aur|ankhi|aankhi|ajun)|^(?:aur|ankhi|aankhi|ajun)|(?:mein|me|madhe|madhye) (?:aur|ankhi|aankhi|ajun)", "(?:कितनी|कितने|किती) (?:और|आणखी|अजून)|^(?:और|आणखी|अजून)|(?:में|मध्ये|शेडमध्ये) (?:और|आणखी|अजून)");
+const MORE_THAN_THERE = new RegExp(`(?:${BIRD_NAMES.map((each) => each.source).join("|")}) ${exact("aur|more|ankhi|aankhi|ajun", "और|आणखी|अजून").source}`);
+const BIRDS_ENOUGH = new RegExp(`^(?:is|are) (?:my |the )?\\d+ (?:${BIRD_NAMES.map((each) => each.source).join("|")})`);
+const FIT_SMALL = setOf(
   COMMON, OURS, IS,
-  "the and size area plot total farm poultry do dijiye it as empty open free khali rikami mokli yes haan hum",
-  "दो दीजिए खाली रिकामी मोकळी मोकली हां हो इतनी मैं मी और इतकी पोल्ट्री फार्म"
+  "does it if when there inside per each the this that and aur have has got own size space area capacity open number be only what",
+  "is iss us ye yeh ho liye hu hun hoon kya agar toh andar batao bataiye bata mujhe hum",
+  "ya hya hi he jar tar sanga aani ani kay aat asel tyat",
+  "इस उस यह ये हो हूं क्या अगर यदि तो अंदर बताओ बताइए बताइये बता मुझे मैं हम लिए लिये उसमें इसमें और प्रति",
+  "या ह्या त्या हा ही हे जर तर सांगा आणि काय आत असेल त्यात यात मी आम्ही मला आम्हाला प्रति"
 );
-
-const PROFIT = words("profit|earn|income|money|munaf\\w*|nafa|kama\\w*|paisa|paise|fayda|phayda", "मुनाफ|नफ|कमा|आमदनी|कमाई|पैस|पैसा|फायद|उत्पन्न");
-const MORE_OF = words("more|extra|higher|better|good|ankhi|aankhi|ajun|aur|zyada|jyada|jada|jast|adhik", "ज्यादा|अधिक|जास्त|और|जादा|आणखी|अजून");
-const ASKS_FOR = words("want|need|how can|how do|how to|add|increase|chah\\w*|chaiye|hav[ai]|havet|havya|pahije\\w*|kaise|kas[aei]|badha\\w*|vadhva\\w*|jod\\w*", "चाह|हव|पाहिज|कैस|कस|बढ़ा|वाढव|जोड|जोड़");
-const LAND_WANTED = new RegExp(`^ (?:(?:${LAND.source})[\\u0900-\\u097f]* )?(?:${words("chah\\w*|chaiye|hav[ai]|pahije", "चाह|हव|पाहिज").source})`);
-const PROFIT_SMALL = setOf(
-  COMMON, OURS, IS,
-  "there are main house houses can do make from and it the get build put this here use out per month monthly year farm mujhe hum hume mala amhala karna karo kar karu sakta sakte hun hu hoon do aur ani aani is us isse usse tyatun tithe bana banao banana lagao kama milel",
-  "मुझे हमें हम मैं मी मला आम्हाला करना करनी करो करूं करूँ कर सकता सकते सकती हूं दो और आणि व इससे उससे इसमें उसमें त्यातून त्यात बनाओ बनाना बांधा लगाओ है करायचा करायचे करू शकतो शकते मिळेल घ्या"
-);
-
-const ENOUGH = words("enough|sufficient|adequate|kaa?fi|paryapt|pure?sh[aei]|puresh[ie]", "काफी|पर्याप्त|पुरेश|पुरेस|पुरेशी|पर्याप्त");
-const SHORT = words("short|small|little|less|insufficient|inadequate|kam|kami|thod[ai]|chh?ot[aie]|lahan|apuri|apur[ei]", "कम|कमी|छोट|थोड़|लहान|अपुर|थोड");
-const NONE = words("no|not|n't|isn't|don't|doesn't|haven't|hasn't|nahi+n?|naahi", "नही|नाही");
-/** Room on the land; without the land named it is the birds' room in the shed. */
-const SPACE = words("space|room|jagah|jaga", "जगह|जागा");
-const LEFT = words("left|bach[aiey]\\w*|urli|urla", "बची|बचा|उरली|उरला|शिल्लक");
-const IN_SHED = new RegExp(`${words("(?:in|inside) (?:(?:the|my|this|a) )?(?:sheds?|houses?)|shed (?:mein|me|madhe|madhye)").source}|शेड(?: में|मध्ये|ात)`);
-/** "My land is small, what should I do?" tells first. */
-const WHAT_NOW = new RegExp(`[ ,.]*(?:${words("(?:so |to |toh )?(?:kya kar\\w*|kay kar\\w*|what (?:can|should|do|to) (?:i |we )?do)", "(?:तो |तर )?(?:क्या कर|काय कर)[\\u0900-\\u097f]*").source})[ ?.!।]*$`);
-const SHORT_SMALL = setOf(
-  COMMON, OURS, IS,
-  "the are do have got own too very really much that this there be sheds farm poultry more and any only paas pass bahut bohot itni jagah pad padti padte rahi rahe padat padtey khup far majhyakade mazyakade amchyakade mujhe hum mala",
-  "पास बहुत इतनी पड़ पड़ती रही रहा गई पडते पडत पडतेय पडतीय खूप फार फारच मुझे हमें मला आम्हाला माझ्याकडे आमच्याकडे कडे जवळ इतकी तेवढी उतनी पोल्ट्री फार्म लिए लिये मेरे हमारे"
-);
-
-const FILL = words("fill(?: up)?|cover|bhar do|bharo|bhar dijiye|bharna|bhardo|bhara(?:ychi|ycha)?|bharun(?: taka)?", "भर(?![\\u0900-\\u097f])|भरो|भरें|भरना|भरनी|भर दीजिए|भरा(?![\\u0900-\\u097f])|भरून(?: टाका| द्या)?|भरायच");
-const ALL = words("all|whole|entire|full|complete|as many|poor[aie]|puri|saari|sari|sagl\\w*|sampurna|purn|jitne", "पूरी|पूरे|सारी|सारे|सब|संपूर्ण|सगळ|सर्व|पूर्ण|जितने|जितक");
-const BUILD = words("build|use|put|make|bana\\w*|lagao|lagana|bandh\\w*|uba?ra", "बना|लगा|बांध|उभार|वापर");
-const FILL_SMALL = setOf(
-  COMMON, OURS,
-  "the it ne can you want need as many possible up do dijiye chahta hun hu hai aa sake saken sakte hain utne jitne houses and poultry mujhe mala shaktil yetil",
-  "दो दीजिए चाहता चाहते हूं है हैं आ सकें सके सकते उतने जितने जितके तितके येतील शकतील मुझे मला आहे टाका द्या"
-);
-
-const SECOND = words("second|dusr[aie]|doosr[aie]|dusar[aie]", "दूसर|दुसर");
-const ANOTHER = words("another|new|one more|extra|additional|(?:ek )?aur ek|ek aur|nay[aei]|navin|nav[aie]|(?:ankh?i|aankhi|ajun) ek", "नया|नई|नये|नए|नवीन|नवा|नवे|नवी|एक और|और एक|(?:आणखी|अजून)(?: एक)?");
-const ONE_OF = exact("an?|ek", "एक");
-const ADD = words("add(?: kar\\w*)?|want|need|build|jod\\w*|chah\\w*|chaiye|hav[ai]|havet|havya|pahije|uba?ra", "जोड|जोड़|ऐड|ॲड|चाह|हव|पाहिज|उभार");
-const ADDING = words("add|jod\\w*", "जोड|जोड़|ऐड|ॲड");
-const FOR_BIRDS = words("(?:poultry|chicken|bird|hen) (?:houses?|coops?)|coop|murgi ?(?:ghar|khana)|kombdi ?ghar", "मुर्गी|पोल्ट्री|कोंबडी|कुक्कुट");
-const ADD_SMALL = setOf(
-  COMMON,
-  "make put to can you liye ke like would size birds poultry floor cage which that holds holding hold having start bana banao banana banva banvao do dijiye dalo daalo lagao khada bandha bandhaycha bandhaychi mujhe hume mala amhala wala wali wale taka kar karo and jisme rakh rakhne asa asleli aslele",
-  "लिए लिये बनाओ बना बनाना बनवाओ बनवाना दो दीजिए डालो लगाओ खड़ा मुझे हमें मला आम्हाला वाला वाली वाले बांधा बांधायचा बांधायचे बांधायची टाका असलेले असलेला असलेली करो और"
-);
-/** "2 metres longer" compares with the shed that stands. */
-const COMPARING = words("longer|wider|shorter|narrower|bigger|smaller");
-
-/** More houses than one: "multiple poultry houses", "और मुर्गीघर". The wish carries no number of them. */
-const SEVERAL = exact("multiple|several|more than one|more|kai|anek|aur|ankhi|aankhi|ajun|ek se (?:zyada|jyada)|do(?= (?:poultry|murgi|house))|don(?= (?:poultry|kombdi|house))", "कई|अनेक|और|आणखी|अजून|एक से ज्यादा|एकापेक्षा जास्त");
-const SEVERAL_DO = words("add|build|have|make|keep|put|jod\\w*|add kar\\w*|bana(?:o|na|ne|ye)?|ban|bandh(?:u|a|ayche)|rakh(?:na)?", "जोड़|जोड|ऐड|बना(?![\\u0900-\\u097f])|बनाना|बनाने|बनाएं|बनाओ|बन(?![\\u0900-\\u097f])|बांध|रख(?![\\u0900-\\u097f])|ठेवू");
-const ONE_MORE = words("one more|another|ek aur|aur ek|(?:ankh?i|ajun) ek", "एक और|और एक|(?:आणखी|अजून) एक");
-const HOW_TO = words("how (?:can|do|to)|kaise|kas[ae]", "कैसे|कसे|कशी");
-const SEVERAL_SMALL = setOf(
-  COMMON, OURS,
-  "can the could it do kya main mai hum sakta sakte sakti hai hain hu hun hoon ka karu karna karo shakto shakte shaktat mala mujhe birds",
-  "क्या मैं हम मी आम्ही सकता सकते सकती है हैं हूं का शकतो शकते शकतात मुझे मला दो करो"
-);
-
-const LAND_THINGS = [LAND, FIELD].map(WHOLE);
-const BIRD_THINGS = BIRD_NAMES.map(WHOLE);
-const PLACE_THINGS = [HOUSE, SHED].map(WHOLE);
 
 /** Which of birds and sheds "how many" is about: the words after it, else the one before it, else whichever is there. */
 function askedFor(whole) {
-  const kindOf = (text) => ({ sheds: has(text, SHED) || has(text, HOUSE), birds: BIRD_NAMES.some((pattern) => has(text, pattern)) });
+  const kindOf = (text) => ({ sheds: has(text, NAMES.SHED), birds: has(text, NAMES.HENS) });
   const found = { birds: false, sheds: false };
-  for (const at of placesOf(whole, HOW_MANY).concat(placesOf(whole, MOST))) {
+  for (const at of [...placesOf(whole, HOW_MANY), ...placesOf(whole, MOST)]) {
     const after = whole.slice(at.end).split(/[,;.?]|(?<![a-z])(?:in|on|can|could|will|fit|i|we)(?![a-z])/)[0].trim().split(" ");
-    const next = kindOf(after.slice(0, AND.test(after.join(" ")) ? 4 : 2).join(" "));
+    const next = kindOf(after.slice(0, has(after.join(" "), AND) ? 4 : 2).join(" "));
     const last = kindOf(whole.slice(0, at.start).trim().split(" ").pop());
     const each = next.birds || next.sheds ? next : last.birds || last.sheds ? last : kindOf(whole);
     found.birds ||= each.birds;
@@ -311,116 +345,258 @@ function askedFor(whole) {
 
 /** The wish about its land; when the sides have no unit, that question with what else was read. */
 const aboutLand = ({ land }, { kind, ...more }) => (land.bare ? { kind: "ask-unit", numbers: land.bare, about: "land", ...more } : { kind, land: land.land, ...more });
+/** Sq ft may be the floor of a shed, so they are land only when that is said. */
+const isUnsureLand = (whole, land) => land.isFloor && !has(whole, LAND);
 
 function readFit(said) {
-  const { whole, land, size, birds, bird, spans, sides } = said;
+  const { whole: spoken, land, size, birds, bird, spans, sides } = said;
+  const whole = spoken.replace(/ (?:or not|ya nahi|या नहीं|की नाही)[ ?]*$/, " ?");
   const isCount = has(whole, HOW_MANY) || has(whole, MOST);
-  if (has(whole, COUNTING) || has(whole, HOW_MANY_MORE) || has(whole, ANOTHER) || bird === null || isCount === (birds !== undefined)) return null;
+  // "500 more birds", beside those that are there; "are 5000 birds enough" is about the birds.
+  if (birds !== undefined && (MORE_THAN_THERE.test(whole) || BIRDS_ENOUGH.test(whole))) return null;
+  if (has(whole, COUNTING) || has(whole, HOW_MANY_MORE) || has(whole, NEW_ONE) || bird === null || isCount === (birds !== undefined)) return null;
+  const isWished = has(whole, TO_KEEP) && (has(whole, WISHED) || (isCount && has(whole, SHOULD)));
+  const canKeep = has(whole, KEEPS) && has(whole, COULD);
+  // "How many birds do I keep in this shed": what is there is counted, not what could be.
+  if ((has(whole, KEEPS) && !canKeep) || (has(whole, TO_KEEP) && !isWished) || (has(whole, SHOULD) && !isCount)) return null;
+  const fits = has(whole, FITS) || canKeep || isWished;
   // "Is 1 acre enough for 10000 birds?" and "I want to keep 10000 birds on 1 acre" are only read with the land named.
-  const isEnough = Boolean(land) && !isCount && has(whole, ENOUGH) && (/^is /.test(whole) || has(whole, ASKS));
-  const isWanted = Boolean(land) && !isCount && (has(whole, WANTS_TO) || has(whole, WANTING));
-  if (!isCount && !isEnough && !(has(whole, FITTING) && (has(whole, ASKS) || isWanted || /^is it possible /.test(whole)))) return null;
-  if (has(whole, SHOULD) && !(isCount && has(whole, FITTING))) return null;
-  const known = [HOW_MANY, MOST, FITTING, THIS_PLACE, HAVE, SHOULD, ...(isEnough ? [ENOUGH] : []), ...(isWanted ? [WANTS_TO] : [])].map(WHOLE);
-  if (!isAllKnown(whole, spans, [...known, ...sides, ...BIRD_THINGS, ...PLACE_THINGS, ...LAND_THINGS], FIT_SMALL)) return null;
+  const isEnough = Boolean(land) && !isCount && has(whole, NAMES.ENOUGH) && (/^is /.test(whole) || has(whole, ASKS));
+  if (!isCount && !isEnough && !(fits && (has(whole, ASKS) || (land && has(whole, WISHED))))) return null;
+  const known = [HOW_MANY, MOST, FITS, KEEPS, COULD, TO_KEEP, SHOULD, WISHED, THIS_PLACE, HAVE, POULTRY, LAND, FIELD, HOUSE, SHEDS, ...BIRD_NAMES, ...sides, ...(isEnough ? [NAMES.ENOUGH] : [])];
+  if (!isAllKnown(whole, spans, known, FIT_SMALL)) return null;
   const asked = askedFor(whole);
+  if (isCount && !asked.birds && !asked.sheds && !fits) return null;
   const told = { ...bird, ...(birds === undefined ? {} : { birds }) };
   if (land) {
-    if (size || (land.isFloor && !has(whole, LAND))) return null;
+    if (size || isUnsureLand(whole, land)) return null;
     const wants = !isCount || asked.birds === asked.sheds ? {} : { wants: asked.birds ? "birds" : "sheds" };
     return aboutLand(said, { kind: "fit-land", ...told, ...wants });
   }
   if (has(whole, LAND) || has(whole, FIELD) || (isCount && asked.sheds && !asked.birds)) return null;
   if (size?.bare) return { kind: "ask-unit", numbers: size.bare, about: "fit-shed", ...told };
   if (size && !(size.size.lengthM && size.size.widthM)) return null;
-  if (!size && (!has(whole, FITTING) || !(has(whole, SHED) || has(whole, HOUSE) || has(whole, THIS_PLACE)))) return null;
+  if (!size && !(fits && (has(whole, NAMES.SHED) || has(whole, THIS_PLACE)))) return null;
   return { kind: "fit-shed", ...told, ...size?.size };
 }
 
+/* ------------------------------ the land ------------------------------ */
+
+const PROFIT = exact("profit|profitable|munaf[ae]|nafa|fayda|phayda", "मुनाफा|मुनाफे|नफा|नफ्याचा|फायदा");
+const EARN = exact("earn|income|kama(?:i|u|na|ne|o)?|utpann?a", "कमाई|कमाना|कमाने|कमाऊं|कमाऊ|आमदनी|उत्पन्न|कमवायचे");
+const MORE_EARNED = exact("more|extra|higher|better|zyada|jast|adhik|increase|badha(?:u|na|ne|ye|o)?|vadhva(?:yche)?", "ज्यादा|अधिक|जास्त|बढ़ाना|बढ़ाऊं|बढ़ाएं|बढ़ानी|वाढवा|वाढवायचे|वाढवायचा");
+const PROFIT_SMALL = setOf(
+  COMMON, OURS, IS,
+  "there are main can do make from and it the get build put this here out farm add mujhe hum hume mala amhala karna karo kar karu aur ani aani is us isse usse tyatun tithe jodo joda lagao milel milega ankhi aankhi ajun hu hun hoon zyada",
+  "मुझे हमें हम मैं मी मला आम्हाला करना करनी करो करूं कर हूं और आणि व इससे उससे इसमें उसमें त्यातून त्यात जोड़ो जोडा बनाओ बांधा लगाओ है करायचा करायचे करू मिळेल मिलेगा घ्या आणखी अजून"
+);
+
 function readMoreProfit(said) {
   const { whole, land, size, birds, spans, sides } = said;
-  if (!land || size || birds !== undefined || !has(whole, PROFIT) || !(has(whole, ASKS_FOR) || has(whole, WANTING)) || (land.isFloor && !has(whole, LAND))) return null;
+  if (!land || land.isEach || size || birds !== undefined || isUnsureLand(whole, land)) return null;
+  // "I need money for 2 acres" is about a loan; "I want to earn 2 acres" says neither more nor profit.
+  if (!has(whole, PROFIT) && !(has(whole, EARN) && has(whole, MORE_EARNED))) return null;
+  if (!has(whole, WANT) && !has(whole, MODAL) && !has(whole, TO_DO)) return null;
   // "I want 100 acres and more profit": land that is wanted is not there.
   const [{ start, end }] = land.spans;
   if (/(?<![a-z])(?:want|need|get|chahiye) $/.test(whole.slice(0, start)) || LAND_WANTED.test(whole.slice(end))) return null;
-  const known = [PROFIT, MORE_OF, ASKS_FOR, HAVE, FARM, WHAT_NOW].map(WHOLE);
-  return isAllKnown(whole, spans, [...known, ...sides, ...PLACE_THINGS, ...LAND_THINGS], PROFIT_SMALL) ? aboutLand(said, { kind: "more-profit" }) : null;
+  const known = [PROFIT, EARN, MORE_EARNED, WANT, MODAL, TO_DO, HAVE, FARM, WHAT_NOW, LAND, FIELD, HOUSE, SHEDS, ...sides];
+  return isAllKnown(whole, spans, known, PROFIT_SMALL) ? aboutLand(said, { kind: "more-profit" }) : null;
 }
+const LAND_WANTED = phrase(`^ (?:LAND )?${exact("chahiye|chaiye|hav[ai]|pahije", "चाहिए|हवा|हवी|हवे|हवेत|पाहिजे|पाहिजेत").source}`);
+/** "My land is small, what should I do?" tells first. */
+const WHAT_NOW = new RegExp(`[ ,.]*(?:${exact("(?:so |to |toh )?(?:kya kar(?:u|un|e|en|na)?|kay kar(?:u|ava|ave)?|what (?:can|should|do|to) (?:i |we )?do)", "(?:तो |तर )?(?:क्या (?:करूं|करें|करना)|काय (?:करू|करावे|करायचे))").source})[ ?.!।]*$`);
+
+/** Ways to say that the land, and nothing that stands on it, is too little. */
+const TOO_LITTLE = [
+  "(?:NOT|NOT have|NOT got|NOT have got) (?:an? )?(?:ENOUGH|much) LAND",
+  "LAND (?:is |ahe )?NOT (?:VERY )?(?:big )?ENOUGH(?! SMALL)",
+  "LAND (?:is |are |ahe |ही |हि )?(?:VERY )*SMALL(?! of| NOT(?! ENOUGH)| SHED| HENS)",
+  "(?:short|less) of LAND|(?:short|short of) LAND",
+  "(?:HAVE|HAVE only) (?:a )?(?:VERY )*SMALL LAND",
+  "ENOUGH LAND NOT|LAND ENOUGH NOT",
+  // the room on it
+  "NOT (?:have |got )?(?:any )?(?:MANY )?ROOM (?:LEFT )?ON (?:MY )?LAND",
+  "LAND (?:ON )?(?:MANY )?(?:और |अब |aur |ab )?(?:MANY )?ROOM (?:NOT(?: LEFT)?|LEFT NOT)",
+  "LAND has NOT (?:MANY )?ROOM",
+].map(phrase);
+/** What the land is too little for: "for more sheds". */
+const FOR_THEM = phrase("for (?:my |more |new |the |these |all )*(?:poultry )?(?:SHED|HENS|farms?)|(?:SHED|HENS) (?:ke liye|के लिए|के लिये)|for my");
+const SHORT_SMALL = setOf(
+  COMMON, OURS, IS,
+  "the are do have got own that this there be and any raha rahi pad padti padte padat padtey gayi ho paas farm has aur ab mujhe hum mala",
+  "पास पड़ पड़ती रही रहा पडते पडत पडतेय पडतीय मुझे हमें मला आम्हाला कडे जवळ लिए लिये और अब"
+);
 
 function readShort({ whole, land, size, birds, spans }) {
-  if (land || size || birds !== undefined || !has(whole, LAND)) return null;
-  const isShort = has(whole, SHORT);
-  // "Not enough" and "too small" are both short; "not small" and "enough" are not.
-  // "Very small, not enough" says it twice.
-  if (isShort && !/(?<![a-z])not enough(?![a-z])/.test(whole) && has(whole, NONE)) return null;
-  const isNoSpace = has(whole, SPACE);
-  if ((!isShort && !has(whole, NONE)) || (!isShort && !has(whole, ENOUGH) && !isNoSpace) || (isNoSpace && has(whole, IN_SHED))) return null;
-  return isAllKnown(whole, spans, [...[ENOUGH, SHORT, NONE, LAND, SPACE, LEFT].map(WHOLE), ...PLACE_THINGS, ...BIRD_THINGS], SHORT_SMALL) ? { kind: "land-short" } : null;
+  if (land || size || birds !== undefined || !TOO_LITTLE.some((pattern) => has(whole, pattern))) return null;
+  const known = [...["ENOUGH", "MANY", "SMALL", "VERY", "ROOM", "LEFT", "NOT"].map((name) => NAMES[name]), HAVE, LAND, FOR_THEM];
+  return isAllKnown(whole, spans, known, SHORT_SMALL) ? { kind: "land-short" } : null;
 }
 
-function readFill(said) {
-  const { whole, land, size, birds, bird, spans, sides } = said;
-  const isFill = has(whole, FILL) || (has(whole, ALL) && has(whole, BUILD));
-  if (!isFill || size || birds !== undefined || bird === null || Object.keys(bird).length > 0 || (has(whole, STATING) && !has(whole, WANTING) && !has(whole, ALL))) return null;
-  if (!(has(whole, SHED) || has(whole, HOUSE)) || !(land || has(whole, LAND))) return null;
-  if (!isAllKnown(whole, spans, [...[FILL, ALL, BUILD].map(WHOLE), ...sides, ...PLACE_THINGS, ...LAND_THINGS], FILL_SMALL)) return null;
-  // "Fill 2 acres with sheds" names its land, which only the question about that land can carry.
-  return land ? aboutLand(said, { kind: "fit-land", wants: "sheds" }) : { kind: "fill-land" };
-}
-
-/** The word for several belongs to the houses: "more layer houses", not "more birds in the house". */
-const isSeveralHouses = (whole) => placesOf(whole, SEVERAL).some(({ end }) => placesOf(whole, HOUSE).some((house) => house.start > end && /^ ?(?:\S+ )?$/.test(whole.slice(end, house.start))));
-
-/** "Can I add multiple poultry houses", "can I have two houses on my land". */
-function readSeveralHouses({ whole, land, size, birds, bird, spans, houses }) {
-  if (land || size || birds !== undefined || bird === null || !has(whole, HOUSE) || has(whole, HOW_MANY) || has(whole, ONE_MORE)) return null;
-  const isAsked = has(whole, ASKS) || has(whole, HOW_TO);
-  // "I have two houses" tells; "add 2 houses" orders a number, which the wish would drop.
-  if ((has(whole, HAVE) && !/(?<![a-z])(?:can|could) (?:i|we) have(?![a-z])/.test(whole)) || (houses ? !isAsked : !isSeveralHouses(whole))) return null;
-  if (!has(whole, SEVERAL_DO) && !has(whole, LAND)) return null;
-  const known = [HOUSE, SEVERAL, SEVERAL_DO, HOW_TO, LAND, SHED].map(WHOLE);
-  return isAllKnown(whole, spans, [...known, ...BIRD_THINGS], SEVERAL_SMALL) ? { kind: "add-house", ...bird } : null;
-}
-
-function readAddHouse({ whole, land, size, birds, bird, spans, sides }) {
-  const isSecond = has(whole, SECOND) && (has(whole, ONE_OF) || has(whole, ADD));
-  if (land || size === "doubt" || bird === null || has(whole, MANY) || has(whole, COMPARING) || !(isSecond || has(whole, ANOTHER))) return null;
-  const isHouse = has(whole, HOUSE);
-  const isNamed = birds !== undefined || Boolean(size);
-  // "Add another shed" is one more of the open sheds, as today; a house of its own has its birds or its size.
-  if (!isHouse && !(has(whole, SHED) && isNamed) && !((has(whole, HOME) || has(whole, FARM)) && birds !== undefined)) return null;
-  // "Build a new house" may be the family's own.
-  if (!isNamed && Object.keys(bird).length === 0 && !has(whole, ADDING) && !has(whole, FOR_BIRDS)) return null;
-  if (!isAllKnown(whole, spans, [...[SECOND, ANOTHER, ADD, HOME, FARM, CAPACITY, POULTRY, ...(has(whole, WANTING) ? [STATING] : [])].map(WHOLE), ...sides, ...PLACE_THINGS, ...BIRD_THINGS], ADD_SMALL)) return null;
-  // "Another shed and 500 birds" may be 500 more for the farm.
-  if (birds !== undefined && new RegExp(`(?:${AND.source}) $`).test(whole.slice(0, spans[0].start))) return null;
-  const told = { ...bird, ...(birds === undefined ? {} : { birds }) };
-  return size?.bare ? { kind: "ask-unit", numbers: size.bare, about: "add-house", ...told } : { kind: "add-house", ...told, ...size?.size };
-}
+const MINE = exact("my|our|mer[ai]|hamar[ai]|apn[ai]|majh[aie]|maz[aie]|aa?mch[aie]", "मेरा|मेरी|हमारी|हमारा|अपनी|माझी|माझा|माझे|आमची|आमचा|आमचे");
+const STATED = exact("is|hai|ahe", "है|आहे");
+const SET = exact("set|change|make|put|note|karo|kar dijiye|rakho|theva|kara|likho|liha", "करो|करें|कर दीजिए|रखो|लिखो|करा|ठेवा|लिहा");
+const SET_SMALL = setOf(
+  COMMON, OURS, IS,
+  "the and size area plot total poultry do it as empty open free khali rikami mokli yes haan hum",
+  "खाली रिकामी मोकळी मोकली हां मैं मी और पोल्ट्री"
+);
 
 function readSetLand(said) {
   const { whole, land, size, birds, spans, sides } = said;
-  if (!land || size || birds !== undefined) return null;
+  if (!land || land.isEach || size || birds !== undefined || isUnsureLand(whole, land)) return null;
+  if (/(?<![a-z])change(?![a-z])/.test(whole) && !/(?<![a-z])to(?![a-z])/.test(whole)) return null;
   const isNamed = has(whole, LAND) || has(whole, FIELD);
-  if (land.isFloor && !has(whole, LAND)) return null;
   // "Plot 100 by 200 feet" can only be the farmer's; "2 acres" alone may be the answer to a question.
-  if (!land.isSides && !has(whole, HAVE) && !(isNamed && has(whole, MINE) && has(whole, STATING)) && !(isNamed && has(whole, SET))) return null;
-  return isAllKnown(whole, spans, [...[HAVE, MINE, SET].map(WHOLE), ...sides, ...LAND_THINGS], SET_SMALL) ? aboutLand(said, { kind: "set-land" }) : null;
+  if (!land.isSides && !has(whole, HAVE) && !(isNamed && has(whole, MINE) && has(whole, STATED)) && !(isNamed && has(whole, SET))) return null;
+  return isAllKnown(whole, spans, [HAVE, MINE, SET, LAND, FIELD, ...sides], SET_SMALL) ? aboutLand(said, { kind: "set-land" }) : null;
+}
+
+/* ------------------------------ the land full of sheds ------------------------------ */
+
+const FILL = exact("fill(?: up)?|cover|bharo|bhar dijiye|bharna|bhara(?! hai)|bharaych[ia]|bharun taka", "भरो|भरें|भरना|भरनी|भर दीजिए|भरा(?! है)|भरून(?: टाका| द्या)?|भरायची|भरायचे");
+const ALL = exact("all|whole|entire|full|complete|as many|poor[aie]|puri|saa?ri|sagl[aiey]a?|sampurna|purn|jitne", "पूरी|पूरे|सारी|सारे|सब|संपूर्ण|सगळी|सगळ्या|सर्व|पूर्ण|जितने|जितके");
+/** In English the verb must open the order or follow "can I", "want to": "I use all my land" tells. */
+const FILL_ORDER = /(?:^|^please |^pls |^plz |(?<![a-z])to |(?:can|could) (?:you|i|we) |how (?:do|can) (?:i|we) |(?:i|we) (?:want|need) )(?:fill|cover|use|put|make|build)(?![a-z])/;
+const FILL_SMALL = setOf(
+  COMMON, OURS,
+  "kya main mai hum mi amhi ka the it ne can could how do you as many use put possible up hu hun hoon hai aa sake saken sakte hain utne jitne and mujhe mala shaktil yetil ahe",
+  "हूं है हैं क्या मैं हम मी आम्ही का आ सकें सके सकते उतने जितने जितके तितके येतील शकतील मुझे मला आहे टाका द्या"
+);
+
+function readFill(said, manner) {
+  const { whole, land, size, birds, bird, spans, sides } = said;
+  if (size || birds !== undefined || bird === null || Object.keys(bird).length > 0 || !has(whole, NAMES.SHED) || !(land || has(whole, LAND)) || land?.isEach) return null;
+  const isEnglish = /(?<![a-z])(?:land|lands|plot|acres|sheds?|houses?)(?![a-z])/.test(whole) && /(?<![a-z])(?:fill|cover|use|put|make|build)(?![a-z])/.test(whole);
+  if (!(has(whole, FILL) || (has(whole, ALL) && (has(whole, BUILD_IT) || /(?<![a-z])(?:use|put)(?![a-z])/.test(whole)))) || (isEnglish && !FILL_ORDER.test(whole))) return null;
+  if (!isAllKnown(whole, spans, [FILL, ALL, BUILD_IT, WANT, TO_DO, MODAL, POULTRY, HOUSE, SHEDS, LAND, FIELD, ...sides], FILL_SMALL)) return null;
+  // "Fill 2 acres with sheds" names its land, which only the question about that land can carry.
+  return land ? aboutLand(said, { kind: "fit-land", wants: "sheds" }) : { kind: "fill-land", ...(manner === "asked" ? { asked: true } : {}) };
+}
+
+/** "The same land", "without buying land", "त्याच जमिनीत". */
+const SAME_LAND = phrase(
+  [
+    "(?:the )?same (?:amount of |size of |piece of )?LAND|(?:this|the) (?:same|much) LAND|without (?:buying|taking|getting|leasing|adding) (?:any |more |new |extra |other )*LAND",
+    "(?:usi|isi|utni hi|itni hi|ek hi|tyach|yach|tevdhyach|evdhyach) LAND|bina (?:nayi |aur |zyada )*LAND (?:kharide|liye|badhaye)|(?:nayi |aur )?LAND (?:kharide|liye|badhaye) bina|LAND na (?:gheta|vadhavta)",
+    "(?:उसी|इसी|उतनी ही|इतनी ही|एक ही|त्याच|याच|तेवढ्याच|एवढ्याच|तितक्याच) LAND|बिना (?:नई |और |ज्यादा )*LAND (?:खरीदे|लिए|लिये|बढ़ाए)|(?:नई |और )?LAND (?:खरीदे|लिए|लिये|बढ़ाए) बिना|(?:नवीन |जास्त )?LAND न (?:घेता|वाढवता)",
+  ].map(fold).join("|")
+);
+const MORE_BIRDS = phrase(`${exact("(?:more|extra|zyada|aur|jast|adhik|ankhi|ajun)", "ज्यादा|अधिक|और|जास्त|आणखी|अजून").source} (?:poultry )?HENS|(?:increase|add) (?:the |my )?(?:number of )?HENS`);
+const SAME_VERB = exact(
+  "fit|keep|put|raise|rear|have|house|get|add|grow|increase|badha(?:u|e|ye|o|na|ne)|rakh(?:u|e|en|na|ne|ni)?|paal(?:u|e|en|na|ni)?|daal(?:u|e)?|aa|thevu|thevta|thevaych[aei]|thevaychya|thevavya|palu|basvu|basvaychya|yetil",
+  "बढ़ाऊं|बढ़ाएं|बढ़ाना|बढ़ाने|वाढवू|वाढवायच्या|रख|रखूं|रखें|रखना|रखनी|रखने|पाल|पालूं|पालें|पालनी|पालना|आ|डालूं|डालें|ठेवू|ठेवता|ठेवायच्या|ठेवायचे|ठेवाव्या|ठेवाव्यात|पाळू|पाळायच्या|बसवू|बसवायच्या|येतील"
+);
+const SAME_ORDER = /^(?:is there (?:a|any) way to |i (?:want|need) to )?(?:fit|keep|put|raise|increase)(?![a-z])/;
+const SAME_SMALL = setOf(COMMON, OURS, "is there any way number the do does kya hu hun hoon hain hai mujhe hume hum mala amhala mi amhi ka shaktil ahe ahet", "क्या हूं हैं है मुझे हमें हम मैं मला आम्हाला मी आम्ही का शकतील आहेत आहे");
+
+/** More birds on the ground there is: the choices of a full land, as an offer. */
+function readSameLand({ whole, land, size, birds, bird, spans }) {
+  if (land || size || birds !== undefined || bird === null || Object.keys(bird).length > 0) return null;
+  if (!has(whole, SAME_LAND) || !has(whole, MORE_BIRDS) || !(has(whole, WANT) || has(whole, MODAL) || has(whole, TO_DO) || SAME_ORDER.test(whole) || (has(whole, SAME_VERB) && has(whole, YES_NO_WORD)))) return null;
+  return isAllKnown(whole, spans, [SAME_LAND, MORE_BIRDS, SAME_VERB, MODAL, WANT, TO_DO, HENS], SAME_SMALL) ? { kind: "fill-land", asked: true } : null;
+}
+
+/* ------------------------------ another house ------------------------------ */
+
+const NEW_ONE = exact("another|new|one more|extra|additional|ek aur|aur ek|nay[aei]|navin|nav[aie]|(?:ankh?i|aankhi|ajun) ek", "नया|नई|नये|नए|नवीन|नवा|नवे|नवी|एक और|और एक|(?:आणखी|अजून)(?: एक)?");
+/** "The second shed" stands already; "a second shed" and "add second shed" are new. */
+const SECOND_ONE = exact("(?:an?|ek|add) (?:second|dusr[aie]|doosr[aie]|dusar[aie])", "एक (?:दूसरा|दुसरा|दुसरे|दुसरं)");
+/** Without a verb, "new shed 5000 birds" may tell of a shed; "a second shed", "another shed" and "एक नया शेड" want one. */
+const ARTICLE = exact("an?|one more|another|ek", "एक");
+/** "Another 5 metres", "two metres longer": more of the shed that stands. */
+const SIZE_NOUN = exact("length|width|breadth|lambai|chaudai|chaurai|lambi|rundi|longer|wider|shorter|narrower|bigger|smaller", "लंबाई|लम्बाई|चौड़ाई|चौडाई|लांबी|रुंदी");
+/** "5000 birds in the new shed", "to the second shed": it is there already. */
+const TO_IT = /(?<![a-z])(?:in|into|to|inside|on|at|from|for|with|of) (?:(?:the|a|an|my|our|ek) )?$/;
+const IN_IT = /^ (?:(?:mein|me|main|ko|par|pe|madhe|madhye|la|var|se)(?![a-z])|(?:में|को|पर|से|के अंदर|ला|मध्ये|मधे|वर|की|का)(?![\u0900-\u097f]))/;
+const IN_WORD = /(?:मध्ये|मधे|मधील|ात|ला|वर|तील)$/;
+const BETWEEN = setOf("poultry long wide lamba lambe chauda पोल्ट्री लंबा लांब लांबीचे चौड़ा रुंद का के की ka ke ki चे");
+
+/** The house or shed that `which` belongs to: only its bird and its size stand between them. "In" it, it is not new. */
+function newPlace(whole, which, places, spans) {
+  for (const at of placesOf(whole, which)) {
+    for (const place of places.flatMap((pattern) => placesOf(whole, pattern))) {
+      if (place.start <= at.end || TO_IT.test(whole.slice(0, at.start)) || IN_IT.test(whole.slice(place.end)) || IN_WORD.test(whole.slice(place.start, place.end))) continue;
+      const inside = spans.filter((span) => span.start >= at.end && span.end <= place.start).map((span) => ({ start: span.start - at.end, end: span.end - at.end }));
+      if (isAllKnown(whole.slice(at.end, place.start), inside, KINDS, BETWEEN)) return place;
+    }
+  }
+  return null;
+}
+
+const WITH_BIRDS = phrase("(?:poultry|chickens?|birds?|hen) (?:houses?|coops?)|coop|murgi ?(?:ghar|khana)|kombdi ?ghar|मुर्गी|पोल्ट्री|कोंबडी|कुक्कुट");
+const ADDS = exact("add|jod(?:o|na|u|e|a)|jod dijiye", "जोड़ो|जोड़ें|जोड़ना|जोड़ दीजिए|जोडा|जोडू|ऐड|ॲड");
+const HOUSE_SMALL = setOf(
+  COMMON,
+  "can could you do like would size birds poultry floor cage which that start liye mujhe hume mala amhala hum main wala wali wale asa and jisme mi mai kya hu hun hoon hain ka hai",
+  "लिए लिये मुझे हमें मला आम्हाला वाला वाली वाले असलेले असलेला असलेली मैं हम आम्ही मी क्या हूं हैं का है"
+);
+
+const ANOTHER = new RegExp(`${SECOND_ONE.source}|${NEW_ONE.source}`);
+const AND_LAST = new RegExp(`(?:${AND.source}) $`);
+/** "Add a layer house beside my broiler house": beside another it is a new one. */
+const BESIDE = /^(?:please )?(?:add|build|make) an? (\S.*) (?:house|shed) (?:beside|next to|near) my (?:\S+ )?(?:house|shed)$/;
+
+function readAddHouse({ whole, land, size, birds, bird, spans }, manner) {
+  if (land || has(whole, SIZE_NOUN)) return null;
+  const beside = BESIDE.exec(whole)?.[1];
+  if (beside) {
+    const kind = birds === undefined && !size && isAllKnown(beside, [], KINDS, new Set()) ? birdIn(beside) : null;
+    return kind && { kind: "add-house", ...kind };
+  }
+  if (bird === null) return null;
+  const isNamed = birds !== undefined || Boolean(size);
+  const place = newPlace(whole, ANOTHER, [HOUSE, SHEDS, ...(birds === undefined ? [] : [HOME, FARM])], spans);
+  if (!place) return null;
+  const name = whole.slice(place.start, place.end);
+  // More than one is for readSeveralHouses(), and "add another shed" alone is one more of the open sheds, as today.
+  if (/s$/.test(name) || (!isNamed && !has(name, HOUSE))) return null;
+  const isOrdered = has(whole, BUILD_IT) || has(whole, WANT) || has(whole, TO_DO);
+  if (!isOrdered && (!has(whole, ARTICLE) || !isNamed || has(whole, CAPACITY))) return null;
+  // "Build a new house" may be the family's own.
+  if (!isNamed && Object.keys(bird).length === 0 && !has(whole, ADDS) && !has(whole, WITH_BIRDS)) return null;
+  // "The new shed is for 5000 birds" tells.
+  if (manner === "order" && has(whole, STATED) && !has(whole, TO_DO)) return null;
+  const known = [ANOTHER, BUILD_IT, WANT, TO_DO, MODAL, CAPACITY, LENGTH, WIDTH, HOUSE, SHEDS, HOME, FARM, ...BIRD_NAMES];
+  if (!isAllKnown(whole, spans, known, HOUSE_SMALL)) return null;
+  // "Another shed and 500 birds" may be 500 more for the farm.
+  if (birds !== undefined && AND_LAST.test(whole.slice(0, spans[0].start))) return null;
+  const told = { ...bird, ...(birds === undefined ? {} : { birds }), ...(manner === "asked" ? { asked: true } : {}) };
+  return size?.bare ? { kind: "ask-unit", numbers: size.bare, about: "add-house", ...told } : { kind: "add-house", ...told, ...size?.size };
+}
+
+/** More houses than one: "multiple poultry houses", "और मुर्गीघर". The wish carries no number of them. */
+const SEVERAL = exact("multiple|several|more than one|more|kai|anek|aur|ankhi|aankhi|ajun|ek se zyada|do(?= (?:poultry|murgi|house))|don(?= (?:poultry|kombdi|house))", "कई|अनेक|और|आणखी|अजून|एक से ज्यादा|एकापेक्षा जास्त");
+const ONE_MORE = exact("one more|another|ek aur|aur ek|(?:ankh?i|ajun) ek", "एक और|और एक|(?:आणखी|अजून) एक");
+const SEVERAL_SMALL = setOf(COMMON, OURS, "the it kya mai hum hai hain hu hun hoon have keep put mujhe mala mi", "क्या मैं हम मी आम्ही है हैं हूं का रख ठेवू मुझे मला");
+
+/** "Can I add multiple poultry houses", "can I have two houses on my land". */
+function readSeveralHouses({ whole, land, size, birds, bird, spans, houses }, manner) {
+  if (land || size || birds !== undefined || bird === null || has(whole, HOW_MANY) || has(whole, ONE_MORE)) return null;
+  // "I have two houses" tells; "add 2 houses" orders a number, which the wish would drop.
+  if (manner === "order" && (houses || has(whole, HAVE))) return null;
+  if (!houses && !newPlace(whole, SEVERAL, [HOUSE], spans)) return null;
+  if (manner === "order" && !has(whole, BUILD_IT) && !has(whole, LAND)) return null;
+  const known = [HOUSE, SEVERAL, BUILD_IT, MODAL, LAND, ...KINDS];
+  return isAllKnown(whole, spans, known, SEVERAL_SMALL) ? { kind: "add-house", ...bird, ...(manner === "asked" ? { asked: true } : {}) } : null;
 }
 
 /**
  * @param {string} text  what was said
  * @returns {object | null}  the wish, or null: `fit-shed`, `fit-land`, `set-land`, `more-profit`, `add-house`, `fill-land`,
  *   `land-short` with what was named (LandWish in docs/superpowers/plans/2026-12-27-land-and-houses.md), or `ask-unit`
- *   with the numbers, what they are `about` ("fit-shed", "add-house", "land") and what else was read
+ *   with the numbers, what they are `about` ("fit-shed", "add-house", "land") and what else was read. `asked` on
+ *   `add-house` and `fill-land`: a question, to be answered with an offer and never done
  */
 function readLandWish(text) {
-  if (typeof text !== "string" || text.length > MAX_CHARS) return null;
-  const whole = clean(text);
-  // "-2 acres" is no amount.
-  if (!whole || /(?:^|\s)[-−]\s*\d/.test(whole)) return null;
+  if (typeof text !== "string" || text.length > MAX_CHARS || isOddComma(text)) return null;
+  const spoken = clean(text);
+  // "-2 acres" is no amount, and "two three acres" is not one.
+  if (!spoken || /(?:^|\s)[-−]\s*\d/.test(spoken) || RANGE.test(spoken)) return null;
+  const whole = spoken.replace(TWO_BEFORE_UNIT, "2");
   // "Ek aur shed": one is only "a" unless a unit follows it.
-  const all = withUnits(whole).filter((number) => !(ONE.test(whole.slice(number.start, number.end)) && number.unit === null && !LAND_UNITS.some(([, unit]) => unit.exec(number.after)?.index === 0)));
+  const all = withUnits(whole).filter((number) => !(ONE.test(whole.slice(number.start, number.end)) && number.unit === null && !LAND_UNIT.some(([, unit]) => unit.exec(number.after)?.index === 0)));
   const named = landIn(whole, all);
   if (named === "doubt") return null;
   const measured = sizeIn(whole, all.filter((number) => !named?.numbers.includes(number)));
@@ -431,17 +607,20 @@ function readLandWish(text) {
   // "Two chicken houses" are houses, not chickens.
   const houses = rest.length === 1 && Number.isInteger(rest[0].value) && rest[0].value <= 10 && HOUSE.exec(rest[0].after)?.index === 0;
   if (rest.length > 1 || (!houses && rest.some((number) => !isOfBirds(number)))) return null;
-  const said = { whole, sides: [...(measured ? [LENGTH, WIDTH] : []), ...(named ? [SPACE] : [])].map(WHOLE), land, size, houses, birds: houses ? undefined : rest[0]?.value, bird: birdIn(whole), spans: [...(rest[0] ? [rest[0]] : []), ...(size?.spans ?? []), ...(land?.spans ?? [])] };
-  if (houses) return readSeveralHouses(said);
-  const asked = readFit(said) ?? readMoreProfit(said) ?? readSeveralHouses(said);
+  const said = { whole, sides: [...(measured ? [LENGTH, WIDTH] : []), ...(named ? [NAMES.ROOM] : [])], land, size, houses, birds: houses ? undefined : rest[0]?.value, bird: birdIn(whole), spans: [...(rest[0] ? [rest[0]] : []), ...(size?.spans ?? []), ...(land?.spans ?? [])] };
+  const manner = mannerOf(whole);
+  if (houses) return manner && readSeveralHouses(said, manner);
+  const asked = readFit(said) ?? readMoreProfit(said) ?? readSameLand(said);
   if (asked) return asked;
+  // What happened, or is somebody else's, is no wish.
+  if (has(whole, TELLING)) return null;
   if (WHAT_NOW.test(whole)) {
     const told = whole.replace(WHAT_NOW, "");
-    return has(told, YES_OR_NO) || has(told, exact("kya", "क्या")) ? null : readShort({ ...said, whole: told });
+    return mannerOf(told) === "order" ? readShort({ ...said, whole: told }) : null;
   }
-  // The rest are told or ordered; asked as a question they are something else: "do I have enough land?"
-  if (has(whole, YES_OR_NO) || has(whole, exact("kya|(?:ahe|aahe|nahi) ka(?= ?\\??$)", "क्या")) || / का\s*\?$|(?:नाही|आहेत|आहे) का$/.test(whole)) return null;
-  return readShort(said) ?? readFill(said) ?? readAddHouse(said) ?? readSetLand(said);
+  // Asked in a way that a yes or no answers, it is something else: "should I add another house?"
+  if (manner === null) return null;
+  return (manner === "order" ? readShort(said) : null) ?? readFill(said, manner) ?? readAddHouse(said, manner) ?? readSeveralHouses(said, manner) ?? (manner === "order" ? readSetLand(said) : null);
 }
 
 module.exports = { MAX_CHARS, readLandWish };
