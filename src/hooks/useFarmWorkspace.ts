@@ -381,7 +381,7 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
     }
     try {
       await navigator.clipboard.writeText(url);
-      toast.success(t('app.linkCopied'), { action: sendOnWhatsApp });
+      toast.success(t('app.linkCopied'), { description: t('app.shareHint'), action: sendOnWhatsApp });
     } catch {
       toast.error(t('app.linkCopyFailed'), { description: url, action: sendOnWhatsApp });
     }

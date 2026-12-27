@@ -1,6 +1,9 @@
 import { normalizeFarmConfig, type FarmConfig } from '@/types/farm';
 import { PERIODS_PER_YEAR, isLoanTerms, type LoanTerms } from '@/lib/loan';
 import { planToFarmConfig } from '@/lib/planConfig';
+import { normalizeFarmLand } from '@/lib/houseRules';
+import { readLand as readSaidLand } from '@/lib/landFit';
+import type { FarmLand } from '@/types/land';
 import type { LoanAnswer, PlanLimit, PlanRequest, PlanSummary } from '@/types/plan';
 
 /**
@@ -17,8 +20,11 @@ export interface GuestWelcome {
   /** The farmer gave a goal of their own (birds not from an example, money or income), so the goal lines show. */
   showGoal: boolean;
   limits: PlanLimit[];
-  /** `neededSqm` is the farm's footprint; farms stored before it existed show the fits line only. */
-  land: { availableSqm: number; fits: boolean; neededSqm?: number } | null;
+  /**
+   * `neededSqm` is the farm's footprint; farms stored before it existed show the fits line only. `kept`: the farm itself
+   * has this land, so a farm without land is one whose land was taken away.
+   */
+  land: { availableSqm: number; fits: boolean; neededSqm?: number; kept?: boolean } | null;
   /** The notes the old result cards carried: shown on the welcome note. */
   notes: { consent: boolean; backyard: boolean; lengthDefault: boolean };
 }
@@ -74,7 +80,7 @@ function readLand(value: unknown): GuestWelcome['land'] | undefined {
   if (!value || typeof value !== 'object') return undefined;
   const land = value as Record<string, unknown>;
   if (!finite(land.availableSqm) || typeof land.fits !== 'boolean') return undefined;
-  return { availableSqm: land.availableSqm, fits: land.fits, ...(finite(land.neededSqm) ? { neededSqm: land.neededSqm } : {}) };
+  return { availableSqm: land.availableSqm, fits: land.fits, ...(finite(land.neededSqm) ? { neededSqm: land.neededSqm } : {}), ...(land.kept === true ? { kept: true } : {}) };
 }
 
 // The number fields each limit's message reads; a stored limit missing one is dropped.
@@ -122,20 +128,28 @@ function readGoal(value: unknown): GuestFarm['goal'] {
   return { ...(finite(g.birds) ? { birds: g.birds } : {}), ...(finite(g.incomeMonthlyInr) ? { incomeMonthlyInr: g.incomeMonthlyInr } : {}) };
 }
 
+/** A farm stored before the land was kept on it is given the land its welcome was told, once. */
+function withKeptLand(config: FarmConfig, welcome: GuestWelcome | null): { config: FarmConfig; welcome: GuestWelcome | null } {
+  if (!welcome?.land || welcome.land.kept) return { config, welcome };
+  const land = config.land ?? normalizeFarmLand({ areaSqm: welcome.land.availableSqm });
+  return land ? { config: { ...config, land }, welcome: { ...welcome, land: { ...welcome.land, kept: true } } } : { config, welcome };
+}
+
 function parse(raw: string): GuestFarm | null {
   try {
     const stored = JSON.parse(raw) as { v?: unknown; farm?: Partial<GuestFarm> };
     const farm = stored.farm;
     if (stored.v !== VERSION || !farm || typeof farm.requestKey !== 'string' || !farm.config || typeof farm.config !== 'object') return null;
     const share = farm.loanSharePct;
+    const { config, welcome } = withKeptLand(normalizeFarmConfig(farm.config), readWelcome(farm.welcome));
     return {
       requestKey: farm.requestKey,
-      config: normalizeFarmConfig(farm.config),
+      config,
       assumptions: numbersOnly(farm.assumptions),
       loanTerms: isLoanTerms(farm.loanTerms) ? farm.loanTerms : null,
       ...(typeof share === 'number' && share >= 0 && share <= 100 ? { loanSharePct: share } : {}),
       edited: farm.edited === true,
-      welcome: readWelcome(farm.welcome),
+      welcome,
       goal: readGoal(farm.goal),
       ...(finite(farm.updatedAt) ? { updatedAt: farm.updatedAt } : {}),
     };
@@ -156,7 +170,9 @@ export function loadGuestFarm(): GuestFarm | null {
   }
 }
 
-const sameFarm = (a: GuestFarm, b: GuestFarm) => JSON.stringify({ ...a, updatedAt: 0 }) === JSON.stringify({ ...b, updatedAt: 0 });
+// As a load would read each, so that the land an old farm is given on the way in is not taken for an edit.
+const comparable = (farm: GuestFarm) => JSON.stringify({ ...farm, ...withKeptLand(farm.config, farm.welcome), updatedAt: 0 });
+const sameFarm = (a: GuestFarm, b: GuestFarm) => comparable(a) === comparable(b);
 
 /**
  * Writing the farm as it already is (the page saving again with nothing changed) keeps `updatedAt`, so only a real
@@ -191,11 +207,30 @@ export function clearGuestFarm(): void {
   }
 }
 
+/** The land as the setup questions gave it (acres, guntha or an area), as a farm keeps it. */
+function keptLand(said: PlanRequest['land']): FarmLand | null {
+  const land = readSaidLand(said);
+  return land && normalizeFarmLand({ ...land, areaSqm: Math.round(land.areaSqm * 100) / 100 });
+}
+
 export function guestFarmFromPlan({ plan, goal, showGoal, request, loan }: { plan: PlanSummary; goal: { reached: boolean; limits: PlanLimit[] }; showGoal: boolean; request: PlanRequest; loan: LoanAnswer | null }): GuestFarm {
-  const config = planToFarmConfig(plan.config);
+  const land = keptLand(request.land);
+  const config = { ...planToFarmConfig(plan.config), ...(land ? { land } : {}) };
   // No loan when the farmer said no, or for a backyard flock.
   const noLoan = loan === 'no' || config.housingSystem === 'backyard' || plan.housingSystem === 'backyard';
   const hasGoal = request.birds !== undefined || request.incomeMonthlyInr !== undefined;
+  const welcome: GuestWelcome = {
+    birds: plan.birds,
+    shedCount: plan.shedCount,
+    showGoal,
+    limits: goal.limits,
+    land: plan.land ? { ...plan.land, neededSqm: plan.footprint.areaSqm, ...(land ? { kept: true } : {}) } : null,
+    notes: {
+      consent: plan.consentRequired === true,
+      backyard: plan.housingSystem === 'backyard' || config.housingSystem === 'backyard',
+      lengthDefault: plan.shedLengthSource === 'planner-default' && plan.shedCount > 1,
+    },
+  };
   return {
     requestKey: JSON.stringify(request),
     config,
@@ -203,13 +238,7 @@ export function guestFarmFromPlan({ plan, goal, showGoal, request, loan }: { pla
     loanTerms: null,
     ...(noLoan ? { loanSharePct: 0 } : {}),
     edited: false,
-    welcome: { birds: plan.birds, shedCount: plan.shedCount, showGoal, limits: goal.limits, land: plan.land ? { ...plan.land, neededSqm: plan.footprint.areaSqm } : null,
-      notes: {
-        consent: plan.consentRequired === true,
-        backyard: plan.housingSystem === 'backyard' || config.housingSystem === 'backyard',
-        lengthDefault: plan.shedLengthSource === 'planner-default' && plan.shedCount > 1,
-      },
-    },
+    welcome,
     goal: hasGoal
       ? { ...(request.birds !== undefined ? { birds: request.birds } : {}), ...(request.incomeMonthlyInr !== undefined ? { incomeMonthlyInr: request.incomeMonthlyInr } : {}) }
       : null,

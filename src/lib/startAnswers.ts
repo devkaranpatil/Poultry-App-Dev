@@ -40,11 +40,23 @@ const MAX = START_LIMITS;
 
 export type AmountError = 'positive' | 'whole' | 'tooBig';
 
+/** Devanagari digits as the ones a number is read from: "२" is "2". */
+export const westernDigits = (text: string) => text.replace(/[०-९]/g, (digit) => String(digit.charCodeAt(0) - '०'.charCodeAt(0)));
+
+/**
+ * A number as typed: either script's digits with at most one point, commas and spaces allowed. Null when empty, NaN
+ * when it is anything else ("1e3", "0x10", a sign).
+ */
+export function readNumber(text: string): number | null {
+  const cleaned = westernDigits(text).replace(/[,\s]/g, '');
+  if (cleaned === '') return null;
+  return /^(\d+(\.\d*)?|\.\d+)$/.test(cleaned) ? Number(cleaned) : NaN;
+}
+
 /** A number the farmer typed: commas and spaces allowed ("1,00,000"); empty means not given. */
 export function parseAmount(text: string, { integer = false, max }: { integer?: boolean; max: number }): { value?: number; error?: AmountError } {
-  const cleaned = text.replace(/[,\s]/g, '');
-  if (cleaned === '') return {};
-  const value = Number(cleaned);
+  const value = readNumber(text);
+  if (value === null) return {};
   if (!Number.isFinite(value) || value <= 0) return { error: 'positive' };
   if (integer && !Number.isInteger(value)) return { error: 'whole' };
   if (value > max) return { error: 'tooBig' };
@@ -165,8 +177,8 @@ const text = (value: unknown) => (typeof value === 'string' ? value : '');
 function storedLand(p: Record<string, unknown>): Pick<StartAnswers, 'landUnit' | 'landAcres' | 'landGuntha' | 'landHectares' | 'landSqft'> {
   const land = { landAcres: text(p.landAcres), landGuntha: text(p.landGuntha), landHectares: text(p.landHectares), landSqft: text(p.landSqft) };
   if (p.landUnit === 'metres') {
-    const length = Number(text(p.landLength).replace(/[,\s]/g, ''));
-    const width = Number(text(p.landWidth).replace(/[,\s]/g, ''));
+    const length = readNumber(text(p.landLength)) ?? 0;
+    const width = readNumber(text(p.landWidth)) ?? 0;
     const sqft = length > 0 && width > 0 ? String(Math.round((length * width) / SQM_PER_SQFT)) : '';
     return { ...land, landUnit: 'sqft', landSqft: sqft };
   }

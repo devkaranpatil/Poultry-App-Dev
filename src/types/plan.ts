@@ -10,6 +10,8 @@ export interface PlanLand {
   /** A plot's sides; the setup questions no longer ask for them, but the planner still accepts them. */
   lengthM?: number;
   widthM?: number;
+  /** Ground kept for other uses, 0 to the land's area. The setup questions do not ask for it yet. */
+  reservedSqm?: number;
 }
 
 export interface PlanRequest {

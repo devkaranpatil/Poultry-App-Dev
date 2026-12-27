@@ -42,7 +42,7 @@ function renderStep(step: ResultStepId, overrides: Partial<Parameters<typeof Ste
           onSitingTicksChange={onSitingTicksChange}
           loanTerms={poultryLoanTerms('broiler')}
           onLoanTermsChange={vi.fn()}
-          onOpenBirds={vi.fn()}
+          onOpenHouse={vi.fn()}
           onShare={vi.fn()}
           includeAiSummary
           onIncludeAiSummaryChange={vi.fn()}

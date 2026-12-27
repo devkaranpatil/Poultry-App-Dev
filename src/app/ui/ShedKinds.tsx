@@ -1,38 +1,45 @@
+import { Plus } from 'lucide-react';
 import { useI18n } from '@/context/I18nContext';
 import { formatINR, formatINRCompact, formatNumber } from '@/lib/format';
 import type { FarmTotals } from '@/lib/farmTotals';
 import { compareHouseIds } from '@/lib/houseRules';
-import { birdsKept } from '@/lib/shedGroups';
+import { houses } from '@/lib/shedGroups';
 import { cn } from '@/lib/utils';
-import { optionKey, type BirdType, type FarmConfig } from '@/types/farm';
+import { optionKey, type FarmConfig } from '@/types/farm';
+import { Button } from './Button';
 
-/** Which sheds are open, on a farm with different birds; nothing on any other farm. */
-export function ShedSwitch({ config, onOpen, className }: { config: FarmConfig; onOpen: (bird: BirdType) => void; className?: string }) {
+/** The houses of a farm with more than one: tap one to work on it. Nothing on any other farm. */
+export function ShedSwitch({ config, onOpen, onAdd, className }: { config: FarmConfig; onOpen: (id: string) => void; onAdd?: () => void; className?: string }) {
   const { t } = useI18n();
-  const kept = birdsKept(config);
-  if (kept.length < 2) return null;
-  const sheds = (bird: BirdType) => (bird === config.birdType ? config.shedCount : config.others?.find((each) => each.birdType === bird)?.shedCount) ?? 1;
+  const list = houses(config);
+  if (list.length < 2) return null;
   return (
-    <div role="group" aria-label={t('groups.openName')} data-testid="shed-switch" className={cn('no-scrollbar flex gap-2 overflow-x-auto', className)}>
-      {kept.map((bird) => {
-        const isOpen = bird === config.birdType;
-        const count = sheds(bird);
-        return (
-          <button
-            key={bird}
-            type="button"
-            aria-pressed={isOpen}
-            onClick={() => onOpen(bird)}
-            className={cn(
-              'min-h-12 shrink-0 rounded-xl border-2 px-4 text-left leading-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-              isOpen ? 'border-primary bg-accent' : 'border-border bg-card hover:border-primary/50'
-            )}
-          >
-            <span className="block text-copy-16 font-semibold">{t(optionKey('bird', bird))}</span>
-            <span className="block text-copy-14 text-muted-foreground">{count === 1 ? t('groups.shedsOne') : t('groups.sheds', { count: formatNumber(count) })}</span>
-          </button>
-        );
-      })}
+    <div role="group" aria-label={t('land.screen.showHouse')} data-testid="shed-switch" className={cn('no-scrollbar flex gap-2 overflow-x-auto', className)}>
+      {list.map((house, i) => (
+        <button
+          key={house.id}
+          type="button"
+          aria-pressed={house.open}
+          title={house.name}
+          onClick={() => onOpen(house.id)}
+          className={cn(
+            'min-h-12 max-w-[14rem] shrink-0 rounded-xl border-2 px-3 py-1 text-left leading-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+            house.open ? 'border-primary bg-accent' : 'border-border bg-card hover:border-primary/50'
+          )}
+        >
+          <span className="block truncate text-copy-16 font-semibold">{house.name ? `${i + 1}. ${house.name}` : t('land.screen.house', { n: i + 1 })}</span>
+          <span className="block truncate text-copy-14 text-muted-foreground">{t(optionKey('bird', house.birdType))}</span>
+          <span className="block truncate text-copy-14 text-muted-foreground">
+            {house.shedCount === 1 ? t('groups.shedsOne') : t('groups.sheds', { count: formatNumber(house.shedCount) })} · {t('land.screen.birds', { n: formatNumber(house.birds) })}
+          </span>
+        </button>
+      ))}
+      {onAdd ? (
+        <Button kind="quiet" className="shrink-0 whitespace-nowrap px-3" onClick={onAdd}>
+          <Plus aria-hidden />
+          {t('land.screen.addHouse')}
+        </Button>
+      ) : null}
     </div>
   );
 }
@@ -64,16 +71,23 @@ export function WholeFarmTable({ totals, className }: { totals: FarmTotals; clas
           </thead>
           <tbody>
             {/* The same order whichever sheds are open. An answer from before houses had ids (one kind per bird) keeps its own. */}
-            {(totals.kinds.every((kind) => kind.id) ? [...totals.kinds].sort((a, b) => compareHouseIds(a.id, b.id)) : totals.kinds).map((kind) => (
-              <tr key={kind.id ?? kind.birdType} className="border-t border-border">
-                <th scope="row" className="py-3 text-left font-normal">
-                  {t(optionKey('bird', kind.birdType))}
-                </th>
-                <td className={row}>{formatNumber(kind.birds)}</td>
-                <td className={row}>{formatINRCompact(kind.projectCost)}</td>
-                {year(kind.annualProfit)}
-              </tr>
-            ))}
+            {(totals.kinds.every((kind) => kind.id) ? [...totals.kinds].sort((a, b) => compareHouseIds(a.id, b.id)) : totals.kinds).map((kind, i) => {
+              const bird = t(optionKey('bird', kind.birdType));
+              // Two houses of one bird are told apart by name or number.
+              const shared = totals.kinds.filter((each) => each.birdType === kind.birdType).length > 1;
+              const house = kind.name ?? (shared ? t('land.screen.house', { n: i + 1 }) : null);
+              return (
+                <tr key={kind.id ?? kind.birdType} className="border-t border-border">
+                  <th scope="row" className="max-w-[9rem] break-words py-3 text-left font-normal">
+                    {house ? <span className="block font-semibold">{house}</span> : null}
+                    <span className="block">{bird}</span>
+                  </th>
+                  <td className={row}>{formatNumber(kind.birds)}</td>
+                  <td className={row}>{formatINRCompact(kind.projectCost)}</td>
+                  {year(kind.annualProfit)}
+                </tr>
+              );
+            })}
           </tbody>
           <tfoot>
             <tr className="border-t-2 border-foreground font-bold">
