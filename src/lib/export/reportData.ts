@@ -104,10 +104,7 @@ export function buildReportData(input: BuildReportInput): ReportData {
   const financials = result.returns;
   const totals = farmTotals(result);
   const landReport = buildLandReport(config, result, tr);
-  const titled = (id: string | undefined, bird: string) => {
-    const house = landReport.houses.find((each) => each.id === id);
-    return house ? `${house.title} (${house.bird})` : bird;
-  };
+  const houseOf = (id: string | undefined) => landReport.houses.find((each) => each.id === id);
   const items = [
     { label: tr('cost.civil'), amount: cost.civilCost },
     { label: tr('cost.roofSheet'), amount: cost.roofSheetCost },
@@ -154,9 +151,13 @@ export function buildReportData(input: BuildReportInput): ReportData {
     result,
     assumptions,
     financials,
-    whole: totals.kinds.length > 0 ? { ...totals, names: totals.kinds.map((kind) => titled(kind.id, tr(optionKey('bird', kind.birdType)))) } : null,
+    whole: totals.kinds.length > 0 ? { ...totals, names: totals.kinds.map((kind) => {
+      const house = houseOf(kind.id);
+      return house ? `${house.title} (${house.bird})` : tr(optionKey('bird', kind.birdType));
+    }) } : null,
     landReport,
-    openName: titled(totals.kinds.length > 0 ? config.id : undefined, tr(optionKey('bird', config.birdType))),
+    // Without brackets of its own: the notes put it in theirs.
+    openName: totals.kinds.length > 0 && houseOf(config.id) ? `${houseOf(config.id)!.title}, ${houseOf(config.id)!.bird}` : tr(optionKey('bird', config.birdType)),
     totals,
     loan: computeLoanPlan(totals.returns.capitalCost, totals.returns.subsidyAmount, totals.returns, input.loanTerms ?? poultryLoanTerms(config.birdType)),
     costItems: items.map((item) => ({ ...item, share: item.amount / itemsTotal })),

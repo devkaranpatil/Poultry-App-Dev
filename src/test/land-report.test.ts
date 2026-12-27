@@ -189,6 +189,11 @@ describe('a house name is only ever text', { timeout: 30_000 }, () => {
     expect(all).not.toContain('\x00');
   });
 
+  it('still tells the two broiler houses apart in the PDF when the open one’s name cannot be drawn', async () => {
+    const config = farmOf({ name: 'विहीर शेड', others: [group({ name: 'Old shed' })] });
+    expect((await pdfAll(config)).replace(/\s+/g, ' ')).toContain('for these sheds only: House 1 *, Broiler.');
+  });
+
   it('says nothing about other letters when every name can be drawn', async () => {
     expect(await pdfAll(THREE)).not.toContain('cannot show');
   });

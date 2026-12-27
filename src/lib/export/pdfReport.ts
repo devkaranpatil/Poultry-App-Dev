@@ -146,6 +146,8 @@ export async function buildPdfReport(data: ReportData): Promise<JsPdf> {
   // A name in letters jsPDF cannot draw (Hindi, Marathi) is shown by the house's number, and the page says so.
   const report = buildLandReport(config, result, en, (name) => toPdfText(name).printable);
   const unshown = report.houses.some((house) => house.named && house.label.endsWith(' *'));
+  // "These sheds only" names the open house the same way, so two houses of one bird are not mixed up.
+  const open = report.houses.find((house) => house.open);
 
   /* ------------------------------- cover ------------------------------- */
   doc.setFillColor(...BRAND);
@@ -227,7 +229,7 @@ export async function buildPdfReport(data: ReportData): Promise<JsPdf> {
   if (report.houses.length > 0) {
     // Room for the heading and the first rows together.
     ensureSpace(40);
-    sectionHeading(landHeading(report, Boolean(whole), en), whole ? `The loan and the risk are worked out on all the sheds together. The other figures in this report are for these sheds only: ${toPdfText(data.openName).printable ? data.openName : labels.bird}.` : undefined);
+    sectionHeading(landHeading(report, Boolean(whole), en), whole ? `The loan and the risk are worked out on all the sheds together. The other figures in this report are for these sheds only: ${open ? pdfText(`${open.title}, ${open.bird}`) : labels.bird}.` : undefined);
     if (report.land.length > 0) {
       autoTable(doc, {
         ...tableStyles,
@@ -261,7 +263,7 @@ export async function buildPdfReport(data: ReportData): Promise<JsPdf> {
           }
         : {}),
       footStyles: { fillColor: BRAND_SOFT, textColor: INK, fontStyle: 'bold' as const },
-      columnStyles: { 0: { cellWidth: 9 }, 1: { cellWidth: 36 }, 2: { cellWidth: 20 }, 3: { cellWidth: 32 }, 4: { cellWidth: 15, halign: 'right' }, 5: { halign: 'right' }, 6: { halign: 'right' }, 7: { halign: 'right' } },
+      columnStyles: { 0: { cellWidth: 9 }, 1: { cellWidth: 32 }, 2: { cellWidth: 17 }, 3: { cellWidth: 29 }, 4: { cellWidth: 15, halign: 'right' }, 5: { halign: 'right' }, 6: { halign: 'right' }, 7: { halign: 'right' } },
     });
     y = lastTableY();
     if (unshown) paragraph(en('report.land.unprintable'), 8, MUTED);

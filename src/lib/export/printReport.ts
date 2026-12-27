@@ -2,7 +2,7 @@ import type { Locale } from '@/i18n/messages';
 import { formatINR } from '@/lib/format';
 import { PROJECTION_YEARS } from '@/lib/poultryFinance';
 import { priceFieldOf, type PriceField } from '@/lib/priceSensitivity';
-import { landHeading, shedsText } from './landReport';
+import { landHeading, placedText, sizeText } from './landReport';
 import type { ReportData, ReportTranslate } from './reportData';
 
 /**
@@ -46,7 +46,11 @@ const STYLE = `
   tr.total td { font-weight: 700; border-top: 1.5px solid #1d5b44; }
   ul { margin: 1mm 0; padding-left: 5mm; }
   footer { margin-top: 8mm; font-size: 8.5pt; color: #55645c; }
-  table.houses { font-size: 9.5pt; }
+  table.houses { font-size: 9pt; }
+  table.houses th:first-child { width: 26%; }
+  table.houses th:nth-child(2) { width: 22%; }
+  table.houses th { font-size: 8.5pt; }
+  table.houses th, table.houses td { padding-left: 1.2mm; padding-right: 1.2mm; }
   table.houses td:first-child, table.land td { overflow-wrap: anywhere; }
   table.land td:first-child { width: 32%; color: #55645c; }
   table.long { break-inside: auto; }
@@ -60,15 +64,18 @@ function landHousesHtml({ whole, landReport, openName }: ReportData, t: ReportTr
   const { land, houses } = landReport;
   if (houses.length === 0) return '';
   const money = (value: number | null) => (value === null ? '–' : rupees(value));
+  // `name` and `sheds` are HTML, escaped by the caller.
   const row = (name: string, sheds: string, birds: number, cost: number | null, revenue: number | null, profit: number | null, kind = '') =>
-    `<tr${kind}><td>${name}</td><td>${esc(sheds)}</td><td class="n">${esc(num(birds, 0))}</td><td class="n">${esc(money(cost))}</td><td class="n">${esc(money(revenue))}</td><td class="n">${esc(money(profit))}</td></tr>`;
+    `<tr${kind}><td>${name}</td><td>${sheds}</td><td class="n">${esc(num(birds, 0))}</td><td class="n">${esc(money(cost))}</td><td class="n">${esc(money(revenue))}</td><td class="n">${esc(money(profit))}</td></tr>`;
   const head = [t('report.col.house'), t('report.col.sheds'), t('report.print.birds'), t('groups.build'), t('report.col.revenue'), t('report.print.profitYear')]
     .map((label, index) => `<th${index > 1 ? ' class="n"' : ''}>${esc(label)}</th>`)
     .join('');
-  const rows = houses.map((house) => row(esc(`${house.title} (${house.bird})`), shedsText(house, t), house.birds, house.projectCost, house.annualRevenue, house.annualProfit)).join('');
+  const rows = houses.map((house) => row(esc(`${house.title} (${house.bird})`), [sizeText(house), placedText(house, t)].filter(Boolean).map(esc).join('<br>'), house.birds, house.projectCost, house.annualRevenue, house.annualProfit)).join('');
   const total = whole ? row(esc(t('groups.whole')), '', whole.birds, whole.projectCost, whole.returns.annualRevenue, whole.returns.annualProfit, ' class="total"') : '';
   const landTable = land.length ? `<table class="land"><tbody>${land.map(([label, value]) => `<tr><td>${esc(label)}</td><td>${esc(value)}</td></tr>`).join('')}</tbody></table>` : '';
-  return `<h2>${esc(landHeading(landReport, Boolean(whole), t))}</h2>
+  // Devanagari marks stand above their line: without the room, a heading moved to the next page leaves them behind.
+  return `<style>h2 { padding-top: 1.5mm; }</style>
+<h2>${esc(landHeading(landReport, Boolean(whole), t))}</h2>
 ${landTable}<table class="houses long"><thead><tr>${head}</tr></thead><tbody>${rows}${total}</tbody></table>
 ${whole ? `<p class="meta">${esc(t('groups.wholeHint'))} ${esc(t('groups.only', { bird: openName }))}</p>` : ''}`;
 }

@@ -132,8 +132,9 @@ function landLines(config: FarmConfig, result: CalculationResult, fit: ReturnTyp
 }
 
 /** "2 × 30 m × 7 m", and how many of them stand on the land when the land is known. */
-export const shedsText = (house: ReportHouse, tr: Translate) =>
-  `${house.shedCount} × ${num(house.lengthM)} m × ${num(house.widthM)} m` + (house.placed === null ? '' : ` (${tr('report.land.placed', { k: house.placed, n: house.shedCount })})`);
+export const sizeText = (house: ReportHouse) => `${house.shedCount} × ${num(house.lengthM)} m × ${num(house.widthM)} m`;
+export const placedText = (house: ReportHouse, tr: Translate) => (house.placed === null ? '' : tr('report.land.placed', { k: house.placed, n: house.shedCount }));
+export const shedsText = (house: ReportHouse, tr: Translate) => sizeText(house) + (house.placed === null ? '' : ` (${placedText(house, tr)})`);
 
 /** The heading over the land and the houses. */
 export const landHeading = ({ land }: LandReport, mixed: boolean, tr: Translate) => tr(land.length ? 'report.land.title' : mixed ? 'groups.whole' : 'report.land.houses');
