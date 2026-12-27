@@ -124,7 +124,12 @@ export function SpacePart({ onGiveLand }: { onGiveLand: () => void }) {
       {liveKg !== null ? <p className="text-copy-15">{t('land.screen.liveWeight', { kg: formatNumber(Math.round(liveKg * 10) / 10), w: two(weight!) })}</p> : null}
       {land && fit ? (
         <>
-          <p className="border-t border-border pt-3 text-copy-16">{t('land.screen.used', { used: formatNumber(Math.round(fit.shedSqm)), total: formatNumber(Math.round(land.areaSqm)) })}</p>
+          <p className="border-t border-border pt-3 text-copy-16">
+            {fit.fits
+              ? t('land.screen.used', { used: formatNumber(Math.round(fit.shedSqm)), total: formatNumber(Math.round(land.areaSqm)) })
+              : // Only the placed sheds have a footprint, so no total is given for all of them.
+                t('land.screen.usedUnfit', { total: formatNumber(Math.round(land.areaSqm)) })}
+          </p>
           <MostBirdsList land={land} />
         </>
       ) : (

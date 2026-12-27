@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Trash2 } from 'lucide-react';
 import { useFarm } from '@/context/FarmWorkspaceContext';
 import { useI18n } from '@/context/I18nContext';
@@ -15,13 +15,18 @@ import { SourceNote } from '../../ui/Marks';
 import { TextEntry } from './TextEntry';
 import { useTyped } from './useTyped';
 
-/** The farmer's own name for the open house; an emptied field takes the name away. */
-function HouseName() {
+/**
+ * The farmer's own name for the open house; an emptied field takes the name away. What is typed stays with that house,
+ * also when another opens while the field has the focus (by voice): `openNow` is the house open by then.
+ */
+function HouseName({ openNow }: { openNow: RefObject<string> }) {
   const { t } = useI18n();
   const { config, act } = useFarm();
   const n = houses(config).findIndex((house) => house.open) + 1;
   const name = useTyped(config.name ?? '', (text) => {
-    act([{ action: 'houseName', to: text }]);
+    const rename: FarmAction = { action: 'houseName', to: text };
+    const open = openNow.current!;
+    act(open === config.id ? [rename] : [{ action: 'openHouse', to: config.id }, rename, { action: 'openHouse', to: open }]);
   });
   return <TextEntry id="house-name" label={t('land.screen.nameOf', { n })} draft={name.draft} onType={name.type} onDone={name.finish} maxLength={MAX_HOUSE_NAME} />;
 }
@@ -33,7 +38,12 @@ export function HousesSection() {
   const list = houses(config);
   const several = list.length > 1;
   const renumbers = new Set(list.map((house) => house.birdType)).size < list.length;
-  const [said, setSaid] = useState('');
+  const openNow = useRef(config.id);
+  openNow.current = config.id;
+  const houseIds = list.map((house) => house.id).join();
+  // What was done, said while the houses are still as it left them: after Undo it is no longer so.
+  const [done, setDone] = useState({ words: '', houses: '' });
+  const said = done.houses === houseIds ? done.words : '';
   const box = useRef<HTMLElement>(null);
   // The house whose button the keyboard goes to once the list has been drawn again.
   const focusOn = useRef<string | null>(null);
@@ -50,7 +60,7 @@ export function HousesSection() {
     const result = act([action]);
     if (!result.ok) return;
     focusOn.current = result.farm.config.id;
-    setSaid(words);
+    setDone({ words, houses: houses(result.farm.config).map((house) => house.id).join() });
   };
 
   return (
@@ -92,7 +102,7 @@ export function HousesSection() {
           {renumbers ? <p className="text-copy-14 leading-snug text-muted-foreground">{t('land.screen.renumber')}</p> : null}
         </>
       ) : null}
-      {several || config.name ? <HouseName key={config.id} /> : null}
+      {several || config.name ? <HouseName key={config.id} openNow={openNow} /> : null}
       <p role="status" className={said ? 'text-copy-15 font-semibold' : 'sr-only'}>
         {said}
       </p>

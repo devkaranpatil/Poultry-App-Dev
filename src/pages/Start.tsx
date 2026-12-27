@@ -10,11 +10,11 @@ import { useI18n } from '@/context/I18nContext';
 import { formatNumber } from '@/lib/format';
 import { getChoice, voiceChoice } from '@/lib/guideVoice';
 import { readAnswer, type AskId } from '@/lib/spokenAnswers';
-import { EMPTY_ANSWERS, canLeave, goalErrors, landErrors, loadStartAnswers, saveStartAnswers, stepsFor, type StartAnswers, type StepId } from '@/lib/startAnswers';
+import { EMPTY_ANSWERS, canLeave, goalErrors, landErrors, loadStartAnswers, saveStartAnswers, stepsFor, type StartAnswers, type StepId, westernDigits } from '@/lib/startAnswers';
 
 type Translate = ReturnType<typeof useI18n>['t'];
 
-const digitsOf = (typed: string) => typed.replace(/[,\s]/g, '');
+const digitsOf = (typed: string) => westernDigits(typed).replace(/[,\s]/g, '');
 
 /** An answer said back, so a word heard wrongly is noticed: "5,000 birds, ₹10 lakh to invest". */
 function inWords(patch: Partial<StartAnswers>, t: Translate): string {

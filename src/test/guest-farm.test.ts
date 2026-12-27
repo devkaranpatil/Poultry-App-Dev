@@ -109,7 +109,7 @@ describe('a stored guest farm that is malformed', () => {
     store({ welcome: { ...base().welcome, land: null } });
     expect(loadGuestFarm()?.welcome?.land).toBeNull();
     store({ welcome: { ...base().welcome, land: { availableSqm: 10, fits: false, neededSqm: 'x' } } });
-    expect(loadGuestFarm()?.welcome?.land).toEqual({ availableSqm: 10, fits: false });
+    expect(loadGuestFarm()?.welcome?.land).toEqual({ availableSqm: 10, fits: false, kept: true });
   });
 
   it('keeps each well-formed limit and drops one missing a field its message reads', () => {

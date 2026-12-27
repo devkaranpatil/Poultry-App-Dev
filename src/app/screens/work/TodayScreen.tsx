@@ -62,11 +62,13 @@ function NewFlockScreen({ work, data, onDone }: Ready & { onDone: () => void }) 
     return house ? Math.round(house.birds / Math.max(1, house.shedCount)) || 1000 : 1000;
   };
   const [birds, setBirds] = useState(() => holds(free[0]));
+  // A count the farmer gave is theirs: choosing another shed does not write over it.
+  const [typed, setTyped] = useState(false);
   const severalHouses = (farm.config.others?.length ?? 0) > 0;
   const pick = (value_: string) => {
     const next = free.find((each) => value(each) === value_)!;
     setShed(next);
-    setBirds(holds(next));
+    if (!typed) setBirds(holds(next));
   };
   if (!shed) {
     return (
@@ -87,7 +89,10 @@ function NewFlockScreen({ work, data, onDone }: Ready & { onDone: () => void }) 
         ) : (
           <p className="text-copy-17 font-semibold">{t(optionKey('bird', shed.birdType))}</p>
         )}
-        <NumberStepper id="flock-birds" label={t('work.howMany')} value={birds} step={1} min={1} max={1_000_000} next={(from, direction) => from + direction * 50} onCommit={setBirds} />
+        <NumberStepper id="flock-birds" label={t('work.howMany')} value={birds} step={1} min={1} max={1_000_000} next={(from, direction) => from + direction * 50} onCommit={(count) => {
+          setBirds(count);
+          setTyped(true);
+        }} />
         <label className="block text-copy-17">
           {t('work.cameOn')}
           <input type="date" required value={placedOn} max={data.today} onChange={(event) => setPlacedOn(event.target.value)} className={cn(field, 'mt-1')} />
