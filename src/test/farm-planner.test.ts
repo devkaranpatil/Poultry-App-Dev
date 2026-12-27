@@ -364,6 +364,35 @@ describe('a plan never needs more than the farmer has', () => {
     expect(r.goal.limits[0].maxBirds).toBeLessThan(486);
   });
 
+  it('finds the larger farm the money covers with a loan', () => {
+    const money = { ...PUNE, state: 'Punjab', district: '', birdType: 'desi', budgetInr: 30000, loan: 'yes' };
+    expect(planner.planFarm({ ...money, birds: 550 })).toMatchObject({ goal: { reached: true, limits: [] } });
+    expect(planner.planFarm({ ...money, birds: 550 }).plan.birds).toBeGreaterThanOrEqual(550);
+    expect(planner.planFarm({ ...money, incomeMonthlyInr: 1500 })).toMatchObject({ goal: { reached: true, limits: [] } });
+    expect(planner.planFarm(money).plan.birds).toBeGreaterThan(500);
+  });
+
+  it('says how many birds the money covers and how many the land holds, each by itself', () => {
+    const input = { ...PUNE, state: 'Punjab', district: '', birdType: 'desi', budgetInr: 40162, loan: 'yes', birds: 300, land: { acres: 0.04 } };
+    const r = planner.planFarm(input);
+    const most = (change: object) => planner.planFarm({ ...input, ...change }).plan.birds;
+    const land = limitOf(r, 'land-short').maxBirds;
+    const money = limitOf(r, 'budget-short').maxBirds;
+    expect(r.plan.birds).toBe(Math.min(land, money));
+    expect(land).toBe(most({ budgetInr: undefined, loan: undefined }));
+    expect(money).toBe(most({ land: undefined }));
+    expect(money).toBeGreaterThan(land);
+  });
+
+  it('never misses an income that a farm within the money reaches', () => {
+    for (const budgetInr of [12000, 20000, 26000, 30000, 45000, 60000, 90000, 130000]) {
+      const base = { ...PUNE, state: 'Punjab', district: '', birdType: 'desi', budgetInr, loan: 'yes' };
+      const farms = [20, 50, 100, 200, 350, 500, 501, 520, 560, 600, 700, 900, 1200, 1800, 2600].map((birds) => planner.evaluate(base, birds)).filter((e) => e.ownMoneyWithLoanInr <= budgetInr);
+      const most = Math.max(0, ...farms.map((e) => e.monthlyProfitInr));
+      if (most > 0) expect(planner.planFarm({ ...base, incomeMonthlyInr: most }).goal.reached, `${budgetInr} for ${most}`).toBe(true);
+    }
+  });
+
   it('holds for any goal, bird, money and land', () => {
     let seed = 7;
     const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
