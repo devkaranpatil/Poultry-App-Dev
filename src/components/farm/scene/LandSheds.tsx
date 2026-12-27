@@ -15,7 +15,8 @@ import { SHEET_LOOK } from './shedMaterials';
 import { useDisposal } from './structureHelpers';
 
 /** What the picture needs of a house; the size of its sheds comes with their places. */
-export type LandHouse = Pick<ShedGroup, 'eavesHeight' | 'ridgeHeight' | 'roofType' | 'roofSheet' | 'housingSystem'> & { id: string; name: string };
+/** `named: false`: the name is only "House 2", which the number beside it would say a second time. */
+export type LandHouse = Pick<ShedGroup, 'eavesHeight' | 'ridgeHeight' | 'roofType' | 'roofSheet' | 'housingSystem'> & { id: string; name: string; named?: boolean };
 
 const PLASTER = '#e4ddcf';
 const OPEN_SIDE = '#8b9084';
@@ -206,7 +207,7 @@ function HouseName({ house, number, sheds, open, crowded, onOpen }: HouseNamePro
         open ? 'border-card bg-primary text-primary-foreground' : 'border-primary bg-card text-foreground transition-transform group-hover/shed:scale-110 motion-reduce:transition-none'
       )}
     >
-      <span>{number}</span>
+      <span className={cn(house.named === false && (crowded ? 'sm:hidden' : 'hidden'))}>{number}</span>
       <span className={cn('truncate', crowded && 'hidden sm:inline')}>{house.name}</span>
       {crowded || !sheds ? null : <span className="shrink-0">· {sheds}</span>}
     </span>

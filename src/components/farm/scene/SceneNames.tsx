@@ -55,7 +55,9 @@ export function SceneNames({ config, houses, placed, fit, whole, onOpenPart, ope
         const own = houses[number - 1];
         const twice = houses.filter((house) => house.birdType === shed.birdType).length > 1;
         const sheds = shed.shedCount === 1 ? t('groups.shedsOne') : t('groups.sheds', { count: shed.shedCount });
-        const name = own?.named ? own.name : `${twice ? `${number} · ` : ''}${t(optionKey('bird', shed.birdType))}`;
+        // Unnamed, a house of its own bird is known by the bird, as ever; two of one bird need their numbers.
+        const bird = t(optionKey('bird', shed.birdType));
+        const name = own?.named ? own.name : twice ? `${t('land.view.live.house', { n: number })} · ${bird}` : bird;
         labels.push({
           id: shed.id,
           at: [x, shed.ridgeHeight + 1, 0],

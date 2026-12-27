@@ -2096,6 +2096,7 @@ export const messages: Record<Locale, Record<string, string>> = {
     "land.view.live.ages": "Broiler age",
     "land.view.live.allAges": "All ages",
     "land.view.live.age": "Day {from} to {to}",
+    "land.view.live.house": "House {n}",
     // land: view (end)
     // land: guide (start)
     // Only the guide task writes here.

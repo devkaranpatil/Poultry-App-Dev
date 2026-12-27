@@ -2088,6 +2088,7 @@ export const hi: Record<string, string> = {
   "land.view.live.ages": "ब्रॉयलर की उम्र",
   "land.view.live.allAges": "सभी उम्र",
   "land.view.live.age": "दिन {from} से {to}",
+  "land.view.live.house": "मुर्गीघर {n}",
   // land: view (end)
   // land: guide (start)
   // Only the guide task writes here.

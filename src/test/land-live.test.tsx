@@ -3,8 +3,17 @@ import { act, advance, createRoot, extend, type ReconcilerRoot } from '@react-th
 import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CameraController } from '@/components/farm/CameraController';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { SpreadLabels } from '@/components/farm/scene/LandSheds';
-import { DEFAULT_CONFIG } from '@/types/farm';
+import { SceneNames } from '@/components/farm/scene/SceneNames';
+import { useSceneController } from '@/components/farm/scene/useSceneController';
+import { ViewWords } from '@/components/farm/scene/ViewWords';
+import { ViewMenu } from '@/app/screens/farm/ViewMenu';
+import { I18nProvider } from '@/context/I18nContext';
+import { farmYard } from '@/lib/farmYard';
+import { fitOnLand } from '@/lib/landFit';
+import { houseFootprints } from '@/lib/shedGroups';
+import { DEFAULT_CONFIG, normalizeFarmConfig, type FarmConfig } from '@/types/farm';
 
 // The scene graph is real; only the drawing is not, as jsdom has no WebGL.
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -64,5 +73,118 @@ describe('the camera and the names', () => {
       places.push(spot());
     }
     expect(new Set(places).size).toBeGreaterThan(1);
+  });
+});
+
+const shed = { ...DEFAULT_CONFIG, state: 'Maharashtra', district: 'Pune', birdType: 'broiler' as const, length: 30, width: 7 };
+const others = (farm: FarmConfig) => normalizeFarmConfig(farm);
+/** Two broiler houses, one with the farmer's own long name, and layers. */
+const houses = (over: Partial<FarmConfig> = {}) =>
+  others({ ...shed, id: 'h1', others: [{ ...shed, id: 'h2', name: 'Shed by <b>the</b> old well', length: 40, prices: {} }, { ...shed, id: 'h3', birdType: 'layer-floor', prices: {} }], ...over } as FarmConfig);
+const named = (farm: FarmConfig) =>
+  [farm, ...farm.others!].map(({ id, name, birdType, shedCount, eavesHeight, ridgeHeight, roofType, roofSheet, housingSystem }) => ({ id, name: name ?? birdType, named: Boolean(name), birdType, shedCount, eavesHeight, ridgeHeight, roofType, roofSheet, housingSystem }));
+
+describe('two houses of one bird', () => {
+  const show = async (farm: FarmConfig, onOpenHouse: (id: string) => void, extra: Partial<Parameters<typeof SceneNames>[0]> = {}) => {
+    const fit = farm.land ? fitOnLand(farm.land, houseFootprints(farm)) : null;
+    await draw(
+      <I18nProvider>
+        <SceneNames config={farm} houses={named(farm)} placed={farmYard(farm).placed} fit={fit} whole={false} openedPart={null} onOpenPart={() => {}} onOpenHouse={onOpenHouse} {...extra} />
+      </I18nProvider>
+    );
+  };
+  const button = (id: string) => holder.querySelector<HTMLButtonElement>(`button[data-house="${id}"]`)!;
+
+  it('names each beside the open shed and opens each by its own id', async () => {
+    const open = vi.fn();
+    await show(houses(), open);
+    expect(button('h2')).toHaveTextContent('Shed by <b>the</b> old well · 1 shed');
+    expect(button('h2').querySelector('b')).toBeNull();
+    expect(button('h3')).toHaveTextContent(/Layer/);
+    button('h2').click();
+    button('h3').click();
+    expect(open.mock.calls).toEqual([['h2'], ['h3']]);
+    // The parts of the open shed and the other houses' names share one layer, which keeps them apart.
+    expect(holder.querySelectorAll('[data-label="part-roof"], [data-label="h2"]')).toHaveLength(2);
+  });
+
+  it('numbers two unnamed houses of one bird, and gives each its own badge', async () => {
+    const farm = houses();
+    delete farm.others![0].name;
+    const alerts = { byHouse: new Map([['h2', { count: 2, level: 'now' as const }], ['h1', { count: 1, level: 'soon' as const }]]), onOpen: vi.fn() };
+    await show(farm, vi.fn(), { alerts });
+    expect(button('h2')).toHaveTextContent('House 2 · Broiler · 1 shed');
+    const badges = [...holder.querySelectorAll<HTMLElement>('[data-testid="shed-alert-broiler"]')];
+    expect(badges.map((each) => each.dataset.house).sort()).toEqual(['h1', 'h2']);
+  });
+
+  it('on land, names every house and the metres when all of it is looked at, and no parts', async () => {
+    const farm = houses({ land: { areaSqm: 20000, lengthM: 200, widthM: 100 } });
+    await show(farm, vi.fn(), { whole: true });
+    const ids = [...holder.querySelectorAll<HTMLElement>('[data-label]')].map((each) => each.dataset.label);
+    expect(ids).toEqual(expect.arrayContaining(['h1', 'h2', 'h3', 'land-width', 'land-length', 'land-edge']));
+    expect(ids.filter((id) => id!.startsWith('part-'))).toEqual([]);
+    expect(holder).toHaveTextContent('100 m');
+  });
+});
+
+describe('the View menu and the words over the picture', () => {
+  beforeEach(() => vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} }));
+  afterEach(() => vi.unstubAllGlobals());
+
+  function View({ farm }: { farm: FarmConfig }) {
+    const controller = useSceneController({ config: farm, isReady: true });
+    return (
+      <>
+        <ViewMenu controller={controller} />
+        <ViewWords land={controller.land} onLook={controller.lookAt} />
+        <output data-testid="scope">{controller.land.scope}</output>
+      </>
+    );
+  }
+  const open = (farm: FarmConfig) => {
+    window.localStorage.setItem('farm.locale', 'en');
+    render(<I18nProvider><View farm={farm} /></I18nProvider>);
+    fireEvent.click(screen.getByTestId('view-menu'));
+  };
+
+  it('offers the whole land only when the land is known', () => {
+    open(others(shed as FarmConfig));
+    expect(screen.queryByTestId('view-land')).toBeNull();
+    expect(screen.getByTestId('view-space')).toHaveAccessibleName('Space for birds');
+  });
+
+  it('says the birds’ space outside the canvas, with the figure’s source, and takes another broiler age', () => {
+    open(others({ ...shed, stockingDensity: 0.7 } as FarmConfig));
+    fireEvent.click(screen.getByTestId('view-space'));
+    const words = screen.getByTestId('space-words');
+    expect(words).toHaveTextContent('Tight: 30% less space than the official figure.');
+    expect(words).toHaveTextContent('Official (NABARD): 1 sq ft');
+    expect(within(words).getAllByRole('listitem').map((each) => each.textContent)).toContain('TNAU, day 19 to 42: 1.1 sq ft');
+    fireEvent.click(within(words).getByRole('button', { name: 'Day 0 to 18' }));
+    expect(within(words).getByRole('button', { name: 'Day 0 to 18' })).toHaveAttribute('aria-pressed', 'true');
+    expect(words).not.toHaveTextContent('day 19 to 42: 1.1');
+    fireEvent.click(within(words).getByRole('button', { name: 'Back to the shed' }));
+    expect(screen.getByTestId('scope')).toHaveTextContent('shed');
+  });
+
+  it('says how full the land is, how many sheds it cannot draw and how much is short', () => {
+    open(others({ ...shed, shedCount: 4, land: { areaSqm: 1600, lengthM: 40, widthM: 40 } } as FarmConfig));
+    // Said in the usual view too.
+    expect(document.body).toHaveTextContent(/We could not place \d+ sheds, so they are not drawn./);
+    fireEvent.click(screen.getByTestId('view-land'));
+    const words = screen.getByTestId('land-words');
+    expect(words).toHaveTextContent(/Sheds stand on [\d,]+ sq m of 1,600 sq m\./);
+    expect(words).toHaveTextContent(/more land is needed/);
+    expect(within(words).queryByRole('button', { name: 'See all your land' })).toBeNull();
+  });
+
+  it('offers all of a large plot and the way back to its sheds', () => {
+    open(others({ ...shed, land: { areaSqm: 404686 } } as FarmConfig));
+    fireEvent.click(screen.getByTestId('view-land'));
+    const words = () => screen.getByTestId('land-words');
+    fireEvent.click(within(words()).getByRole('button', { name: 'See all your land' }));
+    fireEvent.click(within(words()).getByRole('button', { name: 'Back to the sheds' }));
+    expect(within(words()).getByRole('button', { name: 'See all your land' })).toBeInTheDocument();
   });
 });

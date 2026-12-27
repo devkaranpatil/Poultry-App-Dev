@@ -8,7 +8,7 @@ import { spaceFor, flockSize } from '@/lib/flock';
 import { compareHouseIds } from '@/lib/houseRules';
 import { fitOnLand } from '@/lib/landFit';
 import { houseFootprints } from '@/lib/shedGroups';
-import { optionKey, type FarmConfig } from '@/types/farm';
+import type { FarmConfig } from '@/types/farm';
 import { BROILER_SPACE_BY_AGE, usualSpace, type BirdSpace } from './birdSpace';
 import { doorEnd, groundBoxes, type Box } from './landView';
 import type { NamedHouse } from './SceneNames';
@@ -31,9 +31,10 @@ export function useLandViews(config: FarmConfig, look: (request: LookRequest) =>
   const everyShed = useMemo(() => [config, ...(config.others ?? [])].sort((a, b) => compareHouseIds(a.id, b.id)), [config]);
   const houses = useMemo<NamedHouse[]>(
     () =>
-      everyShed.map(({ id, name, birdType, shedCount, eavesHeight, ridgeHeight, roofType, roofSheet, housingSystem }) => ({
+      // A house's number is its place in the order of ids, on the plan and in the reports too.
+      everyShed.map(({ id, name, birdType, shedCount, eavesHeight, ridgeHeight, roofType, roofSheet, housingSystem }, i) => ({
         id,
-        name: name ?? t(optionKey('bird', birdType)),
+        name: name ?? t('land.view.live.house', { n: i + 1 }),
         named: Boolean(name),
         birdType,
         shedCount,
