@@ -61,7 +61,9 @@ export function useLandViews(config: FarmConfig, look: (request: LookRequest) =>
   const landKey = config.land ? JSON.stringify([config.land, footprints]) : null;
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the key holds everything the placing reads
   const fit = useMemo(() => (config.land ? fitOnLand(config.land, footprints) : null), [landKey]);
-  const boxes = useMemo(() => (fit ? groundBoxes(fit, config.id) : null), [fit, config.id]);
+  const open = { length: config.length, width: config.width };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- its two sizes say when it changes
+  const boxes = useMemo(() => (fit ? groundBoxes(fit, config.id, open) : null), [fit, config.id, open.length, open.width]);
 
   // Without land there is no whole of it to look at.
   const scope: ViewScope = asked === 'land' && !fit ? 'shed' : asked;

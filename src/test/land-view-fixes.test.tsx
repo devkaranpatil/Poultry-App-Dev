@@ -1,7 +1,7 @@
 /** Fix round 1 of the 3D land and space views: each test is a fault the review found. */
 import { createRef, type ReactNode } from 'react';
 import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
-import { createRoot, extend, type ReconcilerRoot } from '@react-three/fiber';
+import { advance, createRoot, extend, type ReconcilerRoot } from '@react-three/fiber';
 import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { planTurned } from '@/components/farm/scene/birdSpace';
@@ -44,6 +44,18 @@ describe('the whole land stays in the picture when the open shed changes size', 
     expect(second.box).not.toEqual(first.box);
     // The same view looked at again: a camera the farmer has turned may stay.
     expect([first.keep, second.keep]).toEqual([false, true]);
+  });
+});
+
+describe('an open shed that has no place on the land', () => {
+  it('is framed with the plot, as it is drawn beside it', () => {
+    const look = vi.fn();
+    const config = farm({ length: 60, land: { areaSqm: 900, lengthM: 36, widthM: 25 } });
+    const view = renderHook(() => useLandViews(config, look, 'lite', true), { wrapper: wrap });
+    act(() => view.result.current.setScope('land'));
+    const { box } = look.mock.calls.at(-1)![0];
+    expect(box.x0).toBeLessThanOrEqual(-config.width / 2);
+    expect([box.z0, box.z1]).toEqual([-30, 30]);
   });
 });
 
@@ -149,13 +161,15 @@ describe('badges and names on the land', () => {
     const gl = { render: noop, setPixelRatio: noop, setSize: noop, setAnimationLoop: noop, domElement: canvas, shadowMap: {}, xr: { addEventListener: noop, removeEventListener: noop } };
     root = createRoot(canvas);
     root.configure({ frameloop: 'never', size: { width, height: 500, top: 0, left: 0 }, gl: gl as unknown as THREE.WebGLRenderer });
+    let state!: ReturnType<ReturnType<typeof root.render>['getState']>;
     await act(async () => {
-      root.render(
+      state = root.render(
         <I18nProvider>
           <SceneNames config={config} houses={named(config)} placed={farmYard(config).placed} fit={fitOnLand(config.land!, houseFootprints(config))} whole openedPart={null} onOpenHouse={() => {}} {...extra} />
         </I18nProvider>
-      );
+      ).getState();
     });
+    return state;
   }
   const labels = () => [...holder.querySelectorAll<HTMLElement>('[data-label]')].map((each) => each.dataset.label);
   const alerts = { byHouse: new Map([['h1', { count: 2, level: 'now' as const }], ['h2', { count: 1, level: 'soon' as const }]]), onOpen: () => {} };
@@ -179,6 +193,25 @@ describe('badges and names on the land', () => {
     holder.querySelector<HTMLButtonElement>('[data-label="h1"] button')!.click();
     second.click();
     expect(open.mock.calls).toEqual([['h1'], ['h2']]);
+  });
+
+  it('stands a number above its shed, not on it', async () => {
+    const config = farm({ land: { areaSqm: 20000, lengthM: 200, widthM: 100 } });
+    const places = async (width: number) => {
+      const state = await show(config, width);
+      // All the plot in view, from straight above.
+      state.camera.position.set(0, 600, 1);
+      state.camera.lookAt(0, 0, 0);
+      await act(async () => advance(1));
+      const transform = (holder.querySelector('[data-label="h1"]')!.parentElement!.parentElement as HTMLElement).style.transform;
+      const line = holder.querySelector<HTMLElement>('[data-label="h1"] span[aria-hidden]')!.style.width;
+      await act(async () => root.unmount());
+      holder.innerHTML = '';
+      return { y: Number(/translate3d\(-?[\d.]+px, ?(-?[\d.]+)px/.exec(transform)![1]), line: parseFloat(line || '0') };
+    };
+    const phone = await places(360);
+    expect(phone.line).toBeGreaterThan(30);
+    root = createRoot(document.createElement('canvas'));
   });
 
   it('on a wide picture keeps the names and the metres', async () => {

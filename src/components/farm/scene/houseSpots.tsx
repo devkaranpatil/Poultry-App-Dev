@@ -3,6 +3,9 @@ import { mainRow } from './birdSpace';
 import { HouseName } from './HouseName';
 import type { LandHouse, SceneLabel } from './LandSheds';
 
+/** Pixels from a house's place up to its number: half the number's button and half a small shed. */
+const LIFT = 36;
+
 /**
  * A name for each house with a place on the land, at the middle of its longest row, and for the open house wherever it
  * is. In metres from the plot's middle; `place` is where that middle lies in the scene.
@@ -31,6 +34,8 @@ export function houseSpots(
         id: house.id,
         at: [x, house.ridgeHeight + 1.5, z],
         tappable: Boolean(openHouse),
+        // A number is as large as a small shed on a phone: it stands above, so the shed is seen.
+        lift: numbersOnly ? LIFT : undefined,
         node: <HouseName house={house} number={i + 1} sheds={words} open={open} crowded={houses.length > 4} numbersOnly={numbersOnly} onOpen={openHouse} />,
       },
     ];

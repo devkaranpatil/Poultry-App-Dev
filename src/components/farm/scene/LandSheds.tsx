@@ -72,6 +72,8 @@ export interface SceneLabel {
   node: ReactNode;
   /** Takes taps; the rest let them through to the scene. */
   tappable?: boolean;
+  /** How far above its place the name stands, in pixels. */
+  lift?: number;
 }
 
 interface Size {
@@ -124,12 +126,14 @@ export function SpreadLabels({ labels, zIndexRange, clear }: { labels: SceneLabe
     group.current?.updateWorldMatrix(true, false);
     const forward = camera.getWorldDirection(new THREE.Vector3());
     const point = new THREE.Vector3();
-    const wanted = labels.map(({ id, at }) => {
+    const wanted = labels.map(({ id, at, lift = 0 }) => {
       point.set(...at);
       group.current?.localToWorld(point);
       const ahead = (point.x - camera.position.x) * forward.x + (point.y - camera.position.y) * forward.y + (point.z - camera.position.z) * forward.z > 0;
       point.project(camera);
-      return { id, ahead, x: ((point.x + 1) / 2) * view.width, y: ((1 - point.y) / 2) * view.height, ...(sizes.get(id) ?? UNMEASURED) };
+      const [x, y] = [((point.x + 1) / 2) * view.width, ((1 - point.y) / 2) * view.height];
+      // A lifted name stands above its place, with its line down to it.
+      return { id, ahead, anchor: [x, y], x, y: y - lift, ...(sizes.get(id) ?? UNMEASURED) };
     });
     const covered = insetsAt(clear, view.height, view.width);
     const [top, bottom, left] = [(covered?.top ?? 0) * view.height, (covered?.bottom ?? 0) * view.height, (covered?.left ?? 0) * view.width];
@@ -145,8 +149,9 @@ export function SpreadLabels({ labels, zIndexRange, clear }: { labels: SceneLabe
       const line = lines.get(w.id);
       const [x, y] = spots.get(w.id)!;
       if (!line) continue;
-      line.style.width = `${Math.hypot(w.x - x, w.y - y)}px`;
-      line.style.transform = `rotate(${Math.atan2(w.y - y, w.x - x)}rad)`;
+      const [toX, toY] = w.anchor;
+      line.style.width = `${Math.hypot(toX - x, toY - y)}px`;
+      line.style.transform = `rotate(${Math.atan2(toY - y, toX - x)}rad)`;
     }
     placed.current = { key, spots };
   };

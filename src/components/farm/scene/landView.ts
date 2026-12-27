@@ -19,10 +19,15 @@ const AROUND = 15;
  * The plot and its built corner in the scene's metres. `far`: the sheds would be a few pixels with all the plot in view,
  * so it is better to start at the corner they stand in (the rule places them from the low corner).
  */
-export function groundBoxes(fit: LandFit, openHouseId: string): { whole: Box; built: Box; far: boolean } {
+export function groundBoxes(fit: LandFit, openHouseId: string, open?: { length: number; width: number }): { whole: Box; built: Box; far: boolean } {
   const at = plotInScene(fit, openHouseId);
   const { lengthM, widthM } = fit.plot;
-  const whole = { x0: at.x - widthM / 2, x1: at.x + widthM / 2, z0: at.z - lengthM / 2, z1: at.z + lengthM / 2 };
+  const plot = { x0: at.x - widthM / 2, x1: at.x + widthM / 2, z0: at.z - lengthM / 2, z1: at.z + lengthM / 2 };
+  // An open shed with no place is drawn beside the plot, at the scene's origin, and has to be in the picture too.
+  const off = open && !fit.placed.some((shed) => shed.houseId === openHouseId && shed.index === 0);
+  const whole = off
+    ? { x0: Math.min(plot.x0, -open.width / 2), x1: Math.max(plot.x1, open.width / 2), z0: Math.min(plot.z0, -open.length / 2), z1: Math.max(plot.z1, open.length / 2) }
+    : plot;
   if (fit.placed.length === 0) return { whole, built: whole, far: false };
   const sheds = groundOf(fit.placed);
   const built = { x0: whole.x0, z0: whole.z0, x1: Math.min(whole.x1, at.x + sheds.x1 + AROUND), z1: Math.min(whole.z1, at.z + sheds.z1 + AROUND) };
