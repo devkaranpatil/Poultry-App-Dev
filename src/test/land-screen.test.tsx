@@ -126,10 +126,13 @@ describe('the Land part', () => {
     enter(field(/kept for other uses/i), '1');
     expect(within(editor()).getByRole('alert')).toHaveTextContent(en('land.screen.areaFirst'));
     enter(field(/Land area/), '600');
-    expect(within(editor()).getByRole('alert')).toHaveTextContent(/500 acres/);
+    // Each refused field keeps its own words.
+    const alerts = () => within(editor()).getAllByRole('alert').map((each) => each.textContent).join(' ');
+    expect(alerts()).toMatch(/500 acres/);
+    expect(alerts()).toContain(en('land.screen.areaFirst'));
     expect(land()).toBeUndefined();
     enter(field(/Land area/), 'abc');
-    expect(within(editor()).getByRole('alert')).toHaveTextContent(en('land.screen.notNumber'));
+    expect(alerts()).toContain(en('land.screen.notNumber'));
     expect(land()).toBeUndefined();
   });
 
@@ -207,6 +210,7 @@ describe('the Space part', () => {
     const warnings = screen.getByTestId('farm-warnings');
     expect(warnings).toHaveTextContent(TWO.others![0].name!);
     expect(warnings).toHaveTextContent(en('land.screen.tightMore'));
+    fireEvent.click(within(warnings).getByRole('button', { name: en('land.screen.tight') }));
     fireEvent.click(within(warnings).getByRole('button', { name: new RegExp(en('land.screen.seeSpace')) }));
     expect(editor()).toHaveAttribute('data-part', 'space');
     expect(within(editor()).getByRole('note')).toHaveTextContent(TWO.others![0].name!);
@@ -374,7 +378,7 @@ describe('land from the setup questions', () => {
     saveGuestFarm(guestFarmFromPlan({ plan, goal: { reached: true, limits: [] }, showGoal: false, request: { ...request, land: { acres: 2 } } as PlanRequest, loan: null }));
     renderFarm('/start/farm');
     const note = await screen.findByRole('region', { name: 'This is your suggested farm' }, { timeout: 3000 });
-    expect(note).toHaveTextContent(/a square plot of [\d,]+ sq ft/);
+    await waitFor(() => expect(note).toHaveTextContent(/a square plot of [\d,]+ sq ft/));
     expect(note).toHaveTextContent('The farm fits on your land.');
     const birds = () => houses(middle.config!)[0].birds.toLocaleString('en-IN');
     expect(note).toHaveTextContent(birds());

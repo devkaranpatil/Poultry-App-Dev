@@ -124,6 +124,23 @@ describe('Today, for the farmer', () => {
     await waitFor(() => expect(changes()).toEqual([['POST', '/flocks', { birdType: 'broiler', shedNo: 1, placedOn: '2026-12-20', birdsPlaced: 900 }]]));
   });
 
+  it.each([
+    ['keeps a typed number of chicks', '900', 900],
+    ['fills in what the other shed holds while nothing is typed', null, null],
+  ])('when another shed is chosen, %s', async (_, typed, expected) => {
+    server.mockImplementation(() => ({ body: { manager: { ...farm, kinds: [{ birdType: 'broiler', sheds: 2, eggs: false }], flocks: [], alerts: [], stock: [] } } }));
+    openToday();
+    fireEvent.click(await screen.findByRole('link', { name: 'New chicks came' }));
+    const count = await screen.findByLabelText('How many chicks');
+    const filled = Number((count as HTMLInputElement).value);
+    if (typed) {
+      fireEvent.change(count, { target: { value: typed } });
+      fireEvent.blur(count);
+    }
+    fireEvent.click(screen.getByRole('radio', { name: /shed 2/ }));
+    expect(screen.getByLabelText('How many chicks')).toHaveValue(expected ?? filled);
+  });
+
   it('writes stock that came in', async () => {
     openToday('?do=stock');
     const item = within(await screen.findByTestId('stock-item'));

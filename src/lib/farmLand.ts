@@ -14,11 +14,16 @@ type Translate = (key: string, vars?: Record<string, string | number>) => string
 export const areaWords = (sqm: number, t: Translate) =>
   t('start.result.landArea', { sqft: formatNumber(Math.round(sqm / SQM_PER_SQFT)), acres: (sqm / SQM_PER_ACRE).toFixed(2), hectares: (sqm / SQM_PER_HECTARE).toFixed(2) });
 
-/** Its name, else "House 2": houses are numbered in the order of their ids, as the plan of the land numbers them. */
+/**
+ * Its name, else "House 2": houses are numbered in the order of their ids, as the plan of the land numbers them. A name
+ * that two houses share takes the number too, so that they can be told apart.
+ */
 export function houseLabel(config: FarmConfig, id: string, t: Translate): string {
   const all = houses(config);
   const at = all.findIndex((house) => house.id === id);
-  return all[at]?.name ?? t('land.screen.house', { n: at + 1 });
+  const name = all[at]?.name;
+  if (!name) return t('land.screen.house', { n: at + 1 });
+  return all.some((house, i) => i !== at && house.name === name) ? `${at + 1}. ${name}` : name;
 }
 
 /** The bird alone while it names the house, as before there were houses; with the house's own label where it does not. */

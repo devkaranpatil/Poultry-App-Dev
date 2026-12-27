@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { clearGuestFarm, guestFarmFromPlan, loadGuestFarm, saveGuestFarm } from '@/lib/guestFarm';
 import { saveDraft } from '@/lib/configPersistence';
@@ -74,13 +74,14 @@ describe('WelcomeNote', () => {
 
   it('works out the land needed for a farm stored before the land was kept on it', async () => {
     const stored = guest();
-    const { neededSqm: _n, ...land } = stored.welcome!.land!;
+    const { neededSqm: _n, kept: _k, ...land } = stored.welcome!.land!;
     const { land: _land, ...config } = stored.config;
     window.localStorage.setItem('farm.guest.v1', JSON.stringify({ v: 1, farm: { ...stored, config, welcome: { ...stored.welcome, land } } }));
     renderFarm('/start/farm');
     const note = await openNote();
     expect(note).toHaveTextContent(LAND_FITS_TEXT);
-    expect(note).toHaveTextContent(/a square plot of 26,910 sq ft/);
+    // Worked out after the note is drawn.
+    await waitFor(() => expect(note).toHaveTextContent(/a square plot of 26,910 sq ft/));
     expect(note).toHaveTextContent('43,560 sq ft');
   });
 

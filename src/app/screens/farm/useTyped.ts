@@ -25,5 +25,10 @@ export function useTyped(shown: string, apply: (typed: string) => void) {
     pending.current = true;
     setDraft(text);
   };
-  return { draft, type, finish };
+  // Back to what the farm has: nothing is waiting to be applied.
+  const restore = () => {
+    pending.current = false;
+    setDraft(shown);
+  };
+  return { draft, type, finish, restore };
 }
