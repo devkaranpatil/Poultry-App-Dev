@@ -845,3 +845,36 @@ describe('while the land is asked for, only words that name the shed change it',
     for (const start of asked()) expect(shedActions(tell(text, farm, start)), `${start.question.id} ${text}`).toEqual([{ action: 'length', to: 30 }, { action: 'width', to: 8 }]);
   });
 });
+
+/* ------------------------------ fix round 7 ------------------------------ */
+
+describe('a number in other words does not keep the land question', () => {
+  const farm = farmOf({ birdType: 'broiler', shedCount: 1 });
+  const asked = () => [
+    { question: tell('how many birds fit on my land', farm).question },
+    { question: tell('how many layers fit on my land', farm).question },
+    { question: { id: 'land', choices: [{ id: 'skip', actions: [] }] }, talk: { goal: 'size', without: [], skipped: ['budget'] } },
+  ];
+
+  it.each([
+    'how much feed does a broiler eat in 42 days', 'what vaccine at day 7', 'is 5 percent mortality normal', 'when do I sell birds, at 35 or 42 days',
+    '42 दिन में मुर्गी कितना दाना खाती है', '1000 मुर्गियों को कितना पानी चाहिए', '42 दिवसांत कोंबडी किती खाद्य खाते', '7 व्या दिवशी कोणती लस द्यावी',
+    '2 hafte ke chuze ko kitna tapman chahiye', '1000 murgi ko kitna pani chahiye',
+  ])('"%s" is left for the advisor', (text) => {
+    for (const start of asked()) expect(tell(text, farm, start).kind, `${start.question.id} ${text}`).toBe('unclear');
+  });
+
+  it.each(['I want to earn 5 lakh a year', 'मुझे महीने के 50000 कमाने हैं', 'महिन्याला 50000 कमवायचे आहेत', 'mujhe 5 lakh kamana hai'])('"%s" goes on as the goal', (text) => {
+    for (const start of asked()) {
+      const answer = tell(text, farm, start);
+      expect(answer.kind, `${start.question.id} ${text}`).not.toBe('unclear');
+      // The talk's own "how much land?" may be the next step of the new goal.
+      if (start.question.id === 'land') expect(answer.talk?.wish, text).toBe(text);
+      else expect(answer.question?.id, `${start.question.id} ${text}`).not.toBe(start.question.id);
+    }
+  });
+
+  it.each(['height 12 feet', 'make it 4 metres high', 'ऊंचाई 12 फुट करो', 'उंची 12 फूट करा', 'height 12 feet karo'])('"%s" asks which height', (text) => {
+    for (const start of asked()) expect(tell(text, farm, start), `${start.question.id} ${text}`).toMatchObject({ kind: 'ask', question: { id: 'which-height' } });
+  });
+});

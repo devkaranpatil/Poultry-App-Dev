@@ -3,10 +3,11 @@
 // browser sends the open question back with the next words.
 
 const ACTIONS = require("../../shared/farm-actions.json");
+const QUESTION_WORDS = require("../../shared/question-words.json");
 const { bargain, isGoal, namesMoney, namesProfit } = require("./bargain");
 const { answerLandAsked, answerLandWish, landBeyondLimit, refillLand } = require("./landTalk");
 const { withPlacings } = require("./placings");
-const { isForAdvisor, readAnswer, readHouse, readHouseOrder, readOrder } = require("./orders");
+const { isForAdvisor, readAnswer, readHouse, readHouseOrder, readOrder, withoutNumbers } = require("./orders");
 const { HYPOTHETICAL, POULTRY_HOUSE, SHED } = require("./orderWords");
 const { readNumbers, tidy } = require("./spokenNumbers");
 const { TALK_QUESTIONS, allowAgain, converse, withoutGoal } = require("./talk");
@@ -26,6 +27,13 @@ const LAND_QUESTIONS = new Set(["land-size", "land-layer", "land"]);
 const HOUSE_SAID = /(?<![a-z])(?:houses?|coops?)(?![a-z])/;
 const namesShed = (text) => [SHED, POULTRY_HOUSE, HOUSE_SAID].some((pattern) => tidy(text).search(pattern) !== -1);
 const changesShed = (answer) => [...(answer.actions ?? []), ...(answer.question?.choices ?? []).flatMap((each) => each.actions)].some((each) => ["length", "width", "sheds"].includes(each.action));
+
+const [POLITE_ORDER, ASKED_POLITELY, ASKED] = ["politeOrder", "askedPolitely", "asked"].map((key) => new RegExp(QUESTION_WORDS[key]));
+/** The browser's isQuestion, and the advisor's test with the numbers left out: "kitna" in Latin letters. */
+const isQuestion = (text) => {
+  const said = tidy(text);
+  return (POLITE_ORDER.test(said) ? ASKED_POLITELY : ASKED).test(said) || isForAdvisor(withoutNumbers(text));
+};
 
 function say(input, isGuarded = false) {
   const { text, config, assumptions = {}, loanTerms, land = null, question = null, talk = null, runCalculation } = input;
@@ -56,9 +64,9 @@ function say(input, isGuarded = false) {
     if (answered) return answered;
     if (!isGuarded && LAND_QUESTIONS.has(question.id) && !namesShed(text)) {
       const other = say(input, true);
-      // A question of the order reader about these numbers would take them for the shed on the next turn.
-      const asksAbout = (other.kind === "unclear" || (other.kind === "ask" && !LAND_QUESTIONS.has(other.question.id))) && readNumbers(text).length > 0;
-      return changesShed(other) || asksAbout ? { kind: "ask", question, ...(talk ? { talk } : {}) } : other;
+      // Numbers nobody can place ("100 by 50 by 20 feet") may be the land's; a question is the advisor's.
+      const isUnread = other.kind === "unclear" && readNumbers(text).length > 0 && !isQuestion(text);
+      return changesShed(other) || other.question?.id === "what-number" || isUnread ? { kind: "ask", question, ...(talk ? { talk } : {}) } : other;
     }
   } else if (question?.id === "which-house") {
     const again = { kind: "ask", question };

@@ -1,4 +1,5 @@
 import type { useI18n } from '@/context/I18nContext';
+import QUESTION_WORDS from '../../../shared/question-words.json';
 import { applyActions, type ActionResult, type FarmAction } from '@/lib/farmActions';
 import type { FarmState } from '@/lib/farmState';
 import { isNamed, placeIn, readReply, spoken, tidy } from '@/lib/spokenAnswers';
@@ -83,10 +84,11 @@ export function readMove(said: string, state: string): FarmAction[] | null {
   return [{ action: 'state', to: place.state }, ...(place.district ? [{ action: 'district', to: place.district }] : [])];
 }
 
+const [POLITE_ORDER, ASKED_POLITELY, ASKED] = [QUESTION_WORDS.politeOrder, QUESTION_WORDS.askedPolitely, QUESTION_WORDS.asked].map((source) => new RegExp(source));
+
 /** A question is for the advisor; it is not sent to be read as an order. */
 export const isQuestion = (said: string) => {
   const text = tidy(said);
   // "Could you make it longer?" is a polite order, unless it asks to be told something.
-  if (/^(can|could|will|would) you\b/.test(text)) return /\b(tell|explain|show me (how|why)|how|why|what|when|which)\b/.test(text);
-  return /\?\s*$|^(how|what|why|when|which|who|where|is|are|can|could|should|does|do i|do we|will|tell me)\b|क्या|क्यों|कैसे|कैसा|कितन|कब|कौन|काय|कसे|कसा|कशी|किती|केव्हा|कोणत/.test(text);
+  return (POLITE_ORDER.test(text) ? ASKED_POLITELY : ASKED).test(text);
 };

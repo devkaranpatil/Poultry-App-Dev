@@ -1,0 +1,6 @@
+{
+  "note": "Words that make a sentence a question, for the advisor. Read by src/components/assistant/orders.ts and backend/services/say.js.",
+  "politeOrder": "^(can|could|will|would) you\\b",
+  "askedPolitely": "\\b(tell|explain|show me (how|why)|how|why|what|when|which)\\b",
+  "asked": "\\?\\s*$|^(how|what|why|when|which|who|where|is|are|can|could|should|does|do i|do we|will|tell me)\\b|क्या|क्यों|कैसे|कैसा|कितन|कब|कौन|काय|कसे|कसा|कशी|किती|केव्हा|कोणत"
+}
