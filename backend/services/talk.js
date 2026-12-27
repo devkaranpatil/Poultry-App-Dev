@@ -231,4 +231,4 @@ function converse({ text, talk: before, question, isGoal, config, assumptions, l
   return next({ goal: "words", wish: text, without, skipped, budgetInr: wish.budgetInr ?? kept.budgetInr, land: kept.land });
 }
 
-module.exports = { TALK_QUESTIONS, allowAgain, converse, readBudget, readLand, withoutGoal };
+module.exports = { HALF_OF_ONE, LAND_UNITS, TALK_QUESTIONS, allowAgain, converse, readBudget, readLand, withoutGoal };
