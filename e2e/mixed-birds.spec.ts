@@ -40,7 +40,8 @@ test("layers get their own shed by voice, are saved with the farm, and are paid 
 
   await expectSaved(page);
   await page.reload();
-  await expect(page.getByTestId("shed-switch").getByRole("button")).toHaveCount(2);
+  // Two houses and "Add a house".
+  await expect(page.getByTestId("shed-switch").getByRole("button")).toHaveCount(3);
 
   await goToPath(page, "/farm/pay");
   await expect(page.getByTestId("whole-farm").getByRole("row")).toHaveCount(4);
@@ -54,10 +55,10 @@ test("layers get their own shed by voice, are saved with the farm, and are paid 
   await goToPath(page, "/farm");
   await openPart(page, "Birds");
   await page.screenshot({ path: test.info().outputPath("birds.png") });
-  await page.getByRole("button", { name: "Remove the sheds for Layers in cages" }).click();
+  await page.getByRole("button", { name: "Remove Layers in cages" }).click();
   await expect(page.getByTestId("shed-switch")).toHaveCount(0);
   await expect(page.getByTestId("money-cost")).toHaveText(alone);
   await page.getByTestId("viewport-undo").click();
-  await expect(page.getByTestId("shed-switch").getByRole("button")).toHaveCount(2);
+  await expect(page.getByTestId("shed-switch").getByRole("button")).toHaveCount(3);
   expect(errors).toEqual([]);
 });

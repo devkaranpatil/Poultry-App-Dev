@@ -30,7 +30,7 @@ describe('WelcomeNote', () => {
     saveGuestFarm(guest());
     renderFarm('/start/farm');
     const note = await openNote();
-    expect(note).toHaveTextContent(/2 sheds, 1,000 birds/);
+    expect(note).toHaveTextContent(/2 sheds, 5,166 birds/);
     fireEvent.click(within(note).getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('region', { name: NAME })).toBeNull();
     expect(loadGuestFarm()?.welcome).toBeNull();
@@ -66,27 +66,29 @@ describe('WelcomeNote', () => {
     renderFarm('/start/farm');
     const note = await openNote();
     expect(note).toHaveTextContent('Land needed');
-    expect(note).toHaveTextContent('10,333 sq ft (about 0.24 acres, 0.10 hectares)');
+    expect(note).toHaveTextContent(/a square plot of 26,910 sq ft \(about 0\.62 acres, 0\.25 hectares\)/);
     expect(note).toHaveTextContent('Your land');
     expect(note).toHaveTextContent('43,560 sq ft (about 1.00 acres, 0.40 hectares)');
     expect(note).toHaveTextContent(LAND_FITS_TEXT);
   });
 
-  it('shows only the fits line for a farm stored before the land needed was kept', async () => {
+  it('works out the land needed for a farm stored before the land was kept on it', async () => {
     const stored = guest();
     const { neededSqm: _n, ...land } = stored.welcome!.land!;
-    window.localStorage.setItem('farm.guest.v1', JSON.stringify({ v: 1, farm: { ...stored, welcome: { ...stored.welcome, land } } }));
+    const { land: _land, ...config } = stored.config;
+    window.localStorage.setItem('farm.guest.v1', JSON.stringify({ v: 1, farm: { ...stored, config, welcome: { ...stored.welcome, land } } }));
     renderFarm('/start/farm');
     const note = await openNote();
     expect(note).toHaveTextContent(LAND_FITS_TEXT);
-    expect(note).not.toHaveTextContent('Land needed');
+    expect(note).toHaveTextContent(/a square plot of 26,910 sq ft/);
+    expect(note).toHaveTextContent('43,560 sq ft');
   });
 
   it('says "1 shed" for a single shed, and shows no length note for the planner default with one shed', async () => {
-    saveGuestFarm(guest({ plan: { ...plan, shedCount: 1 } as unknown as PlanSummary }));
+    saveGuestFarm(guest({ plan: { ...plan, shedCount: 1, config: { ...plan.config, shedCount: 1 } } as unknown as PlanSummary }));
     renderFarm('/start/farm');
     const note = await openNote();
-    expect(note).toHaveTextContent(/1 shed, 1,000 birds/);
+    expect(note).toHaveTextContent(/1 shed, 2,583 birds/);
     expect(note).not.toHaveTextContent(LENGTH_DEFAULT);
   });
 

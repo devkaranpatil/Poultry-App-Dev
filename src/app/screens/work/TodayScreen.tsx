@@ -4,11 +4,12 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useFarm, useFarmBase } from '@/context/FarmWorkspaceContext';
 import { useI18n } from '@/context/I18nContext';
 import { useFarmManager, type OwnerWork } from '@/hooks/useWork';
+import { shedHouse } from '@/lib/farmLand';
 import { formatNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { dayName, flockName } from '@/lib/work';
 import type { Flock, ManagedFarm, StockItem, StockUnit } from '@/services/manager.service';
-import { optionKey } from '@/types/farm';
+import { optionKey, type BirdType } from '@/types/farm';
 import { Button } from '../../ui/Button';
 import { Choices } from '../../ui/Choices';
 import { NumberStepper } from '../../ui/NumberStepper';
@@ -55,7 +56,18 @@ function NewFlockScreen({ work, data, onDone }: Ready & { onDone: () => void }) 
   const value = (shed: { birdType: string; shedNo: number }) => `${shed.birdType}:${shed.shedNo}`;
   const [shed, setShed] = useState(free[0]);
   const [placedOn, setPlacedOn] = useState(data.today);
-  const [birds, setBirds] = useState(farm.config.birdType === free[0]?.birdType && farm.displayedResult ? Math.round(farm.displayedResult.flock.birds / Math.max(1, farm.config.shedCount)) || 1000 : 1000);
+  // The birds one shed of its house holds; a farm may have two houses of one bird.
+  const holds = (at?: { birdType: BirdType; shedNo: number }) => {
+    const house = at && shedHouse(farm.config, at.birdType, at.shedNo);
+    return house ? Math.round(house.birds / Math.max(1, house.shedCount)) || 1000 : 1000;
+  };
+  const [birds, setBirds] = useState(() => holds(free[0]));
+  const severalHouses = (farm.config.others?.length ?? 0) > 0;
+  const pick = (value_: string) => {
+    const next = free.find((each) => value(each) === value_)!;
+    setShed(next);
+    setBirds(holds(next));
+  };
   if (!shed) {
     return (
       <WorkPage back title={t('work.newFlock')}>
@@ -71,7 +83,7 @@ function NewFlockScreen({ work, data, onDone }: Ready & { onDone: () => void }) 
     <WorkPage back title={t('work.newFlock')}>
       <form onSubmit={submit} className="space-y-5">
         {free.length > 1 ? (
-          <Choices compact label={t('work.whichShed')} value={value(shed)} onChange={(next) => setShed(free.find((each) => value(each) === next)!)} options={free.map((each) => ({ value: value(each), label: t('work.birdShed', { bird: t(optionKey('bird', each.birdType)), shed: each.shedNo }) }))} />
+          <Choices compact label={t('work.whichShed')} value={value(shed)} onChange={pick} options={free.map((each) => ({ value: value(each), label: t('work.birdShed', { bird: t(optionKey('bird', each.birdType)), shed: each.shedNo }), hint: severalHouses ? shedHouse(farm.config, each.birdType, each.shedNo)?.name : undefined }))} />
         ) : (
           <p className="text-copy-17 font-semibold">{t(optionKey('bird', shed.birdType))}</p>
         )}

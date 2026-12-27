@@ -1,21 +1,37 @@
-import { useId } from 'react';
+import { useId, useMemo } from 'react';
 import { CheckCircle2, XCircle } from 'lucide-react';
 import { LimitList } from '@/components/start/result/LimitList';
 import { landAreaText } from '@/components/start/result/limitText';
 import { Button } from '@/components/ui/button';
 import { useFarm } from '@/context/FarmWorkspaceContext';
 import { useI18n } from '@/context/I18nContext';
+import { squarePlotSqm } from '@/lib/farmLand';
 import { formatNumber } from '@/lib/format';
+import { fitOnLand } from '@/lib/landFit';
+import { houseFootprints, houses } from '@/lib/shedGroups';
 import poultryLimits from '../../../shared/poultry-limits.json';
 
-/** The greeting beside the 3D model, which it never covers: what was suggested, how it met the goal and the land. Close hides it for good. */
+/**
+ * The greeting beside the 3D model, which it never covers: the farm, how the suggestion met the goal, and the land.
+ * The farm and land lines follow the farm as it is edited. Close hides it for good.
+ */
 export function WelcomeNote() {
   const { t } = useI18n();
   const farm = useFarm();
   const id = useId();
-  const welcome = farm.welcome;
+  const { welcome, config } = farm;
+  // A farm from before the land was kept on it has only the free area its welcome was told.
+  const before = welcome?.land?.availableSqm;
+  const land = useMemo(() => config.land ?? (before === undefined ? null : { areaSqm: before }), [config.land, before]);
+  const checked = useMemo(
+    () => (land ? { fits: fitOnLand(land, houseFootprints(config)).fits, square: squarePlotSqm({ ...config, land }) } : null),
+    [land, config]
+  );
   if (!welcome) return null;
-  const { notes, land } = welcome;
+  const { notes } = welcome;
+  const list = houses(config);
+  const birds = list.reduce((sum, house) => sum + house.birds, 0);
+  const shedCount = list.reduce((sum, house) => sum + house.shedCount, 0);
   return (
     <section
       aria-labelledby={id}
@@ -31,9 +47,9 @@ export function WelcomeNote() {
       </div>
       <div data-testid="welcome-body">
         <p className="mt-1">
-          {welcome.shedCount === 1
-            ? t('farm.welcome.summaryOne', { birds: formatNumber(welcome.birds) })
-            : t('farm.welcome.summary', { sheds: formatNumber(welcome.shedCount), birds: formatNumber(welcome.birds) })}
+          {shedCount === 1
+            ? t('farm.welcome.summaryOne', { birds: formatNumber(birds) })
+            : t('farm.welcome.summary', { sheds: formatNumber(shedCount), birds: formatNumber(birds) })}
         </p>
         {welcome.showGoal && (
           <div className="mt-3">
@@ -47,23 +63,23 @@ export function WelcomeNote() {
             )}
           </div>
         )}
-        {land && (
+        {land && checked && (
           <div className="mt-3">
-            {land.neededSqm !== undefined && (
-              <dl className="space-y-1">
+            <dl className="space-y-1">
+              {checked.square !== null && (
                 <div className="flex items-baseline justify-between gap-4">
                   <dt className="text-muted-foreground">{t('start.result.landNeeded')}</dt>
-                  <dd className="text-right font-semibold">{landAreaText(land.neededSqm, t)}</dd>
+                  <dd className="text-right font-semibold">{t('land.screen.squarePlot', { area: landAreaText(checked.square, t) })}</dd>
                 </div>
-                <div className="flex items-baseline justify-between gap-4">
-                  <dt className="text-muted-foreground">{t('start.result.landAvailable')}</dt>
-                  <dd className="text-right font-semibold">{landAreaText(land.availableSqm, t)}</dd>
-                </div>
-              </dl>
-            )}
-            <p className={`${land.neededSqm !== undefined ? 'mt-2 ' : ''}flex items-center gap-2 font-semibold`}>
-              {land.fits ? <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" /> : <XCircle className="h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />}
-              {land.fits ? t('start.result.landFits') : t('start.result.landNoFit')}
+              )}
+              <div className="flex items-baseline justify-between gap-4">
+                <dt className="text-muted-foreground">{t('start.result.landAvailable')}</dt>
+                <dd className="text-right font-semibold">{landAreaText(land.areaSqm, t)}</dd>
+              </div>
+            </dl>
+            <p className="mt-2 flex items-center gap-2 font-semibold">
+              {checked.fits ? <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" /> : <XCircle className="h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />}
+              {checked.fits ? t('start.result.landFits') : t('start.result.landNoFit')}
             </p>
           </div>
         )}

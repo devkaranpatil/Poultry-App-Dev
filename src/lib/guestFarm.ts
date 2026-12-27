@@ -1,6 +1,9 @@
 import { normalizeFarmConfig, type FarmConfig } from '@/types/farm';
 import { PERIODS_PER_YEAR, isLoanTerms, type LoanTerms } from '@/lib/loan';
 import { planToFarmConfig } from '@/lib/planConfig';
+import { normalizeFarmLand } from '@/lib/houseRules';
+import { readLand as readSaidLand } from '@/lib/landFit';
+import type { FarmLand } from '@/types/land';
 import type { LoanAnswer, PlanLimit, PlanRequest, PlanSummary } from '@/types/plan';
 
 /**
@@ -191,8 +194,15 @@ export function clearGuestFarm(): void {
   }
 }
 
+/** The land as the setup questions gave it (acres, guntha or an area), as a farm keeps it. */
+function keptLand(said: PlanRequest['land']): FarmLand | null {
+  const land = readSaidLand(said);
+  return land && normalizeFarmLand({ ...land, areaSqm: Math.round(land.areaSqm * 100) / 100 });
+}
+
 export function guestFarmFromPlan({ plan, goal, showGoal, request, loan }: { plan: PlanSummary; goal: { reached: boolean; limits: PlanLimit[] }; showGoal: boolean; request: PlanRequest; loan: LoanAnswer | null }): GuestFarm {
-  const config = planToFarmConfig(plan.config);
+  const land = keptLand(request.land);
+  const config = { ...planToFarmConfig(plan.config), ...(land ? { land } : {}) };
   // No loan when the farmer said no, or for a backyard flock.
   const noLoan = loan === 'no' || config.housingSystem === 'backyard' || plan.housingSystem === 'backyard';
   const hasGoal = request.birds !== undefined || request.incomeMonthlyInr !== undefined;
