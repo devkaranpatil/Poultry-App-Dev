@@ -222,13 +222,14 @@ function readOthers(others) {
   if (others.length + 1 > MAX_HOUSES) return { problem: `A farm can have at most ${MAX_HOUSES} houses` };
   const read = [];
   for (const each of others) {
-    if (!isPlain(each)) return { problem: "Each house must have its own settings" };
+    if (!isPlain(each) || !isPlain(each.prices ?? {})) return { problem: "Each house must have its own settings" };
     const house = pick(each, HOUSE_FIELDS);
     const problem = valueProblem(house);
     if (problem) return { problem };
-    const prices = poultryAssumptions.unwrap().safeParse(each.prices ?? {});
-    if (!prices.success) return { problem: `Prices of a house: ${firstIssue(prices.error)}` };
-    read.push({ ...house, prices: prices.data });
+    // A price that cannot be is left out, and the usual one is used: a farm shared or saved long ago still opens.
+    const known = poultryAssumptions.unwrap().shape;
+    const prices = Object.fromEntries(Object.entries(pick(each.prices ?? {}, POULTRY_ASSUMPTION_FIELDS)).filter(([field, price]) => known[field].safeParse(price).success));
+    read.push({ ...house, prices });
   }
   return { read };
 }
@@ -426,6 +427,7 @@ module.exports = {
   farmSayRequest,
   farmOrderRequest,
   farmCompareRequest,
+  farmConfig,
   batchLogBody,
   closeFlockBody,
   flockDayBody,

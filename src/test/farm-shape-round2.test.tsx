@@ -109,10 +109,11 @@ describe('prices of another house from a link or an old save', () => {
     }
   });
 
-  it('says why a number is refused', () => {
-    const why = (prices: Record<string, unknown>) => schemas.firstIssue(schemas.poultryCalculateRequest.safeParse({ config: withPrices(prices) }).error);
-    expect(why({ mortalityPct: 101 })).toMatch(/mortalityPct must be between 0 and 100$/);
-    expect(why({ feedInrPerKg: -1 })).toMatch(/feedInrPerKg must be between 0 and 100000000$/);
+  it('leaves out a price that cannot be, and says why the farm’s own is refused', () => {
+    const read = (prices: Record<string, unknown>) => schemas.poultryCalculateRequest.parse({ config: withPrices(prices) }).config.others[0].prices;
+    expect(read({ mortalityPct: 101, feedInrPerKg: -1, chickInr: '41', fcr: 1.7 })).toEqual({ fcr: 1.7 });
+    const why = (assumptions: Record<string, unknown>) => schemas.firstIssue(schemas.poultryAssumptions.safeParse(assumptions).error);
+    expect(why({ mortalityPct: 101 })).toBe('mortalityPct must be between 0 and 100');
     expect(why({ feedInrPerKg: '41' })).toMatch(/must be a number$/i);
   });
 });

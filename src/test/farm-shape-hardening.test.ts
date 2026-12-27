@@ -66,7 +66,7 @@ describe('only the fields of a farm get through', () => {
   it.each([
     ['a config', []], ['a config', 'x'], ['a config', 5],
     ['another house', { ...config, others: ['a'] }], ['another house', { ...config, others: [null] }], ['another house', { ...config, others: [[]] }], ['another house', { ...config, others: {} }],
-    ['prices', { ...config, others: [{ ...other, prices: 'x' }] }], ['prices', { ...config, others: [{ ...other, prices: [1] }] }], ['prices', { ...config, others: [{ ...other, prices: { feedInrPerKg: '41' } }] }], ['prices', { ...config, others: [{ ...other, prices: { feedInrPerKg: -1 } }] }],
+    ['prices', { ...config, others: [{ ...other, prices: 'x' }] }], ['prices', { ...config, others: [{ ...other, prices: [1] }] }],
     ['a choice', { ...config, birdType: ['broiler'] }], ['a choice', { ...config, state: 'x'.repeat(81) }],
   ])('refuses %s that is not what it should be: %j', (_what, bad) => {
     expect(schemas.poultryCalculateRequest.safeParse({ config: bad }).success).toBe(false);

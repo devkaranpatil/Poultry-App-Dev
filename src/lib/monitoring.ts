@@ -10,10 +10,12 @@ type Reporter = (error: unknown, context?: Record<string, unknown>) => void;
 
 let reporter: Reporter | null = null;
 
+/** Longer text is cut before it is searched. */
+const MAX_TEXT = 2000;
 /** An address without what follows its path: a shared link holds the farm, its names and its land in `?setup=`. */
 const bare = (address: string) => address.replace(/[?#].*$/s, "");
 /** The same for every address inside a sentence. */
-const bareWithin = (text: string) => text.replace(/([\w/.-])[?#][^\s"'<>()]*=[^\s"'<>()]*/g, "$1");
+const bareWithin = (text: string) => text.slice(0, MAX_TEXT).replace(/([\w/.-])[?#][^\s"'<>()]*=[^\s"'<>()]*/g, "$1");
 const ADDRESSES = new Set(["url", "from", "to"]);
 
 function bareData(data: Record<string, unknown>): Record<string, unknown> {
@@ -24,7 +26,10 @@ function bareData(data: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(Object.entries(data).map(([key, value]) => [key, clean(key, value)]));
 }
 
-/** An error report without the queries of the addresses in it. */
+/**
+ * An error report without the queries of the addresses in it, and without the clicks before the error: those name
+ * the button pressed, and some buttons are named after a farm or a worker.
+ */
 export function withoutQueries(event: ErrorEvent): ErrorEvent {
   const next = { ...event };
   if (next.message) next.message = bareWithin(next.message);
@@ -35,7 +40,7 @@ export function withoutQueries(event: ErrorEvent): ErrorEvent {
     next.request = { ...request, ...(request.url ? { url: bare(request.url) } : {}), ...(request.headers ? { headers: Object.fromEntries(headers) } : {}) };
   }
   if (next.breadcrumbs) {
-    next.breadcrumbs = next.breadcrumbs.map((crumb) => ({
+    next.breadcrumbs = next.breadcrumbs.filter((crumb) => !crumb.category?.startsWith("ui.")).map((crumb) => ({
       ...crumb,
       ...(crumb.message ? { message: bareWithin(crumb.message) } : {}),
       ...(crumb.data ? { data: bareData(crumb.data) } : {}),
