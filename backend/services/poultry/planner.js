@@ -3,13 +3,15 @@
 
 const LOAN = require("../../../shared/poultry-loan.json");
 const { runPoultryCalculation } = require("./calculator");
-const { layoutSheds, landAreaSqm } = require("./shedLayout");
+const { layoutSheds, landAreaSqm, landNeededSqm } = require("./shedLayout");
+const { mostBirds } = require("./landFit");
+const LIMITS = require("../../../shared/poultry-limits.json");
 const { buildSections } = require("./sections");
 const { figures } = require("../whatIf");
 const { NORMS } = require("../../data/poultry/norms");
 
 const MIN_BIRDS = 20;
-const MAX_BIRDS = 50000;
+const MAX_BIRDS = LIMITS.plannerMaxBirds;
 const DESI_BACKYARD_MAX = 500;
 
 /** The defaults the wizard does not ask about (spec section 3); the farmer changes them later in Sheds or Money. */
@@ -111,6 +113,13 @@ function smallest(lo, hi, ok) {
   return lo;
 }
 
+/** The most birds the land holds, in the shed this bird is planned in at that size. */
+function mostOnLand({ birdType, land }) {
+  const most = (housingSystem) => mostBirds(land, { birdType, housingSystem })?.birds ?? 0;
+  const open = most("open-sided");
+  return birdType === "desi" && open <= DESI_BACKYARD_MAX ? Math.min(DESI_BACKYARD_MAX, most("backyard")) : open;
+}
+
 /** evaluate() with a cache, so each flock size is calculated once per request. */
 function memo(input) {
   const cache = new Map();
@@ -181,20 +190,19 @@ function planFarm(rawInput) {
   // A size the calculator rejects (null) never counts as meeting a goal.
   const loan = input.loan === "yes" ? "yes" : "no";
   const fitsBudget = (n) => { const e = at(n); return e !== null && ownMoney(e, loan) <= input.budgetInr; };
-  const fitsLand = (n) => { const e = at(n); return e !== null && e.layout.land?.fits !== false; };
   const meetsIncome = (n) => { const e = at(n); return e !== null && e.monthlyProfitInr >= input.incomeMonthlyInr; };
 
-  // Land fit is not strictly monotone near shed-count steps, so the answer always fits but may be a few birds
-  // below the true maximum.
+  // Fit does not rise and fall smoothly with the flock (the edge changes at 5,000), so the cap comes from the
+  // placing rule and not from halving.
   const landCap = () => {
     if (!input.land) return Infinity;
-    const best = largest(MIN_BIRDS, MAX_BIRDS, fitsLand);
-    if (best === null) {
-      const smallestFarm = at(MIN_BIRDS);
-      if (!smallestFarm) return UNSUPPORTED;
-      return { kind: "none", limits: [{ code: "land-too-small", landNeededSqm: smallestFarm.layout.footprint.areaSqm }] };
+    const smallestFarm = at(MIN_BIRDS);
+    if (!smallestFarm) return UNSUPPORTED;
+    const best = mostOnLand(input);
+    if (best < MIN_BIRDS) {
+      return { kind: "none", limits: [{ code: "land-too-small", landNeededSqm: landNeededSqm(smallestFarm.layout.footprint, input.land) }] };
     }
-    return best;
+    return Math.min(MAX_BIRDS, best);
   };
 
   // Nothing to aim at: example farms, cut down to fit the plot when land is given.
@@ -250,7 +258,7 @@ function planFarm(rawInput) {
   if (hasBirds && input.birds > MAX_BIRDS) limits.push({ code: "birds-above-max", maxBirds: MAX_BIRDS });
   const caps = [];
   if (hasBudget && target > maxByBudget) caps.push({ code: "budget-short", maxBirds: maxByBudget, neededInr: ownMoney(asked, loan), budgetInr: input.budgetInr });
-  if (input.land && target > maxByLand) caps.push({ code: "land-short", maxBirds: maxByLand, landNeededSqm: (atNoLand(target) ?? asked).layout.footprint.areaSqm, availableSqm: asked.layout.land.availableSqm });
+  if (input.land && target > maxByLand) caps.push({ code: "land-short", maxBirds: maxByLand, landNeededSqm: landNeededSqm((atNoLand(target) ?? asked).layout.footprint, input.land), availableSqm: asked.layout.land.availableSqm });
   limits.push(...caps.sort((x, y) => x.maxBirds - y.maxBirds));
   if (hasIncome && plan.monthlyProfitInr < input.incomeMonthlyInr) {
     limits.push(plan.monthlyProfitInr <= 0 ? lossLimit(plan) : { code: "income-short", monthlyProfitInr: plan.monthlyProfitInr, incomeMonthlyInr: input.incomeMonthlyInr });
