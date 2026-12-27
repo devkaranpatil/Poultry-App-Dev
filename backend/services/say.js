@@ -4,6 +4,7 @@
 
 const ACTIONS = require("../../shared/farm-actions.json");
 const { bargain, isGoal, namesMoney, namesProfit } = require("./bargain");
+const { answerLandAsked, answerLandWish, landBeyondLimit } = require("./landTalk");
 const { readAnswer, readOrder } = require("./orders");
 const { HYPOTHETICAL } = require("./orderWords");
 const { tidy } = require("./spokenNumbers");
@@ -15,7 +16,8 @@ const BARGAINS = new Set(["birds", "bird", "housing", "farmingModel", "roof", "r
 
 /**
  * @param {{ text: string, config: object, assumptions?: object, loanTerms?: object, land?: object|null, question?: object|null, talk?: object|null, runCalculation: Function }} input
- * @returns {{ kind: "do", actions: object[], talk?: object } | { kind: "offer", note: string|null, now: object, proposals: object[], talk?: object }
+ * @returns {{ kind: "do", actions: object[], facts?: object[], talk?: object } | { kind: "tell", facts: object[], offer?: object[], talk?: object }
+ *   | { kind: "offer", note: string|null, now: object, proposals: object[], facts?: object[], talk?: object }
  *   | { kind: "ask", question: object, talk?: object } | { kind: "unclear" } | { kind: "invalid", errors: object }}
  */
 function say({ text, config, assumptions = {}, loanTerms, land = null, question = null, talk = null, runCalculation }) {
@@ -36,13 +38,24 @@ function say({ text, config, assumptions = {}, loanTerms, land = null, question 
 
   const bargaining = (isGoal) => converse({ text, talk, question, isGoal, config: now.config, assumptions: now.assumptions, land, runCalculation });
 
-  if (question && !TALK_QUESTIONS.has(question.id)) {
+  const about = { text, config: now.config, assumptions: now.assumptions, land, talk, question, result: base.result, runCalculation };
+  // More land than the planner takes is said before a talk can keep it.
+  const beyond = landBeyondLimit(about);
+  if (beyond) return beyond;
+  if (question?.words) {
+    const answered = answerLandAsked(about);
+    if (answered) return answered;
+  } else if (question && !TALK_QUESTIONS.has(question.id)) {
     const answer = readAnswer(text, question);
     if (answer) return carryOut(answer.actions);
   }
 
   const step = bargaining(false);
   if (step) return step;
+
+  // Land, space and houses: asked about, or ordered.
+  const ground = answerLandWish(about);
+  if (ground) return ground;
 
   const order = readOrder(text, now);
   const names = [...(order?.actions ?? []), ...(order?.question?.choices ?? []).flatMap((each) => each.actions)].map((each) => each.action);

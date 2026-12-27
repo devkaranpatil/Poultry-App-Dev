@@ -408,16 +408,31 @@ function readOrder(text, now) {
   const groups = now.config.others ?? [];
   const here = FAMILY[now.config.birdType];
   const kept = families.length === 1 && families[0] !== here ? groups.find((group) => FAMILY[group.birdType] === families[0]) : undefined;
+  // With several houses of the bird named, which one is meant is asked and never guessed.
+  const alike = kept ? groups.filter((group) => FAMILY[group.birdType] === families[0]) : [];
   // "Show the layers", "layers": the other sheds of the farm.
-  if (kept && isOnlyBird(whole, [W.OPEN, W.SWITCH])) return act({ action: "openBirds", to: kept.birdType });
+  if (kept && isOnlyBird(whole, [W.OPEN, W.SWITCH])) {
+    return alike.length > 1 ? whichHouse(alike, (house) => [{ action: "openHouse", to: house.id }]) : act({ action: "openBirds", to: kept.birdType });
+  }
   const bird = kept?.birdType ?? (families[0] === here ? now.config.birdType : undefined);
-  if (groups.length > 0 && bird && has(whole, W.REMOVE) && isOnlyBird(whole, [W.REMOVE])) return act({ action: "removeBirds", to: bird });
+  if (groups.length > 0 && bird && has(whole, W.REMOVE) && isOnlyBird(whole, [W.REMOVE])) {
+    const all = [now.config, ...groups].filter((house) => FAMILY[house.birdType] === families[0]);
+    return all.length > 1 ? whichHouse(all, (house) => [{ action: "removeHouse", to: house.id }]) : act({ action: "removeBirds", to: bird });
+  }
   if (unknownWords(whole).length > 0) return null;
   // "Make the layer shed 20 metres long": those sheds are opened, and the order is about them.
+  if (alike.length > 1) {
+    const readings = alike.map((house) => readSheds(whole, asOpen(house, now)));
+    if (readings.some((each) => !each?.actions)) return null;
+    return whichHouse(alike, (house) => [{ action: "openHouse", to: house.id }, ...readings[alike.indexOf(house)].actions]);
+  }
   if (kept) return join([act({ action: "openBirds", to: kept.birdType }), readSheds(whole, asOpen(kept, now))]);
   if (families.length > 1) return readTwoBirds(whole, families, now);
   return readSheds(whole, now);
 }
+
+/** "Which house?", with what would be done to each. A farm from before houses had ids has none to choose by. */
+const whichHouse = (houses, actionsFor) => (houses.every((house) => house.id) ? ask("which-house", houses.map((house) => choice(house.id, ...actionsFor(house)))) : null);
 
 /** Nothing is said but the bird, its shed, small words and `more`. */
 function isOnlyBird(whole, more) {

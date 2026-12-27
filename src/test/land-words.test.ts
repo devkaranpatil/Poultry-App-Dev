@@ -601,7 +601,7 @@ const NOW_UNDERSTOOD = ['I have 3 acres', 'add another shed 20 metres long', 'ho
 
 describe('what the guide understands today', () => {
   const quoted = (file: string) => [...readFileSync(`${process.cwd()}/src/test/${file}`, 'utf8').matchAll(/'((?:[^'\\\n]|\\.)+)'|"((?:[^"\\\n]|\\.)+)"/g)].map((match) => (match[1] ?? match[2]).replace(/\\'/g, "'"));
-  const sentences = [...new Set([...ORDERS.requests, ...ORDERS.harder].map((each) => each.say).concat(['farm-orders', 'farm-talk', 'bargain', 'order-text', 'spoken-farms', 'spoken-answers'].flatMap((name) => quoted(`${name}.test.ts`))))];
+  const sentences = [...new Set([...ORDERS.requests, ...ORDERS.harder].filter((each) => !('land' in each)).map((each) => each.say).concat(['farm-orders', 'farm-talk', 'bargain', 'order-text', 'spoken-farms', 'spoken-answers'].flatMap((name) => quoted(`${name}.test.ts`))))];
 
   it.each(['broiler', 'layer-cage'])('is left alone on a %s farm', (birdType) => {
     expect(sentences.length).toBeGreaterThan(400);

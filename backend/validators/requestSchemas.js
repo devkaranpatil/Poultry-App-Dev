@@ -7,6 +7,7 @@
 ===================================================== */
 
 const { z } = require("zod");
+const { readLand } = require("../services/poultry/landFit");
 const { HOUSE_FIELDS, LAND_FIELDS, LAND_LIMITS, MAX_HOUSES, PLACE_FIELDS, cleanHouseName, houseIdProblem, isHouseId, isPlain, landProblem, normalizeFarmLand, pick } = require("./houseRules");
 
 const MAX_NAME_LENGTH = 120;
@@ -261,12 +262,15 @@ const poultryCalculateRequest = z.object({
 
 // Item 13: the farm and one change to compare it with. Options are checked by the calculation itself.
 const amountOfLand = z.number().finite().positive().max(40_000_000).optional();
+/** Ground kept for other uses: a part of the land, never more. */
+const keptGround = z.number().finite().min(0).max(40_000_000).optional();
+const keptWithinLand = [(land) => !(land?.reservedSqm > (readLand(land)?.areaSqm ?? Infinity)), "The land kept for other use must be a part of the land"];
 const designOption = z.string().trim().min(1).max(40).optional();
 const farmBargainRequest = z.object({
   text: z.string({ error: "Say what you would like to change" }).trim().min(1, "Say what you would like to change").max(500),
   config: farmConfig,
   assumptions: poultryAssumptions,
-  land: z.object({ acres: amountOfLand, guntha: amountOfLand, areaSqm: amountOfLand, lengthM: amountOfLand, widthM: amountOfLand }).nullable().optional(),
+  land: z.object({ acres: amountOfLand, guntha: amountOfLand, areaSqm: amountOfLand, lengthM: amountOfLand, widthM: amountOfLand, reservedSqm: keptGround }).refine(...keptWithinLand).nullable().optional(),
 });
 
 // The guide's open question goes back and forth with the browser, so nothing of the talk is stored here.
@@ -275,7 +279,9 @@ const openQuestion = z.object({
   id: z.string().max(40),
   expects: z.string().max(40).optional(),
   way: z.union([z.literal(1), z.literal(-1)]).optional(),
-  choices: z.array(z.object({ id: z.string().max(80), actions: z.array(spokenAction).max(12) })).max(8),
+  choices: z.array(z.object({ id: z.string().max(80), actions: z.array(spokenAction).max(12) })).max(10),
+  // The farmer's words that the question is about, read again once it is answered (services/landTalk.js).
+  words: z.string().max(500).optional(),
 });
 // What the farmer wants and what is ruled out so far (services/talk.js), kept by the browser.
 const farmTalk = z.object({
@@ -401,7 +407,9 @@ const farmPlanRequest = z
         areaSqm: finite.positive().max(40_000_000).optional(),
         lengthM: finite.positive().max(10000).optional(),
         widthM: finite.positive().max(10000).optional(),
+        reservedSqm: keptGround,
       })
+      .refine(...keptWithinLand)
       .optional(),
   })
   .refine((d) => d.budgetInr === undefined || d.loan !== undefined, { error: "Say whether you will take a bank loan", path: ["loan"] });
