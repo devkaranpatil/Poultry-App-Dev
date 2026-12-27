@@ -48,7 +48,8 @@ export default function StartResult() {
       ? { ...planned.welcome, birds: changed.figures.birds, shedCount: changed.config.shedCount, limits: [], land: null, showGoal: false }
       : planned.welcome;
     saveEstimateHandoff(
-      changed?.config ?? planned.config,
+      // A farm changed on the result screen starts from the planner's answer, which does not hold the farmer's land.
+      changed ? { ...changed.config, ...(planned.config.land ? { land: planned.config.land } : {}) } : planned.config,
       changed ? numbersOnly(changed.assumptions) : planned.assumptions,
       Date.now(),
       planned.loanSharePct,

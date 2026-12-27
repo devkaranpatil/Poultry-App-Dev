@@ -10,7 +10,8 @@ for (const language of ["en", "hi", "mr"]) {
     await page.locator('header a[href="/demo"]').first().click();
     await expect(page.getByTestId("money-card")).toBeVisible();
     const sheds = page.getByTestId("shed-switch").getByRole("button");
-    await expect(sheds).toHaveCount(2);
+    // Two houses and "Add a house".
+    await expect(sheds).toHaveCount(3);
     for (const shed of await sheds.all()) expect((await shed.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await page.screenshot({ path: test.info().outputPath("farm.png") });
     const over = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

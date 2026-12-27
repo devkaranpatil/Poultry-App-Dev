@@ -54,11 +54,12 @@ describe('another bird on the farm screen', () => {
     expect(birdsKept(middle.config!)).toEqual(['layer-cage', bird]);
     await waitFor(() => expect(cost()).not.toBe(alone));
     const both = cost();
-    const sheds = within(screen.getByTestId('shed-switch')).getAllByRole('button');
-    expect(sheds.map((each) => each.getAttribute('aria-pressed'))).toEqual(['true', 'false']);
+    const sheds = within(screen.getByTestId('shed-switch')).getAllByRole('button').filter((each) => each.hasAttribute('aria-pressed'));
+    expect(sheds.map((each) => each.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
 
     // Looking at the other sheds changes no money and is no step to undo.
-    fireEvent.click(sheds[1]);
+    // Houses stand in the order they were added, whichever is open.
+    fireEvent.click(sheds[0]);
     expect(middle.config!.birdType).toBe(bird);
     await waitFor(() => expect(cost()).toBe(both));
     fireEvent.click(screen.getByTestId('viewport-undo'));
@@ -68,22 +69,22 @@ describe('another bird on the farm screen', () => {
     fireEvent.click(screen.getByRole('button', { name: /^\+ Layers? .*cage/i }));
     // A bird of another house can be chosen for these sheds too.
     expect(screen.queryByText('Has its own shed on this farm')).toBeNull();
-    await act(async () => void fireEvent.click(screen.getByRole('button', { name: /^Remove the sheds for .*cage/i })));
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: /^Remove .*cage/i })));
     expect(birdsKept(middle.config!)).toEqual([bird]);
   });
 });
 
 describe('the money pages of a farm with different birds', () => {
-  const page = (step: ResultStepId, onOpenBirds = vi.fn()) => {
+  const page = (step: ResultStepId, onOpenHouse = vi.fn()) => {
     const nothing = vi.fn();
     render(
       <MemoryRouter>
         <I18nProvider>
-          <StepViews step={step} onNavigate={nothing} config={mixed.config} result={result} isLoading={false} calculationError={null} onRetry={nothing} ready missingItems={[]} assumptions={result.assumptions} onAssumptionsChange={nothing} financials={result.returns} sitingTicks={{}} onSitingTicksChange={nothing} loanTerms={loanTerms} onLoanTermsChange={nothing} onShare={nothing} includeAiSummary onIncludeAiSummaryChange={nothing} onOpenBirds={onOpenBirds} />
+          <StepViews step={step} onNavigate={nothing} config={mixed.config} result={result} isLoading={false} calculationError={null} onRetry={nothing} ready missingItems={[]} assumptions={result.assumptions} onAssumptionsChange={nothing} financials={result.returns} sitingTicks={{}} onSitingTicksChange={nothing} loanTerms={loanTerms} onLoanTermsChange={nothing} onShare={nothing} includeAiSummary onIncludeAiSummaryChange={nothing} onOpenHouse={onOpenHouse} />
         </I18nProvider>
       </MemoryRouter>
     );
-    return onOpenBirds;
+    return onOpenHouse;
   };
 
   it.each(['cost', 'earnings'] as const)('%s shows the whole farm first, and which sheds the rest is about', (step) => {
@@ -93,7 +94,7 @@ describe('the money pages of a farm with different birds', () => {
     expect(table.getByText(formatINRCompact(totals.projectCost))).toBeInTheDocument();
     expect(screen.getByText(/The figures below are for these sheds only/)).toBeInTheDocument();
     fireEvent.click(within(screen.getByTestId('shed-switch')).getByRole('button', { pressed: false }));
-    expect(open).toHaveBeenCalledWith('broiler');
+    expect(open).toHaveBeenCalledWith('h1');
   });
 
   it('the loan is for all the sheds', () => {

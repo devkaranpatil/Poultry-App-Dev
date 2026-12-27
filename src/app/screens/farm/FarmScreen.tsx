@@ -9,6 +9,7 @@ import { WelcomeNote } from '@/pages/farm/WelcomeNote';
 import { ShedScene } from '../../art/ShedScene';
 import { FarmControls } from './FarmControls';
 import { FarmStart } from './FarmStart';
+import { FarmWarnings } from './FarmWarnings';
 import { MoneyCard } from './MoneyCard';
 import { PartPanel } from './PartPanel';
 import { SidePanel } from './SidePanel';
@@ -25,7 +26,7 @@ function useOpenPart(): [FarmPart | null, (part: FarmPart | null) => void] {
   const steppedIn = state?.partOpened === true;
   const base = useFarmBase();
   const navigate = useNavigate();
-  // Seven parts share the address of the shed: the guide says which one it opens.
+  // Several parts share the address of the shed: the guide says which one it opens.
   const asked = param === 'sheds' ? (state?.part as FarmPart | undefined) : undefined;
   const [shedPart, setShedPart] = useState<FarmPart>(asked ?? 'size');
   useEffect(() => {
@@ -98,6 +99,7 @@ export default function FarmScreen() {
             </p>
           ) : null}
         </section>
+        <FarmWarnings open={part} onOpen={setPart} />
         <FarmControls open={part} onOpen={setPart} />
       </div>
       {part ? (
