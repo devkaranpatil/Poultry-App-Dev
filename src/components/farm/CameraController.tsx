@@ -24,7 +24,7 @@ import {
 } from '@/lib/viewMath';
 import { ORBIT_STEP } from '@/lib/viewportKeys';
 import { partBounds } from './scene/partBounds';
-import { angleOf, inSight, onGround, since, type FittedView } from './scene/heldView';
+import { angleOf, HIDDEN, inSight, sameGround, since, type FittedView } from './scene/heldView';
 import { fitBoxView, insetsAt } from './scene/landView';
 import type { LookRequest } from './scene/useLandViews';
 
@@ -191,9 +191,13 @@ export function CameraController({ config, orbitControlsRef, request, reducedMot
       const done = fitted && !fresh ? since(fitted, view) : null;
       const own = !fresh && fitted !== null && (fitted.own || done!.turned);
       if (!fresh && (!done || done.moved)) {
-        // Their zoom stays while what they look at is on the ground; their view stays while it shows it all.
-        if ((done?.zoomedIn && onGround(view.target, look.box)) || inSight(camera, view, look.box)) {
-          if (fitted) fittedRef.current = { ...fitted, picture };
+        // A zoom stays only if it had already put some of this very ground out of sight: they are looking at a part of it.
+        // Any other view of theirs stays while it shows all of the ground.
+        const stays = done?.zoomedIn
+          ? sameGround(fitted!.box, look.box) && !inSight(camera, view, fitted!.box, fitted!.aspect, HIDDEN)
+          : inSight(camera, view, look.box, aspect);
+        if (stays) {
+          if (fitted) fittedRef.current = { ...fitted, picture, aspect, box: look.box };
           return;
         }
       }
@@ -201,7 +205,7 @@ export function CameraController({ config, orbitControlsRef, request, reducedMot
       const next = fitBoxView(look.box, { fov: camera.fov, aspect, polar: angle.polar, azimuth: angle.azimuth, insets: insetsAt(look.insets, size.height, size.width) });
       const made = angleOf(next);
       // The orbit holds its distance within its limits.
-      fittedRef.current = { ...made, distance: THREE.MathUtils.clamp(made.distance, limits.minDistance, limits.maxDistance), target: next.target, own, picture };
+      fittedRef.current = { ...made, distance: THREE.MathUtils.clamp(made.distance, limits.minDistance, limits.maxDistance), target: next.target, own, picture, aspect, box: look.box };
       heldRef.current = true;
       moveTo(next);
       return;

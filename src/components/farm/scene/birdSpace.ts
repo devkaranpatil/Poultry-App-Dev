@@ -354,18 +354,40 @@ const REACH = 60;
 /** Each number in the middle of its house; one that would lie on another moves, but only within its own house. */
 export function pinLabels(houses: Pinned[]): Array<{ x: number; y: number }> {
   const done: Array<{ x: number; y: number }> = [];
+  /** The distance to the nearest number already placed, as far as it matters. */
+  const room = (x: number, y: number) => {
+    let least = APART;
+    for (let i = 0; i < done.length && least > 0; i += 1) {
+      const [dx, dy] = [done[i].x - x, done[i].y - y];
+      // Far off on either axis: no need to measure.
+      if (Math.abs(dx) < least && Math.abs(dy) < least) least = Math.min(least, Math.sqrt(dx * dx + dy * dy));
+    }
+    return least;
+  };
+  // This runs on every frame of a drag: the middle first, and a search, making nothing new, only where it is taken.
   for (const { x0, x1, y0, y1 } of houses) {
-    const middle = { x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
-    const room = (at: { x: number; y: number }) => Math.min(APART, ...done.map((other) => Math.hypot(other.x - at.x, other.y - at.y)));
-    const away = (at: { x: number; y: number }) => Math.hypot(at.x - middle.x, at.y - middle.y);
-    // Every 3 px of a small house; a house that fills the screen needs no finer search than one number's width.
-    const steps = (from: number, to: number, around: number) => {
-      const [low, high] = [Math.max(from, around - REACH), Math.min(to, around + REACH)];
-      return Array.from({ length: Math.ceil((high - low) / 3) + 1 }, (_, i) => Math.min(low + i * 3, high));
-    };
-    // The nearest place to the middle with room; where the house has none, the place with the most.
-    const places = [middle, ...steps(x0, x1, middle.x).flatMap((x) => steps(y0, y1, middle.y).map((y) => ({ x, y })))].sort((a, b) => away(a) - away(b));
-    done.push(places.reduce((best, at) => (room(at) > room(best) ? at : best)));
+    const [midX, midY] = [(x0 + x1) / 2, (y0 + y1) / 2];
+    let most = room(midX, midY);
+    let [x, y, away] = [midX, midY, 0];
+    if (most < APART) {
+      // Every 3 px of a small house; a house that fills the screen needs no finer search than one number's width.
+      const [left, right] = [Math.max(x0, midX - REACH), Math.min(x1, midX + REACH)];
+      const [top, bottom] = [Math.max(y0, midY - REACH), Math.min(y1, midY + REACH)];
+      const [across, down] = [Math.ceil((right - left) / 3), Math.ceil((bottom - top) / 3)];
+      for (let i = 0; i <= across; i += 1) {
+        const atX = Math.min(left + i * 3, right);
+        for (let j = 0; j <= down; j += 1) {
+          const atY = Math.min(top + j * 3, bottom);
+          const [dx, dy] = [atX - midX, atY - midY];
+          const far = Math.sqrt(dx * dx + dy * dy);
+          // A place with room, nearer the middle, is already known.
+          if (most >= APART && far >= away) continue;
+          const here = room(atX, atY);
+          if (here > most || (here === most && far < away)) [most, x, y, away] = [here, atX, atY, far];
+        }
+      }
+    }
+    done.push({ x, y });
   }
   return done;
 }

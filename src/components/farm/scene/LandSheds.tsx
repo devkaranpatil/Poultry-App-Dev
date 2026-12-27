@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { useI18n } from '@/context/I18nContext';
 import type { ShedGroup } from '@/types/farm';
 import type { LandFit, PlacedOnLand } from '@/types/land';
-import { pinLabels, plotInScene, spreadLabels, type Ground } from './birdSpace';
+import { pinLabels, plotInScene, spreadLabels, type Ground, type Pinned } from './birdSpace';
 import { houseSpots } from './houseSpots';
 import { insetsAt, type Insets } from './landView';
 import { InstanceSet } from './instanceSet';
@@ -131,20 +131,18 @@ export function SpreadLabels({ labels, zIndexRange, clear }: { labels: SceneLabe
     group.current?.updateWorldMatrix(true, false);
     const forward = camera.getWorldDirection(new THREE.Vector3());
     const point = new THREE.Vector3();
-    const onPicture = (x: number, y: number, z: number) => {
-      point.set(x, y, z);
-      group.current?.localToWorld(point).project(camera);
-      return { x: ((point.x + 1) / 2) * view.width, y: ((1 - point.y) / 2) * view.height };
-    };
     const wanted = labels.map(({ id, at, lift = 0, pin }) => {
-      // The house's ground at the height of its roof, as seen.
-      const corners = pin ? [pin.x0, pin.x1].flatMap((x) => [pin.z0, pin.z1].map((z) => onPicture(x, at[1], z))) : null;
-      const area = corners && {
-        x0: Math.min(...corners.map((c) => c.x)),
-        x1: Math.max(...corners.map((c) => c.x)),
-        y0: Math.min(...corners.map((c) => c.y)),
-        y1: Math.max(...corners.map((c) => c.y)),
-      };
+      // The house's ground at the height of its roof, as seen: the box round its four corners, made on every frame.
+      let area: Pinned | null = null;
+      if (pin) {
+        area = { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity };
+        for (let i = 0; i < 4; i += 1) {
+          point.set(i < 2 ? pin.x0 : pin.x1, at[1], i % 2 ? pin.z1 : pin.z0);
+          group.current?.localToWorld(point).project(camera);
+          const [x, y] = [((point.x + 1) / 2) * view.width, ((1 - point.y) / 2) * view.height];
+          [area.x0, area.x1, area.y0, area.y1] = [Math.min(area.x0, x), Math.max(area.x1, x), Math.min(area.y0, y), Math.max(area.y1, y)];
+        }
+      }
       point.set(...at);
       group.current?.localToWorld(point);
       const ahead = (point.x - camera.position.x) * forward.x + (point.y - camera.position.y) * forward.y + (point.z - camera.position.z) * forward.z > 0;

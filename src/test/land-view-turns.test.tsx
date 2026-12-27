@@ -147,17 +147,55 @@ describe("the farmer's own turn and zoom", () => {
     expect(allSeen({ ...box, z1: 400 })).toBe(true);
   });
 
-  it('keeps a zoom at an edit while what is looked at is still on the box', async () => {
-    await draw(look(1));
+  /** The wheel or two fingers: the camera comes to this share of its distance. */
+  const zoom = async (share: number) => {
     await fire('start');
-    move((at) => void (at.radius *= 0.5));
+    move((at) => void (at.radius *= share));
     await fire('end');
+  };
+  const larger = { x0: -100, x1: 100, z0: -200, z1: 200 };
+
+  it('drops one notch of the wheel when a narrower picture would cut the land', async () => {
+    await draw(look(1));
+    await zoom(0.95);
+    expect(allSeen()).toBe(true);
+    await resize(look(1), 260);
+    expect(allSeen()).toBe(true);
+  });
+
+  it.each([
+    ['one notch of the wheel', 0.95],
+    ['a small pinch', 0.9],
+    ['a deep zoom', 0.4],
+  ])('fits larger land again after %s, from the same angle', async (_, share) => {
+    await draw(look(1));
+    await drag(25);
+    await zoom(share);
+    const { theta } = around();
+    await draw(edit(2, { box: larger }));
+    expect(allSeen(larger)).toBe(true);
+    expect(around().theta).toBeCloseTo(theta, 3);
+  });
+
+  it('keeps a deep zoom through an edit that does not move the ground, and through a new picture size', async () => {
+    await draw(look(1));
+    await zoom(0.4);
+    expect(allSeen()).toBe(false);
     const zoomed = camera.position.toArray();
-    await draw(edit(2));
+    await draw(edit(2, { box }));
     expect(camera.position.toArray()).toEqual(zoomed);
-    // What was looked at is no longer on the box: all of it is shown again.
-    await draw(edit(3, { box: { x0: 500, x1: 550, z0: 500, z1: 550 } }));
-    expect(allSeen({ x0: 500, x1: 550, z0: 500, z1: 550 })).toBe(true);
+    await resize(edit(2, { box }), 260);
+    expect(camera.position.toArray()).toEqual(zoomed);
+  });
+
+  it('does not keep a zoom through an edit that moves the ground, though all of it would be seen', async () => {
+    await draw(look(1));
+    await zoom(0.4);
+    await draw(edit(2, { box: { x0: -5, x1: 5, z0: -10, z1: 10 } }));
+    expect(allSeen({ x0: -5, x1: 5, z0: -10, z1: 10 })).toBe(true);
+    const fitted = around().radius;
+    await draw(look(3, { box: { x0: -5, x1: 5, z0: -10, z1: 10 } }));
+    expect(around().radius).toBeCloseTo(fitted, 3);
   });
 
   it('takes the default angle when the view is opened again', async () => {
@@ -264,6 +302,41 @@ describe('numbers on houses that are very large on the screen', () => {
     const spots = pinLabels(houses);
     expect(performance.now() - started).toBeLessThan(100);
     for (const [i, a] of spots.entries()) for (const b of spots.slice(i + 1)) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(30);
+  });
+});
+
+describe('where numbers on houses go', () => {
+  /** As it was first written: every place sorted by its distance from the middle, the roomiest and nearest taken. */
+  const sorted = (houses: Array<{ x0: number; x1: number; y0: number; y1: number }>) => {
+    const done: Array<{ x: number; y: number }> = [];
+    for (const { x0, x1, y0, y1 } of houses) {
+      const middle = { x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
+      const room = (at: { x: number; y: number }) => Math.min(30, ...done.map((other) => Math.hypot(other.x - at.x, other.y - at.y)));
+      const away = (at: { x: number; y: number }) => Math.hypot(at.x - middle.x, at.y - middle.y);
+      const steps = (from: number, to: number, round: number) => {
+        const [low, high] = [Math.max(from, round - 60), Math.min(to, round + 60)];
+        return Array.from({ length: Math.ceil((high - low) / 3) + 1 }, (_, i) => Math.min(low + i * 3, high));
+      };
+      const places = [middle, ...steps(x0, x1, middle.x).flatMap((x) => steps(y0, y1, middle.y).map((y) => ({ x, y })))].sort((a, b) => away(a) - away(b));
+      done.push(places.reduce((best, at) => (room(at) > room(best) ? at : best)));
+    }
+    return done;
+  };
+  /** Ten houses whose numbers have room in the middle, and ten that stand on one another. */
+  const spread = Array.from({ length: 10 }, (_, i) => ({ x0: i * 100, x1: i * 100 + 90, y0: 0, y1: 200 }));
+  const heaped = Array.from({ length: 10 }, (_, i) => ({ x0: i * 7, x1: i * 7 + 80 + (i % 3) * 40, y0: (i % 4) * 9, y1: (i % 4) * 9 + 14 + (i % 2) * 60 }));
+
+  it.each([
+    ['apart', spread],
+    ['on one another', heaped],
+  ])('is as it was (houses %s)', (_, houses) => {
+    expect(pinLabels(houses)).toEqual(sorted(houses));
+  });
+
+  it('takes no search where the middle of each house is free', () => {
+    const started = performance.now();
+    for (let frame = 0; frame < 300; frame += 1) pinLabels(spread);
+    expect(performance.now() - started).toBeLessThan(150);
   });
 });
 
