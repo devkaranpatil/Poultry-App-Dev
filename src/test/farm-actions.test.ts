@@ -30,7 +30,7 @@ describe('the action list', () => {
   const fields = (group: string) => FARM_ACTIONS.filter((each) => each.group === group).map((each) => each.field).sort();
 
   it('has an action for every setting, price and loan term, and no name twice', () => {
-    expect([...new Set(fields('settings'))]).toEqual(Object.keys(DEFAULT_CONFIG).sort());
+    expect([...new Set(fields('settings'))]).toEqual(Object.keys(DEFAULT_CONFIG).filter((field) => field !== 'id').sort());
     const prices = new Set(BIRD_OPTIONS.flatMap(({ value }) => Object.keys(defaultPoultryAssumptions(value))));
     prices.delete('farmingModel'); // it follows the setting
     expect(fields('price')).toEqual([...prices].sort());

@@ -64,7 +64,7 @@ export function WholeFarmTable({ totals, className }: { totals: FarmTotals; clas
           <tbody>
             {/* The same order whichever sheds are open. */}
             {[...totals.kinds].sort((a, b) => a.birdType.localeCompare(b.birdType)).map((kind) => (
-              <tr key={kind.birdType} className="border-t border-border">
+              <tr key={kind.id} className="border-t border-border">
                 <th scope="row" className="py-3 text-left font-normal">
                   {t(optionKey('bird', kind.birdType))}
                 </th>

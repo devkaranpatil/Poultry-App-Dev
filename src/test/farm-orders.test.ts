@@ -62,7 +62,9 @@ describe('the request set', () => {
 
 describe('the words', () => {
   it('names every action of the farm', () => {
-    const named = new Set([...Object.keys(words.THINGS), ...Object.keys(words.CHOICES), 'birds', 'sheds', 'state', 'district', 'addBirds', 'openBirds', 'removeBirds']);
+    const named = new Set([...Object.keys(words.THINGS), ...Object.keys(words.CHOICES), 'birds', 'sheds', 'state', 'district', 'addBirds', 'openBirds', 'removeBirds',
+      // Houses and land: read by the land words, not by these lists.
+      'addHouse', 'openHouse', 'removeHouse', 'houseName', 'landArea', 'landLength', 'landWidth', 'landReserved']);
     expect(FARM_ACTION_LIST.map((each) => each.id).filter((id) => !named.has(id))).toEqual([]);
   });
 });

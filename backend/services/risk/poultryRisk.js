@@ -61,7 +61,7 @@ function kindModel({ birdType, flockSize, assumptions: planned }, options) {
     // The birds are lost after their costs are paid: the revenue goes, the cost stays.
     return r.annualRevenue * (1 - lostShare) - r.annualOperatingCost;
   };
-  return { layer, sigma, feedBand, mortalityRange, conversionRange, yearProfit };
+  return { birdType, layer, sigma, feedBand, mortalityRange, conversionRange, yearProfit };
 }
 
 /**
@@ -70,7 +70,7 @@ function kindModel({ birdType, flockSize, assumptions: planned }, options) {
  * @param {number} input.flockSize
  * @param {number} input.projectCost          what the farmer finances (production.js projectCost)
  * @param {object} input.assumptions          production.js assumptions as planned
- * @param {Array<{ birdType: string, flockSize: number, projectCost: number, assumptions: object }>} [input.others]  sheds of other birds on the farm
+ * @param {Array<{ birdType: string, flockSize: number, projectCost: number, assumptions: object }>} [input.others]  the farm's other houses
  * @param {number} [input.outbreakChancePct]  yearly chance of losing a batch (default 2)
  * @param {number} [input.salePriceSigmaLog]  spread of the log sale price (default by product)
  * @param {number} [input.feedPriceBandPct]   +/- band of the feed price (default 10)
@@ -87,7 +87,7 @@ function simulatePoultryRisk(input) {
   const band = input.costBand ?? DEFAULT_COST_BAND;
   const random = createRandom(input.seed ?? 1);
   const outbreakChance = Math.min(1, Math.max(0, (input.outbreakChancePct ?? DEFAULT_OUTBREAK_CHANCE_PCT) / 100));
-  // The open sheds, then the sheds of other birds: each has its own deaths, prices and outbreaks.
+  // The open house, then the others: each has its own deaths, feed conversion and outbreaks.
   const kinds = [input, ...(input.others ?? [])].map((kind) => kindModel(kind, input));
   const [first] = kinds;
   const { sigma, feedBand, mortalityRange, conversionRange } = first;
@@ -119,14 +119,16 @@ function simulatePoultryRisk(input) {
   for (let trial = 0; trial < trials; trial += 1) {
     const costMultiplier = triangular(random(), 1 - band, 1, 1 + band);
     const perYear = Array.from({ length: years }, () => {
-      // One feed market for the whole farm.
+      // One feed market for the whole farm, and one market for each bird: two houses of broilers sell at one price.
       let feedPrice = null;
+      const salePrice = new Map();
       return kinds.map((kind) => {
         const outbreak = random() < outbreakChance;
         if (outbreak) outbreakYears += 1;
         const mortalityPct = triangular(random(), ...kind.mortalityRange);
         const conversion = triangular(random(), ...kind.conversionRange);
-        const priceMultiplier = Math.exp(kind.sigma * standardNormal(random));
+        if (!salePrice.has(kind.birdType)) salePrice.set(kind.birdType, standardNormal(random));
+        const priceMultiplier = Math.exp(kind.sigma * salePrice.get(kind.birdType));
         feedPrice ??= random();
         const feedPriceMultiplier = triangular(feedPrice, 1 - kind.feedBand, 1, 1 + kind.feedBand);
         return { outbreak, draws: { mortalityPct, conversion, priceMultiplier, feedPriceMultiplier } };

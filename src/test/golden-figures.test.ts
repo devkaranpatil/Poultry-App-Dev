@@ -12,7 +12,7 @@ const { simulatePoultryRisk } = require('../../backend/services/risk/poultryRisk
  * (docs/superpowers/plans/2026-12-27-land-and-houses.md). A farm of that day keeps every one of them: an answer may
  * gain the keys named here and change nothing else. Do not record the file again to make a change pass.
  */
-const NEW_KEYS: string[] = [];
+const NEW_KEYS: string[] = ['flock.crowding', 'farm.kinds[].id'];
 
 /** What differs from the recorded answer: changed or lost values, and keys that are new and not expected. */
 function differences(old: unknown, now: unknown, path = ''): string[] {

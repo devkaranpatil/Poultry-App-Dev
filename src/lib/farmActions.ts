@@ -1,12 +1,13 @@
 import FARM_ACTION_LIST from '../../shared/farm-actions.json';
 import limits from '../../shared/poultry-limits.json';
 import { withConfig, type FarmState } from '@/lib/farmState';
+import { LAND_LIMITS, MAX_HOUSES, areaOf, cleanHouseName, landKey } from '@/lib/houseRules';
 import { flockSize, lengthForBirds } from '@/lib/flock';
 import { ASSUMPTION_LIMITS, LOAN_LIMITS, type Range } from '@/lib/inputLimits';
 import { PERIODS_PER_YEAR, normalizeLoanTerms, type LoanTerms } from '@/lib/loan';
 import type { PoultryAssumptions } from '@/lib/poultryFinance';
 import type { PoultryConfig } from '@/types/poultry';
-import { addBirds, birdsKept, isMixed, openBirds, removeBirds } from '@/lib/shedGroups';
+import { addBirds, addHouse, birdsKept, houses, housesOf, isMixed, openBirds, openHouse, removeBirds, removeHouse } from '@/lib/shedGroups';
 import { MIN_RISE, PART_VALUES, isOptionLocked, type OptionPart } from '@/lib/sceneEdit';
 import {
   BIRD_OPTIONS,
@@ -23,14 +24,15 @@ import {
   type DimensionKey,
   type FarmConfig,
 } from '@/types/farm';
+import type { FarmLand } from '@/types/land';
 
 interface ActionSpec {
   id: string;
-  /** `groups`: the sheds of one kind of bird, added, opened or removed. */
+  /** `groups`: the houses of the farm and its land. The language model is never given these (orderReading.js). */
   group: 'settings' | 'price' | 'loan' | 'groups';
   field: string;
-  /** `birds` sets the shed's length to hold that many. */
-  kind: 'choice' | 'number' | 'birds';
+  /** `birds` sets the shed's length to hold that many; `land` is a number of the farm's land. */
+  kind: 'choice' | 'number' | 'birds' | 'land' | 'text';
   unit?: string;
 }
 
@@ -46,10 +48,10 @@ export interface FarmAction {
 
 export interface Refusal {
   action: FarmAction;
-  reason: 'unknown' | 'not-a-number' | 'whole-number' | 'outside-limits' | 'no-such-choice' | 'does-not-suit';
+  reason: 'unknown' | 'not-a-number' | 'whole-number' | 'outside-limits' | 'no-such-choice' | 'does-not-suit' | 'needs-land-area';
   /** What is allowed, for a number outside it. */
   limits?: Range;
-  /** The choices that do suit this farm. */
+  /** The choices that do suit this farm. For `openBirds` and `removeBirds`, the ids of the houses when several keep that bird. */
   suits?: Array<string | number>;
 }
 
@@ -176,17 +178,104 @@ function choose(farm: FarmState, spec: ActionSpec, { to }: FarmAction, refuse: R
   return accept(put(farm, spec, to));
 }
 
-const GROUP_CHANGE: Record<string, (farm: FarmState, bird: BirdType) => FarmState | null> = { addBirds, openBirds, removeBirds };
+const GROUP_CHANGE: Record<string, (farm: FarmState, bird: BirdType) => FarmState | null> = { addBirds, addHouse, openBirds, removeBirds };
 
-/** Adds, opens or removes the sheds of one kind of bird. */
-function changeGroups(farm: FarmState, spec: ActionSpec, { to }: FarmAction, refuse: Refuse): ActionResult {
-  const kept = birdsKept(farm.config);
-  const all = BIRD_OPTIONS.map((option) => option.value) as BirdType[];
-  const suits = spec.id === 'addBirds' ? all.filter((bird) => !kept.includes(bird)) : spec.id === 'removeBirds' && !isMixed(farm.config) ? [] : kept;
-  const bird = all.find((each) => each === to);
+const ALL_BIRDS = BIRD_OPTIONS.map((option) => option.value) as BirdType[];
+
+/** The birds a house can be added, opened or removed by. */
+function birdsFor(id: string, { config }: FarmState): BirdType[] {
+  const kept = birdsKept(config);
+  const isFull = (config.others?.length ?? 0) + 1 >= MAX_HOUSES;
+  if (id === 'addHouse') return isFull ? [] : ALL_BIRDS;
+  if (id === 'addBirds') return isFull ? [] : ALL_BIRDS.filter((bird) => !kept.includes(bird));
+  return id === 'removeBirds' && !isMixed(config) ? [] : kept;
+}
+
+/** Adds, opens or removes a house by its bird. */
+function changeByBird(farm: FarmState, spec: ActionSpec, { to }: FarmAction, refuse: Refuse): ActionResult {
+  const suits = birdsFor(spec.id, farm);
+  const bird = ALL_BIRDS.find((each) => each === to);
   if (!bird) return refuse('no-such-choice', { suits });
   const next = GROUP_CHANGE[spec.id](farm, bird);
+  if (next) return accept(next);
+  const several = spec.id.startsWith('add') ? [] : housesOf(farm.config, bird);
+  return refuse('does-not-suit', { suits: several.length > 1 ? several : suits });
+}
+
+/** Opens or removes the house with this id. */
+function changeById(farm: FarmState, spec: ActionSpec, { to }: FarmAction, refuse: Refuse): ActionResult {
+  const ids = houses(farm.config).map((each) => each.id);
+  const id = ids.find((each) => each === to);
+  const suits = spec.id === 'removeHouse' && ids.length === 1 ? [] : ids;
+  if (!id) return refuse('no-such-choice', { suits });
+  const next = (spec.id === 'openHouse' ? openHouse : removeHouse)(farm, id);
   return next ? accept(next) : refuse('does-not-suit', { suits });
+}
+
+/** Names the open house; null or an empty name takes the name away. */
+function nameHouse(farm: FarmState, _spec: ActionSpec, { to }: FarmAction, refuse: Refuse): ActionResult {
+  if (to !== null && typeof to !== 'string') return refuse('no-such-choice');
+  const name = cleanHouseName(to);
+  if (name === farm.config.name) return accept(farm);
+  const { name: _name, ...config } = farm.config;
+  return accept({ ...farm, config: name ? { ...config, name } : config });
+}
+
+type LandSide = 'lengthM' | 'widthM';
+const down = (value: number) => Math.floor(value * 100 + 1e-6) / 100;
+const up = (value: number) => Math.ceil(value * 100 - 1e-6) / 100;
+
+/** How long a side can be, so that the land and its other side stay within their limits. */
+function sideLimits(land: FarmLand, side: LandSide): Range {
+  const { side: any, areaSqm } = LAND_LIMITS;
+  const other = land[side === 'lengthM' ? 'widthM' : 'lengthM'];
+  if (other !== undefined) return { min: any.min, max: Math.min(any.max, down(areaSqm.max / other)) };
+  return land.areaSqm > 0 ? { min: Math.max(any.min, up(land.areaSqm / any.max)), max: Math.min(any.max, down(land.areaSqm / any.min)) } : any;
+}
+
+/** The first side of land whose area nobody said waits, with an area of 0, for the other one. */
+const isWaiting = ({ config }: FarmState) => config.land?.areaSqm === 0;
+
+function putLand(farm: FarmState, land: FarmLand | null): FarmState {
+  if (landKey(land) === landKey(farm.config.land)) return farm;
+  const { land: _land, ...config } = farm.config;
+  return { ...farm, config: land ? { ...config, land } : config };
+}
+
+/**
+ * The farm's land. Two sides make the area; an area said afterwards clears them. One side is kept beside the area as
+ * it was given. `to: null` takes away what the action sets, and for the area the whole land.
+ */
+function setLand(farm: FarmState, spec: ActionSpec, action: FarmAction, refuse: Refuse): ActionResult {
+  const field = spec.field as keyof FarmLand;
+  const { [field]: now, ...rest } = farm.config.land ?? { areaSqm: 0 };
+  if (action.to === null) {
+    const left = { areaSqm: 0, ...rest } as FarmLand;
+    return accept(putLand(farm, left.areaSqm > 0 ? left : null));
+  }
+  const asked = numberFrom(action, now ?? (field === 'reservedSqm' ? 0 : NaN));
+  if (asked === null) return refuse('not-a-number');
+  const value = round(asked, 2);
+  if (value === now) return accept(farm);
+  const land = { areaSqm: 0, ...rest } as FarmLand;
+  const isSide = field === 'lengthM' || field === 'widthM';
+  if (field === 'reservedSqm' && land.areaSqm === 0) return refuse('needs-land-area');
+  const range = isSide ? sideLimits(land, field) : field === 'areaSqm' ? LAND_LIMITS.areaSqm : { min: 0, max: land.areaSqm };
+  if (value < range.min || value > range.max) return refuse('outside-limits', { limits: { ...range } });
+  const changed: FarmLand = { ...land, [field]: value };
+  const { lengthM, widthM, reservedSqm = 0 } = changed;
+  const areaSqm = field === 'areaSqm' ? value : lengthM !== undefined && widthM !== undefined ? areaOf(lengthM, widthM) : land.areaSqm;
+  const sides = field === 'areaSqm' ? {} : { ...(lengthM === undefined ? {} : { lengthM }), ...(widthM === undefined ? {} : { widthM }) };
+  const kept = Math.min(reservedSqm, areaSqm);
+  return accept(putLand(farm, { areaSqm, ...sides, ...(kept > 0 ? { reservedSqm: kept } : {}) }));
+}
+
+/** What carries out each action. */
+function handlerFor(spec: ActionSpec) {
+  if (spec.kind === 'land') return setLand;
+  if (spec.kind === 'text') return nameHouse;
+  if (spec.group === 'groups') return spec.field === 'id' ? changeById : changeByBird;
+  return spec.kind === 'choice' ? choose : spec.kind === 'birds' ? setBirds : setNumber;
 }
 
 /**
@@ -195,14 +284,17 @@ function changeGroups(farm: FarmState, spec: ActionSpec, { to }: FarmAction, ref
  */
 export function applyActions(farm: FarmState, actions: FarmAction[]): ActionResult {
   let next = farm;
+  let side: FarmAction | null = null;
   for (const action of actions) {
     const refuse: Refuse = (reason, more) => ({ ok: false, refusal: { action, reason, ...more } });
     const spec = FARM_ACTIONS.find((each) => each.id === action.action);
     if (!spec) return refuse('unknown');
-    const result = (spec.group === 'groups' ? changeGroups : spec.kind === 'choice' ? choose : spec.kind === 'birds' ? setBirds : setNumber)(next, spec, action, refuse);
+    const result = handlerFor(spec)(next, spec, action, refuse);
     if (!result.ok) return result;
     next = result.farm;
+    if (spec.kind === 'land') side = action;
   }
+  if (side && isWaiting(next)) return { ok: false, refusal: { action: side, reason: 'needs-land-area' } };
   return accept(next);
 }
 

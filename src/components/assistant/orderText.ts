@@ -28,6 +28,8 @@ const NAME: Record<string, string> = {
   sideWalls: 'design.tab.sideWalls', entry: 'design.tab.entry', feeding: 'design.tab.feeding', cageTiers: 'design.cageTiers', state: 'left.state', district: 'left.district', category: 'design.category',
   length: 'left.length', width: 'left.width', eavesHeight: 'left.eaves', ridgeHeight: 'left.ridge', sheds: 'start.result.shedCount', floorSpace: 'design.stockingDensity', birds: 'assist.row.birds',
   addBirds: 'groups.add', openBirds: 'groups.openName', removeBirds: 'groups.openName',
+  addHouse: 'groups.add', openHouse: 'groups.openName', removeHouse: 'groups.openName', houseName: 'groups.openName',
+  landArea: 'start.result.landAvailable', landLength: 'left.length', landWidth: 'left.width', landReserved: 'start.result.landAvailable',
   loanSharePct: 'loan.share', interestPct: 'loan.interest', tenureYears: 'loan.tenure', moratoriumMonths: 'loan.moratorium', loanFrequency: 'loan.frequency',
 };
 /** The options.* group a choice's values are named under. */

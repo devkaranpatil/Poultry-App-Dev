@@ -5,6 +5,7 @@ import type { FarmConfig } from '@/types/farm';
  * (datasets/eval/assistant-questions.json) is scored on, so its figures and the advisor's answers are tested ones.
  */
 export const DEMO_FARM: FarmConfig = {
+  id: 'h1',
   length: 14,
   width: 7,
   eavesHeight: 2.1,
