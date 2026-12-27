@@ -73,8 +73,8 @@ const UNITS = {
 /* A house word is never a bird word: "मुर्गीघर", "कोंबड्यांचे घर", "murgi ghar", "पक्षीघर" name a house, and so does
    the shed of "मुर्गी शेड". These words are shared by orderWords, orders and say; "खाना" counts only when joined,
    because "मुर्गी का खाना" is their feed. */
-const NOT_A_HOUSE_LATIN = "(?!(?: (?:ka|ke|ki|cha|che|chya))? ?(?:ghar|shed))";
-const NOT_A_HOUSE = "(?![\\u0900-\\u097f]*(?:(?: (?:के|का|की|चा|चे|च्या))? ?(?:घर|शेड)|खान|शाला))";
+const NOT_A_HOUSE_LATIN = "(?!(?: (?:ka|ke|ki|cha|che|chya))? ?ghar)";
+const NOT_A_HOUSE = "(?![\\u0900-\\u097f]*(?:(?: (?:के|का|की|चा|चे|च्या))? ?घर|खान|शाला))";
 /** The names of a house, in Latin letters and in Devanagari with the endings it takes. */
 const HOUSE_LATIN = "(?:(?:murgi|kombdi|poultry|hen|chicken|bird) ?)?(?:ghar|house|coop)s?";
 const DEVA_ENDING = "(?:ों|े|ं|ा|ाला|ाचा|ाची|ाचे|ाच्या|ात|ातील|ामध्ये)?";
@@ -83,11 +83,6 @@ const HOUSE_DEVA = `(?:${BIRD_DEVA}|घर)${DEVA_ENDING}`;
 /** A house for birds, by any of its names: not "घर" alone, which may be the family's. */
 const POULTRY_HOUSE = new RegExp(
   `(?<![a-z\\u0900-\\u097f])(?:${fold(BIRD_DEVA)}${DEVA_ENDING}|(?:murgi|kombdi|poultry|hen|chicken)(?: (?:ka|ke|cha|che))? ?(?:ghar|house|coop)|murgikhana)(?![a-z\\u0900-\\u097f])`,
-  "g"
-);
-/** "मुर्गी शेड", "chicken shed": a shed, and the bird in its name counts nothing. */
-const BIRD_SHED = new RegExp(
-  `(?<![a-z\\u0900-\\u097f])(?:(?:${fold("मुर्गी|मुर्गियों|कोंबडी|कोंबड्यां|पक्षी")})(?: (?:के|का|की|चा|चे|च्या))? ?(?=${fold("शेड")})|(?:murgi|kombdi|poultry|hen|chicken)(?: (?:ka|ke|cha|che))? (?=sheds?(?![a-z])))`,
   "g"
 );
 const BIRDS = words(
@@ -199,4 +194,4 @@ const ANSWERS = {
   by: words("by|more|fewer|less|add"), to: words("to|total|in all|altogether", "कुल|एकूण"),
 };
 
-module.exports = { ANSWERS, BIGGER, CHANGE, DOUBLE, HALF, PLACE, SWITCH, ANOTHER_SHED, FILLERS, MOVING, OPEN, PART_NOUNS, INSTEAD, NOT_UNLESS_LAST, PRICED, REMOVE, STATING, WANTING, TELLING, YES_OR_NO, BIRDS, BY, CHANGE_VERB, CHOICES, DISTRICTS, EXPLAIN, HEIGHT, HYPOTHETICAL, LAYERS, LESS, MORE, NOT, SHED, STATES, THINGS, UNITS, UP_TO, words, BIRD_SHED, HOUSE_DEVA, HOUSE_LATIN, POULTRY_HOUSE };
+module.exports = { ANSWERS, BIGGER, CHANGE, DOUBLE, HALF, PLACE, SWITCH, ANOTHER_SHED, FILLERS, MOVING, OPEN, PART_NOUNS, INSTEAD, NOT_UNLESS_LAST, PRICED, REMOVE, STATING, WANTING, TELLING, YES_OR_NO, BIRDS, BY, CHANGE_VERB, CHOICES, DISTRICTS, EXPLAIN, HEIGHT, HYPOTHETICAL, LAYERS, LESS, MORE, NOT, SHED, STATES, THINGS, UNITS, UP_TO, words, HOUSE_DEVA, HOUSE_LATIN, POULTRY_HOUSE };

@@ -433,7 +433,7 @@ function withoutHouseWords(said) {
  * @returns {{ actions: object[] } | { question: object } | null}  null when any part of it cannot be read
  */
 function readOrder(text, now) {
-  const whole = withoutHouseWords(tidy(text).replace(W.BIRD_SHED, ""));
+  const whole = withoutHouseWords(tidy(text));
   if (!whole || isNoOrder(whole) || has(whole, W.INSTEAD)) return null;
   const families = familiesIn(whole);
   const groups = now.config.others ?? [];

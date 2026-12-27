@@ -153,7 +153,7 @@ const withoutGoal = (talk) => ({ goal: "none", without: talk?.without ?? [], ski
  * The next step of a talk, or null when the words do not belong to one.
  * @param {{ text: string, talk: object|null, question: object|null, isGoal: boolean, config: object, assumptions: object, land: object|null, runCalculation: Function }} input
  */
-function converse({ text, talk: before, question, isGoal, config, assumptions, land, runCalculation, refill }) {
+function converse({ text, talk: before, question, isGoal, config, assumptions, land, runCalculation, refill, ground: said }) {
   const whole = tidy(text);
   const known = { without: [], skipped: [], ...(before ?? {}) };
   const { shown, ...kept } = known;
@@ -194,7 +194,7 @@ function converse({ text, talk: before, question, isGoal, config, assumptions, l
       const wrong = Object.keys(WRONG).filter((id) => has(whole, WRONG[id]));
       if (wrong.length === 1 && readNumbers(whole).length === 0 && !has(whole, HALF) && !has(whole, CHANGE) && !has(whole, NOT) && !has(whole, EXPLAIN) && isOnly(whole, TOO_COSTLY, WRONG[wrong[0]])) return next({ ...kept, ...WRONG_GOAL[wrong[0]] });
     } else {
-      const read = question.id === "budget" ? readBudget(text) : readLand(text);
+      const read = question.id === "budget" ? readBudget(text) : (said ?? readLand(text));
       if (read) return next(question.id === "budget" ? withBudget(read) : { ...kept, land: read });
       if (has(whole, SKIP) && isOnly(whole, SKIP)) return next({ ...kept, skipped: [...kept.skipped, question.id] });
       // A number with nothing to say what it counts: asked again. Anything else is a new wish.

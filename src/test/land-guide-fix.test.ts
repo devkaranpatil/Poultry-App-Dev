@@ -635,16 +635,74 @@ describe('a house word without a house number is the open shed', () => {
   });
 });
 
-describe('a numbered bird shed is no count of birds', () => {
-  it.each([
-    'पक्षीघर 2 निकालो', 'पक्षीघर 2 हटाना है', 'पक्षी घर 2 निकालो', 'मुर्गीशाला 2 निकालो', 'मुर्गी शेड 2 निकालो',
-    'मुर्गी शेड 2 हटाओ', 'कोंबडी शेड 2 काढा', 'murgi shed 2 hatao', 'chicken shed 2 remove', 'remove chicken shed 2', 'पक्षीघर 2 हटाओ', 'मुर्गीशाला 2 हटाओ', 'poultry shed 2 remove', 'मुर्गी का शेड 2 हटाओ',
-  ])('"%s"', (text) => {
+describe('a house for birds by a number is no count of birds', () => {
+  it.each(['पक्षीघर 2 निकालो', 'पक्षीघर 2 हटाना है', 'पक्षी घर 2 निकालो', 'मुर्गीशाला 2 निकालो', 'पक्षीघर 2 हटाओ', 'मुर्गीशाला 2 हटाओ'])('"%s"', (text) => {
     for (const farm of [farmOf(), three()]) {
       const answer = tell(text, farm);
       const actions = [...(answer.actions ?? []), ...(answer.question?.choices ?? []).flatMap((each: any) => each.actions)];
       expect(actions.filter((each: any) => ['birds', 'sheds'].includes(each.action)), text).toEqual([]);
     }
+  });
+});
+
+/* ------------------------------ fix round 5 ------------------------------ */
+
+/** Birds, where they are, and the verb, with what is to be done to the number of birds. */
+const BIRD_CROSS = [
+  {
+    birds: ['मुर्गी', 'मुर्गियां', 'मुर्गियाँ', 'पक्षी'],
+    orders: [['शेड में', 'रखो', 'to'], ['शेड में', 'करो', 'to'], ['शेड में', 'जोड़ो', 'more'], ['शेड से', 'हटाओ', 'less']],
+  },
+  {
+    birds: ['कोंबडी', 'कोंबड्या', 'पक्षी'],
+    orders: [['शेडमध्ये', 'ठेवा', 'to'], ['शेडमध्ये', 'करा', 'to'], ['शेड मध्ये', 'ठेवा', 'to'], ['शेडमध्ये', 'वाढवा', 'more'], ['शेडमधील', 'कमी करा', 'less']],
+  },
+  {
+    birds: ['murgi', 'murgiyan', 'kombdi', 'kombdya', 'pakshi'],
+    orders: [['shed me', 'rakho', 'to'], ['shed mein', 'karo', 'to'], ['shed se', 'hatao', 'less']],
+  },
+] as const;
+const ENGLISH_CROSS = [['put', 'in', 'to'], ['keep', 'in', 'to'], ['add', 'in', 'more']] as const;
+
+const crossed = () => {
+  const found: { text: string; action: object }[] = [];
+  const action = (kind: string, n: number) => (kind === 'to' ? { action: 'birds', to: n } : { action: 'birds', by: kind === 'more' ? n : -n });
+  for (const { birds, orders } of BIRD_CROSS) {
+    for (const bird of birds) {
+      for (const [place, verb, kind] of orders) {
+        const n = kind === 'less' ? 100 : 500;
+        for (const text of [`${n} ${bird} ${place} ${verb}`, `${bird} ${place} ${n} ${verb}`, `${place} ${n} ${bird} ${verb}`]) found.push({ text, action: action(kind, n) });
+      }
+    }
+  }
+  for (const bird of ['chickens', 'hens', 'birds', 'chicken']) {
+    for (const [verb, where, kind] of ENGLISH_CROSS) {
+      const n = 500;
+      for (const text of [`${verb} ${n} ${bird} ${where} the shed`, `${where} the shed ${verb} ${n} ${bird}`]) found.push({ text, action: action(kind, n) });
+    }
+  }
+  return found;
+};
+
+describe('birds said to be in a shed are still counted', () => {
+  it('for every word for birds, place and verb', () => {
+    const farm = farmOf({ length: 30, width: 9, shedCount: 2 });
+    const bad: string[] = [];
+    for (const { text, action } of crossed()) {
+      const answer = tell(text, farm);
+      if (JSON.stringify(answer.actions) !== JSON.stringify([action])) bad.push(`${text}: ${answer.kind} ${JSON.stringify(answer.actions ?? answer.question?.id ?? '')}`);
+    }
+    expect(bad).toEqual([]);
+  }, 60_000);
+
+  // Not understood before this work either, so left: it asks and changes nothing.
+  it.each(['remove 100 chickens from the shed', 'from the shed remove 100 hens', 'remove 100 birds from the shed', '500 murgi shed madhe theva', 'kombdya shed madhe 500 theva'])('"%s" is still asked about', (text) => {
+    expect(tell(text, farmOf()).kind).toBe('unclear');
+  });
+
+  it.each(['40 मुर्गी शेड में रखो', '40 murgi shed me rakho', '100 मुर्गी शेड से हटाओ'])('"%s" moves no shed', (text) => {
+    const actions = tell(text, farmOf()).actions ?? [];
+    expect(actions.map((each: any) => each.action)).toEqual(['birds']);
   });
 });
 
@@ -673,5 +731,66 @@ describe('small things', () => {
     const start = performance.now();
     for (let i = 0; i < 100; i++) tidy(long);
     expect(performance.now() - start).toBeLessThan(100);
+  });
+});
+
+describe('two sides said while the land is asked for are the sides of the land', () => {
+  const farm = farmOf({ birdType: 'broiler', shedCount: 1 });
+  const questions = () => ({
+    'land-size': tell('how to fit more chickens in same land', farm),
+    land: { question: { id: 'land', choices: [{ id: 'skip', actions: [] }] }, talk: { goal: 'size', without: [], skipped: ['budget'] } },
+  });
+  const layer = () => tell('how many layers on my land', farm);
+  const SIDES: [string, number, number][] = [
+    ['100 by 50 feet', 30.48, 15.24], ['100 x 50 feet', 30.48, 15.24], ['30 by 15 metres', 30, 15], ['30 x 15 m', 30, 15],
+    ['100 feet by 50 feet', 30.48, 15.24], ['100 feet long and 50 feet wide', 30.48, 15.24], ['it is 100 by 50 feet', 30.48, 15.24],
+    ['100 फुट बाय 50 फुट', 30.48, 15.24], ['100 फुट लंबा और 50 फुट चौड़ा', 30.48, 15.24], ['मेरी ज़मीन 30 बाय 15 मीटर है', 30, 15],
+    ['30 बाय 15 मीटर आहे', 30, 15], ['लांबी 30 मीटर रुंदी 15 मीटर', 30, 15], ['100 by 50 feet hai', 30.48, 15.24], ['30 by 15 meter ahe', 30, 15],
+  ];
+  /** What the answer would change on the shed. */
+  const onShed = (answer: Answer) => (answer.actions ?? []).filter((each: any) => ['length', 'width', 'sheds'].includes(each.action));
+
+  it.each(['land-size', 'land'] as const)('%s', (id) => {
+    const { question, talk } = questions()[id];
+    expect(question.id).toBe(id);
+    for (const [text, lengthM, widthM] of SIDES) {
+      const answer = tell(text, farm, { question, ...(talk ? { talk } : {}) });
+      expect(onShed(answer), text).toEqual([]);
+      const carried = answer.talk?.land ?? { lengthM: answer.actions?.find((each: any) => each.action === 'landLength')?.to, widthM: answer.actions?.find((each: any) => each.action === 'landWidth')?.to };
+      const onOffer = [answer.proposals?.[0]?.config.land, carried].find((land) => land?.lengthM);
+      expect(onOffer, `${text}: ${answer.kind}`).toMatchObject({ lengthM, widthM });
+    }
+  });
+
+  it('are kept while cages or floor is still asked', () => {
+    const { question } = layer();
+    expect(question.id).toBe('land-layer');
+    const answer = tell('100 by 50 feet', farm, { question });
+    expect(answer).toMatchObject({ kind: 'ask', question: { id: 'land-layer' }, talk: { land: { lengthM: 30.48, widthM: 15.24 } } });
+    const chosen = tell('cages', farm, { question: answer.question, talk: answer.talk });
+    expect(chosen.kind).not.toBe('unclear');
+    expect(onShed(chosen)).toEqual([]);
+  });
+
+  it.each(['50 metres', '20 metres', '100 feet', '50 मीटर', '100 फुट', '50 metres long', '50 meter hai'])('one length, "%s", asks for the land again', (text) => {
+    for (const { question, talk } of [...Object.values(questions()), { ...layer(), talk: undefined }]) {
+      const answer = tell(text, farm, { question, ...(talk ? { talk } : {}) });
+      expect(answer, `${question.id} ${text}`).toMatchObject({ kind: 'ask', question: { id: question.id } });
+    }
+  });
+
+  it.each(['make the shed 100 by 50 feet', 'शेड 100 बाय 50 फुट करो', 'shed 100 by 50 feet kara', 'शेड 30 बाय 15 मीटर करा'])('"%s" is still the shed', (text) => {
+    for (const { question, talk } of Object.values(questions())) {
+      const answer = tell(text, farm, { question, ...(talk ? { talk } : {}) });
+      expect(answer.talk?.land?.lengthM, text).toBeUndefined();
+      expect((answer.actions ?? []).filter((each: any) => each.action.startsWith('land')), text).toEqual([]);
+    }
+  });
+
+  it('with no land question open two sides are not read as land', () => {
+    for (const [text] of SIDES.slice(0, 4)) {
+      const actions = tell(text, farm).actions ?? [];
+      expect(actions.filter((each: any) => each.action.startsWith('land')), text).toEqual([]);
+    }
   });
 });

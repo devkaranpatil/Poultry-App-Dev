@@ -670,4 +670,23 @@ function readLandWish(text) {
   return (manner === "order" ? readShort(said) : null) ?? readFill(said) ?? readAddHouse(said, manner) ?? readSeveralHouses(said, manner) ?? (manner === "order" ? readSetLand(said) : null);
 }
 
-module.exports = { MAX_CHARS, readLandWish };
+/** Words that may stand around a size said as the answer to "how much land?". */
+const AROUND_LAND = setOf(COMMON, OURS, IS, "it its it's the area");
+
+/**
+ * The words read as nothing but a size, for an open land question: `{ lengthM, widthM }` for two sides, "one" for a
+ * single length, null for anything else.
+ */
+function readSides(text) {
+  if (typeof text !== "string" || text.length > MAX_CHARS || isOddComma(text)) return null;
+  const spoken = clean(text);
+  if (!spoken || /(?:^|\s)[-−]\s*\d/.test(spoken) || RANGE.test(spoken)) return null;
+  const whole = spoken.replace(TWO_BEFORE_UNIT, "2");
+  const all = withUnits(whole);
+  const isOnlySize = (spans) => isAllKnown(whole, spans, [LAND, LENGTH, WIDTH, AND], AROUND_LAND);
+  const measured = sizeIn(whole, all);
+  if (measured !== "doubt" && measured?.size?.lengthM && measured.size.widthM) return isOnlySize(measured.spans) ? measured.size : null;
+  return all.length === 1 && isLong(all[0]) && isOnlySize([{ start: all[0].start, end: endOfUnit(whole, all[0]) }]) ? "one" : null;
+}
+
+module.exports = { MAX_CHARS, readLandWish, readSides };

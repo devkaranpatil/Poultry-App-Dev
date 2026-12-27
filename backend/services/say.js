@@ -37,14 +37,14 @@ function say({ text, config, assumptions = {}, loanTerms, land = null, question 
     return { kind: "do", actions, ...(allowed ? { talk: allowed } : {}) };
   };
 
-  const about = { text, config: now.config, assumptions: now.assumptions, land, talk, question, result: base.result, runCalculation };
+  const about = { text, config: now.config, assumptions: now.assumptions, land, talk, question, result: base.result, runCalculation, resume: (ground) => bargaining(false, ground) };
 
-  const bargaining = (isGoal) => converse({ text, talk, question, isGoal, config: now.config, assumptions: now.assumptions, land, runCalculation, refill: (so, allowed) => refillLand(about, so, allowed) });
+  const bargaining = (isGoal, ground) => converse({ ground, text, talk, question, isGoal, config: now.config, assumptions: now.assumptions, land, runCalculation, refill: (so, allowed) => refillLand(about, so, allowed) });
 
   // More land than the planner takes is said before a talk can keep it.
   const beyond = landBeyondLimit(about);
   if (beyond) return beyond;
-  if (question?.words) {
+  if (question?.words || question?.id === "land") {
     const answered = answerLandAsked(about);
     if (answered) return answered;
   } else if (question?.id === "which-house") {

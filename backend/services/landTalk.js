@@ -6,10 +6,10 @@ const LIMITS = require("../../shared/poultry-limits.json");
 const { NORMS, BIRD_TYPES, isSupported, sqftPerBird } = require("../data/poultry/norms");
 const { footprintsOf, landFor, onLand } = require("./bargain");
 const { fitsOn, search } = require("./placings");
-const { readLandWish } = require("./landWords");
+const { readLandWish, readSides } = require("./landWords");
 const { CHOICES, UNITS, words } = require("./orderWords");
 const { numbersAsDigits, tidy } = require("./spokenNumbers");
-const { readLand: spokenLand } = require("./talk");
+const { readLand: spokenLand, withoutGoal } = require("./talk");
 const { flockSize, spaceFor } = require("./flock");
 const { fitOnLand, mostBirds, readLand, size } = require("./poultry/landFit");
 const { defaultAssumptions } = require("./poultry/production");
@@ -526,9 +526,29 @@ function withUnit(words, numbers, unit) {
   return text.replace(/\s+/g, " ").trim();
 }
 
+/** Two sides said while the land is asked for are the land's. One length is not its size, so the land is asked again. */
+function answerSides(about) {
+  const said = readSides(about.text);
+  if (!said) return null;
+  const { question, talk } = about;
+  const again = { kind: "ask", question, ...(talk ? { talk } : {}) };
+  if (said === "one") return again;
+  const land = landFor(said, about.config);
+  const problem = land ? landLimit(land) : fact("land-too-small");
+  if (problem) return tell([problem]);
+  if (question.id === "land") return about.resume(said);
+  const wish = readLandWish(question.words);
+  if (!wish) return null;
+  if (question.id === "land-size") return answer(about, { ...wish, land: said }, question.words);
+  // "Cages or floor?" is still to be answered: the talk keeps the land. Words that named a land of their own leave two.
+  return wish.land ? again : { ...again, talk: { ...(talk ?? withoutGoal(null)), land: said } };
+}
+
 /** The answer to a question this file asked, which holds the words it was about; null when this is no answer to it. */
 function answerLandAsked(about) {
   const { text, question } = about;
+  const sides = ["land-size", "land-layer", "land"].includes(question.id) ? answerSides(about) : null;
+  if (sides || question.id === "land") return sides;
   const wish = readLandWish(question.words);
   if (!wish) return null;
   if (question.id === "land-size") {
