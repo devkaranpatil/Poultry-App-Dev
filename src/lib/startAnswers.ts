@@ -43,10 +43,14 @@ export type AmountError = 'positive' | 'whole' | 'tooBig';
 /** Devanagari digits as the ones a number is read from: "२" is "2". */
 export const westernDigits = (text: string) => text.replace(/[०-९]/g, (digit) => String(digit.charCodeAt(0) - '०'.charCodeAt(0)));
 
-/** A number as typed: either script's digits, commas and spaces allowed. Null when empty, NaN when it is no number. */
+/**
+ * A number as typed: either script's digits with at most one point, commas and spaces allowed. Null when empty, NaN
+ * when it is anything else ("1e3", "0x10", a sign).
+ */
 export function readNumber(text: string): number | null {
   const cleaned = westernDigits(text).replace(/[,\s]/g, '');
-  return cleaned === '' ? null : Number(cleaned);
+  if (cleaned === '') return null;
+  return /^(\d+(\.\d*)?|\.\d+)$/.test(cleaned) ? Number(cleaned) : NaN;
 }
 
 /** A number the farmer typed: commas and spaces allowed ("1,00,000"); empty means not given. */
