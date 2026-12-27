@@ -2026,4 +2026,16 @@ export const mr: Record<string, string> = {
   "farm.ask.money.1": "प्रकल्पाचा खर्च कसा कमी करू?",
   "farm.ask.money.2": "या फार्मसाठी बँक कर्ज मिळेल का?",
   "farm.more": "या भागात आणखी",
+  // land: screen (start)
+  // Only the screen task writes here.
+  // land: screen (end)
+  // land: view (start)
+  // Only the view task writes here.
+  // land: view (end)
+  // land: guide (start)
+  // Only the guide task writes here.
+  // land: guide (end)
+  // land: report (start)
+  // Only the report task writes here.
+  // land: report (end)
 };
