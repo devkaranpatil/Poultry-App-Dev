@@ -4,10 +4,10 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { useI18n } from '@/context/I18nContext';
-import { cn } from '@/lib/utils';
 import type { ShedGroup } from '@/types/farm';
 import type { LandFit, PlacedOnLand } from '@/types/land';
-import { mainRow, plotInScene, spreadLabels } from './birdSpace';
+import { plotInScene, spreadLabels } from './birdSpace';
+import { houseSpots } from './houseSpots';
 import { insetsAt, type Insets } from './landView';
 import { InstanceSet } from './instanceSet';
 import { InstancedPart } from './instancing';
@@ -189,85 +189,6 @@ function HouseSheds({ house, sheds, material, quality }: { house: LandHouse; she
   useDisposal(items);
   const set = useMemo(() => sheds.reduce((all, shed) => all.add([shed.x, 0, shed.z], 1), new InstanceSet()), [sheds]);
   return <InstancedPart name={`land-sheds-${house.id}`} set={set} geometry={shape} material={material} castShadow={quality !== 'lite'} receiveShadow={quality !== 'lite'} />;
-}
-
-interface HouseNameProps {
-  house: LandHouse;
-  /** The house's number in the list, as on the plan from above. */
-  number: number;
-  /** "2 sheds", in the farmer's language: what drei's Html holds has no access to it. Null when none has a place. */
-  sheds: string | null;
-  open: boolean;
-  /** Many houses: on a phone there is room for their numbers only. */
-  crowded: boolean;
-  onOpen?: () => void;
-}
-
-function HouseName({ house, number, sheds, open, crowded, onOpen }: HouseNameProps) {
-  const label = (
-    <span
-      className={cn(
-        'flex max-w-48 gap-1 whitespace-nowrap rounded-full border-2 px-2.5 py-1 text-label-13 font-semibold shadow-elevated',
-        open ? 'border-card bg-primary text-primary-foreground' : 'border-primary bg-card text-foreground transition-transform group-hover/shed:scale-110 motion-reduce:transition-none'
-      )}
-    >
-      <span className={cn(house.named === false && (crowded ? 'sm:hidden' : 'hidden'))}>{number}</span>
-      <span className={cn('truncate', crowded && 'hidden sm:inline')}>{house.name}</span>
-      {crowded || !sheds ? null : <span className="shrink-0">· {sheds}</span>}
-    </span>
-  );
-  if (!onOpen) return <div aria-hidden="true">{label}</div>;
-  return (
-    // As with the names in OtherSheds: the list under the plan opens the same houses by keyboard.
-    <button
-      type="button"
-      tabIndex={-1}
-      aria-hidden="true"
-      title={house.name}
-      data-testid={`land-house-${house.id}`}
-      onPointerDown={(event) => event.stopPropagation()}
-      onPointerUp={(event) => event.stopPropagation()}
-      onClick={(event) => {
-        event.stopPropagation();
-        onOpen();
-      }}
-      className="group/shed flex min-h-11 min-w-11 items-center justify-center"
-    >
-      {label}
-    </button>
-  );
-}
-
-/**
- * A name for each house with a place on the land, at the middle of its longest row, and for the open house wherever it
- * is. In metres from the plot's middle; `place` is where that middle lies in the scene.
- */
-export function houseSpots(
-  fit: LandFit,
-  houses: LandHouse[],
-  openHouseId: string,
-  place: { x: number; z: number },
-  t: (key: string, vars?: Record<string, string | number>) => string,
-  onOpenHouse?: (id: string) => void
-): SceneLabel[] {
-  return houses.flatMap((house, i): SceneLabel[] => {
-    const open = house.id === openHouseId;
-    const sheds = fit.placed.filter((shed) => shed.houseId === house.id);
-    const row = mainRow(sheds);
-    const openHouse = open || !onOpenHouse ? undefined : () => onOpenHouse(house.id);
-    if (!open && (!row || !openHouse)) return [];
-    // An open house with no place on the land still stands in the middle of the scene.
-    const [x, z] = row ? [(row.x0 + row.x1) / 2, (row.z0 + row.z1) / 2] : [-place.x, -place.z];
-    const words = sheds.length === 0 ? null : sheds.length === 1 ? t('groups.shedsOne') : t('groups.sheds', { count: sheds.length });
-    return [
-      {
-        id: house.id,
-        at: [x, house.ridgeHeight + 1.5, z],
-        tappable: Boolean(openHouse),
-        node: <HouseName house={house} number={i + 1} sheds={words} open={open} crowded={houses.length > 4} onOpen={openHouse} />,
-      },
-    ];
-  });
 }
 
 interface LandShedsProps {

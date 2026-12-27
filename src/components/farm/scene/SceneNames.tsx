@@ -9,10 +9,12 @@ import { optionKey, type BirdType, type FarmConfig } from '@/types/farm';
 import type { LandFit } from '@/types/land';
 import { mainRow, plotInScene } from './birdSpace';
 import type { Insets } from './landView';
-import { GroundWords, groundSpots } from './LandGround';
-import { SpreadLabels, houseSpots, type LandHouse, type SceneLabel } from './LandSheds';
-import { partSpots, type ModelPart } from './PartLabels';
-import { alertPlaces, alertSpots, type AlertedHouse, type SceneAlerts } from './ShedAlertMarks';
+import { GroundWords } from './LandGround';
+import { groundSpots } from './groundSpots';
+import { SpreadLabels, type LandHouse, type SceneLabel } from './LandSheds';
+import { houseSpots } from './houseSpots';
+import { partSpots, type ModelPart } from './partSpots';
+import { alertPlaces, alertSpots, type AlertedHouse, type SceneAlerts } from './alertSpots';
 import { OtherShedName } from './OtherSheds';
 
 export type NamedHouse = LandHouse & { birdType: BirdType; shedCount: number; named: boolean };

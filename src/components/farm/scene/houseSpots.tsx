@@ -1,0 +1,36 @@
+import type { LandFit } from '@/types/land';
+import { mainRow } from './birdSpace';
+import { HouseName } from './HouseName';
+import type { LandHouse, SceneLabel } from './LandSheds';
+
+/**
+ * A name for each house with a place on the land, at the middle of its longest row, and for the open house wherever it
+ * is. In metres from the plot's middle; `place` is where that middle lies in the scene.
+ */
+export function houseSpots(
+  fit: LandFit,
+  houses: LandHouse[],
+  openHouseId: string,
+  place: { x: number; z: number },
+  t: (key: string, vars?: Record<string, string | number>) => string,
+  onOpenHouse?: (id: string) => void
+): SceneLabel[] {
+  return houses.flatMap((house, i): SceneLabel[] => {
+    const open = house.id === openHouseId;
+    const sheds = fit.placed.filter((shed) => shed.houseId === house.id);
+    const row = mainRow(sheds);
+    const openHouse = open || !onOpenHouse ? undefined : () => onOpenHouse(house.id);
+    if (!open && (!row || !openHouse)) return [];
+    // An open house with no place on the land still stands in the middle of the scene.
+    const [x, z] = row ? [(row.x0 + row.x1) / 2, (row.z0 + row.z1) / 2] : [-place.x, -place.z];
+    const words = sheds.length === 0 ? null : sheds.length === 1 ? t('groups.shedsOne') : t('groups.sheds', { count: sheds.length });
+    return [
+      {
+        id: house.id,
+        at: [x, house.ridgeHeight + 1.5, z],
+        tappable: Boolean(openHouse),
+        node: <HouseName house={house} number={i + 1} sheds={words} open={open} crowded={houses.length > 4} onOpen={openHouse} />,
+      },
+    ];
+  });
+}
