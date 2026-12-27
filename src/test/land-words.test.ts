@@ -678,6 +678,8 @@ describe('on the land the farmer has', () => {
     ['meri zameen par kitni murgi', {}],
     ['meri zameen par kitne shed ban sakte hain', { wants: 'sheds' }],
     ['mere plot mein kitni murgi aa sakti hain', {}],
+    ['mazya jaminit kiti kombdya bastil', {}],
+    ['majhya jaminivar kiti shed bandhta yetil', { wants: 'sheds' }],
     ['मेरी जमीन पर कितने पक्षी आएंगे', {}],
     ['मेरी जमीन में कितनी मुर्गियां आ सकती हैं', {}],
     ['मेरी जमीन पर कितने शेड बन सकते हैं', { wants: 'sheds' }],

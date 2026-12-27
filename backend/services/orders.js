@@ -403,7 +403,10 @@ function isDoubtful(whole, { actions }) {
  * @returns {{ actions: object[] } | { question: object } | null}  null when any part of it cannot be read
  */
 function readOrder(text, now) {
-  const whole = tidy(text);
+  const said = tidy(text);
+  // Where the birds are counts for nothing beside their number; without a bird named, the house is what is talked of.
+  const elsewhere = said.replace(W.IN_THE_HOUSE, " ").trim();
+  const whole = familiesIn(elsewhere).length > 0 || has(elsewhere, W.BIRDS) ? elsewhere : said;
   if (!whole || isNoOrder(whole) || has(whole, W.INSTEAD)) return null;
   const families = familiesIn(whole);
   const groups = now.config.others ?? [];
@@ -460,7 +463,7 @@ const KINDS_OF_WORD = [
   ["D", /^\d{1,6}$/],
   ["N", "number|num|nambar|नंबर|नम्बर|क्रमांक|नं"],
   ["S", /^sheds$/],
-  ["H", "house|home|ghar|murgighar|kombdighar|shed|घर|घरातील|मुर्गीघर|कोंबडीघर|कोंबडीघरातील|शेड"],
+  ["H", `${W.HOUSE_LATIN}|${W.HOUSE_DEVA}|home|shed|शेड`],
   ["F", "wala|wali|wale|vala|vali|वाला|वाली|वाले|वाल"],
   ["T", "the"],
 ].map(([letter, pattern]) => [letter, typeof pattern === "string" ? new RegExp(`^(?:${fold(pattern)})$`) : pattern]);
@@ -471,11 +474,22 @@ const NAMES_NONE = new RegExp(`^(?:${fold("a|an|that|this|which|one|wo|voh|yes|y
 const REFUSED = new RegExp(
   `${W.NOT.source}|(?<![a-z])(?:cancel|neither|none|rehne do|rahne do|jaane do|jane do|rahu de)(?![a-z])|(?<![\\u0900-\\u097f])(?:${fold("रहने दो|जाने दो|राहू दे|राहू द्या|कैंसल|कॅन्सल|रद्द")})`
 );
-/** The order that was asked about, said again before the house. */
-const SAID_AGAIN = [
-  ["removeHouse", "remove|delete|drop|hatao|hata do|हटाओ|हटा दो|हटवा|काढा|काढून टाका"],
-  ["openHouse", "open|show me|show|kholo|खोलो|खोल दो|दिखाओ|उघडा|दाखवा"],
-].map(([action, verbs]) => [action, new RegExp(`^(?:(?:please|pls|plz|कृपया) )?(?:${fold(verbs)})(?: |$)`)]);
+/** The words for removing and opening a house, first as in English or last as in Hindi and Marathi. */
+const HOUSE_VERBS = [
+  ["removeHouse", "remove|delete|drop|hatao|hata do|hata dijiye|kadha|kadhun taka|हटाओ|हटा दो|हटा दीजिए|हटाइए|हटवा|काढा|काढून टाका"],
+  ["openHouse", "open|show me|show|see|kholo|khol do|dikhao|dikha do|ughda|dakhva|खोलो|खोल दो|दिखाओ|दिखा दो|उघडा|दाखवा"],
+].map(([action, verbs]) => [
+  action,
+  new RegExp(`^(?:(?:please|pls|plz|कृपया) )?(?:${fold(verbs)})(?: |$)`),
+  new RegExp(`(?:^| )(?:(?:${fold("को|ko|ला|la")}) )?(?:${fold(verbs)})(?: (?:${fold("please|pls|plz|ji|कृपया|जी")}))?$`),
+]);
+/** A sentence without the verb of this order, said first or last. */
+const withoutVerb = (said, action) => {
+  const [, first, last] = HOUSE_VERBS.find(([name]) => name === action) ?? [];
+  return first ? said.replace(first, "").replace(last, "") : said;
+};
+/** "House 2?", "-2", "2%" and "₹2" are no house number. */
+const NOT_A_NUMBER_OF_A_HOUSE = /[?？%₹$]|(?<![\p{L}\p{M}\p{N}.])[-−–+] ?\d/u;
 const HOUSE_BEFORE_NO = new RegExp(`(?<![a-z\\u0900-\\u097f])(${fold("house|ghar|murgighar|shed|घर|मुर्गीघर|कोंबडीघर|शेड")}) no(?=\\.? ?\\d)`, "g");
 
 const tokensOf = (text) => text.split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean);
@@ -485,9 +499,8 @@ const answerText = (text) =>
     .replace(/(\d) +(st|nd|rd|th)(?![a-z])/g, "$1$2")
     .replace(HOUSE_BEFORE_NO, "$1 number")
     .replace(/(?<![a-z])(?:number|no)\. ?(?=\d)/g, "number ")
-    .replace(/(?<![a-z])(?:murgi|kombdi) ghar(?![a-z])/g, "ghar")
-    .replace(new RegExp(fold("(?:मुर्गी|कोंबडी) घर"), "g"), "घर")
-    .replace(/(?<![a-z])(?:poultry|chicken) house(?![a-z])/g, "house");
+    .replace(/(?<![a-z])(?:murgi|kombdi|poultry|hen|chicken|bird) ?(?=(?:ghar|house)(?![a-z]))/g, "")
+    .replace(new RegExp(`${fold("(?:मुर्गी|मुर्गियों|कोंबडी|कोंबड्यां|पोल्ट्री|कुक्कुट)")} ?(?:(?:के|का|की|चा|चे|च्या) )?(?=घर)`, "g"), "");
 
 /** The number a word stands for: "2", "two", "दोन", "do"; null when it is none. */
 const numberOf = (token) => {
@@ -547,22 +560,76 @@ function readHouse(text, question, config) {
     return chosen ? { actions: chosen.actions } : "again";
   };
   const whole = answerText(text);
-  if (REFUSED.test(whole)) return "again";
+  if (REFUSED.test(whole) || NOT_A_NUMBER_OF_A_HOUSE.test(tidy(text))) return "again";
   let said = tokensOf(whole).join(" ");
   const everything = said;
   const asked = question.choices[0]?.actions[0]?.action;
-  for (const [action, verb] of SAID_AGAIN) if (action === asked) said = said.replace(verb, "");
+  said = withoutVerb(said, asked);
+  const isSaidAgain = said !== everything;
   said = said.replace(/^(?:(?:please|pls|plz|कृपया) )+|(?: (?:please|pls|plz|कृपया))+$/g, "");
   const words = kindsOf(tokensOf(said));
-  const named = said ? all.filter((house) => house.name && tokensOf(answerText(house.name)).join(" ") === said) : [];
+  const nameOf = (house) => tokensOf(answerText(house.name)).join(" ");
+  const namedBy = (name) => (name ? all.filter((house) => house.name && nameOf(house) === name) : []);
+  // "House North", "मुर्गीघर North": the name beside a house word.
+  const isHouseWord = (word) => word?.letter === "H";
+  const beside = words.slice(isHouseWord(words[0]) ? 1 : 0, isHouseWord(words.at(-1)) ? -1 : undefined);
+  const named = namedBy(said).length > 0 ? namedBy(said) : namedBy(beside.map((word) => word.token).join(" "));
   const placed = placedBy(words, said === everything && words.length === 1, all, offered);
   if (placed) return pick(named.every((house) => house === placed.house) ? placed.house : null);
   // A name picks only when one of its words is a word of its own: a house named "haan" or "2" is not picked by it.
-  if (named.length > 0 && !words.every(isPlainWord)) return pick(named.length === 1 ? named[0] : null);
-  if (named.length > 0) return "again";
+  if (named.length > 0) {
+    // A house is removed by its name only beside a house word or the order: a name may be any word of yes or no.
+    const isMeant = asked !== "removeHouse" || isSaidAgain || words.some(isHouseWord);
+    return isMeant && !beside.every(isPlainWord) && named.length === 1 ? pick(named[0]) : "again";
+  }
   const isAnswer = words.every(isPlainWord) && (words.length > 0 || everything !== "" || whole !== "");
   return isAnswer ? "again" : null;
 }
+
+/**
+ * "Remove house 2", "कोंबडीघर 3 उघडा" said with no question open. The house word stands before its number ("2 घर" is two
+ * houses), the only house is never removed, and a number no house has is asked about.
+ * @returns {{ actions: object[] } | { question: object } | { oneHouse: true } | null}
+ */
+function readHouseOrder(text, config) {
+  if (NOT_A_NUMBER_OF_A_HOUSE.test(tidy(text))) return null;
+  const whole = answerText(text);
+  if (REFUSED.test(whole)) return null;
+  const said = tokensOf(whole).join(" ");
+  const found = HOUSE_VERBS.map(([action]) => ({ action, rest: withoutVerb(said, action) })).filter((each) => each.rest !== said);
+  if (found.length !== 1) return null;
+  const [{ action, rest }] = found;
+  const words = kindsOf(tokensOf(rest.replace(/(?<![^ ])(?:the|please|pls|plz|कृपया)(?![^ ])/g, "")));
+  if (!/^(?:HN?[DW]|DNH)$/.test(words.map((word) => word.letter).join(""))) return null;
+  // "Shed 2" may be two sheds, and "घर दो" is "give the house".
+  if (words.some((word) => /^(?:sheds?|शेड|do|दो)$/.test(word.token) && word.letter !== "D")) return null;
+  const all = [config, ...(config.others ?? [])].sort((a, b) => compareHouseIds(a.id ?? "", b.id ?? ""));
+  const house = all[words.find((word) => word.value !== undefined).value - 1];
+  if (all.length === 1 && (action === "removeHouse" || !house)) return { oneHouse: true };
+  if (!house) return whichHouse(all, (each) => [{ action, to: each.id }]);
+  return house.id ? act({ action, to: house.id }) : null;
+}
+
+/** Words that order a change, as against words that describe a house. */
+const ORDER_VERB = W.words(
+  "make|add|set|change|remove|delete|increase|reduce|decrease|raise|lower|switch|convert|put|build|karo|kar do|kijiye|banao|jodo|hatao|hata do|badlo|badhao|lagao|kara",
+  "करो|करें|करा|कर दो|कर दीजिए|बनाओ|जोड़ो|जोडा|हटाओ|हटा दो|बदलो|बढ़ाओ|घटाओ|वाढवा|लावा|लगाओ|काढा|कमी करा|बांधा|रखो|ठेवा"
+);
+const THE_ONE = new RegExp(`(?<![a-z])(?:wala|wali|wale|vala|vali)(?![a-z])|(?<![a-z])the (?:[a-z]+ )*one(?![a-z])|${fold("वाला|वाली|वाले")}`);
+/** A house or shed with its number: "shed 2", "2 sheds"; not "shed 20 metres long". */
+const A_NUMBERED_HOUSE = new RegExp(
+  `(?:house|ghar|sheds?|${fold("घर|शेड")}) (?:(?:number|no|${fold("नंबर|क्रमांक")}) )?\\d+(?![\\d.]| ?(?:m(?![a-z])|met|ft|feet|${fold("मीटर|फुट|फूट")}))|\\d (?:(?:number|${fold("नंबर")}) )?(?:house|ghar|sheds?|${fold("घर|शेड")})`
+);
+/** With "which house?" open, only a plain new order may change the farm. */
+const isNewOrder = (text) => {
+  const whole = numbersAsDigits(answerText(text)).trim();
+  return ORDER_VERB.test(whole) && !THE_ONE.test(whole) && !A_NUMBERED_HOUSE.test(whole);
+};
+/** A question for the advisor ("why are my birds dying"): no number, no "the one", and a word that asks. */
+const isForAdvisor = (text) => {
+  const whole = tidy(text);
+  return !/\d/.test(numbersAsDigits(whole)) && tokensOf(whole).length >= 3 && !THE_ONE.test(whole) && (W.EXPLAIN.test(whole) || /(?<![\u0900-\u097f])का(?![\u0900-\u097f]).*आहे/.test(whole));
+};
 
 /** Nothing is said but the bird, its shed, small words and `more`. */
 function isOnlyBird(whole, more) {
@@ -651,4 +718,4 @@ function readAnswer(text, question) {
   return picked.length === 1 ? { picked: picked[0], actions: picked[0].actions } : null;
 }
 
-module.exports = { clausesOf, directionOf, isNoOrder, namedIn, readAnswer, readHouse, readOrder, unknownWords, withoutNumbers, wordsOf, withUnits };
+module.exports = { clausesOf, directionOf, isNoOrder, namedIn, readAnswer, readHouse, readHouseOrder, isForAdvisor, isNewOrder, readOrder, unknownWords, withoutNumbers, wordsOf, withUnits };

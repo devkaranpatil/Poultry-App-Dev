@@ -70,7 +70,22 @@ const UNITS = {
   inr: words("rs|rupees?|rupaye|rupay|inr", "रुप|रु(?![\\u0900-\\u097f])"),
 };
 
-const BIRDS = words("birds?|chickens?|hens?|flock|murgi(?:y?an?|yon)?|kombd\\w*|pakshi", "मुर्ग|पक्ष|कोंबड");
+/* A house word is never a bird word: "मुर्गीघर", "कोंबड्यांचे घर", "murgi ghar" name a house. These words are shared by
+   orderWords, orders and say; "खाना" counts only when joined, because "मुर्गी का खाना" is their feed. */
+const NOT_A_HOUSE_LATIN = "(?!(?: (?:ka|ke|ki|cha|che|chya))? ?ghar)";
+const NOT_A_HOUSE = "(?![\\u0900-\\u097f]*(?:(?: (?:के|का|की|चा|चे|च्या))? ?घर|खान))";
+/** The names of a house, in Latin letters and in Devanagari with the endings it takes. */
+const HOUSE_LATIN = "(?:(?:murgi|kombdi|poultry|hen|chicken|bird) ?)?(?:ghar|house|coop)s?";
+const HOUSE_DEVA = "(?:(?:मुर्गी|मुर्गियों|कोंबडी|कोंबड्यां|पोल्ट्री|कुक्कुट)(?: ?(?:के |का |की |चा |चे |च्या )?घर| ?खाना)|घर)(?:ों|े|ं|ा|ाला|ाचे|ात|ातील|ामध्ये)?";
+/** "In the hen house", said of birds: where they are, not which house. A number before it counts houses. */
+const IN_THE_HOUSE = new RegExp(
+  `(?<![\\d] ?)(?<![a-z\\u0900-\\u097f])(?:${fold("(?:मुर्गी|कोंबडी) ?घर(?:ात|ामध्ये| में| मे| मध्ये| मधे)")}|(?:murgi|kombdi) ?ghar (?:mein|me|madhe|madhye))(?![a-z\\u0900-\\u097f])`,
+  "g"
+);
+const BIRDS = words(
+  `birds?|chickens?|hens?|flock|murgi(?:y?an?|yon)?${NOT_A_HOUSE_LATIN}|kombd(?![a-z]*(?: (?:ka|ke|cha|che|chya))? ?ghar)\\w*|pakshi`,
+  `मुर्ग${NOT_A_HOUSE}|पक्ष|कोंबड${NOT_A_HOUSE}`
+);
 const LAYERS = words("layers?|egg (?:birds?|hens?|layers?)", "लेयर");
 const SHED = words("sheds?", "शेड");
 
@@ -176,4 +191,4 @@ const ANSWERS = {
   by: words("by|more|fewer|less|add"), to: words("to|total|in all|altogether", "कुल|एकूण"),
 };
 
-module.exports = { ANSWERS, BIGGER, CHANGE, DOUBLE, HALF, PLACE, SWITCH, ANOTHER_SHED, FILLERS, MOVING, OPEN, PART_NOUNS, INSTEAD, NOT_UNLESS_LAST, PRICED, REMOVE, STATING, WANTING, TELLING, YES_OR_NO, BIRDS, BY, CHANGE_VERB, CHOICES, DISTRICTS, EXPLAIN, HEIGHT, HYPOTHETICAL, LAYERS, LESS, MORE, NOT, SHED, STATES, THINGS, UNITS, UP_TO, words };
+module.exports = { ANSWERS, BIGGER, CHANGE, DOUBLE, HALF, PLACE, SWITCH, ANOTHER_SHED, FILLERS, MOVING, OPEN, PART_NOUNS, INSTEAD, NOT_UNLESS_LAST, PRICED, REMOVE, STATING, WANTING, TELLING, YES_OR_NO, BIRDS, BY, CHANGE_VERB, CHOICES, DISTRICTS, EXPLAIN, HEIGHT, HYPOTHETICAL, LAYERS, LESS, MORE, NOT, SHED, STATES, THINGS, UNITS, UP_TO, words, HOUSE_DEVA, HOUSE_LATIN, IN_THE_HOUSE };

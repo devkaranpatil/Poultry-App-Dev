@@ -137,7 +137,7 @@ describe('"Which house?"', () => {
 
   it('takes the farmer\'s own name for a house', () => {
     const farm = farmOf({ id: 'h1', others: [group({ id: 'h2', birdType: 'layer-floor', name: 'North' }), group({ id: 'h3', birdType: 'layer-floor' })] as FarmConfig['others'] });
-    expect(tell('north', farm, { question: whichOf(farm).question })).toMatchObject({ kind: 'do', actions: [{ action: 'removeHouse', to: 'h2' }] });
+    expect(tell('house north', farm, { question: whichOf(farm).question })).toMatchObject({ kind: 'do', actions: [{ action: 'removeHouse', to: 'h2' }] });
   });
 
   it('gives way to a new order', () => {
@@ -401,5 +401,145 @@ describe('"on my land" with no size', () => {
     const asked = tell(text);
     expect(asked).toMatchObject({ kind: 'ask', question: { id: 'land-size' } });
     expect(factOf(tell('2 acres', farmOf(), { question: asked.question }), 'land-most')).toBeDefined();
+  });
+});
+
+/* ------------------------------ fix round 3 ------------------------------ */
+
+const HOUSE_FORMS = [
+  'मुर्गीघर', 'मुर्गी घर', 'मुर्गीघरों', 'मुर्गीघरा', 'कोंबडीघर', 'कोंबडी घर', 'कोंबडीघरे', 'कोंबडीघरात', 'कोंबडीघराला', 'कोंबड्यांचे घर', 'मुर्गीखाना',
+  'घर', 'murgighar', 'murgi ghar', 'kombdighar', 'kombdi ghar', 'poultry house', 'hen house', 'chicken house', 'house', 'ghar',
+];
+const REMOVE_VERBS = ['remove', 'हटाओ', 'हटा दो', 'हटाइए', 'hatao', 'hata do', 'काढा', 'काढून टाका', 'kadha'];
+const OPEN_VERBS = ['open', 'खोलो', 'दिखाओ', 'उघडा', 'दाखवा', 'kholo', 'dikhao', 'ughda', 'dakhva'];
+/** Neither removes nor opens. */
+const OTHER_VERBS = ['रखो', 'जोड़ो', 'ठेवा', ''];
+const three = () => houses(['h2', 'h3']);
+const one = () => farmOf({ id: 'h1' });
+const CHANGES_SHED = ['birds', 'length', 'width', 'housing', 'sheds', 'bird'];
+const changed = (answer: Answer) =>
+  [...(answer.actions ?? []), ...(answer.offer ?? []), ...(answer.question?.choices ?? []).flatMap((each: any) => each.actions)].filter((each: any) => CHANGES_SHED.includes(each.action));
+
+describe('a house word is never a bird word', () => {
+  it('changes no birds, length or housing for any form, number and verb, first or last, question open or not', () => {
+    const farm = three();
+    const { question } = whichOf(farm);
+    const bad: string[] = [];
+    for (const form of HOUSE_FORMS) {
+      for (const number of ['2', '3', '200']) {
+        for (const verb of [...REMOVE_VERBS, ...OPEN_VERBS, ...OTHER_VERBS]) {
+          for (const text of [`${form} ${number} ${verb}`, `${verb} ${form} ${number}`, `${number} ${form} ${verb}`]) {
+            for (const more of [{}, { question }]) {
+              const answer = tell(text.trim(), farm, more);
+              if (changed(answer).length > 0) bad.push(`${text} ${'question' in more ? '(open)' : ''}: ${JSON.stringify(changed(answer)).slice(0, 80)}`);
+            }
+          }
+        }
+      }
+    }
+    expect(bad.slice(0, 20)).toEqual([]);
+  }, 60_000);
+
+  it.each(['2 मुर्गी हटाओ', '2 कोंबड्या काढा'])('"%s" still removes birds', (text) => {
+    expect(tell(text, farmOf())).toMatchObject({ kind: 'do', actions: [{ action: 'birds', by: -2 }] });
+  });
+
+  it.each(['मुर्गीघर में 500 पक्षी', 'कोंबडीघरात 500 पक्षी', 'murgighar mein 500 birds'])('"%s" is still about birds', (text) => {
+    const answer = tell(text, farmOf());
+    expect([...(answer.actions ?? []), ...(answer.question?.choices ?? []).flatMap((each: any) => each.actions)].some((each: any) => each.action === 'birds')).toBe(true);
+  });
+});
+
+describe('the verb first or last, as a first order', () => {
+  const forms = ['house', 'ghar', 'घर', 'मुर्गीघर', 'कोंबडीघर', 'murgi ghar', 'poultry house'];
+  const texts = (verb: string, form: string, number: string) => [`${verb} ${form} ${number}`, `${form} ${number} ${verb}`];
+
+  it.each([...REMOVE_VERBS.map((verb) => ({ verb, action: 'removeHouse' })), ...OPEN_VERBS.map((verb) => ({ verb, action: 'openHouse' }))])('$verb', ({ verb, action }) => {
+    for (const form of forms) {
+      for (const text of texts(verb, form, '2')) expect(tell(text, three()), text).toMatchObject({ kind: 'do', actions: [{ action, to: 'h2' }] });
+    }
+  });
+
+  it.each(['घर 3 को हटाओ', 'ghar 3 ko hata do', 'कोंबडीघर 3 ला काढा', 'house number 3 hatao', '3 number house remove', 'remove the house 3', 'house three remove'])('"%s"', (text) => {
+    expect(tell(text, three())).toMatchObject({ kind: 'do', actions: [{ action: 'removeHouse', to: 'h3' }] });
+  });
+
+  it.each(['मुर्गीघर 3 हटा दो जी', 'house 3 hata do ji', 'कोंबडीघर 3 काढा जी'])('takes a polite "%s"', (text) => {
+    expect(tell(text, three())).toMatchObject({ kind: 'do', actions: [{ action: 'removeHouse', to: 'h3' }] });
+  });
+
+  it.each(['remove house 5', 'house 5 hatao', 'open house 9', 'मुर्गीघर 9 खोलो'])('"%s" names no house, so it asks and lists them', (text) => {
+    const answer = tell(text, three());
+    expect(answer).toMatchObject({ kind: 'ask', question: { id: 'which-house' } });
+    expect(answer.question.choices.map((each: any) => each.id)).toEqual(['h1', 'h2', 'h3']);
+  });
+
+  it.each([
+    'घर 2 मत हटाओ', 'कोंबडीघर 2 काढू नका', 'house 2 mat hatao', "don't remove house 2", 'do not open house 2', 'house 2 hatao?', 'remove house 2%', 'remove house -2',
+    '2 घर हटाओ', 'दो घर हटाओ', 'remove 2 houses', 'घर दो हटाओ', 'house 2 and 3 hatao', 'मेरा घर 2 साल पुराना है', 'house 2 was removed', 'house 2',
+  ])('"%s" removes and opens nothing', (text) => {
+    const answer = tell(text, three());
+    expect((answer.actions ?? []).filter((each: any) => /House/.test(each.action)), text).toEqual([]);
+  });
+
+  it('never takes the only house', () => {
+    for (const text of ['remove house 1', 'remove house 2', 'घर 1 हटाओ', 'कोंबडीघर 1 काढा']) {
+      const answer = tell(text, one());
+      expect(answer.kind, text).not.toBe('do');
+      expect(factOf(answer, 'one-house'), text).toBeDefined();
+    }
+  });
+});
+
+describe('describing a house while "Which house?" is open changes nothing', () => {
+  it.each([
+    'the 60 metre shed', '20 metre wala', '20 m', 'automatic wala', 'manual', 'gable', 'the one with less birds', 'longer', 'the big one', 'बड़ा वाला', 'मोठे', 'desi', 'open shed',
+    'the longer one', 'make the one longer', '500 birds', 'add 500 birds to house 2', 'shed 2 ko lamba karo', '60 फुट वाला करो', 'tin roof one', 'the shed with fans',
+  ])('"%s"', (reply) => {
+    const farm = three();
+    const answer = tell(reply, farm, { question: whichOf(farm).question });
+    expect(['do'], reply).not.toContain(answer.kind);
+    expect(answer.kind, reply).not.toBe('unclear');
+  });
+
+  it.each(['make it 20 metres long', 'add one more shed', 'शेड 20 मीटर लंबा करो'])('"%s" is a new order', (reply) => {
+    const farm = three();
+    expect(tell(reply, farm, { question: whichOf(farm).question }).kind).toBe('do');
+  });
+
+  it.each(['house 2 hatao', 'मुर्गीघर 2 हटाओ', 'कोंबडीघर 2 काढा', 'house 2 ko hata do', 'घर 2 काढून टाका'])('"%s" answers it', (reply) => {
+    const farm = three();
+    expect(tell(reply, farm, { question: whichOf(farm).question })).toMatchObject({ kind: 'do', actions: [{ action: 'removeHouse', to: 'h2' }] });
+  });
+
+  it.each(['house 2?', '2?', '-2', '2%', '₹2', 'house -2', 'मुर्गीघर 2?'])('"%s" asks again', (reply) => {
+    const farm = three();
+    expect(tell(reply, farm, { question: whichOf(farm).question })).toMatchObject({ kind: 'ask', question: { id: 'which-house' } });
+  });
+
+  it.each(['why are my birds dying', 'what is a layer', 'why are my hens not laying?', 'मेरी मुर्गियां क्यों मर रही हैं', 'लेयर क्या होता है', 'माझ्या कोंबड्या का मरत आहेत', 'meri murgi kyun mar rahi hai', 'layer kya hota hai'])(
+    '"%s" is left for the advisor', (reply) => {
+      const farm = three();
+      expect(tell(reply, farm, { question: whichOf(farm).question })).toEqual({ kind: 'unclear' });
+    });
+});
+
+describe('a name removes a house only with a house word or the order', () => {
+  const named = (name: string) => farmOf({ id: 'h1', others: [group({ id: 'h2', birdType: 'layer-floor', name }), group({ id: 'h3', birdType: 'layer-floor' })] as FarmConfig['others'] });
+
+  it.each(['North', 'ठीक है', 'sahi', 'done', 'leave it', 'छोड़ दो', 'wait'])('"%s" alone does not remove the house of that name', (name) => {
+    const farm = named(name);
+    expect(tell(name, farm, { question: whichOf(farm).question }).kind).not.toBe('do');
+  });
+
+  it.each(['house North', 'remove North', 'North हटाओ', 'North ko hatao', 'North house', 'मुर्गीघर North'])('"%s" removes it', (reply) => {
+    const farm = named('North');
+    expect(tell(reply, farm, { question: whichOf(farm).question })).toMatchObject({ kind: 'do', actions: [{ action: 'removeHouse', to: 'h2' }] });
+  });
+
+  it('opens by the name alone', () => {
+    const farm = named('North');
+    const { question } = tell('open the layers', farm);
+    expect(tell('north', farm, { question })).toMatchObject({ kind: 'do', actions: [{ action: 'openHouse', to: 'h2' }] });
   });
 });

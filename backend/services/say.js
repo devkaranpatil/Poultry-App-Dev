@@ -6,7 +6,7 @@ const ACTIONS = require("../../shared/farm-actions.json");
 const { bargain, isGoal, namesMoney, namesProfit } = require("./bargain");
 const { answerLandAsked, answerLandWish, landBeyondLimit, refillLand } = require("./landTalk");
 const { withPlacings } = require("./placings");
-const { readAnswer, readHouse, readOrder } = require("./orders");
+const { isForAdvisor, isNewOrder, readAnswer, readHouse, readHouseOrder, readOrder } = require("./orders");
 const { HYPOTHETICAL } = require("./orderWords");
 const { tidy } = require("./spokenNumbers");
 const { TALK_QUESTIONS, allowAgain, converse, withoutGoal } = require("./talk");
@@ -48,16 +48,25 @@ function say({ text, config, assumptions = {}, loanTerms, land = null, question 
     const answered = answerLandAsked(about);
     if (answered) return answered;
   } else if (question?.id === "which-house") {
-    const read = readHouse(text, question, now.config);
-    if (read === "again") return { kind: "ask", question };
+    const again = { kind: "ask", question };
+    const isAdvice = isForAdvisor(text);
+    const read = isAdvice ? null : readHouse(text, question, now.config);
+    if (read === "again") return again;
     if (read) return carryOut(read.actions);
-    // Something else may be a new order; what nothing reads is still an answer to this question.
+    // Something else may be a new order. What nothing reads is still an answer to this question, unless it asks the
+    // advisor something; and words that only describe a house change nothing.
     const other = say({ text, config, assumptions, loanTerms, land, question: null, talk, runCalculation });
-    return other.kind === "unclear" ? { kind: "ask", question } : other;
+    if (other.kind === "unclear") return isAdvice ? other : again;
+    return other.kind === "do" && (isAdvice || !isNewOrder(text)) ? again : other;
   } else if (question && !TALK_QUESTIONS.has(question.id)) {
     const answer = readAnswer(text, question);
     if (answer) return carryOut(answer.actions);
   }
+
+  const housed = readHouseOrder(text, now.config);
+  if (housed?.actions) return carryOut(housed.actions);
+  if (housed?.question) return { kind: "ask", question: housed.question };
+  if (housed?.oneHouse) return { kind: "tell", facts: [{ id: "one-house" }] };
 
   const step = bargaining(false);
   if (step) return step;

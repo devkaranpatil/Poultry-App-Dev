@@ -125,7 +125,7 @@ const clean = (text) => {
 
 /* ------------------------------ things ------------------------------ */
 
-const LAND = noun("land|lands|plot|farm ?land|zameen", "जमीन|जमिन|प्लॉट|प्लाट");
+const LAND = noun("land|lands|plot|farm ?land|zameen|jamini[tn]|jamini[vw]ar", "जमीन|जमिन|प्लॉट|प्लाट");
 /** Land under crops is land too, but "my farm" is not: that may be the sheds. */
 const FIELD = noun("agricultur(?:al|e)|khet|kheti|shet|sheti", "खेत|शेत");
 const HOUSE = noun("(?:(?:poultry|chickens?|birds?|hen) )?(?:houses?|coops?)|murgi ?(?:ghar|khana)|kombdi ?ghar", "मुर्गी ?घर|मुर्गी ?खान|पोल्ट्री (?:हाउस|हाऊस|शेड)|कोंबडी ?घर|हाउस|हाऊस|कुक्कुट ?गृह");
@@ -249,7 +249,7 @@ const isAllKnown = (whole, spans, patterns, small) => restOf(whole, spans, patte
 
 /** Small words of politeness and place that are in every wish. */
 const COMMON = "please pls plz sir ji kindly so well then now just total altogether about around nearly of in on for with to at a an one i we me us ka ki ke ko mein me main par pe se hi madhe madhye var sathi la cha chi che chya dijiye जी कृपया का की के को में पर से ही कुल एकूण लगभग करीब सुमारे मध्ये मधे वर साठी ला चा ची चे च्या एक ek दीजिए";
-const OURS = "my our mera meri mere hamara hamari hamare apna apni apne majha majhi majhe maza mazi maze amchi amcha amche मेरा मेरी मेरे हमारा हमारी हमारे अपना अपनी अपने माझा माझी माझे माझ्या आमचा आमची आमचे आमच्या";
+const OURS = "my our mera meri mere hamara hamari hamare apna apni apne majha majhi majhe majhya maza mazi maze mazya amchi amcha amche amchya aamchya मेरा मेरी मेरे हमारा हमारी हमारे अपना अपनी अपने माझा माझी माझे माझ्या आमचा आमची आमचे आमच्या";
 const IS = "is hai hain ahe है हैं आहे आहेत";
 
 /** "Can I", "how do I", "sakta hu", "शकतो": asked, and to be answered with an offer. */
@@ -328,7 +328,7 @@ const FITS = exact(
 );
 /** Verbs that only ask what could be beside "can", "should" or "sakte": alone they count what is there. */
 const KEEPS = exact(
-  "keep|put|raise|rear|grow|stay|live|build|place|make|house|aa|rakh|paal|pal(?:an)?|baith|sama|reh|rah|ban|bana|laga|ho|bandhu|thevu|thevta|palu|basu",
+  "keep|put|raise|rear|grow|stay|live|build|place|make|house|aa|rakh|paal|pal(?:an)?|baith|sama|reh|rah|ban|bana|laga|ho|bandhu|bandhta|thevu|thevta|palu|basu",
   "आ|रख|पाल|बैठ|समा|रह|बन|बना|लगा|हो|बांधू|बांधता|ठेवू|ठेवता|पाळू|पाळता|बसू|बसवू|राहू"
 );
 const COULD = exact("can|could|will|would|should|possible|sak[ae]n?|sakt[aei]|sakenge|shakt[oae]|shakt[ae]t|shakel|shaktil|jay?en?g[aie]|yetil|to", "सकता|सकते|सकती|सकें|सकेंगे|सकेंगी|शकतो|शकते|शकता|शकतात|शकेल|शकतील|जाएंगी|जाएंगे|जायेंगी|जायेंगे|जाएगी|येतील|येईल");
