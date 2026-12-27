@@ -169,8 +169,71 @@ const sectionId = z.enum(["sheds", "water", "feed", "chickens", "manure", "clima
 
 /* ------------------------------------ poultry ------------------------------------ */
 
+/** Every field a farm is worked out from; nothing else of a request gets through. `stateName` is the server's name for `state`. */
+const SHED_NUMBERS = { length: "Length", width: "Width", eavesHeight: "Eaves height", ridgeHeight: "Ridge height", shedCount: "Number of sheds", stockingDensity: "Stocking density", cageTiers: "Cage tiers" };
+const SHED_WORDS = {
+  birdType: "Bird type", housingSystem: "Housing system", roofType: "Roof type", frameMaterial: "Frame", roofSheet: "Roof sheet", sideWalls: "Side walls", entry: "Entry",
+  feedingSystem: "Feeding system", farmingModel: "Farming model",
+};
+const PLACE_WORDS = { state: "State", stateName: "State", district: "District", beneficiaryCategory: "Beneficiary category" };
+const SHED_FIELDS = Object.keys({ ...SHED_NUMBERS, ...SHED_WORDS });
+const FARM_FIELDS = [...SHED_FIELDS, ...Object.keys(PLACE_WORDS)];
+/** The sheds of the three other birds. */
+const MAX_OTHERS = 3;
+const MAX_NUMBER_CHARS = 20;
+const MAX_WORD_CHARS = 80;
+
+const isPlain = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+const pick = (value, fields) => Object.fromEntries(fields.filter((field) => value[field] !== undefined).map((field) => [field, value[field]]));
+const isLongOrList = (value, longest) => (typeof value === "string" ? value.length > longest : typeof value === "object" && value !== null);
+
+/** What must never reach the calculator, or null: long text, a list or an object where a value belongs. */
+function valueProblem(shed) {
+  const number = Object.keys(SHED_NUMBERS).find((field) => isLongOrList(shed[field], MAX_NUMBER_CHARS));
+  if (number) return `${SHED_NUMBERS[number]} must be a number`;
+  const words = { ...SHED_WORDS, ...PLACE_WORDS };
+  const word = Object.keys(words).find((field) => isLongOrList(shed[field], MAX_WORD_CHARS));
+  return word ? `${words[word]} selection is invalid` : null;
+}
+
+/** The sheds of other birds with their known fields and prices, or what is wrong with them. */
+function readOthers(others) {
+  if (!Array.isArray(others)) return { problem: "The other sheds must be a list" };
+  // Counted before any of it is read.
+  if (others.length > MAX_OTHERS) return { problem: "Each kind of bird can be on the farm only once" };
+  const read = [];
+  for (const each of others) {
+    if (!isPlain(each) || !isPlain(each.prices ?? {})) return { problem: "Each kind of bird must have its own settings" };
+    const shed = pick(each, SHED_FIELDS);
+    const problem = valueProblem(shed);
+    if (problem) return { problem };
+    // A price that cannot be is left out, and the usual one is used: a farm shared or saved long ago still opens.
+    const known = poultryAssumptions.unwrap().shape;
+    const prices = Object.fromEntries(Object.entries(pick(each.prices ?? {}, POULTRY_ASSUMPTION_FIELDS)).filter(([field, price]) => known[field].safeParse(price).success));
+    read.push({ ...shed, ...(each.prices === undefined ? {} : { prices }) });
+  }
+  return { read };
+}
+
+/**
+ * A farm sent to be worked out. Only the fields it is worked out from get through, and none as a value that could
+ * keep the server busy; the calculator then checks the values field by field. Short text such as "30" is a number.
+ */
+const farmConfig = z
+  .object(Object.fromEntries([...FARM_FIELDS, "others"].map((field) => [field, z.unknown().optional()])), { error: "A shed configuration is required" })
+  .transform((config, context) => {
+    const { others, ...own } = config;
+    const { read, problem } = others === undefined || others === null ? {} : readOthers(others);
+    const wrong = problem ?? valueProblem(own);
+    if (wrong) {
+      context.addIssue({ code: "custom", message: wrong });
+      return z.NEVER;
+    }
+    return { ...own, ...(read ? { others: read } : {}) };
+  });
+
 const poultryCalculateRequest = z.object({
-  config: z.record(z.string(), z.unknown(), { error: "A shed configuration is required" }),
+  config: farmConfig,
   assumptions: poultryAssumptions,
   bankFinanced: z.boolean().default(true),
 });
@@ -180,7 +243,7 @@ const amountOfLand = z.number().finite().positive().max(40_000_000).optional();
 const designOption = z.string().trim().min(1).max(40).optional();
 const farmBargainRequest = z.object({
   text: z.string({ error: "Say what you would like to change" }).trim().min(1, "Say what you would like to change").max(500),
-  config: z.record(z.string(), z.unknown(), { error: "A shed configuration is required" }),
+  config: farmConfig,
   assumptions: poultryAssumptions,
   land: z.object({ acres: amountOfLand, guntha: amountOfLand, areaSqm: amountOfLand, lengthM: amountOfLand, widthM: amountOfLand }).nullable().optional(),
 });
@@ -217,7 +280,7 @@ const farmSayRequest = farmBargainRequest.extend({
 const farmOrderRequest = z.object({ text: farmBargainRequest.shape.text });
 
 const farmCompareRequest = z.object({
-  config: z.record(z.string(), z.unknown(), { error: "A shed configuration is required" }),
+  config: farmConfig,
   assumptions: poultryAssumptions,
   change: z.object({
     birds: z.number().int().min(10).max(200000).optional(),
@@ -280,7 +343,7 @@ const newWorkerBody = z.object({ name: personName });
 const joinBody = z.object({ code: z.string().trim().min(20).max(100) });
 
 const poultryRiskRequest = z.object({
-  config: z.record(z.string(), z.unknown(), { error: "A shed configuration is required" }),
+  config: farmConfig,
   assumptions: poultryAssumptions,
   risk: z
     .object({
@@ -342,6 +405,7 @@ module.exports = {
   farmSayRequest,
   farmOrderRequest,
   farmCompareRequest,
+  farmConfig,
   batchLogBody,
   closeFlockBody,
   flockDayBody,

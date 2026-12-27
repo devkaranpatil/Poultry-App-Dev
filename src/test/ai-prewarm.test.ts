@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 
 const require = createRequire(import.meta.url);
 const { outcomeOf, selectPrewarmJobs } = require('../../backend/scripts/prewarmCache');
+const { runCalculation } = require('../../backend/routes/farm');
+const evalSet = require('../../datasets/eval/assistant-questions.json');
 const { liftUserLimits } = require('../../backend/scripts/lib/aiScriptServer');
 
 describe('liftUserLimits', () => {
@@ -40,7 +42,7 @@ describe('selectPrewarmJobs', () => {
     expect(jobs).toHaveLength(1);
     expect(jobs[0]).toMatchObject({ locale: 'en', question: 'What is NLM?' });
     expect(jobs[0].body).toEqual({
-      config: { ...baseProject, state: 'Bihar', district: 'Patna', birdType: 'layer' },
+      config: { ...baseProject, state: 'Bihar', district: 'Patna', birdType: 'layer', feedingSystem: 'manual' },
       assumptions: { saleInrPerKg: 100 },
       locale: 'en',
       messages: [{ role: 'user', content: 'What is NLM?' }],
@@ -51,5 +53,20 @@ describe('selectPrewarmJobs', () => {
     const [job] = selectPrewarmJobs({ mr: [{ question: 'अनुदान?', state: '', district: '', birdType: '', asked: 2 }] }, baseProject, undefined);
     expect(job.body.config).toEqual(baseProject);
     expect(job.body).not.toHaveProperty('assumptions');
+  });
+
+  it('keeps the sample farm\'s place where only a district was recorded, as it may be in another state', () => {
+    const [job] = selectPrewarmJobs({ en: [{ question: 'Who are you?', state: '', district: 'Shimla', birdType: 'broiler', asked: 1 }] }, baseProject);
+    expect(job.body.config).toMatchObject({ state: 'Maharashtra', district: 'Pune' });
+  });
+
+  it('drops the sample district where a question has a state but no district', () => {
+    const [job] = selectPrewarmJobs({ en: [{ question: 'Subsidy?', state: 'Bihar', district: '', birdType: '', asked: 1 }] }, baseProject);
+    expect(job.body.config).toMatchObject({ state: 'Bihar', district: '' });
+  });
+
+  it.each(['broiler', 'layer-cage', 'layer-floor', 'desi'])('makes a farm the planner accepts for %s', (birdType) => {
+    const [job] = selectPrewarmJobs({ en: [{ question: 'Cost?', state: 'Bihar', district: 'Patna', birdType, asked: 1 }] }, evalSet.project);
+    expect(runCalculation(job.body.config, {}).errors).toBeFalsy();
   });
 });

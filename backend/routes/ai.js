@@ -83,12 +83,19 @@ const NO_FARM_FACTS = { farm: "No farm is open. Answer in general, and do not st
 
 function prepareProject(req, res) {
   const assumptions = sanitizeAssumptions(req.body?.assumptions);
-  const calculation = runCalculation(req.body?.config || {}, assumptions);
+  // The same farm as the calculator's routes take: known fields only, and none that could keep the server busy.
+  const input = schemas.farmConfig.safeParse(req.body?.config || {});
+  if (!input.success) {
+    failure(res, schemas.firstIssue(input.error), 400, undefined, req);
+    return null;
+  }
+  const calculation = runCalculation(input.data, assumptions);
   if (calculation.errors) {
     failure(res, "Validation failed", 400, { errors: calculation.errors }, req);
     return null;
   }
   return {
+    input: input.data,
     config: calculation.config,
     assumptions,
     facts: buildProjectFacts(calculation.config, calculation.result),
@@ -224,7 +231,7 @@ async function planWhatIf(req, project, question) {
       maxTokens: WHAT_IF_MAX_TOKENS,
     });
     return whatIfService.planScenario({
-      rawConfig: req.body.config,
+      rawConfig: project.input,
       assumptions: project.assumptions,
       extracted,
       // The model's reading is checked against the question's own words (Hindi and Marathi farming words in English).
@@ -282,14 +289,15 @@ router.post("/chat", requireAuth, aiRateLimiter, requireAiConfigured, async (req
   const cacheable = turns.length === 1 && !whatIfService.looksLikeWhatIf(question);
   const cache = getAnswerCache();
   if (cacheable) {
-    const raw = req.body?.config || {};
+    // The checked farm, not the request: the browser sends the state as stateName.
+    const { stateName, district, birdType } = project.config;
     cache
       .recordQuestion({
         question,
         locale: schemas.locale.parse(req.body?.locale),
-        state: String(raw.state || ""),
-        district: String(raw.district || ""),
-        birdType: String(raw.birdType || ""),
+        state: String(stateName || ""),
+        district: String(district || ""),
+        birdType: String(birdType || ""),
       })
       .catch((err) => console.error("AI question stats:", err?.message || err));
     const hit = await cache.lookup({ question, language: project.language, facts: project.facts }).catch((err) => {
@@ -474,6 +482,7 @@ module.exports = router;
 module.exports.feedbackSchema = feedbackSchema;
 module.exports.__testables = {
   sanitizeAssumptions,
+  prepareProject,
   buildProjectFacts,
   cleanAdvisor,
   parseChatTurns,
