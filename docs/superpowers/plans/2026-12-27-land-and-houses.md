@@ -29,7 +29,7 @@
 **Produces (both languages):**
 - `fitOnLand(land: FarmLand, houses: HouseFootprint[]): LandFit`
 - `mostBirds(land: FarmLand, wanted: { birdType, housingSystem, stockingDensity?, maxShedLengthM? }): MostBirds | null`
-- `normalizeLand(value: unknown): FarmLand | null`
+- `readLand(value: unknown): FarmLand | null` reads any size of land; land kept on a farm goes through `normalizeFarmLand` (houseRules, Task 2)
 - limits: `landSqm {min,max}`, `houses.max 10`, `birdsGap 30.48`, `edgeGapSmall 5`, `edgeGapLarge 10`, `edgeGapAboveBirds 5000`, `plannerMaxBirds 50000`
 **Tests first:** no two sheds closer than their gap and none over the edge or the reserved strip (many generated plots); 5,000 and 5,001 birds; 200 m x 15 m plot; one side only; reserved ground larger than the plot; 10 houses of 50 sheds under 200 ms; both versions equal; 1 square acre of open-shed broilers holds 10,500 to 10,800.
 
@@ -41,7 +41,7 @@
 - `houses(config): Array<{ id, name?, birdType, shedCount, length, width, birds, open: boolean }>` in id order; `openHouse(farm, id)`, `addHouse(farm, bird)`, `removeHouse(farm, id)`, `houseFootprints(config): HouseFootprint[]`
 - actions `landArea` and `landReserved` (sq m), `landLength`, `landWidth` (m), `addHouse` (to: bird), `openHouse`, `removeHouse` (to: id), `houseName` (to: text or null). `to: null` clears land.
 - result: `flock.crowding: Crowding | null`; each of `farm.kinds` gains `id`, `name`
-Uses its own small check of land limits; the orchestrator joins it to Task 1's `normalizeLand`.
+The limits themselves are in `shared/poultry-limits.json` for both.
 
 ### Task 3: drawing it (frontend-worker, branch `land-view`)
 **Files:** create `src/components/farm/scene/LandGround.tsx`, `LandSheds.tsx`, `BirdSpaceFloor.tsx`, `birdSpace.ts`, `src/app/ui/LandPlan.tsx` and tests. Words: `view`.

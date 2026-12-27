@@ -26,7 +26,7 @@ function size(value: unknown): number {
 }
 
 /** The land in any value that gives a usable size, however large; null otherwise (one side alone is no size). */
-function readLand(value: unknown): FarmLand | null {
+export function readLand(value: unknown): FarmLand | null {
   if (!value || typeof value !== 'object') return null;
   const { lengthM, widthM, areaSqm, acres, guntha, reservedSqm } = value as Record<string, unknown>;
   let land: FarmLand;
@@ -40,12 +40,6 @@ function readLand(value: unknown): FarmLand | null {
   }
   if (positive(reservedSqm)) land.reservedSqm = reservedSqm;
   return land;
-}
-
-/** Land to keep on a farm: readLand within the limits of shared/poultry-limits.json. */
-export function normalizeLand(value: unknown): FarmLand | null {
-  const land = readLand(value);
-  return land && land.areaSqm >= limits.landSqm.min && land.areaSqm <= limits.landSqm.max ? land : null;
 }
 
 type Plot = LandFit['plot'] & { reserved: LandFit['reserved'] };

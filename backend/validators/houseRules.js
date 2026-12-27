@@ -16,10 +16,12 @@ const isPlain = (value) => typeof value === "object" && value !== null && !Array
 /** These fields of an object, where it has them; nothing of anything else. */
 const pick = (value, fields) => (isPlain(value) ? Object.fromEntries(fields.filter((field) => value[field] !== undefined).map((field) => [field, value[field]])) : {});
 
-const MAX_HOUSES = 10;
+const LIMITS = require("../../shared/poultry-limits.json");
+
+const MAX_HOUSES = LIMITS.houses.max;
 const MAX_HOUSE_NAME = 40;
 /** Up to 500 acres, as the setup questions take; at least a metre each way. */
-const LAND_LIMITS = { areaSqm: { min: 1, max: 2_023_430 }, side: { min: 1, max: 10_000 } };
+const LAND_LIMITS = { areaSqm: LIMITS.landSqm, side: { min: 1, max: 10_000 } };
 
 const HOUSE_ID = /^[a-z0-9]{1,8}$/i;
 // Control characters, line breaks, halves of a character, and marks that turn the direction of the text around them.

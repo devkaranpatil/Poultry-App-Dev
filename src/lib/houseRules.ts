@@ -1,3 +1,4 @@
+import limits from '../../shared/poultry-limits.json';
 import type { FarmLand } from '@/types/land';
 
 /**
@@ -5,10 +6,10 @@ import type { FarmLand } from '@/types/land';
  * backend/validators/houseRules.js (src/test/farm-shape.test.ts holds the two equal): it refuses what is put right here.
  */
 
-export const MAX_HOUSES = 10;
+export const MAX_HOUSES: number = limits.houses.max;
 export const MAX_HOUSE_NAME = 40;
 /** Up to 500 acres, as the setup questions take; at least a metre each way. */
-export const LAND_LIMITS = { areaSqm: { min: 1, max: 2_023_430 }, side: { min: 1, max: 10_000 } } as const;
+export const LAND_LIMITS = { areaSqm: limits.landSqm, side: { min: 1, max: 10_000 } } as const;
 
 const HOUSE_ID = /^[a-z0-9]{1,8}$/i;
 // Control characters, line breaks, halves of a character, and marks that turn the direction of the text around them.

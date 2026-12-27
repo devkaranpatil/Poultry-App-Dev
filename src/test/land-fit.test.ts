@@ -13,7 +13,7 @@ const { layoutSheds, checkLand, footprintOf } = require('../../backend/services/
 const { flockSize } = require('../../backend/services/flock');
 const { say } = require('../../backend/services/say');
 const { runPoultryCalculation } = require('../../backend/services/poultry/calculator');
-const { fitOnLand, mostBirds, normalizeLand } = server;
+const { fitOnLand, mostBirds, readLand } = server;
 
 const ACRE = 4046.86;
 const house = (over: Partial<HouseFootprint> = {}): HouseFootprint => ({ id: 'h1', birdType: 'broiler', length: 30, width: 7.6, shedCount: 2, birds: 2000, ...over });
@@ -233,7 +233,7 @@ describe('mostBirds', () => {
   });
 });
 
-describe('normalizeLand', () => {
+describe('readLand', () => {
   it.each([
     [{ lengthM: 60, widthM: 40 }, { areaSqm: 2400, lengthM: 60, widthM: 40 }],
     [{ areaSqm: 999, lengthM: 60, widthM: 40 }, { areaSqm: 2400, lengthM: 60, widthM: 40 }],
@@ -243,10 +243,10 @@ describe('normalizeLand', () => {
     [{ acres: 1 }, { areaSqm: ACRE }],
     [{ guntha: 10 }, { areaSqm: 1011.7 }],
     [{ areaSqm: 2400, reservedSqm: -5 }, { areaSqm: 2400 }],
-  ])('reads %j', (value, land) => expect(normalizeLand(value)).toEqual(land));
+  ])('reads %j', (value, land) => expect(readLand(value)).toEqual(land));
 
-  it.each([null, undefined, 5, 'land', [], {}, { lengthM: 30 }, { widthM: 30 }, { areaSqm: -1 }, { areaSqm: Infinity }, { areaSqm: '100' }, { areaSqm: 5e9 }])('has no land in %j', (value) => {
-    expect(normalizeLand(value)).toBeNull();
+  it.each([null, undefined, 5, 'land', [], {}, { lengthM: 30 }, { widthM: 30 }, { areaSqm: -1 }, { areaSqm: Infinity }, { areaSqm: '100' }])('has no land in %j', (value) => {
+    expect(readLand(value)).toBeNull();
   });
 });
 
@@ -275,7 +275,7 @@ describe('the browser’s rule', () => {
         expect(browser.fitOnLand(cut, mixed)).toEqual(fitOnLand(cut, mixed));
       }
     }
-    for (const value of [null, { acres: 2 }, { areaSqm: 2400, lengthM: 60 }, { lengthM: 3 }, { guntha: 4, reservedSqm: 10 }]) expect(browser.normalizeLand(value)).toEqual(normalizeLand(value));
+    for (const value of [null, { acres: 2 }, { areaSqm: 2400, lengthM: 60 }, { lengthM: 3 }, { guntha: 4, reservedSqm: 10 }]) expect(browser.readLand(value)).toEqual(readLand(value));
   });
 });
 

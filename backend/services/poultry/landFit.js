@@ -42,12 +42,6 @@ function readLand(value) {
   return land;
 }
 
-/** Land to keep on a farm: readLand within the limits of shared/poultry-limits.json. */
-function normalizeLand(value) {
-  const land = readLand(value);
-  return land && land.areaSqm >= LIMITS.landSqm.min && land.areaSqm <= LIMITS.landSqm.max ? land : null;
-}
-
 /** The ways round the plot: lengthM runs along z. The reserved ground comes off the end of the long side. */
 function plotsOf(land) {
   const sided = positive(land.lengthM) && positive(land.widthM);
@@ -263,4 +257,4 @@ function mostBirds(land, { birdType, housingSystem, stockingDensity = null, maxS
   return most;
 }
 
-module.exports = { size, readLand, normalizeLand, fitOnLand, mostBirds, shapeFor, SQM_PER_ACRE, SQM_PER_GUNTHA };
+module.exports = { size, readLand, fitOnLand, mostBirds, shapeFor, SQM_PER_ACRE, SQM_PER_GUNTHA };
