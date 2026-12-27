@@ -182,6 +182,7 @@ function planFarm(rawInput) {
   const loan = input.loan === "yes" ? "yes" : "no";
   const fitsBudget = (n) => { const e = at(n); return e !== null && ownMoney(e, loan) <= input.budgetInr; };
   const fitsLand = (n) => { const e = at(n); return e !== null && e.layout.land?.fits !== false; };
+  const suits = (n) => (!hasBudget || fitsBudget(n)) && (!input.land || fitsLand(n));
   const meetsIncome = (n) => { const e = at(n); return e !== null && e.monthlyProfitInr >= input.incomeMonthlyInr; };
 
   // Land fit is not strictly monotone near shed-count steps, so the answer always fits but may be a few birds
@@ -231,12 +232,20 @@ function planFarm(rawInput) {
     const needed = smallest(MIN_BIRDS, MAX_BIRDS, meetsIncome);
     if (needed === null) return { kind: "none", limits: [{ code: "income-above-max", maxBirds: MAX_BIRDS, monthlyProfitInr: biggest.monthlyProfitInr }] };
     target = needed;
+    // The farmer's own money can fall as the farm grows (a backyard shed gets no bank loan, a larger one does), so the
+    // smallest farm that earns enough can cost too much when a larger one does not.
+    const most = Math.min(maxByBudget, maxByLand);
+    const reaches = (n) => meetsIncome(n) && suits(n);
+    if (most > target && !suits(target)) target = smallest(target, most, reaches) ?? target;
   } else {
     target = maxByBudget;
   }
 
   const asked = at(target);
-  const plan = at(Math.min(target, maxByBudget, maxByLand));
+  // Below the largest size the money covers there can be one it does not: then the plan is the largest that is covered.
+  const reachable = Math.min(target, maxByBudget, maxByLand);
+  const size = suits(reachable) ? reachable : largest(MIN_BIRDS, reachable, suits);
+  const plan = size === null ? null : at(size);
   if (!asked || !plan) return UNSUPPORTED;
 
   // Money only on a setup that loses money: no plan, rather than the largest loss-making farm the money covers.
@@ -249,8 +258,13 @@ function planFarm(rawInput) {
   if (hasBirds && input.birds < MIN_BIRDS) limits.push({ code: "birds-below-min", minBirds: MIN_BIRDS });
   if (hasBirds && input.birds > MAX_BIRDS) limits.push({ code: "birds-above-max", maxBirds: MAX_BIRDS });
   const caps = [];
-  if (hasBudget && target > maxByBudget) caps.push({ code: "budget-short", maxBirds: maxByBudget, neededInr: ownMoney(asked, loan), budgetInr: input.budgetInr });
-  if (input.land && target > maxByLand) caps.push({ code: "land-short", maxBirds: maxByLand, landNeededSqm: (atNoLand(target) ?? asked).layout.footprint.areaSqm, availableSqm: asked.layout.land.availableSqm });
+  const shortOfMoney = hasBudget && size < reachable && !fitsBudget(reachable);
+  const shortOfLand = Boolean(input.land) && size < reachable && !fitsLand(reachable);
+  if (hasBudget && (target > maxByBudget || shortOfMoney)) {
+    const short = target > maxByBudget ? asked : at(reachable);
+    caps.push({ code: "budget-short", maxBirds: shortOfMoney ? size : maxByBudget, neededInr: ownMoney(short, loan), budgetInr: input.budgetInr });
+  }
+  if (input.land && (target > maxByLand || shortOfLand)) caps.push({ code: "land-short", maxBirds: shortOfLand ? size : maxByLand, landNeededSqm: (atNoLand(target) ?? asked).layout.footprint.areaSqm, availableSqm: asked.layout.land.availableSqm });
   limits.push(...caps.sort((x, y) => x.maxBirds - y.maxBirds));
   if (hasIncome && plan.monthlyProfitInr < input.incomeMonthlyInr) {
     limits.push(plan.monthlyProfitInr <= 0 ? lossLimit(plan) : { code: "income-short", monthlyProfitInr: plan.monthlyProfitInr, incomeMonthlyInr: input.incomeMonthlyInr });

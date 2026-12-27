@@ -343,3 +343,45 @@ describe('where the shed length limit comes from', () => {
     expect(planner.planFarm({ ...PUNE_LEN, birds: 6000, land: { lengthM: 40, widthM: 40 } }).plan.shedLengthSource).toBe('land');
   });
 });
+
+describe('a plan never needs more than the farmer has', () => {
+  // A desi flock of up to 500 birds is a backyard shed, which gets no bank loan; a larger one does. So the farmer's
+  // own money falls past 500 birds, and a size below the largest affordable one can still cost too much.
+  const DESI = { ...PUNE, birdType: 'desi', budgetInr: 57272, loan: 'yes' };
+
+  it('reaches the income with a farm the money covers, when there is one', () => {
+    const r = planner.planFarm({ ...DESI, incomeMonthlyInr: 6065 });
+    expect(r.plan.ownMoneyInr).toBeLessThanOrEqual(57272);
+    expect(r.plan.monthlyProfitInr).toBeGreaterThanOrEqual(6065);
+    expect(r.goal).toEqual({ reached: true, limits: [] });
+  });
+
+  it('cuts the birds asked for down to the money, and says so', () => {
+    const r = planner.planFarm({ ...DESI, birds: 486 });
+    expect(r.plan.ownMoneyInr).toBeLessThanOrEqual(57272);
+    expect(r.goal.limits[0]).toMatchObject({ code: 'budget-short', budgetInr: 57272 });
+    expect(r.goal.limits[0].neededInr).toBeGreaterThan(57272);
+    expect(r.goal.limits[0].maxBirds).toBeLessThan(486);
+  });
+
+  it('holds for any goal, bird, money and land', () => {
+    let seed = 7;
+    const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const between = (low: number, high: number) => Math.round(low * (high / low) ** random());
+    let plans = 0;
+    for (let i = 0; i < 1500; i += 1) {
+      const input = {
+        ...PUNE, birdType: ['broiler', 'layer-cage', 'layer-floor', 'desi', 'desi', 'desi'][i % 6], budgetInr: between(15000, 9_000_000), loan: random() < 0.6 ? 'yes' : 'no',
+        ...(i % 3 === 0 ? { birds: between(20, 20000) } : i % 3 === 1 ? { incomeMonthlyInr: between(500, 200000) } : {}),
+        ...(random() < 0.4 ? { land: { areaSqm: between(300, 40000) } } : {}),
+      };
+      const r = planner.planFarm(input);
+      if (r.kind !== 'plan') continue;
+      plans += 1;
+      expect(r.plan.ownMoneyInr, JSON.stringify(input)).toBeLessThanOrEqual(input.budgetInr);
+      expect(r.plan.land?.fits, JSON.stringify(input)).not.toBe(false);
+      for (const limit of r.goal.limits) if (limit.code === 'budget-short') expect(limit.neededInr, JSON.stringify(input)).toBeGreaterThan(input.budgetInr);
+    }
+    expect(plans).toBeGreaterThan(500);
+  });
+});
