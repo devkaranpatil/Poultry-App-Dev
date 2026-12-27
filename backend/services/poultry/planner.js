@@ -4,7 +4,7 @@
 const LOAN = require("../../../shared/poultry-loan.json");
 const { runPoultryCalculation } = require("./calculator");
 const { layoutSheds, landAreaSqm, landNeededSqm } = require("./shedLayout");
-const { mostBirds } = require("./landFit");
+const { mostBirds, readLand } = require("./landFit");
 const LIMITS = require("../../../shared/poultry-limits.json");
 const { buildSections } = require("./sections");
 const { figures } = require("../whatIf");
@@ -278,7 +278,7 @@ function planFarm(rawInput) {
   const tooDear = !hasBudget ? undefined : [target, reachable].find((n) => !fitsBudget(n));
   const tooWide = !input.land ? undefined : [target, reachable].find((n) => !fitsLand(n));
   if (tooDear !== undefined) caps.push({ code: "budget-short", maxBirds: tooDear > maxByBudget ? maxByBudget : largestSize(tooDear, fitsBudget) ?? size, neededInr: ownMoney(at(tooDear), loan), budgetInr: input.budgetInr });
-  if (tooWide !== undefined) caps.push({ code: "land-short", maxBirds: tooWide > maxByLand ? maxByLand : largestSize(tooWide, fitsLand) ?? size, landNeededSqm: neededFor(target), availableSqm: asked.layout.land.availableSqm });
+  if (tooWide !== undefined) caps.push({ code: "land-short", maxBirds: tooWide > maxByLand ? maxByLand : largestSize(tooWide, fitsLand) ?? size, landNeededSqm: neededFor(target), availableSqm: readLand(input.land).areaSqm });
   limits.push(...caps.sort((x, y) => x.maxBirds - y.maxBirds));
   if (hasIncome && plan.monthlyProfitInr < input.incomeMonthlyInr) {
     limits.push(plan.monthlyProfitInr <= 0 ? lossLimit(plan) : { code: "income-short", monthlyProfitInr: plan.monthlyProfitInr, incomeMonthlyInr: input.incomeMonthlyInr });

@@ -6,6 +6,7 @@ import { I18nProvider } from '@/context/I18nContext';
 import type { ReactNode } from 'react';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import type { FarmUndo } from '@/hooks/useFarmHistory';
+import type { FarmAction } from '@/lib/farmActions';
 import type { FarmPart } from '@/lib/farmParts';
 import FarmLayout from '@/pages/farm/FarmLayout';
 import FarmStep from '@/pages/farm/FarmStep';
@@ -28,7 +29,7 @@ export const calc = vi.mocked(calculationService.calculateFarm);
 export const PUNE = normalizeFarmConfig({ ...DEFAULT_CONFIG, state: 'Maharashtra', district: 'Pune' });
 
 /** What the 3D model was last given: the farm, the open part, and what a click or a drag on the model calls. */
-const hoistedMiddle = vi.hoisted(() => ({ config: null as FarmConfig | null, part: null as FarmPart | null, select: null as null | ((part: FarmPart | null) => void), edit: null as null | ((patch: Partial<FarmConfig>) => void), history: null as FarmUndo | null, broken: false }));
+const hoistedMiddle = vi.hoisted(() => ({ config: null as FarmConfig | null, part: null as FarmPart | null, select: null as null | ((part: FarmPart | null) => void), edit: null as null | ((patch: Partial<FarmConfig>) => void), history: null as FarmUndo | null, act: null as null | ((actions: FarmAction[]) => unknown), broken: false }));
 export const middle = hoistedMiddle;
 // jsdom has no WebGL. Set `middle.broken` to have the 3D view fail as it does on a phone without it.
 vi.mock('@/app/screens/farm/Farm3D', async () => {
@@ -37,7 +38,7 @@ vi.mock('@/app/screens/farm/Farm3D', async () => {
     default: function Farm3D({ part, onOpen, tools }: { part: FarmPart | null; onOpen: (part: FarmPart | null) => void; tools: ReactNode }) {
       const farm = useFarm();
       if (hoistedMiddle.broken) throw new Error('Error creating WebGL context');
-      Object.assign(hoistedMiddle, { config: farm.modelConfig, part, select: onOpen, edit: farm.editModel, history: farm.history });
+      Object.assign(hoistedMiddle, { config: farm.modelConfig, part, select: onOpen, edit: farm.editModel, history: farm.history, act: farm.act });
       return <div data-testid="viewer">{tools}</div>;
     },
   };

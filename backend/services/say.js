@@ -3,10 +3,13 @@
 // browser sends the open question back with the next words.
 
 const ACTIONS = require("../../shared/farm-actions.json");
+const QUESTION_WORDS = require("../../shared/question-words.json");
 const { bargain, isGoal, namesMoney, namesProfit } = require("./bargain");
-const { readAnswer, readOrder } = require("./orders");
-const { HYPOTHETICAL } = require("./orderWords");
-const { tidy } = require("./spokenNumbers");
+const { answerLandAsked, answerLandWish, landBeyondLimit, refillLand } = require("./landTalk");
+const { withPlacings } = require("./placings");
+const { isForAdvisor, readAnswer, readHouse, readHouseOrder, readOrder, withoutNumbers } = require("./orders");
+const { HYPOTHETICAL, POULTRY_HOUSE, SHED } = require("./orderWords");
+const { readNumbers, tidy } = require("./spokenNumbers");
 const { TALK_QUESTIONS, allowAgain, converse, withoutGoal } = require("./talk");
 
 const GROUP = new Map(ACTIONS.map(({ id, group }) => [id, group]));
@@ -15,10 +18,25 @@ const BARGAINS = new Set(["birds", "bird", "housing", "farmingModel", "roof", "r
 
 /**
  * @param {{ text: string, config: object, assumptions?: object, loanTerms?: object, land?: object|null, question?: object|null, talk?: object|null, runCalculation: Function }} input
- * @returns {{ kind: "do", actions: object[], talk?: object } | { kind: "offer", note: string|null, now: object, proposals: object[], talk?: object }
+ * @returns {{ kind: "do", actions: object[], facts?: object[], talk?: object } | { kind: "tell", facts: object[], offer?: object[], talk?: object }
+ *   | { kind: "offer", note: string|null, now: object, proposals: object[], facts?: object[], talk?: object }
  *   | { kind: "ask", question: object, talk?: object } | { kind: "unclear" } | { kind: "invalid", errors: object }}
  */
-function say({ text, config, assumptions = {}, loanTerms, land = null, question = null, talk = null, runCalculation }) {
+/** The questions about the farmer's land: while one is open, a size said is not the shed's unless the words name it. */
+const LAND_QUESTIONS = new Set(["land-size", "land-layer", "land"]);
+const HOUSE_SAID = /(?<![a-z])(?:houses?|coops?)(?![a-z])/;
+const namesShed = (text) => [SHED, POULTRY_HOUSE, HOUSE_SAID].some((pattern) => tidy(text).search(pattern) !== -1);
+const changesShed = (answer) => [...(answer.actions ?? []), ...(answer.question?.choices ?? []).flatMap((each) => each.actions)].some((each) => ["length", "width", "sheds"].includes(each.action));
+
+const [POLITE_ORDER, ASKED_POLITELY, ASKED] = ["politeOrder", "askedPolitely", "asked"].map((key) => new RegExp(QUESTION_WORDS[key]));
+/** The browser's isQuestion, and the advisor's test with the numbers left out: "kitna" in Latin letters. */
+const isQuestion = (text) => {
+  const said = tidy(text);
+  return (POLITE_ORDER.test(said) ? ASKED_POLITELY : ASKED).test(said) || isForAdvisor(withoutNumbers(text));
+};
+
+function say(input, isGuarded = false) {
+  const { text, config, assumptions = {}, loanTerms, land = null, question = null, talk = null, runCalculation } = input;
   const base = runCalculation(config, assumptions);
   if (base.errors) return { kind: "invalid", errors: base.errors };
   const now = { config: { ...base.config, state: base.config.stateName ?? base.config.state }, assumptions: base.result.assumptions, loanTerms, birds: base.result.flock.birds };
@@ -34,15 +52,53 @@ function say({ text, config, assumptions = {}, loanTerms, land = null, question 
     return { kind: "do", actions, ...(allowed ? { talk: allowed } : {}) };
   };
 
-  const bargaining = (isGoal) => converse({ text, talk, question, isGoal, config: now.config, assumptions: now.assumptions, land, runCalculation });
+  const about = { text, config: now.config, assumptions: now.assumptions, land, talk, question, result: base.result, runCalculation, resume: (ground) => bargaining(false, ground) };
 
-  if (question && !TALK_QUESTIONS.has(question.id)) {
+  const bargaining = (isGoal, ground) => converse({ ground, text, talk, question, isGoal, config: now.config, assumptions: now.assumptions, land, runCalculation, refill: (so, allowed) => refillLand(about, so, allowed) });
+
+  // More land than the planner takes is said before a talk can keep it.
+  const beyond = landBeyondLimit(about);
+  if (beyond) return beyond;
+  if (question?.words || question?.id === "land") {
+    const answered = answerLandAsked(about);
+    if (answered) return answered;
+    if (!isGuarded && LAND_QUESTIONS.has(question.id) && !namesShed(text)) {
+      const other = say(input, true);
+      // Numbers nobody can place ("100 by 50 by 20 feet") may be the land's; a question is the advisor's.
+      const isUnread = other.kind === "unclear" && readNumbers(text).length > 0 && !isQuestion(text);
+      return changesShed(other) || other.question?.id === "what-number" || isUnread ? { kind: "ask", question, ...(talk ? { talk } : {}) } : other;
+    }
+  } else if (question?.id === "which-house") {
+    const again = { kind: "ask", question };
+    const isAdvice = isForAdvisor(text);
+    const read = isAdvice ? null : readHouse(text, question, now.config);
+    if (read === "again") return again;
+    if (read) return carryOut(read.actions);
+    // Nothing else said here changes the farm, at once or by a second answer: words about a house are too easily
+    // words that describe one. Only what tells or offers, the question of the land's size and the advisor get through.
+    const other = say({ text, config, assumptions, loanTerms, land, question: null, talk, runCalculation });
+    if (other.kind === "tell") {
+      const { offer: _offer, ...told } = other;
+      return told;
+    }
+    if (other.kind === "offer" || other.kind === "invalid" || other.question?.id === "land-size") return other;
+    return other.kind === "unclear" && isAdvice ? other : again;
+  } else if (question && !TALK_QUESTIONS.has(question.id)) {
     const answer = readAnswer(text, question);
     if (answer) return carryOut(answer.actions);
   }
 
+  const housed = readHouseOrder(text, now.config);
+  if (housed?.actions) return carryOut(housed.actions);
+  if (housed?.question) return { kind: "ask", question: housed.question };
+  if (housed?.oneHouse) return { kind: "tell", facts: [{ id: "one-house" }] };
+
   const step = bargaining(false);
   if (step) return step;
+
+  // Land, space and houses: asked about, or ordered.
+  const ground = answerLandWish(about);
+  if (ground) return ground;
 
   const order = readOrder(text, now);
   const names = [...(order?.actions ?? []), ...(order?.question?.choices ?? []).flatMap((each) => each.actions)].map((each) => each.action);
@@ -58,4 +114,4 @@ function say({ text, config, assumptions = {}, loanTerms, land = null, question 
   return order.question ? { kind: "ask", question: order.question } : carryOut(order.actions);
 }
 
-module.exports = { say };
+module.exports = { say: withPlacings(say) };
