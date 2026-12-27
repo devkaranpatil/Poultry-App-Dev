@@ -309,6 +309,12 @@ const PLACES: Array<[string, RegExp]> = [
 export function readPlace(said: string): string | null {
   const text = spoken(said);
   if (!SHOW.test(text) || text.split(' ').length > 5 || /\b(less|more|fewer|cheaper|lower|higher|another|other)\b|कम|ज्यादा|अधिक|कमी|जास्त/.test(text)) return null;
+  return placeNamed(text);
+}
+
+/** The screen the words name, however they are said. */
+export function placeNamed(said: string): string | null {
+  const text = spoken(said);
   return PLACES.find(([, pattern]) => pattern.test(text))?.[0] ?? null;
 }
 

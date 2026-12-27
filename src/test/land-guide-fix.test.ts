@@ -794,3 +794,54 @@ describe('two sides said while the land is asked for are the sides of the land',
     }
   });
 });
+
+/* ------------------------------ fix round 6 ------------------------------ */
+
+describe('while the land is asked for, only words that name the shed change it', () => {
+  it.each([['शेड 30 मीटर लंबा करो'], ['शेड 30 मीटर लांब करा']])('"%s" still lengthens the shed', (text) => {
+    for (const start of asked()) expect(shedActions(tell(text, farm, start)), `${start.question.id} ${text}`).toEqual([{ action: 'length', to: 30 }]);
+  });
+
+  const farm = farmOf({ birdType: 'broiler', shedCount: 1 });
+  const asked = () => [
+    { question: tell('how many birds fit on my land', farm).question },
+    { question: tell('how many layers fit on my land', farm).question },
+    { question: { id: 'land', choices: [{ id: 'skip', actions: [] }] }, talk: { goal: 'size', without: [], skipped: ['budget'] } },
+  ];
+  const shedActions = (answer: Answer) => [...(answer.actions ?? []), ...(answer.question?.choices ?? []).flatMap((each: any) => each.actions)].filter((each: any) => ['length', 'width', 'sheds'].includes(each.action));
+
+  const FIRST = [
+    '100 by 50', '100 x 50', '60 by 15', '100 बाय 50', '100 गुणा 50', '१०० बाय ५०', 'sau by pachas', '-5 by 20 m', '-100 by 50 feet', '100 by 50 hai', '100 by 50 आहे', '100 50',
+    '50', '100 by 50 by 20 feet', 'longer', 'make it 100 by 50 feet', '100 बाय 50 करो', '100 बाय 50 करा', '100 by 50 karo', 'लंबा करो', 'lamba karo', 'length 20 metres',
+  ];
+  const THEN = [['feet', 'length'], ['metres', 'width'], ['फीट', 'लंबाई'], ['मीटर', 'लांबी'], ['meter', 'lambai']];
+
+  it.each(FIRST)('"%s", then a unit, then a side', (first) => {
+    for (const start of asked()) {
+      for (const then of THEN) {
+        let state: any = start;
+        for (const text of [first, ...then]) {
+          const answer = tell(text, farm, state);
+          expect(shedActions(answer), `${start.question.id}: ${first} > ${text}`).toEqual([]);
+          state = { question: answer.question ?? state.question, ...((answer.talk ?? state.talk) ? { talk: answer.talk ?? state.talk } : {}) };
+        }
+      }
+    }
+  });
+
+  it.each(['100 by 50', '-5 by 20 m', '50', '100 बाय 50', 'make it 100 by 50 feet'])('"%s" asks the same land question again', (text) => {
+    for (const start of asked()) expect(tell(text, farm, start), `${start.question.id} ${text}`).toMatchObject({ kind: 'ask', question: { id: start.question.id } });
+  });
+
+  it.each(['100 फीट 50 फीट', '100 feet 50 feet', '100 फूट 50 फूट', '100 feet, 50 feet'])('"%s", each side with its unit, is the two sides of the land', (text) => {
+    for (const start of asked()) {
+      const answer = tell(text, farm, start);
+      expect(shedActions(answer), text).toEqual([]);
+      expect(answer, `${start.question.id} ${text}`).toEqual(tell('100 by 50 feet', farm, start));
+    }
+  });
+
+  it.each(['make the shed 30 by 8 metres', 'shed 30 by 8 metre karo'])('"%s" names the shed, and changes it', (text) => {
+    for (const start of asked()) expect(shedActions(tell(text, farm, start)), `${start.question.id} ${text}`).toEqual([{ action: 'length', to: 30 }, { action: 'width', to: 8 }]);
+  });
+});

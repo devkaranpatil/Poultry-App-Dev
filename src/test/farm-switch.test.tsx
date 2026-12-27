@@ -230,4 +230,13 @@ describe('open a part of the shed', () => {
     expect(part()).toBe('frame');
     expect(put).not.toHaveBeenCalled();
   });
+
+  it('opens the Land and the Space parts by name', async () => {
+    await openMine();
+    await type('ज़मीन दिखाओ');
+    expect(part()).toBe('land');
+    await type('show space for birds');
+    expect(part()).toBe('space');
+    expect(put).not.toHaveBeenCalled();
+  });
 });

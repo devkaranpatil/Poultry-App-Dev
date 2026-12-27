@@ -686,7 +686,11 @@ function readSides(text) {
   const isOnlySize = (spans) => isAllKnown(whole, spans, [LAND, LENGTH, WIDTH, AND], AROUND_LAND);
   const measured = sizeIn(whole, all);
   if (measured !== "doubt" && measured?.size?.lengthM && measured.size.widthM) return isOnlySize(measured.spans) ? measured.size : null;
-  return all.length === 1 && isLong(all[0]) && isOnlySize([{ start: all[0].start, end: endOfUnit(whole, all[0]) }]) ? "one" : null;
+  // "100 feet 50 feet": two sides with no "by" between them, each with its unit.
+  if (all.length === 0 || all.length > 2 || !all.every(isLong) || !isOnlySize(all.map((number) => ({ start: number.start, end: endOfUnit(whole, number) })))) return null;
+  if (all.length === 1) return "one";
+  const [first, second] = all.map((number) => metres(number.value, number.unit));
+  return { lengthM: Math.max(first, second), widthM: Math.min(first, second) };
 }
 
 module.exports = { MAX_CHARS, readLandWish, readSides };

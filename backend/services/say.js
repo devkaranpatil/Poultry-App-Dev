@@ -7,8 +7,8 @@ const { bargain, isGoal, namesMoney, namesProfit } = require("./bargain");
 const { answerLandAsked, answerLandWish, landBeyondLimit, refillLand } = require("./landTalk");
 const { withPlacings } = require("./placings");
 const { isForAdvisor, readAnswer, readHouse, readHouseOrder, readOrder } = require("./orders");
-const { HYPOTHETICAL } = require("./orderWords");
-const { tidy } = require("./spokenNumbers");
+const { HYPOTHETICAL, POULTRY_HOUSE, SHED } = require("./orderWords");
+const { readNumbers, tidy } = require("./spokenNumbers");
 const { TALK_QUESTIONS, allowAgain, converse, withoutGoal } = require("./talk");
 
 const GROUP = new Map(ACTIONS.map(({ id, group }) => [id, group]));
@@ -21,7 +21,14 @@ const BARGAINS = new Set(["birds", "bird", "housing", "farmingModel", "roof", "r
  *   | { kind: "offer", note: string|null, now: object, proposals: object[], facts?: object[], talk?: object }
  *   | { kind: "ask", question: object, talk?: object } | { kind: "unclear" } | { kind: "invalid", errors: object }}
  */
-function say({ text, config, assumptions = {}, loanTerms, land = null, question = null, talk = null, runCalculation }) {
+/** The questions about the farmer's land: while one is open, a size said is not the shed's unless the words name it. */
+const LAND_QUESTIONS = new Set(["land-size", "land-layer", "land"]);
+const HOUSE_SAID = /(?<![a-z])(?:houses?|coops?)(?![a-z])/;
+const namesShed = (text) => [SHED, POULTRY_HOUSE, HOUSE_SAID].some((pattern) => tidy(text).search(pattern) !== -1);
+const changesShed = (answer) => [...(answer.actions ?? []), ...(answer.question?.choices ?? []).flatMap((each) => each.actions)].some((each) => ["length", "width", "sheds"].includes(each.action));
+
+function say(input, isGuarded = false) {
+  const { text, config, assumptions = {}, loanTerms, land = null, question = null, talk = null, runCalculation } = input;
   const base = runCalculation(config, assumptions);
   if (base.errors) return { kind: "invalid", errors: base.errors };
   const now = { config: { ...base.config, state: base.config.stateName ?? base.config.state }, assumptions: base.result.assumptions, loanTerms, birds: base.result.flock.birds };
@@ -47,6 +54,12 @@ function say({ text, config, assumptions = {}, loanTerms, land = null, question 
   if (question?.words || question?.id === "land") {
     const answered = answerLandAsked(about);
     if (answered) return answered;
+    if (!isGuarded && LAND_QUESTIONS.has(question.id) && !namesShed(text)) {
+      const other = say(input, true);
+      // A question of the order reader about these numbers would take them for the shed on the next turn.
+      const asksAbout = (other.kind === "unclear" || (other.kind === "ask" && !LAND_QUESTIONS.has(other.question.id))) && readNumbers(text).length > 0;
+      return changesShed(other) || asksAbout ? { kind: "ask", question, ...(talk ? { talk } : {}) } : other;
+    }
   } else if (question?.id === "which-house") {
     const again = { kind: "ask", question };
     const isAdvice = isForAdvisor(text);
