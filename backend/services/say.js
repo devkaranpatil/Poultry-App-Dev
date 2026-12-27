@@ -6,7 +6,7 @@ const ACTIONS = require("../../shared/farm-actions.json");
 const { bargain, isGoal, namesMoney, namesProfit } = require("./bargain");
 const { answerLandAsked, answerLandWish, landBeyondLimit, refillLand } = require("./landTalk");
 const { withPlacings } = require("./placings");
-const { isForAdvisor, isNewOrder, readAnswer, readHouse, readHouseOrder, readOrder } = require("./orders");
+const { isForAdvisor, readAnswer, readHouse, readHouseOrder, readOrder } = require("./orders");
 const { HYPOTHETICAL } = require("./orderWords");
 const { tidy } = require("./spokenNumbers");
 const { TALK_QUESTIONS, allowAgain, converse, withoutGoal } = require("./talk");
@@ -53,11 +53,15 @@ function say({ text, config, assumptions = {}, loanTerms, land = null, question 
     const read = isAdvice ? null : readHouse(text, question, now.config);
     if (read === "again") return again;
     if (read) return carryOut(read.actions);
-    // Something else may be a new order. What nothing reads is still an answer to this question, unless it asks the
-    // advisor something; and words that only describe a house change nothing.
+    // Nothing else said here changes the farm, at once or by a second answer: words about a house are too easily
+    // words that describe one. Only what tells or offers, the question of the land's size and the advisor get through.
     const other = say({ text, config, assumptions, loanTerms, land, question: null, talk, runCalculation });
-    if (other.kind === "unclear") return isAdvice ? other : again;
-    return other.kind === "do" && (isAdvice || !isNewOrder(text)) ? again : other;
+    if (other.kind === "tell") {
+      const { offer: _offer, ...told } = other;
+      return told;
+    }
+    if (other.kind === "offer" || other.kind === "invalid" || other.question?.id === "land-size") return other;
+    return other.kind === "unclear" && isAdvice ? other : again;
   } else if (question && !TALK_QUESTIONS.has(question.id)) {
     const answer = readAnswer(text, question);
     if (answer) return carryOut(answer.actions);

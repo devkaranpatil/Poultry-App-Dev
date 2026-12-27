@@ -137,12 +137,12 @@ describe('"Which house?"', () => {
 
   it('takes the farmer\'s own name for a house', () => {
     const farm = farmOf({ id: 'h1', others: [group({ id: 'h2', birdType: 'layer-floor', name: 'North' }), group({ id: 'h3', birdType: 'layer-floor' })] as FarmConfig['others'] });
-    expect(tell('house north', farm, { question: whichOf(farm).question })).toMatchObject({ kind: 'do', actions: [{ action: 'removeHouse', to: 'h2' }] });
+    expect(tell('remove north', farm, { question: whichOf(farm).question })).toMatchObject({ kind: 'do', actions: [{ action: 'removeHouse', to: 'h2' }] });
   });
 
-  it('gives way to a new order', () => {
+  it('does not let an order through while it is open', () => {
     const { question } = whichOf(nine);
-    expect(tell('add one more shed', nine, { question })).toMatchObject({ kind: 'do', actions: [{ action: 'sheds', by: 1 }] });
+    expect(tell('add one more shed', nine, { question })).toMatchObject({ kind: 'ask', question: { id: 'which-house' } });
   });
 
   it.each(['constructor', '__proto__', 'toString', 'hasOwnProperty'])('a forged choice "%s" is no server fault', async (id) => {
@@ -502,9 +502,9 @@ describe('describing a house while "Which house?" is open changes nothing', () =
     expect(answer.kind, reply).not.toBe('unclear');
   });
 
-  it.each(['make it 20 metres long', 'add one more shed', 'शेड 20 मीटर लंबा करो'])('"%s" is a new order', (reply) => {
+  it.each(['make it 20 metres long', 'add one more shed', 'शेड 20 मीटर लंबा करो', 'remove 500 birds'])('"%s" asks again too', (reply) => {
     const farm = three();
-    expect(tell(reply, farm, { question: whichOf(farm).question }).kind).toBe('do');
+    expect(tell(reply, farm, { question: whichOf(farm).question })).toMatchObject({ kind: 'ask', question: { id: 'which-house' } });
   });
 
   it.each(['house 2 hatao', 'मुर्गीघर 2 हटाओ', 'कोंबडीघर 2 काढा', 'house 2 ko hata do', 'घर 2 काढून टाका'])('"%s" answers it', (reply) => {
@@ -524,7 +524,7 @@ describe('describing a house while "Which house?" is open changes nothing', () =
     });
 });
 
-describe('a name removes a house only with a house word or the order', () => {
+describe('a name removes a house only with the order', () => {
   const named = (name: string) => farmOf({ id: 'h1', others: [group({ id: 'h2', birdType: 'layer-floor', name }), group({ id: 'h3', birdType: 'layer-floor' })] as FarmConfig['others'] });
 
   it.each(['North', 'ठीक है', 'sahi', 'done', 'leave it', 'छोड़ दो', 'wait'])('"%s" alone does not remove the house of that name', (name) => {
@@ -532,14 +532,146 @@ describe('a name removes a house only with a house word or the order', () => {
     expect(tell(name, farm, { question: whichOf(farm).question }).kind).not.toBe('do');
   });
 
-  it.each(['house North', 'remove North', 'North हटाओ', 'North ko hatao', 'North house', 'मुर्गीघर North'])('"%s" removes it', (reply) => {
+  it.each(['remove North', 'North हटाओ', 'North ko hatao', 'remove house North', 'मुर्गीघर North हटाओ'])('"%s" removes it', (reply) => {
     const farm = named('North');
     expect(tell(reply, farm, { question: whichOf(farm).question })).toMatchObject({ kind: 'do', actions: [{ action: 'removeHouse', to: 'h2' }] });
+  });
+
+  it.each(['house North', 'North house', 'मुर्गीघर North'])('"%s" has no order, so it asks again', (reply) => {
+    const farm = named('North');
+    expect(tell(reply, farm, { question: whichOf(farm).question })).toMatchObject({ kind: 'ask' });
+  });
+
+  it.each(['it', 'leave', 'right', 'other', 'done', 'sahi', 'ठीक है'])('a house named "%s" is never picked by its name', (name) => {
+    const farm = named(name);
+    for (const reply of [name, `remove ${name}`]) expect(tell(reply, farm, { question: whichOf(farm).question }).kind, reply).not.toBe('do');
+    const open = tell('open the layers', farm).question;
+    expect(tell(name, farm, { question: open }).kind).not.toBe('do');
   });
 
   it('opens by the name alone', () => {
     const farm = named('North');
     const { question } = tell('open the layers', farm);
     expect(tell('north', farm, { question })).toMatchObject({ kind: 'do', actions: [{ action: 'openHouse', to: 'h2' }] });
+  });
+});
+
+/* ------------------------------ fix round 4 ------------------------------ */
+
+describe('nothing but a house leaves "Which house?" with a change', () => {
+  const SENTENCES = [
+    'remove the long shed', 'लंबा शेड हटाओ', 'चौड़ा शेड हटाओ', 'remove the new shed', 'remove the big shed', 'bada wala', 'the new one', '30 feet', 'the long one', 'the big one',
+    'chhota wala', 'मोठे', 'make it 20 metres long', 'remove 500 birds', 'add one more shed', 'add 500 birds', 'make the shed 20 metres long', 'शेड 20 मीटर लंबा करो',
+    'longer', 'wider', 'bigger', 'smaller', 'more', 'less', '20', '500', '20 metres', '2 m', '20 by 7', 'open shed', 'desi', 'layers', 'automatic', 'manual', 'gable', 'tin', 'Pune',
+    'move to Nashik', 'feed cost 45', 'feed cost', 'loan', 'make it closed', 'I have 2 acres', 'add another house', 'add another house of 30 by 100', 'how many birds in 30 by 100',
+    'how many birds fit on my land', 'how to fit more chickens in same land', 'I want more profit', 'I want 2 lakh a month', 'make it cheaper', 'cheaper', 'fill my land with sheds',
+    'open the layers', 'show the broilers', 'remove the broilers', 'remove the layers', 'compare', 'how many layers fit in this shed', 'मुर्गीघर को लंबा करो',
+  ];
+  const ANSWERS = ['yes', 'ok', 'feet', 'metres', 'length', 'width', 'longer', 'shed', 'birds', '2 acres', '500', 'layers in cages'];
+  const houseOnly = (actions: any[] | undefined, offered: string[]) => (actions ?? []).every((each) => /^(?:open|remove)House$/.test(each.action) && offered.includes(each.to));
+
+  it.each(['remove the layers', 'open the layers'])('after "%s"', (order) => {
+    const farm = three();
+    const { question } = tell(order, farm);
+    const offered = question.choices.map((each: any) => each.id);
+    const bad: string[] = [];
+    const look = (text: string, answer: Answer) => {
+      const fine = houseOnly(answer.actions, offered) && (answer.question?.choices ?? []).every((each: any) => houseOnly(each.actions, offered)) && !answer.offer;
+      if (!fine) bad.push(`${text}: ${answer.kind} ${JSON.stringify(answer.actions ?? answer.offer ?? answer.question?.choices).slice(0, 90)}`);
+    };
+    for (const text of SENTENCES) {
+      const answer = tell(text, farm, { question });
+      look(text, answer);
+      expect(['ask', 'do', 'tell', 'offer', 'unclear'], text).toContain(answer.kind);
+      if (answer.kind !== 'ask') continue;
+      expect(['which-house', 'land-size'], text).toContain(answer.question.id);
+      // The land's question is answered with land; after it, the farm is spoken to as with no question open.
+      for (const reply of answer.question.id === 'land-size' ? ['2 acres', 'yes', 'feet', '500'] : ANSWERS) {
+        const next = tell(reply, farm, { question: answer.question });
+        // The land's own question may then offer what was asked about, to be said yes to.
+        if (answer.question.id === 'land-size') expect(next.kind, `${text} > ${reply}`).not.toBe('do');
+        else look(`${text} > ${reply}`, next);
+      }
+    }
+    expect(bad.slice(0, 20)).toEqual([]);
+  }, 60_000);
+});
+
+describe('a house word without a house number is the open shed', () => {
+  const single = () => farmOf({ length: 30, width: 9, shedCount: 1 });
+
+  it.each([
+    ['मुर्गीघर 20 मीटर लंबा करो', 'length'], ['मुर्गीघर की लंबाई 20 मीटर करो', 'length'], ['कोंबडीघर 20 मीटर लांब करा', 'length'], ['kombdighar ki lambai 20 meter karo', 'length'],
+    ['मुर्गीघर को लंबा करो', 'length'], ['मुर्गीघर की चौड़ाई 7 मीटर करो', 'width'], ['मुर्गीघर में 2 शेड करो', 'sheds'], ['मुर्गीघर से 100 मुर्गियां हटाओ', 'birds'],
+    ['कोंबडीघरातील 100 कोंबड्या कमी करा', 'birds'], ['मुर्गीखाना 20 मीटर लंबा करो', 'length'], ['मुर्गीखाना में 500 पक्षी करो', 'birds'], ['मुर्गीघर में 500 पक्षी', 'birds'],
+    ['make the poultry house 20 metres long', 'length'], ['पक्षीघर 20 मीटर लंबा करो', 'length'], ['मुर्गीशाला में 500 पक्षी करो', 'birds'],
+    ['कोंबडीघरात 1500 ब्रॉयलर ठेवा', 'birds'], ['मुर्गीघर में 1500 देसी रखो', 'birds'],
+    ['मुर्गी शेड में 500 पक्षी करो', 'birds'], ['मुर्गी शेड 20 मीटर लंबा करो', 'length'], ['कोंबडी शेड 20 मीटर लांब करा', 'length'], ['make the chicken shed 20 metres long', 'length'],
+  ])('"%s"', (text, action) => {
+    const answer = tell(text, single());
+    const actions = [...(answer.actions ?? []), ...(answer.question?.choices ?? []).flatMap((each: any) => each.actions)];
+    expect(actions.map((each: any) => each.action), `${text}: ${answer.kind}`).toContain(action);
+  });
+
+  it.each(['मुर्गीघर हटाओ', 'remove the house', 'कोंबडीघर काढा', 'remove the poultry house', 'मुर्गीखाना हटाओ', 'पक्षीघर हटाओ', 'लंबा मुर्गीघर हटाओ'])('"%s" takes no shed away', (text) => {
+    const answer = tell(text, single());
+    expect((answer.actions ?? []).filter((each: any) => each.action === 'sheds'), text).toEqual([]);
+  });
+
+  it.each(['2 मुर्गीघर', 'नया मुर्गीघर 20 मीटर लंबा बनाओ', 'एक और मुर्गीघर 20 मीटर लंबा करो'])('"%s" leaves the open shed as it is', (text) => {
+    const answer = tell(text, single());
+    // A new house may have its own size; the open one keeps its.
+    const isNewHouse = answer.actions?.[0]?.action === 'addHouse';
+    expect((isNewHouse ? [] : (answer.actions ?? [])).filter((each: any) => ['length', 'sheds', 'birds'].includes(each.action)), text).toEqual([]);
+  });
+
+  it('adds a house for "एक और मुर्गीघर जोड़ो"', () => {
+    expect(tell('एक और मुर्गीघर जोड़ो', single()).actions?.[0]).toMatchObject({ action: 'addHouse' });
+  });
+
+  it.each(['मुर्गीघर 2 हटाओ', 'मुर्गीघर दो हटाओ', 'मुर्गीघर नंबर 2 हटाओ'])('"%s" is still about house 2', (text) => {
+    const answer = tell(text, three());
+    expect((answer.actions ?? []).filter((each: any) => each.action !== 'removeHouse'), text).toEqual([]);
+  });
+});
+
+describe('a numbered bird shed is no count of birds', () => {
+  it.each([
+    'पक्षीघर 2 निकालो', 'पक्षीघर 2 हटाना है', 'पक्षी घर 2 निकालो', 'मुर्गीशाला 2 निकालो', 'मुर्गी शेड 2 निकालो',
+    'मुर्गी शेड 2 हटाओ', 'कोंबडी शेड 2 काढा', 'murgi shed 2 hatao', 'chicken shed 2 remove', 'remove chicken shed 2', 'पक्षीघर 2 हटाओ', 'मुर्गीशाला 2 हटाओ', 'poultry shed 2 remove', 'मुर्गी का शेड 2 हटाओ',
+  ])('"%s"', (text) => {
+    for (const farm of [farmOf(), three()]) {
+      const answer = tell(text, farm);
+      const actions = [...(answer.actions ?? []), ...(answer.question?.choices ?? []).flatMap((each: any) => each.actions)];
+      expect(actions.filter((each: any) => ['birds', 'sheds'].includes(each.action)), text).toEqual([]);
+    }
+  });
+});
+
+describe('small things', () => {
+  it.each(['remove 1 shed', '1 shed', '1 शेड हटाओ', '2 shed', 'remove 2 shed'])('"%s" counts sheds, so it is no house number', (reply) => {
+    const farm = farmOf({ id: 'h1', birdType: 'layer-floor', others: ['h2', 'h3'].map((id) => group({ id, birdType: 'layer-floor' })) as FarmConfig['others'] });
+    expect(tell(reply, farm, { question: whichOf(farm).question })).toMatchObject({ kind: 'ask', question: { id: 'which-house' } });
+  });
+
+  it.each(['remove the long shed', 'लंबा शेड हटाओ', 'चौड़ा शेड हटाओ', 'remove the big shed'])('"%s" does not shorten the shed', (text) => {
+    const answer = tell(text);
+    expect((answer.actions ?? []).filter((each: any) => ['length', 'width'].includes(each.action)), text).toEqual([]);
+  });
+
+  it.each(['remove houses 2', 'remove coops 2', 'कोंबडीघरे 2 काढा', 'मुर्गीघरों 2 हटाओ'])('"%s" asks which', (text) => {
+    expect(tell(text, three())).toMatchObject({ kind: 'ask', question: { id: 'which-house' } });
+    const farm = three();
+    expect(tell(text, farm, { question: whichOf(farm).question })).toMatchObject({ kind: 'ask' });
+  });
+
+  it('reads long text with no "and a half" fast', () => {
+    const { tidy } = require('../../backend/services/spokenNumbers');
+    expect(tidy('2 and a half')).toBe('sadhe 2');
+    expect(tidy('two and a half')).toBe('sadhe two');
+    const long = 'a'.repeat(500);
+    const start = performance.now();
+    for (let i = 0; i < 100; i++) tidy(long);
+    expect(performance.now() - start).toBeLessThan(100);
   });
 });
