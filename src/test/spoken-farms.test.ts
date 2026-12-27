@@ -46,3 +46,15 @@ it('leaves every order of the request set to the server', () => {
   expect(all.length).toBeGreaterThan(90);
   expect(all.filter((text) => wantsAnotherFarm(text) || farmAsked(text) !== null || readPart(text) !== null)).toEqual([]);
 });
+
+describe('the land and the space for birds, opened by name', () => {
+  it.each([
+    ['open land', 'land'], ['show me the land', 'land'], ['show land size', 'land'], ['ज़मीन दिखाओ', 'land'], ['मेरी जमीन खोलो', 'land'], ['जमीन दाखवा', 'land'], ['zameen dikhao', 'land'], ['jamin dakhva', 'land'],
+    ['show space for birds', 'space'], ['open space', 'space'], ['जगह दिखाओ', 'space'], ['जागा दाखवा', 'space'], ['पक्षियों की जगह दिखाओ', 'space'], ['jagah dikhao', 'space'], ['jaga dakhva', 'space'],
+  ])('"%s"', (said, part) => expect(readPart(said)).toBe(part));
+
+  it.each([
+    'how much land do I need', 'add space', 'more space', 'show more space', 'increase the space', 'जगह बढ़ाओ', 'और जगह चाहिए', 'जागा वाढवा', 'जमीन कशी दाखवायची काय', 'zameen 2 acre hai',
+    'ज़मीन 2 एकड़ है', 'open Green Land farm', 'मेरा ज़मीन वाला फार्म खोलो', 'show me the landscape', 'show me the spacing', 'zyada jagah dikhao', 'aur zameen dikhao', 'chhat dikhao',
+  ])('not "%s"', (said) => expect(readPart(said)).toBeNull());
+});
