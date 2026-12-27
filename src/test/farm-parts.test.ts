@@ -3,9 +3,9 @@ import { FARM_PARTS, isScenePart, partForSection, sectionForPart } from '@/lib/f
 import { nextBirds } from '@/lib/flock';
 
 describe('the parts of the farm', () => {
-  it('are twelve, of which water, manure and climate have no shape in 3D', () => {
-    expect(FARM_PARTS).toHaveLength(12);
-    expect(FARM_PARTS.filter((part) => !isScenePart(part))).toEqual(['water', 'manure', 'climate']);
+  it('are fourteen, of which land, space, water, manure and climate have no shape in 3D', () => {
+    expect(FARM_PARTS).toHaveLength(14);
+    expect(FARM_PARTS.filter((part) => !isScenePart(part))).toEqual(['land', 'space', 'water', 'manure', 'climate']);
   });
 
   it('gives every part an address, and every address a part', () => {

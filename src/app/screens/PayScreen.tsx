@@ -3,11 +3,11 @@ import { Link } from 'react-router-dom';
 import { useFarm } from '@/context/FarmWorkspaceContext';
 import { useI18n } from '@/context/I18nContext';
 import { isCalculationErrorKey } from '@/hooks/useFarmCalculations';
+import { houseTitle } from '@/lib/farmLand';
 import { farmTotals } from '@/lib/farmTotals';
 import { formatINR, formatINRCompact, formatNumber } from '@/lib/format';
 import { ShedSwitch, WholeFarmTable } from '../ui/ShedKinds';
 import { cn } from '@/lib/utils';
-import { optionKey } from '@/types/farm';
 import { Button } from '../ui/Button';
 import { SourceNote } from '../ui/Marks';
 import { MoneyTable } from '../ui/MoneyTable';
@@ -71,10 +71,10 @@ export default function PayScreen({ farmPath, detailBase }: { farmPath: string; 
         {after}
       </h1>
       {isMixed ? <WholeFarmTable totals={totals} className="mt-8 max-w-3xl" /> : null}
-      <ShedSwitch className="mt-6" config={farm.config} onOpen={(bird) => farm.act([{ action: 'openBirds', to: bird }])} />
+      <ShedSwitch className="mt-6" config={farm.config} onOpen={(id) => farm.act([{ action: 'openHouse', to: id }])} />
       {sale && sale.breakEven !== null && sale.price !== null ? (
         <p className="mt-4 max-w-[60ch] text-balance text-lg leading-relaxed">
-          {isMixed ? <strong>{t(optionKey('bird', farm.config.birdType))}: </strong> : null}
+          {isMixed ? <strong>{houseTitle(farm.config, farm.config.id, t)}: </strong> : null}
           {t(sale.eggs ? 'pay.breakEvenEgg' : 'pay.breakEvenKg', { price: formatNumber(sale.breakEven), now: formatNumber(sale.price) })}
         </p>
       ) : null}

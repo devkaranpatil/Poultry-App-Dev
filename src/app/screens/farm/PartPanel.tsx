@@ -2,21 +2,22 @@ import { useFarm } from '@/context/FarmWorkspaceContext';
 import { useI18n } from '@/context/I18nContext';
 import { farmPartLabelKey, type FarmPart } from '@/lib/farmParts';
 import { SQFT_PER_SQM, sqftPerBird } from '@/lib/flock';
-import { sourceById } from '@/lib/poultrySources';
-import { birdsKept, isMixed } from '@/lib/shedGroups';
+import { birdsKept } from '@/lib/shedGroups';
 import { formatNumber } from '@/lib/format';
 import { CONFIG_FIELD, OPTION_GROUP, PART_VALUES, SNAP_STEP, isOptionLocked, resizePatch, type OptionPart, type ResizeKey } from '@/lib/sceneEdit';
-import { BIRD_OPTIONS, CAGE_TIER_OPTIONS, DIMENSION_LIMITS, FARMING_MODEL_OPTIONS, OPEN_SHED_RECOMMENDED_WIDTH, STOCKING_DENSITY_LIMITS, isLayerBird, optionKey, type FarmConfig } from '@/types/farm';
+import { CAGE_TIER_OPTIONS, DIMENSION_LIMITS, FARMING_MODEL_OPTIONS, OPEN_SHED_RECOMMENDED_WIDTH, STOCKING_DENSITY_LIMITS, isLayerBird, optionKey, type FarmConfig } from '@/types/farm';
 import limits from '../../../../shared/poultry-limits.json';
 import { PartPicture } from '../../art/PartPicture';
 import { Button } from '../../ui/Button';
 import { Choices } from '../../ui/Choices';
-import { SourceNote } from '../../ui/Marks';
 import { NumberStepper } from '../../ui/NumberStepper';
 import { FarmStart } from './FarmStart';
+import { HousesSection } from './HousesSection';
+import { LandPart } from './LandPart';
 import { PartDetails } from './PartDetails';
 import { PlaceChoices } from './PlaceChoices';
 import { SidePanel } from './SidePanel';
+import { SpacePart } from './SpacePart';
 
 const SIZE_LABEL: Record<ResizeKey, string> = { length: 'left.length', width: 'left.width', eavesHeight: 'left.eaves', ridgeHeight: 'left.ridge' };
 
@@ -49,6 +50,7 @@ function SizeSettings() {
           <SizeStepper key={size} size={size} />
         ))}
         <NumberStepper id="shed-count" label={t('start.result.shedCount')} value={config.shedCount} step={1} min={limits.shedCount.min} max={limits.shedCount.max} onCommit={(sheds) => act([{ action: 'sheds', to: sheds }])} />
+        {config.shedCount >= limits.shedCount.max ? <p className="text-copy-15">{t('land.screen.shedsFull', { max: limits.shedCount.max })}</p> : null}
         <NumberStepper
           id="density"
           label={`${t('design.stockingDensity')} (ft²)`}
@@ -131,57 +133,32 @@ function BirdSettings() {
   );
 }
 
-/** The other birds of the farm: a shed for one more kind, and taking a kind away. */
-function OtherBirds() {
-  const { t } = useI18n();
-  const { config, act } = useFarm();
-  const kept = birdsKept(config);
-  const more = BIRD_OPTIONS.filter(({ value }) => !kept.includes(value));
-  const source = sourceById('dahd-biosecurity-general-2015');
-  return (
-    <section className="space-y-3 border-t border-border pt-4">
-      <h3 className="font-display text-xl font-bold">{t(isMixed(config) ? 'groups.label' : 'groups.add')}</h3>
-      {isMixed(config) ? (
-        <ul className="space-y-2">
-          {kept.map((bird) => (
-            <li key={bird}>
-              <Button kind="plain" onClick={() => act([{ action: 'removeBirds', to: bird }])}>
-                {t('groups.remove', { bird: t(optionKey('bird', bird)) })}
-              </Button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {more.length > 0 ? (
-        <div role="group" aria-label={t('groups.add')} className="space-y-2">
-          {isMixed(config) ? <p className="text-copy-17 font-semibold">{t('groups.add')}</p> : null}
-          <p className="text-copy-15 text-muted-foreground">{t('groups.addHint')}</p>
-          <div className="flex flex-wrap gap-2">
-            {more.map(({ value }) => (
-              <Button key={value} kind="plain" onClick={() => act([{ action: 'addBirds', to: value }])}>
-                + {t(optionKey('bird', value))}
-              </Button>
-            ))}
-          </div>
-        </div>
-      ) : null}
-      <div className="space-y-1 rounded-xl bg-muted/50 p-3">
-        <p className="text-copy-15 leading-snug">{t('groups.advice')}</p>
-        {source ? <SourceNote source={source} /> : null}
-      </div>
-    </section>
-  );
-}
-
 /** The one part that is open: its choices first, then what it needs, costs and rests on. */
 export function PartPanel({ part, onOpen, onClose }: { part: FarmPart; onOpen: (part: FarmPart) => void; onClose: () => void }) {
   const { t } = useI18n();
   const isUnderway = useFarm().isVisualizerReady;
-  const help = part === 'water' || part === 'manure' ? null : `design.help.${part === 'climate' ? 'location' : part}`;
+  // Land and space explain themselves and have no section of costs of their own.
+  const own = part === 'land' || part === 'space';
+  const help = own || part === 'water' || part === 'manure' ? null : `design.help.${part === 'climate' ? 'location' : part}`;
   return (
     <SidePanel title={t(farmPartLabelKey(part))} part={part} onClose={onClose}>
       <FarmStart part={part} onOpen={onOpen} />
-      {part === 'size' ? <SizeSettings /> : part === 'climate' ? <PlaceChoices /> : part === 'water' || part === 'manure' ? null : <OptionSettings part={part} />}
+      {part === 'land' ? (
+        <LandPart />
+      ) : part === 'space' ? (
+        <SpacePart
+          onGiveLand={() => {
+            onOpen('land');
+            document.getElementById('part-land')?.focus({ preventScroll: true });
+          }}
+        />
+      ) : part === 'size' ? (
+        <SizeSettings />
+      ) : part === 'climate' ? (
+        <PlaceChoices />
+      ) : part === 'water' || part === 'manure' ? null : (
+        <OptionSettings part={part} />
+      )}
       {part === 'roof' ? (
         <div className="space-y-3">
           <SizeStepper size="eavesHeight" />
@@ -190,8 +167,8 @@ export function PartPanel({ part, onOpen, onClose }: { part: FarmPart; onOpen: (
       ) : null}
       {part === 'birds' ? <BirdSettings /> : null}
       {help ? <p className="text-copy-15 leading-relaxed text-muted-foreground">{t(help)}</p> : null}
-      <PartDetails part={part} />
-      {part === 'birds' && isUnderway ? <OtherBirds /> : null}
+      {own ? null : <PartDetails part={part} />}
+      {part === 'birds' && isUnderway ? <HousesSection /> : null}
     </SidePanel>
   );
 }
