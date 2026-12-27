@@ -10,8 +10,8 @@ const PHONE = 360 / 460;
 const INSETS = { top: 0.18, bottom: 0.2 };
 
 /** Where the corners of the box land on the screen, from -1 to 1. */
-function corners(box: Box, aspect: number, fov = 45) {
-  const view = fitBoxView(box, { fov, aspect, insets: INSETS });
+function corners(box: Box, aspect: number, fov = 45, left = 0) {
+  const view = fitBoxView(box, { fov, aspect, insets: { ...INSETS, left } });
   const camera = new THREE.PerspectiveCamera(fov, aspect, 0.1, 1e7);
   camera.position.set(...view.position);
   camera.lookAt(...view.target);
@@ -34,6 +34,16 @@ function framed(box: Box, aspect: number) {
 }
 
 describe('the whole land in the frame', () => {
+  it('keeps clear of the column of words at the left', () => {
+    for (const box of [{ x0: -5, x1: 395, z0: -8, z1: 7 }, { x0: -50, x1: 50, z0: -100, z1: 100 }]) {
+      const { at } = corners(box, 2.4, 45, 0.24);
+      for (const p of at) {
+        expect(p.x).toBeGreaterThanOrEqual(-0.95 + 0.48 - 0.01);
+        expect(p.x).toBeLessThanOrEqual(0.96);
+      }
+    }
+  });
+
   const ten = Array.from({ length: 10 }, (_, i) => house(`h${i + 1}`, 2, 60));
   it.each([
     ['ten houses', { areaSqm: 48600, lengthM: 180, widthM: 270 }, ten],

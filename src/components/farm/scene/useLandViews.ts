@@ -10,23 +10,32 @@ import { fitOnLand } from '@/lib/landFit';
 import { houseFootprints } from '@/lib/shedGroups';
 import type { FarmConfig } from '@/types/farm';
 import { BROILER_SPACE_BY_AGE, usualSpace, type BirdSpace } from './birdSpace';
-import { doorEnd, groundBoxes, type Box } from './landView';
+import { doorEnd, groundBoxes, type Box, type Insets } from './landView';
 import type { NamedHouse } from './SceneNames';
 
 export type ViewScope = 'shed' | 'land' | 'space';
 /** Which broiler ages are compared: all, or the one that starts on this day. */
 export type AgeChoice = 'all' | number;
 
-/** Parts of the picture's height that the money card and buttons (top) and the words (bottom) cover. */
-const INSETS: Record<'land' | 'space', { top: number; bottom: number }> = { land: { top: 0.2, bottom: 0.26 }, space: { top: 0.18, bottom: 0.34 } };
+/**
+ * What covers the picture: on a phone, the money card above and the bar of words below; on a wider screen, the words in
+ * their column at the left.
+ */
+const INSETS: Record<'phone' | 'wide', Insets> = { phone: { top: 0.29, bottom: 0.37 }, wide: { top: 0.14, bottom: 0.1, left: 0.24 } };
 
-export type LookRequest = { box: Box; polar: number; insets: { top: number; bottom: number } };
+const SHORT: Insets = { top: 0.29, bottom: 0.46 };
+/** The usual view: only the warning, at the bottom. */
+const WARNED: Insets = { top: 0, bottom: 0.36 };
 
-export function useLandViews(config: FarmConfig, look: (request: LookRequest) => void, quality: BirdSpace['quality']) {
+export type LookRequest = { box: Box; polar: number; insets: Insets };
+
+export function useLandViews(config: FarmConfig, look: (request: LookRequest) => void, quality: BirdSpace['quality'], phone: boolean) {
   const { t } = useI18n();
   const [asked, setScope] = useState<ViewScope>('shed');
   const [showAll, setShowAll] = useState(false);
-  const [age, setAge] = useState<AgeChoice>('all');
+  const [chosen, setAge] = useState<AgeChoice | null>(null);
+  // A phone has room for one age's block: the older birds', who need the most.
+  const age: AgeChoice = chosen ?? (phone ? BROILER_SPACE_BY_AGE.ages[BROILER_SPACE_BY_AGE.ages.length - 1].fromDay : 'all');
 
   const everyShed = useMemo(() => [config, ...(config.others ?? [])].sort((a, b) => compareHouseIds(a.id, b.id)), [config]);
   const houses = useMemo<NamedHouse[]>(
@@ -64,12 +73,15 @@ export function useLandViews(config: FarmConfig, look: (request: LookRequest) =>
       : scope === 'space'
         ? JSON.stringify(['space', config.id, config.length, config.width])
         : null;
+  // On a phone the warning about sheds left out makes the bar taller, and in the usual view stands over the picture.
+  const short = Boolean(fit && fit.unplaced > 0);
+  const insets = phone && short ? (scope === 'shed' ? WARNED : SHORT) : INSETS[phone ? 'phone' : 'wide'];
   useEffect(() => {
     if (!target) return;
-    if (scope === 'land' && boxes) look({ box: boxes.far && !showAll ? boxes.built : boxes.whole, polar: 0.45, insets: INSETS.land });
-    else if (scope === 'space') look({ box: doorEnd(config), polar: 0.3, insets: INSETS.space });
+    if (scope === 'land' && boxes) look({ box: boxes.far && !showAll ? boxes.built : boxes.whole, polar: 0.45, insets });
+    else if (scope === 'space') look({ box: doorEnd(config, phone), polar: 0.3, insets });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the target says when to look again
-  }, [target, look]);
+  }, [target, look, insets]);
 
   const space = useMemo<BirdSpace>(() => {
     const { length, width, birdType, housingSystem, stockingDensity } = config;
@@ -87,7 +99,7 @@ export function useLandViews(config: FarmConfig, look: (request: LookRequest) =>
     };
   }, [config, age, quality]);
 
-  return { openId: config.id, scope, setScope, showAll, setShowAll, far: boxes?.far ?? false, age, setAge, houses, fit, space };
+  return { phone, insets, warned: phone && short, openId: config.id, scope, setScope, showAll, setShowAll, far: boxes?.far ?? false, age, setAge, houses, fit, space };
 }
 
 export type LandViews = ReturnType<typeof useLandViews>;

@@ -7,6 +7,7 @@ import type { PlacedShed } from '@/lib/farmYard';
 import { optionKey, type BirdType, type FarmConfig } from '@/types/farm';
 import type { LandFit } from '@/types/land';
 import { mainRow, plotInScene } from './birdSpace';
+import type { Insets } from './landView';
 import { GroundWords, groundSpots } from './LandGround';
 import { SpreadLabels, houseSpots, type LandHouse, type SceneLabel } from './LandSheds';
 import { partSpots, type ModelPart } from './PartLabels';
@@ -28,9 +29,11 @@ interface SceneNamesProps {
   openedPart: ModelPart | null;
   onOpenHouse?: (id: string) => void;
   alerts?: SceneAlerts;
+  /** What covers the picture: names stay clear of it. */
+  clear?: Insets;
 }
 
-export function SceneNames({ config, houses, placed, fit, whole, onOpenPart, openedPart, onOpenHouse, alerts }: SceneNamesProps) {
+export function SceneNames({ config, houses, placed, fit, whole, onOpenPart, openedPart, onOpenHouse, alerts, clear }: SceneNamesProps) {
   const { t } = useI18n();
   const labels: SceneLabel[] = [];
   if (onOpenPart && !whole) labels.push(...partSpots(config, openedPart, onOpenPart, t));
@@ -68,5 +71,5 @@ export function SceneNames({ config, houses, placed, fit, whole, onOpenPart, ope
     }
   }
   if (alerts) labels.push(...alertSpots(alerted, alerts, t));
-  return <SpreadLabels labels={labels} zIndexRange={[16, 0]} />;
+  return <SpreadLabels labels={labels} zIndexRange={[16, 0]} clear={clear} />;
 }

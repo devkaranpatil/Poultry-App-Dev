@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils';
 import type { ShedGroup } from '@/types/farm';
 import type { LandFit, PlacedOnLand } from '@/types/land';
 import { mainRow, plotInScene, spreadLabels } from './birdSpace';
+import type { Insets } from './landView';
 import { InstanceSet } from './instanceSet';
 import { InstancedPart } from './instancing';
 import { LOW_WALL, PLINTH, PLINTH_APRON, buildShedLayout, type RenderQuality, type ShedLayout } from './shedLayout';
@@ -109,7 +110,7 @@ function LabelBox({ id, sizes, lines, onSize, children }: { id: string; sizes: M
  * Names over the scene that never lie on each other and stay inside the view. From far off, houses that stand side by side
  * are a few pixels apart: their names then move apart, each with a line to its own place.
  */
-export function SpreadLabels({ labels, zIndexRange }: { labels: SceneLabel[]; zIndexRange: [number, number] }) {
+export function SpreadLabels({ labels, zIndexRange, clear }: { labels: SceneLabel[]; zIndexRange: [number, number]; clear?: Insets }) {
   const group = useRef<THREE.Group>(null);
   const invalidate = useThree((state) => state.invalidate);
   const [sizes] = useState(() => new Map<string, Size>());
@@ -130,11 +131,13 @@ export function SpreadLabels({ labels, zIndexRange }: { labels: SceneLabel[]; zI
       point.project(camera);
       return { id, ahead, x: ((point.x + 1) / 2) * view.width, y: ((1 - point.y) / 2) * view.height, ...(sizes.get(id) ?? UNMEASURED) };
     });
-    const key = `${view.width}|${view.height}|${lines.size}|${wanted.map((w) => `${w.id},${w.ahead},${w.x.toFixed(1)},${w.y.toFixed(1)},${w.width},${w.height}`).join('|')}`;
+    const [top, bottom, left] = [(clear?.top ?? 0) * view.height, (clear?.bottom ?? 0) * view.height, (clear?.left ?? 0) * view.width];
+    const key = `${view.width}|${view.height}|${top}|${bottom}|${left}|${lines.size}|${wanted.map((w) => `${w.id},${w.ahead},${w.x.toFixed(1)},${w.y.toFixed(1)},${w.width},${w.height}`).join('|')}`;
     if (key === placed.current.key) return;
     // A name that would be wholly out of sight stays there; one cut by the edge of the view is brought in.
     const seen = wanted.filter((w) => w.ahead && Math.abs(w.x - view.width / 2) < (view.width + w.width) / 2 && Math.abs(w.y - view.height / 2) < (view.height + w.height) / 2);
-    const moved = spreadLabels(seen, view);
+    // Inside the part of the view that nothing else covers.
+    const moved = spreadLabels(seen.map((w) => ({ ...w, x: w.x - left, y: w.y - top })), { width: view.width - left, height: view.height - top - bottom }).map((spot) => ({ x: spot.x + left, y: spot.y + top }));
     const spots = new Map<string, [number, number]>(wanted.map((w) => [w.id, [w.x, w.y]]));
     seen.forEach((w, i) => spots.set(w.id, [moved[i].x, moved[i].y]));
     for (const w of wanted) {

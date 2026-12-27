@@ -62,8 +62,10 @@ export function LandGround({ fit, openHouseId, quality, labels = true }: { fit: 
     if (!parts) return { fill, marks };
     const { plot, inner, reserved, strip } = parts;
     const [lengthM, widthM] = [plot.z1 - plot.z0, plot.x1 - plot.x0];
-    // Lines grow with the plot, so its edge can still be seen when the whole of it is in view.
-    const line = Math.max(0.2, Math.max(lengthM, widthM) / 350);
+    // Lines grow with the plot, so its edge can still be seen when the whole of it is in view; on very large land faster,
+    // as a phone shows all of it in some 200 pixels.
+    const side = Math.max(lengthM, widthM);
+    const line = Math.max(0.2, side / (side > 600 ? 160 : 350));
     const lay = (set: InstanceSet, g: Ground, y: number, high: number, color: string) =>
       set.add([(g.x0 + g.x1) / 2, y + high / 2, (g.z0 + g.z1) / 2], [g.x1 - g.x0, high, g.z1 - g.z0], color);
 

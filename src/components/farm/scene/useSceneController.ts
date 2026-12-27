@@ -179,7 +179,7 @@ export function useSceneController({
   }, []);
 
   const look = useCallback((request: LookRequest) => requestCamera({ kind: 'look', ...request }), [requestCamera]);
-  const land = useLandViews(config, look, quality);
+  const land = useLandViews(config, look, quality, isMobile);
   const { scope, setScope } = land;
   const canEdit = isReady && !preview && (Boolean(onConfigChange) || showcase);
   // Looking at all the land or at the floor changes nothing: grips and picking are for the shed view.

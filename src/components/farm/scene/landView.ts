@@ -31,17 +31,24 @@ export function groundBoxes(fit: LandFit, openHouseId: string): { whole: Box; bu
 }
 
 /** The end of the shed by its door, where the squares start, with the blocks that stand beside it (BirdSpaceFloor). */
-export function doorEnd({ length, width }: { length: number; width: number }): Box {
-  const deep = Math.min(length, Math.max(12, width * 1.6));
-  return { x0: -width / 2 - 1.5 - 5, x1: width / 2 + 0.5, z0: length / 2 - deep, z1: length / 2 + 2.5 };
+export function doorEnd({ length, width }: { length: number; width: number }, phone = false): Box {
+  const deep = Math.min(length, phone ? 11 : Math.max(12, width * 1.6));
+  // On a phone the words stand beside the blocks, and need the room.
+  return { x0: -width / 2 - 1.5 - (phone ? 10 : 5), x1: width / 2 + 0.5, z0: length / 2 - deep, z1: length / 2 + (phone ? 1 : 2.5) };
+}
+
+/** Parts of the picture that other things cover: of its height at the top and bottom, of its width at the left. */
+export interface Insets {
+  top: number;
+  bottom: number;
+  left?: number;
 }
 
 export interface FitOptions {
   /** Vertical, in degrees. */
   fov: number;
   aspect: number;
-  /** Parts of the picture's height that other things cover, at its top and its bottom. */
-  insets?: { top: number; bottom: number };
+  insets?: Insets;
   /** Angle down from straight up. */
   polar?: number;
 }
@@ -49,36 +56,37 @@ export interface FitOptions {
 /** Room left at the sides. */
 const SIDE = 0.95;
 
-/** The view that has all of this ground inside the frame, the long side of the ground along the long side of the screen. */
+/** The view that has all of this ground inside the free part of the frame, its long side along the screen's long side. */
 export function fitBoxView(box: Box, { fov, aspect, insets = { top: 0, bottom: 0 }, polar = 0.5 }: FitOptions): View {
   const [dx, dz] = [box.x1 - box.x0, box.z1 - box.z0];
-  // Turned a quarter only when that lays the ground the way the screen lies.
-  const azimuth = (aspect < 1 ? dx > dz : dz > dx) ? Math.PI / 2 : 0;
+  // Turned a quarter only when that lays the ground the way the free part of the screen lies: on a phone that part is
+  // wider than it is tall, though the picture is not.
+  const free = (aspect * (1 - (insets.left ?? 0))) / (1 - insets.top - insets.bottom);
+  const azimuth = (free < 1 ? dx > dz : dz > dx) ? Math.PI / 2 : 0;
   const tan = Math.tan((fov * Math.PI) / 360);
   const back: Vec3 = [Math.sin(polar) * Math.sin(azimuth), Math.cos(polar), Math.sin(polar) * Math.cos(azimuth)];
   const right: Vec3 = [Math.cos(azimuth), 0, -Math.sin(azimuth)];
   const up: Vec3 = [-Math.cos(polar) * Math.sin(azimuth), Math.sin(polar), -Math.cos(polar) * Math.cos(azimuth)];
   const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-  // The free part of the picture, from -1 (bottom) to 1 (top), and its middle.
-  const [low, high] = [-1 + 2 * insets.bottom, 1 - 2 * insets.top];
-  const [middle, half] = [(low + high) / 2, (high - low) / 2];
   const centre: Vec3 = [(box.x0 + box.x1) / 2, 0, (box.z0 + box.z1) / 2];
   const points = [box.x0, box.x1].flatMap((x) => [box.z0, box.z1].map((z): Vec3 => [x - centre[0], 0, z - centre[2]]));
-  // The target lies `lift` distances below the ground's middle on the screen, so that the middle shows at `middle`.
-  const lift = middle * tan;
-  const distance = Math.max(
-    2,
-    ...points.flatMap((p) => {
-      const [x, y, near] = [dot(p, right), dot(p, up), dot(p, back)];
-      // A point at distance D: depth = D - near, and up on the screen = (y + lift * D) / (depth * tan).
-      return [
-        near + Math.abs(x) / (SIDE * aspect * tan),
-        (y + (middle + half) * tan * near) / ((middle + half) * tan - lift),
-        (-y - (middle - half) * tan * near) / (lift - (middle - half) * tan),
-      ];
-    })
-  );
-  const target = centre.map((v, i) => v - up[i] * lift * distance) as Vec3;
+  /**
+   * One way across the screen, whose free part runs from `low` to `high` (of -1 to 1). The target stands `shift`
+   * distances away from the ground's middle, so that the middle shows in the middle of the free part.
+   */
+  const along = (axis: Vec3, low: number, high: number, span: number) => {
+    const shift = ((low + high) / 2) * span;
+    const distances = points.flatMap((p) => {
+      const [at, near] = [dot(p, axis), dot(p, back)];
+      // A point at distance D: depth = D - near, and on the screen = (at + shift * D) / (depth * span).
+      return [(at + high * span * near) / (high * span - shift), (-at - low * span * near) / (shift - low * span)];
+    });
+    return { shift, distances };
+  };
+  const across = along(right, -SIDE + 2 * (insets.left ?? 0), SIDE, tan * aspect);
+  const high = along(up, -1 + 2 * insets.bottom, 1 - 2 * insets.top, tan);
+  const distance = Math.max(2, ...points.map((p) => dot(p, back)), ...across.distances, ...high.distances);
+  const target = centre.map((v, i) => v - (right[i] * across.shift + up[i] * high.shift) * distance) as Vec3;
   return { position: target.map((v, i) => v + back[i] * distance) as Vec3, target };
 }
 

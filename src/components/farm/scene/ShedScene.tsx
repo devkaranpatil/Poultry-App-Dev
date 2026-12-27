@@ -13,7 +13,7 @@ import { BirdSpaceFloor } from './BirdSpaceFloor';
 import type { BirdSpace } from './birdSpace';
 import { LandGround } from './LandGround';
 import { LandSheds } from './LandSheds';
-import { groundBoxes, landReach } from './landView';
+import { groundBoxes, landReach, type Insets } from './landView';
 import type { ModelPart } from './PartLabels';
 import { SceneNames, type NamedHouse } from './SceneNames';
 import type { ViewScope } from './useLandViews';
@@ -99,6 +99,10 @@ interface SceneProps {
   houses: NamedHouse[];
   fit: LandFit | null;
   space: BirdSpace;
+  /** What covers the picture while the land or the floor is looked at. */
+  insets: Insets;
+  /** A warning stands over the usual view too. */
+  warned: boolean;
   onOpenPart?: (part: ModelPart) => void;
   openedPart: ModelPart | null;
   /** What needs attention in the farm manager, over the shed it is about. */
@@ -136,6 +140,8 @@ export function Scene({
   houses,
   fit,
   space,
+  insets,
+  warned,
   onOpenPart,
   openedPart,
 }: SceneProps) {
@@ -206,7 +212,7 @@ export function Scene({
       />
       {/* While the floor is looked at, only the open shed stands: the squares are beside it. */}
       {scope === 'space' ? (
-        <BirdSpaceFloor {...space} words={false} />
+        <BirdSpaceFloor {...space} words={false} clear={insets} beside={touch} />
       ) : fit ? (
         <>
           <LandGround fit={fit} openHouseId={config.id} quality={quality} labels={false} />
@@ -226,6 +232,7 @@ export function Scene({
           openedPart={openedPart}
           onOpenHouse={onOpenHouse}
           alerts={alerts}
+          clear={scope === 'land' || warned ? insets : undefined}
         />
       ) : alerts ? (
         <ShedAlertMarks config={config} placed={beside.placed} alerts={alerts} />

@@ -84,6 +84,21 @@ const houses = (over: Partial<FarmConfig> = {}) =>
 const named = (farm: FarmConfig) =>
   [farm, ...farm.others!].map(({ id, name, birdType, shedCount, eavesHeight, ridgeHeight, roofType, roofSheet, housingSystem }) => ({ id, name: name ?? birdType, named: Boolean(name), birdType, shedCount, eavesHeight, ridgeHeight, roofType, roofSheet, housingSystem }));
 
+describe('names and what covers the picture', () => {
+  it('stay clear of the parts that are covered', async () => {
+    const labels = [{ id: 'high', at: [0, 9, 0] as [number, number, number], node: <span>a</span> }, { id: 'low', at: [0, -9, 0] as [number, number, number], node: <span>b</span> }];
+    const state = await draw(<SpreadLabels labels={labels} zIndexRange={[1, 0]} clear={{ top: 0.3, bottom: 0.3 }} />);
+    state.camera.position.set(0, 0, 25);
+    state.camera.lookAt(0, 0, 0);
+    await act(async () => advance(1));
+    const rows = [...holder.querySelectorAll<HTMLElement>('[data-label]')].map((label) => Number(/translate3d\(-?[\d.]+px, ?(-?[\d.]+)px/.exec((label.parentElement!.parentElement as HTMLElement).style.transform)![1]));
+    for (const y of rows) {
+      expect(y).toBeGreaterThanOrEqual(0.3 * 640);
+      expect(y).toBeLessThanOrEqual(0.7 * 640);
+    }
+  });
+});
+
 describe('two houses of one bird', () => {
   const show = async (farm: FarmConfig, onOpenHouse: (id: string) => void, extra: Partial<Parameters<typeof SceneNames>[0]> = {}) => {
     const fit = farm.land ? fitOnLand(farm.land, houseFootprints(farm)) : null;
@@ -129,6 +144,9 @@ describe('two houses of one bird', () => {
 });
 
 describe('the View menu and the words over the picture', () => {
+  const width = window.innerWidth;
+  afterEach(() => Object.assign(window, { innerWidth: width }));
+
   beforeEach(() => vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} }));
   afterEach(() => vi.unstubAllGlobals());
 
@@ -177,6 +195,24 @@ describe('the View menu and the words over the picture', () => {
     expect(words).toHaveTextContent(/Sheds stand on [\d,]+ sq m of 1,600 sq m\./);
     expect(words).toHaveTextContent(/more land is needed/);
     expect(within(words).queryByRole('button', { name: 'See all your land' })).toBeNull();
+  });
+
+  it('is a short bar on a phone: all the words stay readable, and its buttons come with "Details"', () => {
+    Object.assign(window, { innerWidth: 360 });
+    open(others({ ...shed, stockingDensity: 0.7 } as FarmConfig));
+    fireEvent.click(screen.getByTestId('view-space'));
+    const words = screen.getByTestId('space-words');
+    expect(words).toHaveTextContent('Tight: 30% less space');
+    expect(words).toHaveTextContent('Each block beside the shed is for 100 birds.');
+    expect(within(words).queryByRole('button', { name: 'All ages' })).toBeNull();
+    const more = within(words).getByRole('button', { name: 'Details' });
+    fireEvent.click(more);
+    expect(more).toHaveAttribute('aria-expanded', 'true');
+    // A phone shows one age's block until another is asked for.
+    expect(within(words).getByRole('button', { name: 'Day 19 to 42' })).toHaveAttribute('aria-pressed', 'true');
+    expect(words).not.toHaveTextContent('day 0 to 18: 0.5');
+    fireEvent.click(within(words).getByRole('button', { name: 'All ages' }));
+    expect(words).toHaveTextContent('day 0 to 18: 0.5');
   });
 
   it('offers all of a large plot and the way back to its sheds', () => {
