@@ -19,6 +19,12 @@ const up1 = (x) => Math.ceil(x * 10 - E) / 10;
 const down1 = (x) => Math.floor(x * 10 + E) / 10;
 const positive = (n) => typeof n === "number" && Number.isFinite(n) && n > 0;
 
+/** A size as a real number above 0, from a number or a numeric string; 0 when it is not one. */
+function size(value) {
+  const n = typeof value === "number" || typeof value === "string" ? Number(value) : 0;
+  return positive(n) ? n : 0;
+}
+
 /** The land in any value that gives a usable size, however large; null otherwise (one side alone is no size). */
 function readLand(value) {
   if (!value || typeof value !== "object") return null;
@@ -66,8 +72,13 @@ const gapBetween = (a, b) => (a.birdType === b.birdType ? LIMITS.plannerShedGap 
 function shedsOf(houses) {
   const sheds = [];
   for (const house of houses.slice(0, LIMITS.houses.max)) {
-    const count = Math.min(LIMITS.shedCount.max, Math.max(0, Math.floor(Number(house.shedCount) || 0)));
-    for (let index = 0; index < count; index++) sheds.push({ houseId: house.id, birdType: house.birdType, index, length: house.length, width: house.width });
+    const count = Math.min(LIMITS.shedCount.max, Math.floor(size(house.shedCount)));
+    const length = size(house.length);
+    const width = size(house.width);
+    // A house with no usable number of sheds still counts: as one shed that cannot be placed.
+    for (let index = 0; index < Math.max(1, count); index++) {
+      sheds.push({ houseId: house.id, birdType: house.birdType, index, length: count > 0 ? length : 0, width: count > 0 ? width : 0 });
+    }
   }
   return sheds.sort(
     (a, b) => (a.birdType < b.birdType ? -1 : a.birdType > b.birdType ? 1 : 0) || b.length - a.length || b.width - a.width || (a.houseId < b.houseId ? -1 : a.houseId > b.houseId ? 1 : 0) || a.index - b.index,
@@ -120,7 +131,7 @@ function pack(sheds, room, apart) {
 /** Places the sheds of every house on the land. */
 function fitOnLand(land, houses) {
   const sheds = shedsOf(houses);
-  const edgeM = edgeFor(houses.slice(0, LIMITS.houses.max).reduce((sum, house) => sum + (Number(house.birds) || 0), 0));
+  const edgeM = edgeFor(houses.slice(0, LIMITS.houses.max).reduce((sum, house) => sum + size(house.birds), 0));
   const mixed = sheds.some((shed) => shed.birdType !== sheds[0].birdType);
   let best = null;
   for (const plot of plotsOf(readLand(land) ?? { areaSqm: 0 })) {
@@ -146,7 +157,7 @@ function fitOnLand(land, houses) {
     })),
     unplaced: best.left.length,
     shedSqm: best.area,
-    shortSqm: best.left.reduce((sum, shed) => sum + (Math.max(0, shed.length) + gap) * (Math.max(0, shed.width) + gap), 0),
+    shortSqm: best.left.reduce((sum, shed) => sum + (shed.length + gap) * (shed.width + gap), 0),
   };
 }
 
@@ -252,4 +263,4 @@ function mostBirds(land, { birdType, housingSystem, stockingDensity = null, maxS
   return most;
 }
 
-module.exports = { readLand, normalizeLand, fitOnLand, mostBirds, shapeFor, SQM_PER_ACRE, SQM_PER_GUNTHA };
+module.exports = { size, readLand, normalizeLand, fitOnLand, mostBirds, shapeFor, SQM_PER_ACRE, SQM_PER_GUNTHA };

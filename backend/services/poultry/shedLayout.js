@@ -5,7 +5,7 @@
 
 const LIMITS = require("../../../shared/poultry-limits.json");
 const { spaceFor, flockSize } = require("../flock");
-const { readLand, fitOnLand, shapeFor, SQM_PER_ACRE, SQM_PER_GUNTHA } = require("./landFit");
+const { size, readLand, fitOnLand, shapeFor, SQM_PER_ACRE, SQM_PER_GUNTHA } = require("./landFit");
 
 const SQFT_PER_SQM = 10.7639;
 /** Small sheds are drawn about three times as long as wide, so a 100-bird shed is not a square box. */
@@ -25,43 +25,48 @@ function widthCap(housingSystem) {
   return housingSystem === "environment-controlled" ? LIMITS.width.max : LIMITS.openShedRecommendedWidth;
 }
 
-/** The house each footprint was made from: what checkLand places on the land. */
-const houseOf = new WeakMap();
+/** A shed's size and count as real numbers, whatever a request sent: "30" + 10 would otherwise join as words. */
+const sizesOf = ({ length, width, shedCount }) => ({ length: size(length), width: size(width), shedCount: Math.floor(size(shedCount)) });
 
 /** The ground a row of sheds takes, with the planner's gap between them and half of it on each outer side. */
-function footprintOf({ length, width, shedCount, birdType, housingSystem, stockingDensity = null }) {
+function footprintOf(shed) {
+  const { length, width, shedCount } = sizesOf(shed);
   const gap = LIMITS.plannerShedGap;
   const lengthM = length + gap;
   const widthM = shedCount * width + shedCount * gap;
-  const footprint = { lengthM, widthM, areaSqm: lengthM * widthM };
-  const birds = shedCount * (flockSize({ length, width, birdType, housing: housingSystem, stockingDensity }) ?? 0);
-  houseOf.set(footprint, { id: "h1", birdType, length, width, shedCount, birds });
-  return footprint;
+  return { lengthM, widthM, areaSqm: lengthM * widthM };
 }
 
-/** Whether the sheds of a footprint can be placed on the farmer's land; null when the land is not known. */
-function checkLand(footprint, land) {
+/** Whether these sheds (a farm's config will do) can be placed on the farmer's land; null when the land is not known. */
+function checkLand(shed, land) {
   const read = readLand(land);
   if (!read) return null;
-  return { availableSqm: Math.max(0, read.areaSqm - (read.reservedSqm ?? 0)), fits: fitOnLand(read, [houseOf.get(footprint)]).fits };
+  const { length, width, shedCount } = sizesOf(shed);
+  const { birdType, housingSystem, stockingDensity = null } = shed;
+  const birds = shedCount * (flockSize({ length, width, birdType, housing: housingSystem, stockingDensity }) ?? 0);
+  const fit = fitOnLand(read, [{ id: "h1", birdType, length, width, shedCount, birds }]);
+  return { availableSqm: Math.max(0, read.areaSqm - (read.reservedSqm ?? 0)), fits: fit.fits };
 }
 
 /**
- * The ground a farm that does not fit needs: its row of sheds. A long thin plot can have more area than that row and
- * still not take it, so then it is the smallest square that does, and never less than what is there and short.
+ * The smallest square of land on which layoutSheds places this flock, in whole square metres. Ground the farmer keeps
+ * for other uses stays kept, so it is part of the answer. Fit is not smooth around 5,000 birds (the edge changes), so
+ * the answer is checked and stepped up until it holds.
  */
-function landNeededSqm(footprint, land) {
-  const check = checkLand(footprint, land);
-  if (!check || footprint.areaSqm > check.availableSqm) return footprint.areaSqm;
-  const house = houseOf.get(footprint);
-  let low = Math.sqrt(check.availableSqm);
-  let high = low + footprint.lengthM + footprint.widthM + 2 * LIMITS.edgeGapLarge;
+function landNeededSqm(flock, land) {
+  const reservedSqm = readLand(land)?.reservedSqm;
+  const fits = (areaSqm) => layoutSheds({ ...flock, land: { areaSqm, reservedSqm } }).land.fits;
+  let low = 0;
+  let high = Math.sqrt((reservedSqm ?? 0) + 100);
+  for (let i = 0; i < 20 && !fits(high * high); i++) [low, high] = [high, high * 2];
   while (high - low > 0.1) {
     const side = (low + high) / 2;
-    if (fitOnLand({ areaSqm: side * side }, [house]).fits) high = side;
+    if (fits(side * side)) high = side;
     else low = side;
   }
-  return Math.max(high * high, check.availableSqm + fitOnLand(readLand(land), [house]).shortSqm);
+  let areaSqm = Math.ceil(high * high);
+  for (let i = 0; i < 100 && !fits(areaSqm); i++) areaSqm = Math.ceil(areaSqm * 1.005);
+  return areaSqm;
 }
 
 function layoutSheds({ birds, birdType, housingSystem, stockingDensity = null, land = null, maxShedLengthM = LIMITS.plannerMaxShedLength }) {
@@ -87,18 +92,17 @@ function layoutSheds({ birds, birdType, housingSystem, stockingDensity = null, l
   let birdsPerShed = perShed();
   let lengthSource = maxLengthSource;
 
-  const shape = () => footprintOf({ length, width, shedCount, birdType, housingSystem, stockingDensity });
-  let footprint = shape();
-  let landCheck = checkLand(footprint, land);
+  const check = () => checkLand({ length, width, shedCount, birdType, housingSystem, stockingDensity }, land);
+  let landCheck = check();
   // The usual shape cannot be placed: another one that holds the same birds, if there is one.
   const other = landCheck && !landCheck.fits ? shapeFor({ land, birds: wanted, space, housingSystem, maxShedLengthM, preferWidth: width }) : null;
   if (other) {
     ({ shedCount, length, width } = other);
     birdsPerShed = perShed();
     if (length < maxShedLengthM) lengthSource = "land";
-    footprint = shape();
-    landCheck = checkLand(footprint, land);
+    landCheck = check();
   }
+  const footprint = footprintOf({ length, width, shedCount });
 
   return { shedCount, length, width, birdsPerShed, birds: birdsPerShed * shedCount, footprint, land: landCheck, maxLengthSource: lengthSource, capped: birdsPerShed * shedCount < wanted };
 }

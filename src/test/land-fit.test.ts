@@ -11,6 +11,8 @@ const server = require('../../backend/services/poultry/landFit');
 const { planFarm } = require('../../backend/services/poultry/planner');
 const { layoutSheds, checkLand, footprintOf } = require('../../backend/services/poultry/shedLayout');
 const { flockSize } = require('../../backend/services/flock');
+const { say } = require('../../backend/services/say');
+const { runPoultryCalculation } = require('../../backend/services/poultry/calculator');
 const { fitOnLand, mostBirds, normalizeLand } = server;
 
 const ACRE = 4046.86;
@@ -150,6 +152,19 @@ describe('fitOnLand', () => {
   });
 });
 
+describe.each([['server', fitOnLand], ['browser', browser.fitOnLand]] as const)('sizes that are not numbers (%s)', (_name, fit) => {
+  const land = sides(200, 100);
+
+  it('reads numeric strings as numbers', () => {
+    const text = house({ length: '30', width: '7.6', shedCount: '2', birds: '6000' } as unknown as Partial<HouseFootprint>);
+    expect(fit(land, [text])).toEqual(fit(land, [house({ birds: 6000 })]));
+  });
+
+  it.each([{ length: 'long' }, { width: -1 }, { length: Infinity }, { shedCount: undefined }, { shedCount: 0 }, { width: { toString: 1 } }])('does not place a house with %j', (bad) => {
+    expect(fit(land, [house(bad as unknown as Partial<HouseFootprint>)])).toMatchObject({ fits: false, placed: [] });
+  });
+});
+
 describe('mostBirds', () => {
   const broiler = { birdType: 'broiler', housingSystem: 'open-sided' };
   const asHouse = (m: { birds: number; shedCount: number; length: number; width: number }) => house({ birds: m.birds, shedCount: m.shedCount, length: m.length, width: m.width });
@@ -244,6 +259,22 @@ describe('the browser’s rule', () => {
         expect(browser.mostBirds(land, wanted)).toEqual(mostBirds(land, wanted));
       }
     }
+    const settings = [
+      { birdType: 'broiler', housingSystem: 'environment-controlled' },
+      { birdType: 'desi', housingSystem: 'backyard' },
+      { birdType: 'broiler', housingSystem: 'open-sided', stockingDensity: 2.3 },
+      { birdType: 'layer-floor', housingSystem: 'open-sided', stockingDensity: 0.5 },
+      { birdType: 'layer-cage', housingSystem: 'environment-controlled', maxShedLengthM: 17 },
+      { birdType: 'broiler', housingSystem: 'backyard' },
+    ] as const;
+    const mixed = [house(), house({ id: 'h2', birdType: 'desi', length: 12, shedCount: 3 }), house({ id: 'h3', birdType: 'layer-cage', length: 45, width: 9 })];
+    for (const { land } of manyPlots(40)) {
+      for (const wanted of settings) expect(browser.mostBirds(land, wanted)).toEqual(mostBirds(land, wanted));
+      for (const reservedSqm of [undefined, land.areaSqm * 0.3]) {
+        const cut = { ...land, reservedSqm };
+        expect(browser.fitOnLand(cut, mixed)).toEqual(fitOnLand(cut, mixed));
+      }
+    }
     for (const value of [null, { acres: 2 }, { areaSqm: 2400, lengthM: 60 }, { lengthM: 3 }, { guntha: 4, reservedSqm: 10 }]) expect(browser.normalizeLand(value)).toEqual(normalizeLand(value));
   });
 });
@@ -259,12 +290,67 @@ describe('the planner on land', () => {
     expect(layout.width).toBeLessThanOrEqual(5);
   });
 
+  const SHED = { length: 30, width: 7.6, shedCount: 1, birdType: 'broiler', housingSystem: 'open-sided' };
+
   it('checkLand keeps reserved ground out of what is available', () => {
-    const footprint = footprintOf({ length: 30, width: 7.6, shedCount: 1, birdType: 'broiler', housingSystem: 'open-sided' });
-    expect(checkLand(footprint, { areaSqm: 4000, reservedSqm: 3900 })).toEqual({ availableSqm: 100, fits: false });
-    expect(checkLand(footprint, { areaSqm: 4000 })).toEqual({ availableSqm: 4000, fits: true });
-    expect(checkLand(footprint, null)).toBeNull();
+    expect(checkLand(SHED, { areaSqm: 4000, reservedSqm: 3900 })).toEqual({ availableSqm: 100, fits: false });
+    expect(checkLand({ ...SHED }, { areaSqm: 4000 })).toEqual({ availableSqm: 4000, fits: true });
+    expect(checkLand(SHED, null)).toBeNull();
   });
+
+  it('reads numeric strings in a shed as numbers', () => {
+    const text = { ...SHED, length: '30', width: '7.6', shedCount: '2' };
+    expect(footprintOf(text)).toEqual(footprintOf({ ...SHED, shedCount: 2 }));
+    expect(checkLand(text, { areaSqm: 4000 })).toEqual(checkLand({ ...SHED, shedCount: 2 }, { areaSqm: 4000 }));
+  });
+
+  it('answers quickly when a size is a very long string', () => {
+    const zeros = '0'.repeat(450_000);
+    const config = {
+      ...SHED, length: `${zeros}30`, width: `${zeros}7`, shedCount: 50, eavesHeight: 2.1, ridgeHeight: 3.5, roofType: 'gable', frameMaterial: 'steel-truss', roofSheet: 'gi-sheet',
+      sideWalls: 'mesh-curtain', entry: 'door-footbath', feedingSystem: 'manual', cageTiers: 3, farmingModel: 'independent', beneficiaryCategory: 'general', stockingDensity: null, state: 'Maharashtra', district: 'Pune',
+    };
+    const started = performance.now();
+    const answer = say({ text: 'make it cheaper', config, land: { lengthM: 4000, widthM: 4000 }, runCalculation: runPoultryCalculation });
+    expect(answer.kind).toBe('offer');
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+
+  it('names land that does hold the farm', () => {
+    const random01 = random(31);
+    const birdTypes = ['broiler', 'layer-cage', 'layer-floor', 'desi'];
+    const asked = [3000, 4000, 4990, 4999, 5000, 5001, 5010, 30000];
+    const cases = birdTypes.flatMap((birdType) => [...asked, ...Array.from({ length: 25 }, () => Math.round(10 ** random01(1.3, 4.69)))].map((birds) => ({ birdType, birds })));
+    let checked = 0;
+    let worst = 0;
+    for (const [at, { birdType, birds }] of cases.entries()) {
+      const land = { guntha: 1 + (at % 3), ...(at % 4 === 0 ? { reservedSqm: 500 } : {}) };
+      const timed = () => {
+        const started = performance.now();
+        const answer = planFarm({ ...PUNE, birdType, birds, land });
+        return { answer, ms: performance.now() - started };
+      };
+      const first = timed();
+      const short = first.answer;
+      let ms = first.ms;
+      // A busy machine can stall one call: a slow one is timed again, and the best time counts.
+      for (let i = 0; i < 2 && ms >= 50; i++) ms = Math.min(ms, timed().ms);
+      worst = Math.max(worst, ms);
+      const limit = (short.goal?.limits ?? short.limits).find((l: { code: string }) => l.code === 'land-short' || l.code === 'land-too-small');
+      if (!limit) continue;
+      checked++;
+      const wanted = limit.code === 'land-too-small' ? 20 : birds;
+      expect(Number.isInteger(limit.landNeededSqm)).toBe(true);
+      const again = planFarm({ ...PUNE, birdType, birds: wanted, land: { areaSqm: limit.landNeededSqm, reservedSqm: land.reservedSqm } });
+      const label = `${wanted} ${birdType} on ${limit.landNeededSqm}`;
+      expect(again.kind, label).toBe('plan');
+      expect(again.plan.land.fits, label).toBe(true);
+      expect(again.plan.birds, label).toBeGreaterThanOrEqual(wanted);
+      expect(again.goal.limits.map((l: { code: string }) => l.code), label).not.toContain('land-short');
+    }
+    expect(checked).toBeGreaterThanOrEqual(100);
+    expect(worst).toBeLessThan(50);
+  }, 30_000);
 
   it('cuts 15,508 broilers on one acre down to the most that fit', () => {
     const r = planFarm({ ...PUNE, birds: 15508, land: { acres: 1 } });

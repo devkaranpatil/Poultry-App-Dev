@@ -186,11 +186,12 @@ function planFarm(rawInput) {
     return { kind: "compare", withLoan: planFarm({ ...input, loan: "yes" }), withoutLoan: planFarm({ ...input, loan: "no" }) };
   }
   const at = memo(input);
-  const atNoLand = memo({ ...input, land: null });
   // A size the calculator rejects (null) never counts as meeting a goal.
   const loan = input.loan === "yes" ? "yes" : "no";
   const fitsBudget = (n) => { const e = at(n); return e !== null && ownMoney(e, loan) <= input.budgetInr; };
   const meetsIncome = (n) => { const e = at(n); return e !== null && e.monthlyProfitInr >= input.incomeMonthlyInr; };
+
+  const neededFor = (birds) => landNeededSqm({ birds, birdType: input.birdType, housingSystem: housingFor(input.birdType, birds) }, input.land);
 
   // Fit does not rise and fall smoothly with the flock (the edge changes at 5,000), so the cap comes from the
   // placing rule and not from halving.
@@ -199,10 +200,10 @@ function planFarm(rawInput) {
     const smallestFarm = at(MIN_BIRDS);
     if (!smallestFarm) return UNSUPPORTED;
     const best = mostOnLand(input);
-    if (best < MIN_BIRDS) {
-      return { kind: "none", limits: [{ code: "land-too-small", landNeededSqm: landNeededSqm(smallestFarm.layout.footprint, input.land) }] };
+    if (best < MIN_BIRDS && !smallestFarm.layout.land.fits) {
+      return { kind: "none", limits: [{ code: "land-too-small", landNeededSqm: neededFor(MIN_BIRDS) }] };
     }
-    return Math.min(MAX_BIRDS, best);
+    return Math.max(MIN_BIRDS, Math.min(MAX_BIRDS, best));
   };
 
   // Nothing to aim at: example farms, cut down to fit the plot when land is given.
@@ -244,7 +245,9 @@ function planFarm(rawInput) {
   }
 
   const asked = at(target);
-  const plan = at(Math.min(target, maxByBudget, maxByLand));
+  // A farm that can be laid out as asked is not cut down: mostBirds tries fewer widths and rounds under 5,000.
+  const landLimit = input.land && asked?.layout.land.fits ? Math.max(maxByLand, target) : maxByLand;
+  const plan = at(Math.min(target, maxByBudget, landLimit));
   if (!asked || !plan) return UNSUPPORTED;
 
   // Money only on a setup that loses money: no plan, rather than the largest loss-making farm the money covers.
@@ -258,7 +261,7 @@ function planFarm(rawInput) {
   if (hasBirds && input.birds > MAX_BIRDS) limits.push({ code: "birds-above-max", maxBirds: MAX_BIRDS });
   const caps = [];
   if (hasBudget && target > maxByBudget) caps.push({ code: "budget-short", maxBirds: maxByBudget, neededInr: ownMoney(asked, loan), budgetInr: input.budgetInr });
-  if (input.land && target > maxByLand) caps.push({ code: "land-short", maxBirds: maxByLand, landNeededSqm: landNeededSqm((atNoLand(target) ?? asked).layout.footprint, input.land), availableSqm: asked.layout.land.availableSqm });
+  if (input.land && target > landLimit) caps.push({ code: "land-short", maxBirds: landLimit, landNeededSqm: neededFor(target), availableSqm: asked.layout.land.availableSqm });
   limits.push(...caps.sort((x, y) => x.maxBirds - y.maxBirds));
   if (hasIncome && plan.monthlyProfitInr < input.incomeMonthlyInr) {
     limits.push(plan.monthlyProfitInr <= 0 ? lossLimit(plan) : { code: "income-short", monthlyProfitInr: plan.monthlyProfitInr, incomeMonthlyInr: input.incomeMonthlyInr });
