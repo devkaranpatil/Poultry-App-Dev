@@ -261,4 +261,4 @@ function planFarm(rawInput) {
   return { kind: "plan", plan: summarise(plan, loan), goal: { reached: limits.length === 0, limits }, options: planOptions(input, plan, loan) };
 }
 
-module.exports = { MIN_BIRDS, MAX_BIRDS, housingFor, evaluate, ownMoney, planFarm, summarise };
+module.exports = { MIN_BIRDS, MAX_BIRDS, feedingSystemFor, housingFor, evaluate, ownMoney, planFarm, summarise };
