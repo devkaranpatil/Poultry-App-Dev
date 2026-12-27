@@ -10,7 +10,8 @@ const { withEnglishFarmingTerms } = require("./assistant/search");
 const { UNITS } = require("./orderWords");
 const { numbersAsDigits } = require("./spokenNumbers");
 const { layoutSheds } = require("./poultry/shedLayout");
-const { fitOnLand, readLand, shapeFor } = require("./poultry/landFit");
+const { readLand, shapeFor } = require("./poultry/landFit");
+const { fitsOn, search, withPlacings } = require("./placings");
 const { flockSize, floorAreaFor, spaceFor } = require("./flock");
 
 const MIN_BIRDS = 20;
@@ -45,7 +46,7 @@ function landFor(said, config) {
 /** Whether every house of the farm can be placed; null when the land is not known. */
 function onLand(config, land) {
   if (!land) return null;
-  return { availableSqm: Math.max(0, land.areaSqm - (land.reservedSqm ?? 0)), fits: fitOnLand(land, footprintsOf(config)).fits };
+  return { availableSqm: Math.max(0, land.areaSqm - (land.reservedSqm ?? 0)), fits: fitsOn(land, footprintsOf(config)) };
 }
 
 /** The most shed counts tried for the open house beside others, so the search stays short. */
@@ -65,10 +66,11 @@ function reshaped(config, land) {
     const other = shapeFor({ land, birds: open.birds, space, housingSystem, preferWidth: open.width });
     return other && works(other);
   }
-  if (!fitOnLand(land, others).fits) return null;
+  if (!fitsOn(land, others)) return null;
+  const may = search();
   const area = floorAreaFor({ birds: open.birds, birdType, housing: housingSystem, stockingDensity });
   const width = Math.min(open.width, housingSystem === "environment-controlled" ? LIMITS.width.max : LIMITS.openShedRecommendedWidth);
-  for (let shedCount = 1; shedCount <= MOST_SHAPES; shedCount++) {
+  for (let shedCount = 1; shedCount <= MOST_SHAPES && may(); shedCount++) {
     const length = Math.ceil((area / shedCount / width) * 10) / 10;
     if (length > LIMITS.plannerMaxShedLength) continue;
     const found = works({ shedCount, length: Math.max(LIMITS.length.min, length), width });
@@ -409,4 +411,4 @@ const isGoal = (text) => {
 /** Whether an amount of money is named: "I only have 15 lakh". */
 const namesMoney = (text) => /(?:₹|(?<![a-z])rs\.?) ?\d|\d ?(?:lakh|crore)/.test(plain(text));
 
-module.exports = { bargain, footprintsOf, isGoal, landFor, namesMoney, namesProfit, onLand, readWish };
+module.exports = { bargain: withPlacings(bargain), footprintsOf, isGoal, landFor, namesMoney, namesProfit, onLand, readWish };

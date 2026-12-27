@@ -19,12 +19,22 @@ export function areaText(sqm: number, t: TranslateFn): string {
   return acres === '1' ? t('land.area.acre') : t('land.area.acres', { n: acres });
 }
 
-/** A house as it is named aloud: the farmer's own name for it, shown as text only, else its number and bird. */
+/**
+ * A house by its place in the farm's list and its bird. This is what may be read aloud: a hosted voice is given what
+ * is spoken, and the farmer's own name for a house is promised to no one.
+ */
+export function houseSpoken(config: FarmConfig, id: string, t: TranslateFn): string {
+  const all = houses(config);
+  const at = all.findIndex((each) => each.id === id);
+  return at < 0 ? id : t('land.house', { n: at + 1, bird: t(optionKey('bird', all[at].birdType)) });
+}
+
+/** A house as it is shown on the screen: with the farmer's own name for it, as text only, where it has one. */
 export function houseLabel(config: FarmConfig, id: string, t: TranslateFn): string {
   const all = houses(config);
   const at = all.findIndex((each) => each.id === id);
-  if (at < 0) return id;
-  return all[at].name ?? t('land.house', { n: at + 1, bird: t(optionKey('bird', all[at].birdType)) });
+  const name = all[at]?.name;
+  return name ? t('land.house.named', { n: at + 1, name }) : houseSpoken(config, id, t);
 }
 
 function factText(fact: FarmFact, t: TranslateFn): string {
@@ -43,14 +53,15 @@ function factText(fact: FarmFact, t: TranslateFn): string {
     case 'shed-asked':
       return t(fact.fits ? 'land.fact.shedAskedYes' : 'land.fact.shedAskedNo', { asked: n('asked') });
     case 'land-most': {
-      const most = t('land.fact.most', { area: areaText(Number(fact.areaSqm), t), birds: n('birds'), bird: bird(), ...sizes() });
+      const most = t(fact.sheds === 1 ? 'land.fact.mostOne' : 'land.fact.most', { area: areaText(Number(fact.areaSqm), t), birds: n('birds'), bird: bird(), ...sizes() });
       if (fact.costInr === undefined) return most;
       const year = t(Number(fact.yearInr) < 0 ? 'assist.loss' : 'assist.profit', { amount: rupees(Number(fact.yearInr), t) });
       return `${most} ${t('land.fact.money', { cost: rupees(Number(fact.costInr), t), year })}`;
     }
     case 'asked-fit': {
       const about = { asked: n('asked'), bird: bird(), area: areaText(Number(fact.areaSqm), t) };
-      return fact.fits ? t('land.fact.askedYes', { ...about, ...sizes() }) : t('land.fact.askedNo', about);
+      if (fact.fits) return t(fact.sheds === 1 ? 'land.fact.askedYesOne' : 'land.fact.askedYes', { ...about, ...sizes() });
+      return t(fact.usual ? 'land.fact.askedNoUsual' : 'land.fact.askedNo', about);
     }
     case 'land-needed':
     case 'land-short': {
@@ -64,9 +75,11 @@ function factText(fact: FarmFact, t: TranslateFn): string {
       return t('land.fact.enough', { birds: n('birds'), area: areaText(Number(fact.areaSqm), t) });
     case 'no-room':
     case 'by-profit':
+    case 'for-land':
       return t(`land.fact.${fact.id}`, { area: areaText(Number(fact.areaSqm), t) });
     case 'reserved':
-      return t('land.fact.reserved', { area: areaText(Number(fact.sqm), t) });
+    case 'kept-ground':
+      return t(`land.fact.${fact.id}`, { area: areaText(Number(fact.sqm), t) });
     case 'can-add-house':
       return t('land.fact.canAdd', { max: n('max'), houses: n('houses'), bird: bird(), birds: n('birds') });
     case 'more-loses':
@@ -82,5 +95,29 @@ function factText(fact: FarmFact, t: TranslateFn): string {
   }
 }
 
-/** Everything found, in the order the server gives it. */
-export const factsText = (facts: FarmFact[] | undefined, t: TranslateFn) => (facts ?? []).map((fact) => factText(fact, t)).join(' ');
+/** Shown with an answer and left out of what is read aloud, so a spoken answer stays short. */
+const SHOWN_ONLY = new Set(['not-counted', 'assumed-square']);
+
+/**
+ * What was found, as it is shown and as it is read aloud. `after` (a question, say) is both. What is only shown comes
+ * last, so what is spoken stays the start of what is written and the words light up where they are.
+ */
+export function factsSaid(facts: FarmFact[] | undefined, t: TranslateFn, after = ''): { text: string; aloud: string } {
+  const spoken: string[] = [];
+  const shown: string[] = [];
+  // The note on a long thin plot follows the size of the square one.
+  const shape = t('land.fact.shape');
+  for (const fact of facts ?? []) {
+    const said = factText(fact, t);
+    if (SHOWN_ONLY.has(fact.id)) shown.push(said);
+    else if (said.endsWith(shape)) {
+      spoken.push(said.slice(0, -shape.length).trim());
+      shown.push(shape);
+    } else spoken.push(said);
+  }
+  const aloud = [...spoken, after].filter(Boolean).join(' ');
+  return { text: [aloud, ...shown].filter(Boolean).join(' '), aloud };
+}
+
+/** Everything found, as it is shown. */
+export const factsText = (facts: FarmFact[] | undefined, t: TranslateFn) => factsSaid(facts, t).text;

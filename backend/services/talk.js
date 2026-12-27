@@ -153,7 +153,7 @@ const withoutGoal = (talk) => ({ goal: "none", without: talk?.without ?? [], ski
  * The next step of a talk, or null when the words do not belong to one.
  * @param {{ text: string, talk: object|null, question: object|null, isGoal: boolean, config: object, assumptions: object, land: object|null, runCalculation: Function }} input
  */
-function converse({ text, talk: before, question, isGoal, config, assumptions, land, runCalculation }) {
+function converse({ text, talk: before, question, isGoal, config, assumptions, land, runCalculation, refill }) {
   const whole = tidy(text);
   const known = { without: [], skipped: [], ...(before ?? {}) };
   const { shown, ...kept } = known;
@@ -163,6 +163,8 @@ function converse({ text, talk: before, question, isGoal, config, assumptions, l
       !talk.without.includes(farm.birdType) && !talk.without.includes(farm.farmingModel) &&
       figures.financedCostInr <= Math.min(talk.budgetInr ?? Infinity, talk.maxCostInr ?? Infinity) &&
       figures.birds <= (talk.maxBirds ?? Infinity) && onLand?.fits !== false;
+    // "More birds on this land" is services/landTalk.js's to find, under the same limits.
+    if (talk.goal === "fill") return refill?.(talk, allowed) ?? null;
     const wish = talk.goal === "words" ? readWish(talk.wish ?? "", { config, assumptions }) : { birds: null, change: {}, prices: {}, goals: [talk.goal], keepProfit: false, budgetInr: null, profitInr: null };
     if (!wish) return null;
     // Money named after the goal takes the place of money named with it.
@@ -210,7 +212,7 @@ function converse({ text, talk: before, question, isGoal, config, assumptions, l
   }
   if (has(whole, DISLIKE)) return ask("what-wrong", withoutGoal(before));
   // "No farm fits, try more land": with nothing on offer the land still belongs to the goal.
-  if (before && !shown && kept.goal !== "none") {
+  if (before && !shown && kept.goal !== "none" && kept.goal !== "fill") {
     const ground = readLand(text);
     if (ground) return next({ ...kept, land: ground });
   }
@@ -220,7 +222,7 @@ function converse({ text, talk: before, question, isGoal, config, assumptions, l
   // "Make it cheaper" over a farm offered for an income is about that farm: the income stays the goal.
   const aim = shown && before.goal === "words" ? readWish(before.wish ?? "", { config, assumptions }) : null;
   const isOnlyCheaper = wish.goals.length === 1 && wish.goals[0] === "cost" && !wish.birds && !wish.keepProfit && !wish.budgetInr && !wish.profitInr && Object.keys({ ...wish.change, ...wish.prices }).length === 0;
-  if (isOnlyCheaper && (aim?.profitInr || aim?.goals.includes("profit"))) return narrowed(cheaperThanShown(known));
+  if (isOnlyCheaper && (aim?.profitInr || aim?.goals.includes("profit") || (shown && before.goal === "fill"))) return narrowed(cheaperThanShown(known));
   // A budget said on the way to a goal is a limit on that goal, not a new one.
   const isOnlyBudget = wish.budgetInr && !wish.birds && !wish.profitInr && !wish.keepProfit && wish.goals.length === 0;
   // Somebody else's money: "my neighbour spent 30 lakh".

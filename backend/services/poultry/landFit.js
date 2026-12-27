@@ -85,12 +85,15 @@ function pack(sheds, room, apart) {
   const left = [];
   let row = []; // the sheds of the present row
   let rowZ = 0;
+  // Sheds that can still push one down: rows only go further, so those far behind are left out of the search.
+  let near = [];
+  const behind = Math.max(LIMITS.plannerShedGap, LIMITS.birdsGap);
   for (const shed of sheds) {
     const { length, width } = shed;
     // As far down as the sheds already standing beside this place allow.
     const at = (x, from) => {
       let z = from;
-      for (const other of placed) {
+      for (const other of near) {
         const gap = gapBetween(other.shed, shed);
         if (Math.max(other.x - (x + width), x - (other.x + other.shed.width)) < gap - E) z = Math.max(z, other.z + other.shed.length + gap);
       }
@@ -110,6 +113,7 @@ function pack(sheds, room, apart) {
         spot = next;
         row = [];
         rowZ = under;
+        near = near.filter((other) => other.z + other.shed.length + behind > rowZ);
       }
     }
     if (!spot) {
@@ -118,6 +122,7 @@ function pack(sheds, room, apart) {
     }
     row.push(spot);
     placed.push(spot);
+    near.push(spot);
   }
   return { placed, left, area: placed.reduce((sum, { shed }) => sum + shed.length * shed.width, 0) };
 }

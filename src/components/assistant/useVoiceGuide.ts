@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { landKey } from '@/lib/houseRules';
 import { useAuth } from '@/context/AuthContext';
 import { useI18n } from '@/context/I18nContext';
 import { toErrorKey, type AiAssistant } from '@/hooks/useAiAssistant';
@@ -14,7 +15,7 @@ import { AiRequestError, readOrderWithAi } from '@/services/ai.service';
 import { bargainFarm, sayToFarm, type BargainNote, type BargainProposal, type FarmFact, type FarmTalk, type SayAnswer } from '@/services/calculation.service';
 import { normalizeFarmConfig, type FarmConfig } from '@/types/farm';
 import type { FarmFigures, PlanLand, SectionId } from '@/types/plan';
-import { areaText, factsText } from './landText';
+import { areaText, factsSaid } from './landText';
 import { changeText, moneyText, questionText, type Money } from './orderText';
 import { choiceSaid, isQuestion, readMove, readOwnAnswer, tryOrder, type FarmHands, type GuideCommand, type OpenQuestion } from './orders';
 import { leadText, proposalText } from './words';
@@ -82,6 +83,8 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
   const voice = useSpeechOutput(language);
   const { speak, stop } = voice;
   const [said, setSaid] = useState('');
+  /** What is read aloud of it, where that is less than what is written. */
+  const [aloud, setAloud] = useState('');
   const [heard, setHeard] = useState('');
   const [working, setWorking] = useState(false);
   const [offered, setOffered] = useState<Offer | null>(null);
@@ -89,7 +92,7 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
   /** The goal and its limits, for as long as it is about this farm. In memory only, so a reload clears it. */
   const [talk, setTalk] = useState<{ key?: string; so: FarmTalk } | null>(null);
   /** A change just made, whose new figures are still being worked out. */
-  const [awaited, setAwaited] = useState<{ base: string; text: string; before: Money | null } | null>(null);
+  const [awaited, setAwaited] = useState<{ base: string; text: string; aloud: string; before: Money | null } | null>(null);
   const [before, setBefore] = useState<GuideFarm | null>(null);
   /** Where the advisor's answer to the last question is in its list. */
   const [answerAt, setAnswerAt] = useState<number | null>(null);
@@ -97,6 +100,11 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
   useEffect(() => () => request.current?.abort(), []);
 
   const base = baseOf(farm);
+  // Land set on the farm since a talk named its own (by an order, a tap, a farm taken or an undo) is newer than that.
+  const ground = landKey(farm?.config.land);
+  useEffect(() => {
+    setTalk((held) => (held?.so.land ? { ...held, so: { ...held.so, land: undefined } } : held));
+  }, [ground]);
   const offer = offered?.base === base ? offered : null;
   const asked = question?.base === base ? question.asked : null;
   const talked = farm && talk && talk.key === farm.key ? talk.so : null;
@@ -119,15 +127,16 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
   /** While the farmer talks, the guide only writes: its voice would be heard as an order. */
   const listening = useRef(false);
   const onListening = useCallback((now: boolean) => void (listening.current = now), []);
-  const tell = (text: string) => {
+  const tell = (text: string, spoken = text) => {
     setSaid(text);
-    if (getSound() && !listening.current) speak(GUIDE, text);
+    setAloud(spoken);
+    if (getSound() && !listening.current) speak(GUIDE, spoken);
   };
 
   const ask = (next: OpenQuestion) => {
     setOffered(null);
     setQuestion({ base, asked: next });
-    tell(next.text);
+    tell(next.text, next.aloud);
   };
 
   // The figures of a change are told once the calculator has them: together with the change, so it is said in one go.
@@ -138,7 +147,8 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
     if (awaited.base !== base) return setAwaited(null);
     if (!money && !failed) return;
     setAwaited(null);
-    tell(`${awaited.text} ${money ? moneyText(awaited.before, money, t) : t('order.noFigures')}`);
+    const after = money ? moneyText(awaited.before, money, t) : t('order.noFigures');
+    tell(`${awaited.text} ${after}`, `${awaited.aloud} ${after}`);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the figures are there
   }, [awaited, base, money, failed]);
 
@@ -149,8 +159,11 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
     const how = first ? t(next.farms.length > 1 ? 'voice.choose' : 'voice.chooseOne') : '';
     // Beside an offer only two lines are in sight, so the warning takes the place of the usual opening.
     const loses = next.moreLoses ? t('assist.moreLoses') : '';
-    const lead = next.facts ? [loses, factsText(next.facts, t)].filter(Boolean).join(' ') : next.moreLoses && !next.note ? loses : leadText(next.note, next.farms.length, t);
-    tell([first ? lead : '', farmText, how].filter(Boolean).join(' '));
+    const found = next.facts ? factsSaid(next.facts, t) : null;
+    const lead = found ? [loses, found.aloud].filter(Boolean).join(' ') : next.moreLoses && !next.note ? loses : leadText(next.note, next.farms.length, t);
+    const spoken = [first ? lead : '', farmText, how].filter(Boolean).join(' ');
+    const shownOnly = first && found ? found.text.slice(found.aloud.length).trim() : '';
+    tell([spoken, shownOnly].filter(Boolean).join(' '), spoken);
   };
   const turn = (by: 1 | -1) => offer && show({ ...offer, at: (offer.at + by + offer.farms.length) % offer.farms.length }, false);
 
@@ -166,7 +179,7 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
     tell(t('voice.kept'));
   };
   /** Carries out an order at once, or asks what has to be known first. `found` is said after what was done. */
-  const carryOut = (actions: FarmAction[], found = '') => {
+  const carryOut = (actions: FarmAction[], found = { text: '', aloud: '' }) => {
     if (!farm || !hands) return;
     setQuestion(null);
     setOffered(null);
@@ -174,16 +187,18 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
     const tried = tryOrder(hands.farm, actions, t);
     if ('question' in tried) return ask(tried.question);
     const changed = changeText(hands.farm, tried.farm, t);
-    if (!changed) return tell(found || t('order.already'));
-    const text = [changed, found].filter(Boolean).join(' ');
+    if (!changed) return tell(found.text || t('order.already'), found.aloud || t('order.already'));
+    const text = [changed, found.text].filter(Boolean).join(' ');
+    const spoken = [changeText(hands.farm, tried.farm, t, true), found.aloud].filter(Boolean).join(' ');
     hands.act(actions);
     setBefore(farm);
     const next = baseOf({ key: farm.key, config: tried.farm.config, assumptions: tried.farm.assumptions });
     // Loan terms and the land do not change what the farm costs or makes.
-    if (next === base || actions.every((each) => each.action.startsWith('land'))) return tell(text);
+    if (next === base || actions.every((each) => each.action.startsWith('land'))) return tell(text, spoken);
     stop();
     setSaid(text);
-    setAwaited({ base: next, text, before: hands.money });
+    setAloud(spoken);
+    setAwaited({ base: next, text, aloud: spoken, before: hands.money });
   };
   const undo = () => {
     if (!canUndo) return;
@@ -342,7 +357,7 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
       if (found.kind !== 'unclear') {
         if (!isCurrent()) return;
         if (found.talk) setTalk({ key: farm?.key, so: found.talk });
-        if (found.kind === 'do') latest.current.carryOut(found.actions, factsText(found.facts, t));
+        if (found.kind === 'do') latest.current.carryOut(found.actions, factsSaid(found.facts, t));
         else if (found.kind === 'ask') ask(questionText(found.question, t, farm?.config));
         else if (found.kind === 'tell') answerQuestion(found.facts, found.offer);
         else if (found.proposals.length > 0) show({ note: found.note, now: found.now, farms: found.proposals, at: 0, base, moreLoses: found.moreLoses, facts: found.facts }, true);
@@ -375,12 +390,13 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
     setOffered(null);
     if (!offered_?.length) {
       setQuestion(null);
-      return tell(factsText(facts, t));
+      const { text, aloud: spoken } = factsSaid(facts, t);
+      return tell(text, spoken);
     }
     ask({
       id: 'land-offer',
       local: true,
-      text: `${factsText(facts, t)} ${t('land.offer.ask')}`,
+      ...factsSaid(facts, t, t('land.offer.ask')),
       choices: [
         { id: 'yes', label: t('land.offer.yes'), actions: offered_ },
         { id: 'no', label: t('order.leaveIt'), actions: [] },
@@ -403,7 +419,7 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
   };
 
   return {
-    voice, said, heard, busy, tell, send, onListening,
+    voice, said, aloud, heard, busy, tell, send, onListening,
     offer, shown, next: () => turn(1), take, keep,
     question: asked, answerWith,
     undo: undoable && isLast && !offer && !asked ? undo : null,

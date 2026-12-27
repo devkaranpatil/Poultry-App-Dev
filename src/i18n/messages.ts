@@ -2125,6 +2125,14 @@ export const messages: Record<Locale, Record<string, string>> = {
     "order.ask.land-size": "How much land do you have? Say it in acres or guntha.",
     "order.ask.land-unit": "Is that in metres or feet?",
     "order.ask.land-layer": "Will the hens live in cages, or on the floor?",
+    "land.house.named": "House {n}: {name}",
+    "land.fact.for-land": "For {area}:",
+    "land.fact.kept-ground": "There is no room because you keep {area} for other things. Without that it fits.",
+    "land.fact.askedNoUsual": "{asked} birds ({bird}) do not fit on {area} in sheds of the usual length.",
+    "land.fact.askedYesOne": "Yes, {asked} birds ({bird}) fit on {area}: 1 shed of {length} x {width} m.",
+    "land.fact.mostOne": "On {area} I can place about {birds} birds ({bird}): 1 shed of {length} x {width} m.",
+    "land.said.removedToOne": "I took away a house. The farm has 1 house.",
+    "land.said.namedQuiet": "I changed the name of this house.",
     // land: guide (end)
     // land: report (start)
     // Only the report task writes here.

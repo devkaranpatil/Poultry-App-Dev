@@ -2118,6 +2118,14 @@ export const hi: Record<string, string> = {
   "order.ask.land-size": "आपके पास कितनी ज़मीन है? एकड़ या गुंठा में बताइए।",
   "order.ask.land-unit": "यह मीटर में है या फुट में?",
   "order.ask.land-layer": "मुर्गियाँ पिंजरे में रहेंगी या फर्श पर?",
+  "land.house.named": "मुर्गीघर {n}: {name}",
+  "land.fact.for-land": "{area} के लिए:",
+  "land.fact.kept-ground": "आपने {area} जगह दूसरे कामों के लिए रखी है, इसलिए जगह नहीं बचती। उसके बिना यह आ जाता है।",
+  "land.fact.askedNoUsual": "{area} पर {asked} पक्षी ({bird}) आम लंबाई के शेड में नहीं आते।",
+  "land.fact.askedYesOne": "हाँ, {area} पर {asked} पक्षी ({bird}) आ जाते हैं: {length} x {width} मीटर का 1 शेड।",
+  "land.fact.mostOne": "{area} पर मैं लगभग {birds} पक्षी ({bird}) बैठा सकता हूँ: {length} x {width} मीटर का 1 शेड।",
+  "land.said.removedToOne": "मैंने एक मुर्गीघर हटाया। अब फार्म में 1 मुर्गीघर है।",
+  "land.said.namedQuiet": "मैंने इस मुर्गीघर का नाम बदल दिया।",
   // land: guide (end)
   // land: report (start)
   // Only the report task writes here.

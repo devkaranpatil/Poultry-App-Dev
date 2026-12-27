@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { createRequire } from 'module';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { factsText, areaText } from '@/components/assistant/landText';
+import { factsSaid, factsText, areaText } from '@/components/assistant/landText';
 import { changeText, questionText, refusalQuestion } from '@/components/assistant/orderText';
 import { translate } from '@/context/I18nContext';
 import { applyActions, type FarmAction } from '@/lib/farmActions';
@@ -9,7 +9,7 @@ import type { FarmState } from '@/lib/farmState';
 import { poultryLoanTerms } from '@/lib/loan';
 import { defaultPoultryAssumptions } from '@/lib/poultryFinance';
 import { messages } from '@/i18n/messages';
-import { DEFAULT_CONFIG, normalizeFarmConfig, type CalculationResult, type FarmConfig } from '@/types/farm';
+import { DEFAULT_CONFIG, normalizeFarmConfig, optionKey, type CalculationResult, type FarmConfig } from '@/types/farm';
 import { calc, middle, renderFarm } from './helpers/renderFarm';
 // After the helper, which mocks the service.
 import * as calculationService from '@/services/calculation.service';
@@ -162,7 +162,8 @@ describe('the words', () => {
   it("shows the farmer's own name for a house as it is", () => {
     const farm = after(farmOf({ name: '<b>x</b>' }), [{ action: 'addHouse', to: 'broiler' }]);
     const asked = questionText({ id: 'which-house', choices: [{ id: 'h1', actions: [] }, { id: 'h2', actions: [] }] }, t('en'), farm.config);
-    expect(asked.choices.map((each) => each.label)).toEqual(['<b>x</b>', 'House 2 (Broiler)']);
+    // The number stands before the name: it is what "which house?" can be answered with.
+    expect(asked.choices.map((each) => each.label)).toEqual(['House 1: <b>x</b>', 'House 2 (Broiler)']);
   });
 
   it('asks which house when the browser cannot tell', () => {
@@ -182,5 +183,76 @@ describe('the words', () => {
     expect(changeText(two, after(two, [{ action: 'openHouse', to: 'h1' }]), t('en'))).toContain('Here is House 1 (Broiler).');
     expect(changeText(farm, after(farm, [{ action: 'landArea', to: 4046.86 }]), t('en'))).toContain('Your land is now');
     expect(changeText(farm, after(farm, [{ action: 'houseName', to: 'North' }]), t('en'))).toContain('North');
+  });
+});
+
+describe('fix round 1 on the screen', () => {
+  it.each([
+    ['the second one'], ['मुर्गीघर 2'], ['पहला'],
+  ])('"%s" answers "which house?" in words', async (reply) => {
+    await open();
+    await type('add another house');
+    await type('remove the broilers');
+    const sheds = middle.config!.shedCount;
+    await type(reply);
+    expect(middle.config!.others ?? []).toHaveLength(0);
+    expect(middle.config!.shedCount).toBe(sheds);
+  });
+
+  it.each(['yes', 'haan', 'ho'])('"%s" removes nothing and asks again', async (reply) => {
+    await open();
+    await type('add another house');
+    await type('remove the broilers');
+    await type(reply);
+    expect(line()).toContain('Which house');
+    expect(middle.config!.others).toHaveLength(1);
+  });
+
+  it('takes the newest land, not an older talk\'s', async () => {
+    await open();
+    await type('how to fit more chickens in same land');
+    await type('1 acre');
+    expect(line()).toContain('For 1 acre:');
+    await type('no');
+    await type('I have 5 acres');
+    await type('how to fit more chickens in same land');
+    expect(line()).toContain('For 5 acres:');
+  });
+
+  it('keeps the aim of more birds on other land', async () => {
+    await open();
+    await type('how to fit more chickens in same land');
+    await type('1 acre');
+    await type('I have 5 acres');
+    expect(line()).toContain('For 5 acres:');
+    expect(line()).toContain('Cost to start');
+  });
+
+  it('writes a house\'s name and never hands it to a voice', () => {
+    const farm = after(farmOf(), [{ action: 'addHouse', to: 'broiler' }, { action: 'houseName', to: 'Zebra' }]);
+    const other = after(farm, [{ action: 'openHouse', to: 'h1' }]);
+    expect(changeText(other, farm, t('en'))).toContain('Zebra');
+    for (const [was, now] of [[other, farm], [farm, after(farm, [{ action: 'houseName', to: 'Quokka' }])]]) {
+      expect(changeText(was, now, t('en'), true)).not.toMatch(/Zebra|Quokka/);
+    }
+    expect(changeText(other, farm, t('en'), true)).toContain('House 2 (Broiler)');
+  });
+
+  it.each(LANGUAGES)('shows the lines on roads and the square plot and does not speak them, in %s', (language) => {
+    const answer = say({ text: 'how many birds on 2 acres', ...farmOf(), runCalculation: runPoultryCalculation });
+    const { text, aloud } = factsSaid(answer.facts, t(language), t(language)('land.offer.ask'));
+    for (const key of ['land.fact.not-counted', 'land.fact.assumed-square']) {
+      expect(text).toContain(t(language)(key));
+      expect(aloud).not.toContain(t(language)(key));
+    }
+    expect(text.startsWith(aloud)).toBe(true);
+    expect(aloud.endsWith(t(language)('land.offer.ask'))).toBe(true);
+  });
+
+  it.each(LANGUAGES)('has words for one house and one shed, in %s', (language) => {
+    const one = factsSaid([{ id: 'asked-fit', fits: true, asked: 900, bird: 'broiler', sheds: 1, lengthM: 20, widthM: 7, areaSqm: 4046.86 }], t(language)).text;
+    expect(one).toBe(t(language)('land.fact.askedYesOne', { asked: '900', bird: t(language)(optionKey('bird', 'broiler')), area: areaText(4046.86, t(language)), length: '20', width: '7' }));
+    const farm = after(farmOf(), [{ action: 'addHouse', to: 'broiler' }]);
+    expect(changeText(farm, after(farm, [{ action: 'removeHouse', to: 'h2' }]), t(language))).toContain(t(language)('land.said.removedToOne'));
   });
 });

@@ -177,7 +177,7 @@ export interface FarmFact {
 
 /** What the farmer wants and has ruled out so far. The server writes it (backend/services/talk.js); the browser keeps it and sends it back. */
 export interface FarmTalk {
-  goal: 'words' | 'size' | 'longer' | 'bird' | 'none';
+  goal: 'words' | 'size' | 'longer' | 'bird' | 'fill' | 'none';
   wish?: string;
   budgetInr?: number;
   land?: PlanLand | null;

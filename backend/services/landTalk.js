@@ -5,12 +5,13 @@
 const LIMITS = require("../../shared/poultry-limits.json");
 const { NORMS, BIRD_TYPES, isSupported, sqftPerBird } = require("../data/poultry/norms");
 const { footprintsOf, landFor, onLand } = require("./bargain");
+const { fitsOn, search } = require("./placings");
 const { readLandWish } = require("./landWords");
 const { CHOICES, UNITS, words } = require("./orderWords");
 const { numbersAsDigits, tidy } = require("./spokenNumbers");
 const { readLand: spokenLand } = require("./talk");
 const { flockSize, spaceFor } = require("./flock");
-const { fitOnLand, mostBirds, readLand } = require("./poultry/landFit");
+const { fitOnLand, mostBirds, readLand, size } = require("./poultry/landFit");
 const { defaultAssumptions } = require("./poultry/production");
 const { landNeededSqm, layoutSheds } = require("./poultry/shedLayout");
 const { clientConfig, figures, scenarioSetup } = require("./whatIf");
@@ -41,40 +42,80 @@ const totalBirds = (config) => footprintsOf(config).reduce((sum, house) => sum +
 
 /* ------------------------------ the most that fit ------------------------------ */
 
-/** Lengths tried for the open house beside the others, as shares of the longest. */
-const SHARES = [1, 0.75, 0.5, 0.3, 0.15];
+const down1 = (x) => Math.floor(x * 10 + 1e-9) / 10;
+/** The floor area a bird takes is set by the farmer where it is roomier than the official figure, else by that figure. */
+const ownSpace = (config, birdType, housing) => (birdType === config.birdType && config.stockingDensity >= sqftPerBird(birdType, housing) ? config.stockingDensity : null);
+
+/**
+ * Shed lengths worth trying, the likeliest first: the longest, those that divide the plot's sides into rows, then
+ * every `step` metres.
+ */
+function lengthsFor(land, longest, steps) {
+  const side = Math.sqrt(land.areaSqm);
+  const sides = land.lengthM && land.widthM ? [land.lengthM, land.widthM] : [side];
+  const found = [longest];
+  for (const each of sides) {
+    const kept = (land.reservedSqm ?? 0) / (land.areaSqm / each);
+    for (const room of kept > 0 ? [each, each - kept] : [each]) {
+      for (const edge of [LIMITS.edgeGapSmall, LIMITS.edgeGapLarge]) {
+        for (let rows = 1; rows <= 6; rows++) found.push(down1((room - 2 * edge - (rows - 1) * LIMITS.plannerShedGap) / rows));
+      }
+    }
+  }
+  for (const step of steps) for (let length = Math.floor(longest) - step; length >= LIMITS.length.min; length -= step) found.push(length);
+  return [...new Set(found)].filter((length) => length >= LIMITS.length.min && length <= longest);
+}
 
 /**
  * The most birds the open house can hold on the land with every other house where the placing rule puts it; null when
- * none can be placed. With one house this is landFit's own search.
+ * none can be placed. With one house this is landFit's own search; beside others, many lengths are tried, as far as
+ * the request's count of placings goes.
  */
 function mostBeside(land, config, { birdType, housingSystem, maxShedLengthM = LIMITS.plannerMaxShedLength }) {
-  const stockingDensity = birdType === config.birdType ? config.stockingDensity : null;
+  const stockingDensity = ownSpace(config, birdType, housingSystem);
   const [, ...others] = footprintsOf(config);
   if (others.length === 0) return mostBirds(land, { birdType, housingSystem, stockingDensity, maxShedLengthM });
-  if (!fitOnLand(land, others).fits) return null;
+  if (!fitsOn(land, others)) return null;
+  const may = search();
   const space = roomFor(birdType, housingSystem, stockingDensity);
-  const width = housingSystem === "environment-controlled" ? LIMITS.width.max : LIMITS.openShedRecommendedWidth;
+  const widest = housingSystem === "environment-controlled" ? LIMITS.width.max : LIMITS.openShedRecommendedWidth;
+  // Narrower sheds too, after the widest: a strip left beside the other houses may take only those.
+  const widths = [widest, ...[0.6, 0.4, 0.8, 0.93, 0.66, 0.73].map((share) => down1(widest * share)).filter((width) => width >= LIMITS.width.min)];
   const left = LIMITS.plannerMaxBirds - others.reduce((sum, house) => sum + house.birds, 0);
+  const free = land.areaSqm - (land.reservedSqm ?? 0) - others.reduce((sum, house) => sum + size(house.length) * size(house.width) * house.shedCount, 0);
+  const holds = (length, width) => flockSize({ length, width, birdType, housing: housingSystem, stockingDensity: space });
+  const places = (length, width, shedCount, perShed) => fitsOn(land, [...others, { id: "open", birdType, length, width, shedCount, birds: shedCount * perShed }]);
   let best = null;
-  for (const share of SHARES) {
-    const length = Math.floor(maxShedLengthM * share * 10) / 10;
-    const perShed = flockSize({ length, width, birdType, housing: housingSystem, stockingDensity: space });
-    const allowed = Math.min(LIMITS.shedCount.max, Math.floor(left / perShed));
-    // No more sheds than could stand on the bare ground, and none when even that would not beat what is found.
-    const room = Math.min(allowed, Math.floor(land.areaSqm / (length * width)));
-    if (room < 1 || (best && room * perShed <= best.birds)) continue;
-    const places = (shedCount) => fitOnLand(land, [...others, { id: "open", birdType, length, width, shedCount, birds: shedCount * perShed }]).fits;
-    let low = 0;
-    let high = room;
-    while (low < high) {
-      const middle = Math.ceil((low + high) / 2);
-      if (places(middle)) low = middle;
-      else high = middle - 1;
+  const keep = (length, width, shedCount, perShed, stoppedBy) => (best = { birds: shedCount * perShed, shedCount, length, width, stoppedBy });
+  const longest = Math.min(LIMITS.length.max, maxShedLengthM);
+  // The widest every metre; the narrower ones more coarsely, to spend the count of placings on what is likeliest.
+  const shapes = widths.flatMap((width) => lengthsFor(land, longest, width === widest ? [4, 1] : [4]).map((length) => [width, length]));
+  for (const [width, length] of shapes) {
+    if (!may()) break;
+    const perShed = holds(length, width);
+    if (!(perShed > 0)) continue;
+    const allowed = Math.floor(left / perShed);
+    // No more sheds than could stand on the ground left, and none when even that would not beat what is found.
+    const room = Math.min(LIMITS.shedCount.max, allowed, Math.floor(free / (length * width)));
+    let low = Math.floor((best?.birds ?? 0) / perShed) + 1;
+    if (low <= room && places(length, width, low, perShed)) {
+      let high = room;
+      while (low < high) {
+        const middle = Math.ceil((low + high) / 2);
+        if (places(length, width, middle, perShed)) low = middle;
+        else high = middle - 1;
+      }
+      keep(length, width, low, perShed, low === LIMITS.shedCount.max ? "shed-limit" : low === allowed ? "planner-ceiling" : "land");
     }
-    if (low === 0 || (best && low * perShed <= best.birds)) continue;
-    const stoppedBy = low === LIMITS.shedCount.max ? "shed-limit" : low === allowed ? "planner-ceiling" : "land";
-    best = { birds: low * perShed, shedCount: low, length, width, stoppedBy };
+    // Where the planner's ceiling binds, one more shed a little shorter comes closer to it.
+    const count = allowed + 1;
+    if (count <= LIMITS.shedCount.max && count * length * width <= free) {
+      const share = Math.floor(left / count);
+      let shorter = down1(length);
+      while (shorter >= LIMITS.length.min && holds(shorter, width) > share) shorter = down1(shorter - 0.1);
+      const fewer = shorter >= LIMITS.length.min ? holds(shorter, width) : 0;
+      if (count * fewer > (best?.birds ?? 0) && places(shorter, width, count, fewer)) keep(shorter, width, count, fewer, "planner-ceiling");
+    }
   }
   return best;
 }
@@ -86,7 +127,7 @@ function squareNeeded(config, land, shape) {
   const [open, ...others] = footprintsOf(shape);
   if (others.length === 0) return landNeededSqm({ birds: open.birds, birdType, housingSystem, stockingDensity: shape.stockingDensity }, land);
   const houses = [open, ...others];
-  const fits = (side) => fitOnLand({ areaSqm: side * side, reservedSqm }, houses).fits;
+  const fits = (side) => fitsOn({ areaSqm: side * side, reservedSqm }, houses);
   let high = Math.sqrt(reservedSqm) + 100;
   let low = 0;
   for (let i = 0; i < 8 && !fits(high); i++) [low, high] = [high, high * 2];
@@ -97,6 +138,12 @@ function squareNeeded(config, land, shape) {
     else low = middle;
   }
   return Math.ceil(high * high);
+}
+
+/** Said when the ground the farmer keeps for other uses is why these houses cannot be placed. */
+function keptFact(land, houses) {
+  const sqm = land.reservedSqm ?? 0;
+  return sqm > 0 && fitsOn({ ...land, reservedSqm: undefined }, houses) ? fact("kept-ground", { sqm }) : null;
 }
 
 /* ------------------------------ farms to choose from ------------------------------ */
@@ -128,17 +175,39 @@ function farmOf({ config, assumptions, runCalculation }, land, kind, { shape, bi
   };
 }
 
-/** The choices of design section 5, in their order: at most three, each keeping more birds than the one before. */
-function choices(about, land) {
+/** The largest farm of this shape that costs no more than `costInr`: fewer sheds, then shorter ones; null when none. */
+function withinCost(about, land, kind, wanted, costInr) {
+  const { shape } = wanted;
+  let found = null;
+  const largest = (low, high, sized) => {
+    for (let i = 0; i < 9 && low <= high; i++) {
+      const middle = Math.floor((low + high) / 2);
+      const farm = farmOf(about, land, kind, { ...wanted, shape: sized(middle) });
+      if (farm && farm.figures.financedCostInr <= costInr) [found, low] = [farm, middle + 1];
+      else high = middle - 1;
+    }
+  };
+  largest(1, shape.shedCount - 1, (shedCount) => ({ ...shape, shedCount }));
+  if (!found) largest(LIMITS.length.min, Math.floor(shape.length), (length) => ({ ...shape, shedCount: 1, length }));
+  return found;
+}
+
+/**
+ * The choices of design section 5, in their order: at most three, each keeping more birds than the one before.
+ * `limit` is what a talk has ruled out since: a cost no farm may pass, and `allowed` for the rest.
+ */
+function choices(about, land, { costInr = Infinity, allowed = () => true } = {}) {
   const { config, assumptions } = about;
   const { birdType, housingSystem } = config;
   const found = [];
-  let most = 0;
+  // Cut down to a cost, a farm must still keep more birds than the farm has now.
+  let most = costInr === Infinity ? 0 : clientFigures(about).birds;
   const offer = (kind, wanted) => {
     const shape = mostBeside(land, config, { birdType: wanted.birdType ?? birdType, housingSystem: wanted.housingSystem ?? housingSystem, maxShedLengthM: wanted.maxShedLengthM });
     if (!shape || found.length === 3) return null;
-    const farm = farmOf(about, land, kind, { ...wanted, shape });
-    if (!farm || !farm.land.fits || farm.figures.birds <= most) return null;
+    let farm = farmOf(about, land, kind, { ...wanted, shape });
+    if (farm && farm.figures.financedCostInr > costInr) farm = withinCost(about, land, kind, { ...wanted, shape }, costInr);
+    if (!farm || !farm.land.fits || !allowed(farm) || farm.figures.birds <= most) return null;
     most = farm.figures.birds;
     found.push(farm);
     return shape;
@@ -151,7 +220,7 @@ function choices(about, land) {
   if (usual !== undefined && assumptions.cleaningDays > usual && found.length > 0 && found.length < 3) {
     const [first] = found;
     const farm = farmOf(about, land, "batches", { shape: first.config, prices: { cleaningDays: usual } });
-    if (farm) found.push(farm);
+    if (farm && farm.figures.financedCostInr <= costInr && allowed(farm)) found.push(farm);
   }
   return { proposals: found, stoppedBy: asItIs?.stoppedBy ?? null };
 }
@@ -160,14 +229,14 @@ function choices(about, land) {
 const isWorse = (now, after) => after.birds > now.birds && after.annualProfitInr < Math.min(0, now.annualProfitInr);
 const loses = (about, farm) => isWorse(clientFigures(about), farm.figures);
 
-/** Farms to choose from, with what is said before them; the talk goes on about this land. */
-function offerFarms(about, land, proposals, facts, more = {}) {
+/** Farms to choose from, with what is said before them; the talk goes on about this land and what was wanted. */
+function offerFarms(about, land, proposals, facts, goal = "fill") {
   const { talk } = about;
   const now = clientFigures(about);
   if (proposals.length === 0) return tell([...facts, fact("no-choice")]);
   const { budgetInr } = talk ?? {};
-  const so = { goal: "none", without: talk?.without ?? [], skipped: talk?.skipped ?? [], ...(budgetInr === undefined ? {} : { budgetInr }), land };
-  return { kind: "offer", note: null, now, proposals, facts: facts.filter(Boolean), talk: so, ...(proposals.some((each) => isWorse(now, each.figures)) ? { moreLoses: true } : {}), ...more };
+  const so = { goal, without: talk?.without ?? [], skipped: goal === "fill" ? ["budget", "land"] : (talk?.skipped ?? []), ...(budgetInr === undefined ? {} : { budgetInr }), land };
+  return { kind: "offer", note: null, now, proposals, facts: facts.filter(Boolean), talk: so, ...(proposals.some((each) => isWorse(now, each.figures)) ? { moreLoses: true } : {}) };
 }
 
 /* ------------------------------ the land that was said ------------------------------ */
@@ -255,29 +324,38 @@ function fitLand(about, wish, land) {
 
   const asked = wish.birds;
   const over = asked > LIMITS.plannerMaxBirds && fact("planner-ceiling", { max: LIMITS.plannerMaxBirds });
-  if (!over && most && asked <= most.birds) {
-    // The sheds the planner would use for exactly this flock, where they can be placed; else those of the most.
-    const usual = layoutSheds({ birds: asked, birdType, housingSystem, land: (config.others?.length ?? 0) > 0 ? null : land });
-    const placed = !usual.capped && onLand({ ...config, birdType, housingSystem, stockingDensity: null, ...usual }, land).fits;
+  const own = ownSpace(config, birdType, housingSystem);
+  const { shedCount, length, width } = layoutSheds({ birds: asked, birdType, housingSystem, stockingDensity: own, land: (config.others?.length ?? 0) > 0 ? null : land });
+  // The sheds the planner would use for exactly this flock, at the same space a bird as is said and built.
+  const usual = { shedCount, length, width };
+  const usualHouses = footprintsOf({ ...config, birdType, housingSystem, stockingDensity: own, ...usual });
+  const isPlaced = (ground) => usualHouses[0].birds >= asked && fitsOn(ground, usualHouses);
+  const placed = !over && isPlaced(land);
+  if (!over && (placed || (most && asked <= most.birds))) {
     const shape = placed ? usual : most;
     const farm = farmOf(about, land, "land-fits", { birdType, housingSystem, shape });
     return tell(
       [
         farm && loses(about, farm) && fact("more-loses"),
         fact("asked-fit", { asked, fits: true, bird: birdType, sheds: shape.shedCount, lengthM: shape.length, widthM: shape.width, areaSqm: land.areaSqm }),
-        spaceFact(birdType, housingSystem, null), fact("not-counted"), !(land.lengthM && land.widthM) && fact("assumed-square"),
+        spaceFact(birdType, housingSystem, own), fact("not-counted"), !(land.lengthM && land.widthM) && fact("assumed-square"),
       ],
       offered(build(shape))
     );
   }
-  const facts = [fact("asked-fit", { asked, fits: false, bird: birdType, areaSqm: land.areaSqm }), over];
-  const found = birdType === config.birdType ? choices(about, land) : { proposals: most ? [farmOf(about, land, "land-fits", { birdType, housingSystem, shape: most })].filter(Boolean) : [] };
-  if (!over && !found.proposals.some((each) => each.figures.birds >= asked)) {
-    const flock = layoutSheds({ birds: asked, birdType, housingSystem });
-    const needSqm = squareNeeded(config, land, { ...config, birdType, housingSystem, stockingDensity: null, ...flock });
+  const same = birdType === config.birdType;
+  const found = same ? choices(about, land) : { proposals: most ? [farmOf(about, land, "land-fits", { birdType, housingSystem, shape: most })].filter(Boolean) : [] };
+  const holds = !over && found.proposals.some((each) => each.figures.birds >= asked);
+  // Where a choice holds them after all, they only do not fit in sheds of the usual length.
+  const facts = [fact("asked-fit", { asked, fits: false, bird: birdType, areaSqm: land.areaSqm, ...(holds ? { usual: true } : {}) }), over];
+  if (!over && !holds) {
+    const open = { ...land, reservedSqm: undefined };
+    const kept = land.reservedSqm > 0 && (isPlaced(open) || mostBeside(open, config, { birdType, housingSystem })?.birds >= asked);
+    facts.push(kept && fact("kept-ground", { sqm: land.reservedSqm }));
+    const needSqm = squareNeeded(config, land, { ...config, birdType, housingSystem, stockingDensity: own, ...usual });
     if (needSqm !== null) facts.push(fact("land-needed", { needSqm, haveSqm: land.areaSqm }));
   }
-  return offerFarms(about, land, found.proposals, [...facts, spaceFact(birdType, housingSystem, null)]);
+  return offerFarms(about, land, found.proposals, [...facts, spaceFact(birdType, housingSystem, own)], same ? "fill" : "none");
 }
 
 function setLand(about, wish, land) {
@@ -287,9 +365,12 @@ function setLand(about, wish, land) {
   const most = mostBeside(land, config, { birdType, housingSystem: config.housingSystem });
   const facts = [
     !onLand(config, land).fits && fact("now-misfit"),
+    !onLand(config, land).fits && keptFact(land, footprintsOf(config)),
     ...mostFacts(about, land, birdType, most),
   ].filter(Boolean);
-  return actions.length > 0 ? { kind: "do", actions, facts } : tell(facts);
+  // Land set now is newer than any a talk still holds.
+  const talk = about.talk?.land ? { talk: { ...about.talk, land: undefined } } : {};
+  return actions.length > 0 ? { kind: "do", actions, facts, ...talk } : tell(facts, talk);
 }
 
 /** The birds compared by what they earn on this land: a house of the most that fit, one bird at a time. */
@@ -312,7 +393,7 @@ function moreProfit(about, wish, land) {
     farms.length > 0 && farms[0].stoppedBy !== "land" && fact("land-not-limit"),
     spaceFact(config.birdType, config.housingSystem, config.stockingDensity),
   ];
-  const answer = offerFarms(about, land, proposals, facts);
+  const answer = offerFarms(about, land, proposals, facts, "words");
   if (answer.kind !== "offer") return answer;
   const losing = proposals[0].figures.annualProfitInr < 0;
   // A later word about money ("I only have 15 lakh") is bargained over this goal on this land.
@@ -320,22 +401,36 @@ function moreProfit(about, wish, land) {
 }
 
 /** The choices of a full land: "how to fit more", "fill my land", "I do not have enough land". */
-function fill(about, land, isShort) {
+function fill(about, land, isShort, limit) {
   const { config } = about;
   const fit = fitOnLand(land, footprintsOf(config));
-  const facts = [];
+  // Which land this is about: the newest the farmer gave, which may be a talk's or the farm's.
+  const facts = [fact("for-land", { areaSqm: land.areaSqm })];
   if (!fit.fits) {
     const needSqm = squareNeeded(config, land, config);
     if (needSqm !== null) facts.push(fact("land-short", { needSqm, haveSqm: land.areaSqm }));
-    facts.push(fact("now-misfit"));
+    facts.push(fact("now-misfit"), keptFact(land, footprintsOf(config)));
   }
-  const { proposals, stoppedBy } = choices(about, land);
+  const { proposals, stoppedBy } = choices(about, land, limit);
   const now = totalBirds(config);
   const [first] = proposals;
   if (fit.fits && isShort) facts.push(fact("land-enough", { birds: now, areaSqm: land.areaSqm }));
   if (stoppedBy && stoppedBy !== "land") facts.push(fact(stoppedBy, { max: stoppedBy === "shed-limit" ? LIMITS.shedCount.max : LIMITS.plannerMaxBirds }));
   if (first) facts.push(spaceFact(first.config.birdType, first.config.housingSystem, first.config.stockingDensity), fact("not-counted"));
   return offerFarms(about, land, proposals, facts);
+}
+
+/**
+ * "More birds" again, after a talk about it named other land or ruled something out (services/talk.js); null when no
+ * land is known. `allowed` is the talk's own test of a farm.
+ */
+function refillLand(about, talk, allowed) {
+  const land = landFor(talk.land ?? about.land, about.config);
+  if (!land || landLimit(land)) return null;
+  const limit = { costInr: Math.min(talk.budgetInr ?? Infinity, talk.maxCostInr ?? Infinity), allowed };
+  const found = fill({ ...about, talk }, land, false, limit);
+  if (found.kind === "offer") return { ...found, talk: { ...talk, land } };
+  return { kind: "offer", note: "nothing-left", now: clientFigures(about), proposals: [], talk };
 }
 
 /** The sheds of a new house: the size said, or what holds the birds said; null when no sheds hold them. */
@@ -455,4 +550,4 @@ function landBeyondLimit({ text, question }) {
   return problem?.id === "land-too-big" ? tell([problem]) : null;
 }
 
-module.exports = { answerLandAsked, answerLandWish, landBeyondLimit };
+module.exports = { answerLandAsked, answerLandWish, landBeyondLimit, refillLand };

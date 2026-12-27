@@ -40,7 +40,11 @@ export interface OpenQuestion extends Omit<Asked, 'choices'> {
 /** The farm after an order, or the question to ask before anything is changed. */
 export function tryOrder(farm: FarmState, actions: FarmAction[], t: TranslateFn): { farm: FarmState } | { question: OpenQuestion } {
   const result = applyActions(farm, actions);
-  if (!result.ok) return { question: { ...refusalQuestion(result.refusal, actions, farm, t), local: true } };
+  if (!result.ok) {
+    const asked = refusalQuestion(result.refusal, actions, farm, t);
+    // "Which house?" may be answered in words, which the server reads for every question of this kind.
+    return { question: { ...asked, local: asked.id !== 'which-house' } };
+  }
   const { state, district } = result.farm.config;
   // Without a district there is no weather, and so no figures: a move waits until it is known.
   if (farm.config.district && !district) return { question: { id: 'district', local: true, text: t('order.district', { state }), choices: [], move: { state, actions } } };

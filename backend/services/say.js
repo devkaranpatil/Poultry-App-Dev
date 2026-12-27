@@ -4,8 +4,9 @@
 
 const ACTIONS = require("../../shared/farm-actions.json");
 const { bargain, isGoal, namesMoney, namesProfit } = require("./bargain");
-const { answerLandAsked, answerLandWish, landBeyondLimit } = require("./landTalk");
-const { readAnswer, readOrder } = require("./orders");
+const { answerLandAsked, answerLandWish, landBeyondLimit, refillLand } = require("./landTalk");
+const { withPlacings } = require("./placings");
+const { readAnswer, readHouse, readOrder } = require("./orders");
 const { HYPOTHETICAL } = require("./orderWords");
 const { tidy } = require("./spokenNumbers");
 const { TALK_QUESTIONS, allowAgain, converse, withoutGoal } = require("./talk");
@@ -36,15 +37,20 @@ function say({ text, config, assumptions = {}, loanTerms, land = null, question 
     return { kind: "do", actions, ...(allowed ? { talk: allowed } : {}) };
   };
 
-  const bargaining = (isGoal) => converse({ text, talk, question, isGoal, config: now.config, assumptions: now.assumptions, land, runCalculation });
-
   const about = { text, config: now.config, assumptions: now.assumptions, land, talk, question, result: base.result, runCalculation };
+
+  const bargaining = (isGoal) => converse({ text, talk, question, isGoal, config: now.config, assumptions: now.assumptions, land, runCalculation, refill: (so, allowed) => refillLand(about, so, allowed) });
+
   // More land than the planner takes is said before a talk can keep it.
   const beyond = landBeyondLimit(about);
   if (beyond) return beyond;
   if (question?.words) {
     const answered = answerLandAsked(about);
     if (answered) return answered;
+  } else if (question?.id === "which-house") {
+    const read = readHouse(text, question, now.config);
+    if (read === "again") return { kind: "ask", question };
+    if (read) return carryOut(read.actions);
   } else if (question && !TALK_QUESTIONS.has(question.id)) {
     const answer = readAnswer(text, question);
     if (answer) return carryOut(answer.actions);
@@ -71,4 +77,4 @@ function say({ text, config, assumptions = {}, loanTerms, land = null, question 
   return order.question ? { kind: "ask", question: order.question } : carryOut(order.actions);
 }
 
-module.exports = { say };
+module.exports = { say: withPlacings(say) };

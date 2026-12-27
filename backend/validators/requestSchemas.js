@@ -285,7 +285,7 @@ const openQuestion = z.object({
 });
 // What the farmer wants and what is ruled out so far (services/talk.js), kept by the browser.
 const farmTalk = z.object({
-  goal: z.enum(["words", "size", "longer", "bird", "none"]),
+  goal: z.enum(["words", "size", "longer", "bird", "fill", "none"]),
   wish: z.string().max(500).optional(),
   budgetInr: finite.min(0).optional(),
   land: farmBargainRequest.shape.land,

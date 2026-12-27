@@ -6,7 +6,8 @@ import { flockSize } from '@/lib/flock';
 import { formatINR, formatNumber } from '@/lib/format';
 import type { ServerQuestion } from '@/services/calculation.service';
 import { optionKey, type FarmConfig } from '@/types/farm';
-import { areaText, houseLabel } from './landText';
+import { areaText, houseLabel, houseSpoken } from './landText';
+import { compareHouseIds } from '@/lib/houseRules';
 import { rupees } from './words';
 
 type TranslateFn = ReturnType<typeof useI18n>['t'];
@@ -21,6 +22,8 @@ export interface Money {
 /** One question of the guide, with the answers that can also be tapped. */
 export interface Asked extends ServerQuestion {
   text: string;
+  /** What is read aloud, where that is less than what is written. */
+  aloud?: string;
   choices: Array<{ id: string; label: string; actions: FarmAction[] }>;
 }
 
@@ -79,7 +82,7 @@ function landText({ config: { land: had } }: FarmState, { config: { land } }: Fa
 }
 
 /** What is different about the farm now, also what followed by itself (another bird brings its own feeding). */
-export function changeText(farm: FarmState, after: FarmState, t: TranslateFn): string {
+export function changeText(farm: FarmState, after: FarmState, t: TranslateFn, aloud = false): string {
   const [had, has] = [birdsKept(farm.config), birdsKept(after.config)];
   const [count, next] = [houses(farm.config).length, houses(after.config).length];
   const bird = (value: string) => t(optionKey('bird', value));
@@ -94,7 +97,7 @@ export function changeText(farm: FarmState, after: FarmState, t: TranslateFn): s
   // Another house of a bird the farm keeps already.
   if (next !== count) {
     const said = next > count ? 'land.said.addedHouse' : 'land.said.removedHouse';
-    return with_(t(said, { n: formatNumber(next) }), t('order.holds', { n: formatNumber(birdsOnFarm(after.config)) }));
+    return with_(t(next === 1 ? 'land.said.removedToOne' : said, { n: formatNumber(next) }), t('order.holds', { n: formatNumber(birdsOnFarm(after.config)) }));
   }
   const opened = farm.config.id === after.config.id ? null : openHouse(farm, after.config.id);
   const before = opened ?? farm;
@@ -106,9 +109,13 @@ export function changeText(farm: FarmState, after: FarmState, t: TranslateFn): s
     .map((spec) => t('order.changed', { what: nameOf(spec.id, t), to: valueOf(spec.id, read(after, spec), t), from: valueOf(spec.id, read(before, spec), t) }));
   if (opened) {
     const other = farm.config.birdType !== after.config.birdType;
-    said.unshift(other ? t('order.openedBirds', { bird: bird(after.config.birdType) }) : t('land.said.openedHouse', { house: houseLabel(after.config, after.config.id, t) }));
+    said.unshift(other ? t('order.openedBirds', { bird: bird(after.config.birdType) }) : t('land.said.openedHouse', { house: (aloud ? houseSpoken : houseLabel)(after.config, after.config.id, t) }));
   }
-  if (before.config.name !== after.config.name) said.push(after.config.name ? t('land.said.named', { name: after.config.name }) : t('land.said.unnamed'));
+  if (before.config.name !== after.config.name) {
+    // A hosted voice is given what is read aloud, and is never given the name.
+    const named = aloud ? t('land.said.namedQuiet') : t('land.said.named', { name: after.config.name ?? '' });
+    said.push(after.config.name ? named : t('land.said.unnamed'));
+  }
   const birds = flockOf(after.config);
   if (birds !== flockOf(before.config)) said.push(t('order.holds', { n: formatNumber(birds) }));
   if (newPrices) said.push(t('order.newPrices'));
@@ -154,7 +161,7 @@ export function refusalQuestion({ action, reason, limits, suits }: Refusal, acti
   if (suits?.length && suits.every((value) => ids.has(String(value)))) {
     const one = id.startsWith('remove') ? 'removeHouse' : 'openHouse';
     const choose = (to: string) => actions.map((each) => (each === action ? { action: one, to } : each));
-    return { id: 'which-house', text: t('order.ask.which-house'), choices: suits.map((value) => ({ id: String(value), label: houseLabel(farm.config, String(value), t), actions: choose(String(value)) })) };
+    return { id: 'which-house', text: t('order.ask.which-house'), choices: suits.map(String).sort(compareHouseIds).map((value) => ({ id: value, label: houseLabel(farm.config, value, t), actions: choose(value) })) };
   }
   const now = spec ? read(farm, spec) : undefined;
   const others = (suits ?? []).filter((value) => value !== now).slice(0, MAX_NAMED);
