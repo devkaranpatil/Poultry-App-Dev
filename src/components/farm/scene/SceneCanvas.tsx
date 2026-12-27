@@ -4,7 +4,8 @@ import { Canvas } from '@react-three/fiber';
 import { AdaptiveDpr, PerformanceMonitor } from '@react-three/drei';
 import * as THREE from 'three';
 import { useI18n } from '@/context/I18nContext';
-import { optionKey, type BirdType } from '@/types/farm';
+import { optionKey } from '@/types/farm';
+import { formatNumber } from '@/lib/format';
 import { FrameRateCap, ModalProjectorRegistrar, SnapshotRegistrar } from './canvasHelpers';
 import { LiveViewRegistrar } from './LiveViewRegistrar';
 import { PartLabels, type ModelPart } from './PartLabels';
@@ -23,11 +24,11 @@ interface SceneCanvasProps {
   resting?: boolean;
   onOpenPart?: (part: ModelPart) => void;
   openedPart?: ModelPart | null;
-  onOpenBirds?: (bird: BirdType) => void;
+  onOpenHouse?: (id: string) => void;
   alerts?: SceneAlerts;
 }
 
-export function SceneCanvas({ controller, resting = false, onOpenPart, openedPart = null, onOpenBirds, alerts }: SceneCanvasProps) {
+export function SceneCanvas({ controller, resting = false, onOpenPart, openedPart = null, onOpenHouse, alerts }: SceneCanvasProps) {
   const { t } = useI18n();
   const {
     buildStage,
@@ -63,12 +64,19 @@ export function SceneCanvas({ controller, resting = false, onOpenPart, openedPar
     config,
     onConfigChange,
     showcase,
+    land,
   } = controller;
+  const { fit, scope, houses, space } = land;
+  // The names and the badges are there to tap, so not while a part is dragged or a photo drawn.
+  const tapping = editMode && !dragState && !photoOpen;
+  // One house without land keeps its own part names; several, or land, place them with all the others (SceneNames).
+  const parts = onOpenPart && tapping && scope === 'shed' ? onOpenPart : undefined;
+  const alone = !fit && houses.length === 1;
   return (
     <div
       className="h-full w-full"
       role="img"
-      aria-label={t('middle.sceneDescription', {
+      aria-label={[t('middle.sceneDescription', {
         length: config.length,
         width: config.width,
         housing: t(optionKey('housing', config.housingSystem)),
@@ -77,7 +85,17 @@ export function SceneCanvas({ controller, resting = false, onOpenPart, openedPar
         walls: t(optionKey('sideWalls', config.sideWalls)),
         bird: t(optionKey('bird', config.birdType)),
         feeding: t(optionKey('feeding', config.feedingSystem)),
-      })}
+      }),
+      ...(fit
+        ? [
+            t('land.view.planName', {
+              length: formatNumber(Math.max(fit.plot.lengthM, fit.plot.widthM)),
+              width: formatNumber(Math.min(fit.plot.lengthM, fit.plot.widthM)),
+              sheds: fit.placed.length === 1 ? t('groups.shedsOne') : t('groups.sheds', { count: formatNumber(fit.placed.length) }),
+            }),
+          ]
+        : []),
+      ].join(' ')}
       data-testid="scene-canvas"
       data-view={lastView}
       data-build-stage={buildStage}
@@ -86,6 +104,7 @@ export function SceneCanvas({ controller, resting = false, onOpenPart, openedPar
       data-feeding={config.feedingSystem}
       data-selected={selectedPart ?? ''}
       data-mode={editMode ? 'edit' : 'view'}
+      data-scope={scope}
     >
       <Canvas
         // The live view rests while a photo is drawn, so the graphics chip works on one picture at a time.
@@ -150,10 +169,16 @@ export function SceneCanvas({ controller, resting = false, onOpenPart, openedPar
             environment={environment}
             clock={clock}
             movable={!showcase}
-            onOpenBirds={editMode && !dragState && !photoOpen ? onOpenBirds : undefined}
-            alerts={editMode && !dragState && !photoOpen ? alerts : undefined}
+            onOpenHouse={tapping ? onOpenHouse : undefined}
+            alerts={tapping ? alerts : undefined}
+            scope={scope}
+            houses={houses}
+            fit={fit}
+            space={space}
+            onOpenPart={parts}
+            openedPart={openedPart}
           />
-          {onOpenPart && editMode && !dragState && !photoOpen ? <PartLabels config={config} opened={openedPart} onOpen={onOpenPart} /> : null}
+          {parts && alone ? <PartLabels config={config} opened={openedPart} onOpen={parts} /> : null}
         </Suspense>
       </Canvas>
     </div>

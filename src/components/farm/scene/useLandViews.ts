@@ -1,0 +1,92 @@
+/**
+ * What a 3D farm view looks at besides the shed (all the land, or the birds' space on the floor), with the farm's houses
+ * and their places on the land worked out for it.
+ */
+import { useEffect, useMemo, useState } from 'react';
+import { useI18n } from '@/context/I18nContext';
+import { spaceFor, flockSize } from '@/lib/flock';
+import { compareHouseIds } from '@/lib/houseRules';
+import { fitOnLand } from '@/lib/landFit';
+import { houseFootprints } from '@/lib/shedGroups';
+import { optionKey, type FarmConfig } from '@/types/farm';
+import { BROILER_SPACE_BY_AGE, usualSpace, type BirdSpace } from './birdSpace';
+import { doorEnd, groundBoxes, type Box } from './landView';
+import type { NamedHouse } from './SceneNames';
+
+export type ViewScope = 'shed' | 'land' | 'space';
+/** Which broiler ages are compared: all, or the one that starts on this day. */
+export type AgeChoice = 'all' | number;
+
+/** Parts of the picture's height that the money card and buttons (top) and the words (bottom) cover. */
+const INSETS: Record<'land' | 'space', { top: number; bottom: number }> = { land: { top: 0.2, bottom: 0.26 }, space: { top: 0.18, bottom: 0.34 } };
+
+export type LookRequest = { box: Box; polar: number; insets: { top: number; bottom: number } };
+
+export function useLandViews(config: FarmConfig, look: (request: LookRequest) => void, quality: BirdSpace['quality']) {
+  const { t } = useI18n();
+  const [asked, setScope] = useState<ViewScope>('shed');
+  const [showAll, setShowAll] = useState(false);
+  const [age, setAge] = useState<AgeChoice>('all');
+
+  const everyShed = useMemo(() => [config, ...(config.others ?? [])].sort((a, b) => compareHouseIds(a.id, b.id)), [config]);
+  const houses = useMemo<NamedHouse[]>(
+    () =>
+      everyShed.map(({ id, name, birdType, shedCount, eavesHeight, ridgeHeight, roofType, roofSheet, housingSystem }) => ({
+        id,
+        name: name ?? t(optionKey('bird', birdType)),
+        named: Boolean(name),
+        birdType,
+        shedCount,
+        eavesHeight,
+        ridgeHeight,
+        roofType,
+        roofSheet,
+        housingSystem,
+      })),
+    [everyShed, t]
+  );
+
+  // Placed again only when the land or a house's size or number changes: up to 500 sheds are tried.
+  const footprints = houseFootprints(config);
+  const landKey = config.land ? JSON.stringify([config.land, footprints]) : null;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the key holds everything the placing reads
+  const fit = useMemo(() => (config.land ? fitOnLand(config.land, footprints) : null), [landKey]);
+  const boxes = useMemo(() => (fit ? groundBoxes(fit, config.id) : null), [fit, config.id]);
+
+  // Without land there is no whole of it to look at.
+  const scope: ViewScope = asked === 'land' && !fit ? 'shed' : asked;
+
+  // The camera is sent again when the view, the open house or the size of what is looked at changes, never for a redraw.
+  const target =
+    scope === 'land' && boxes
+      ? JSON.stringify(['land', config.id, showAll, boxes.whole.x1 - boxes.whole.x0, boxes.whole.z1 - boxes.whole.z0])
+      : scope === 'space'
+        ? JSON.stringify(['space', config.id, config.length, config.width])
+        : null;
+  useEffect(() => {
+    if (!target) return;
+    if (scope === 'land' && boxes) look({ box: boxes.far && !showAll ? boxes.built : boxes.whole, polar: 0.45, insets: INSETS.land });
+    else if (scope === 'space') look({ box: doorEnd(config), polar: 0.3, insets: INSETS.space });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the target says when to look again
+  }, [target, look]);
+
+  const space = useMemo<BirdSpace>(() => {
+    const { length, width, birdType, housingSystem, stockingDensity } = config;
+    const usual = usualSpace(birdType, housingSystem);
+    return {
+      length,
+      width,
+      birds: flockSize({ length, width, birdType, housing: housingSystem, stockingDensity }) ?? 0,
+      sqftPerBird: spaceFor(birdType, housingSystem, stockingDensity) ?? 0,
+      normSqftPerBird: usual?.sqftPerBird ?? null,
+      normSource: usual?.source ?? null,
+      ages: birdType === 'broiler' ? BROILER_SPACE_BY_AGE.ages.filter((each) => age === 'all' || each.fromDay === age) : undefined,
+      cages: birdType === 'layer-cage',
+      quality,
+    };
+  }, [config, age, quality]);
+
+  return { openId: config.id, scope, setScope, showAll, setShowAll, far: boxes?.far ?? false, age, setAge, houses, fit, space };
+}
+
+export type LandViews = ReturnType<typeof useLandViews>;

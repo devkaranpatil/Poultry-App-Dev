@@ -147,14 +147,17 @@ describe('what leaves the app', () => {
 });
 
 describe('the sheds on the ground', () => {
-  it('stand the official distance apart, by turns left and right', () => {
-    const [group] = mixed.config.others!;
-    const { placed, width, length } = farmYard({ length: 10, width: 8, others: [group, { ...group, length: 40 }, group] });
-    expect(placed[0].x).toBeCloseTo(-(4 + OTHER_BIRDS_GAP_M + group.width / 2));
-    expect(placed[1].x).toBeCloseTo(-placed[0].x);
-    expect(placed[0].x - placed[2].x).toBeCloseTo(group.width + OTHER_BIRDS_GAP_M);
-    expect(width).toBeCloseTo(2 * (Math.abs(placed[2].x) + group.width / 2));
+  it('stand the official distance from another bird’s, and the planner’s gap from their own, by turns left and right', () => {
+    const [layers] = mixed.config.others!.map((group) => ({ ...group, birdType: 'layer-cage' as const }));
+    const own = { ...layers, id: 'h3', birdType: 'broiler' as const };
+    const { placed, width, length } = farmYard({ birdType: 'broiler', length: 10, width: 8, others: [layers, own, { ...layers, id: 'h4', length: 40 }, { ...own, id: 'h5' }] });
+    expect(placed[0].x).toBeCloseTo(-(4 + OTHER_BIRDS_GAP_M + layers.width / 2));
+    // The open shed's own bird: 10 m is enough.
+    expect(placed[1].x).toBeCloseTo(4 + 10 + own.width / 2);
+    expect(placed[0].x - placed[2].x).toBeCloseTo(layers.width + 10);
+    expect(placed[3].x - placed[1].x).toBeCloseTo(own.width + 10);
+    expect(width).toBeCloseTo(2 * Math.max(Math.abs(placed[2].x) + layers.width / 2, placed[3].x + own.width / 2));
     expect(length).toBe(40);
-    expect(farmYard({ length: 10, width: 8 })).toEqual({ placed: [], length: 10, width: 8 });
+    expect(farmYard({ birdType: 'broiler', length: 10, width: 8 })).toEqual({ placed: [], length: 10, width: 8 });
   });
 });

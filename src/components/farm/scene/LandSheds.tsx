@@ -233,29 +233,21 @@ function HouseName({ house, number, sheds, open, crowded, onOpen }: HouseNamePro
   );
 }
 
-interface LandShedsProps {
-  fit: LandFit;
-  /** In the order of LandPlan's: the number of a house is the same in both. */
-  houses: LandHouse[];
-  openHouseId: string;
-  quality: RenderQuality;
-  /** Opens a house; without it only the open house has its name, as there is nothing to tap. */
-  onOpenHouse?: (id: string) => void;
-}
-
-/** Every shed that has a place on the land, as light buildings; the open house's first shed is drawn in full by the scene. */
-export function LandSheds({ fit, houses, openHouseId, quality, onOpenHouse }: LandShedsProps) {
-  const { t } = useI18n();
-  const place = useMemo(() => plotInScene(fit, openHouseId), [fit, openHouseId]);
-  const rows = useMemo(
-    () => houses.map((house, i) => ({ house, number: i + 1, open: house.id === openHouseId, sheds: fit.placed.filter((shed) => shed.houseId === house.id) })),
-    [fit, houses, openHouseId]
-  );
-  const material = useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0.05, side: THREE.DoubleSide }), []);
-  const items = useMemo(() => [material], [material]);
-  useDisposal(items);
-
-  const labels = rows.flatMap(({ house, number, open, sheds }): SceneLabel[] => {
+/**
+ * A name for each house with a place on the land, at the middle of its longest row, and for the open house wherever it
+ * is. In metres from the plot's middle; `place` is where that middle lies in the scene.
+ */
+export function houseSpots(
+  fit: LandFit,
+  houses: LandHouse[],
+  openHouseId: string,
+  place: { x: number; z: number },
+  t: (key: string, vars?: Record<string, string | number>) => string,
+  onOpenHouse?: (id: string) => void
+): SceneLabel[] {
+  return houses.flatMap((house, i): SceneLabel[] => {
+    const open = house.id === openHouseId;
+    const sheds = fit.placed.filter((shed) => shed.houseId === house.id);
     const row = mainRow(sheds);
     const openHouse = open || !onOpenHouse ? undefined : () => onOpenHouse(house.id);
     if (!open && (!row || !openHouse)) return [];
@@ -267,17 +259,43 @@ export function LandSheds({ fit, houses, openHouseId, quality, onOpenHouse }: La
         id: house.id,
         at: [x, house.ridgeHeight + 1.5, z],
         tappable: Boolean(openHouse),
-        node: <HouseName house={house} number={number} sheds={words} open={open} crowded={houses.length > 4} onOpen={openHouse} />,
+        node: <HouseName house={house} number={i + 1} sheds={words} open={open} crowded={houses.length > 4} onOpen={openHouse} />,
       },
     ];
   });
+}
+
+interface LandShedsProps {
+  fit: LandFit;
+  /** In the order of LandPlan's: the number of a house is the same in both. */
+  houses: LandHouse[];
+  openHouseId: string;
+  quality: RenderQuality;
+  /** Opens a house; without it only the open house has its name, as there is nothing to tap. */
+  onOpenHouse?: (id: string) => void;
+  /** Off where the view shows the names together with others (SceneNames). */
+  names?: boolean;
+}
+
+/** Every shed that has a place on the land, as light buildings; the open house's first shed is drawn in full by the scene. */
+export function LandSheds({ fit, houses, openHouseId, quality, onOpenHouse, names = true }: LandShedsProps) {
+  const { t } = useI18n();
+  const place = useMemo(() => plotInScene(fit, openHouseId), [fit, openHouseId]);
+  const rows = useMemo(
+    () => houses.map((house) => ({ house, open: house.id === openHouseId, sheds: fit.placed.filter((shed) => shed.houseId === house.id) })),
+    [fit, houses, openHouseId]
+  );
+  const material = useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0.05, side: THREE.DoubleSide }), []);
+  const items = useMemo(() => [material], [material]);
+  useDisposal(items);
+
   return (
     <group name="land-sheds" position={[place.x, 0, place.z]}>
       {rows.map(({ house, open, sheds }) => {
         const drawn = open ? sheds.filter((shed) => shed.index !== 0) : sheds;
         return drawn.length > 0 ? <HouseSheds key={house.id} house={house} sheds={drawn} material={material} quality={quality} /> : null;
       })}
-      <SpreadLabels labels={labels} zIndexRange={[14, 0]} />
+      {names ? <SpreadLabels labels={houseSpots(fit, houses, openHouseId, place, t, onOpenHouse)} zIndexRange={[14, 0]} /> : null}
     </group>
   );
 }

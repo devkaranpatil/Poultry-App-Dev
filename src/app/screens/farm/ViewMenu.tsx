@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import * as Popover from '@radix-ui/react-popover';
-import { Camera, Eye, Focus, ZoomIn, ZoomOut } from 'lucide-react';
+import { Camera, Check, Eye, Focus, ZoomIn, ZoomOut } from 'lucide-react';
 import { LandscapeChoices } from '@/components/farm/LandscapeChoices';
 import { SkyBar } from '@/components/farm/SkyBar';
 import { ShortcutList } from '@/components/farm/ViewportTools';
@@ -17,7 +17,7 @@ const QUALITIES: QualityMode[] = ['auto', 'high', 'balanced', 'lite'];
 export function ViewMenu({ controller }: { controller: SceneController }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
-  const { config, clock, environment, environmentChoice, chooseEnvironment, goToView, requestCamera, frameSelection, frameLabel, quality, qualityMode, setQualityMode, qualityLabel, helpOpen, setHelpOpen, setPhotoOpen, softwareWebGL, isMobile } = controller;
+  const { land, lookAt, config, clock, environment, environmentChoice, chooseEnvironment, goToView, requestCamera, frameSelection, frameLabel, quality, qualityMode, setQualityMode, qualityLabel, helpOpen, setHelpOpen, setPhotoOpen, softwareWebGL, isMobile } = controller;
   const { phase, weather } = useSkyWords(clock);
   const views: Array<[ViewName, string]> = [
     ['auto', 'middle.overview'],
@@ -48,6 +48,24 @@ export function ViewMenu({ controller }: { controller: SceneController }) {
       <Popover.Portal>
         <Popover.Content align="end" sideOffset={8} collisionPadding={8} aria-label={t('farm3d.view')} data-testid="view-panel" className="z-50 max-h-[var(--radix-popover-content-available-height)] w-[min(21rem,calc(100vw-1rem))] space-y-5 overflow-y-auto rounded-2xl border border-border bg-popover p-4 text-popover-foreground shadow-elevated outline-none">
           <section aria-label={t('viewport.views')}>
+            <div className="mb-2 grid grid-cols-2 gap-2">
+              {([...(land.fit ? [['land', 'land.view.live.land']] : []), ['space', 'land.view.live.space']] as Array<['land' | 'space', string]>).map(([scope, label]) => (
+                <Button
+                  key={scope}
+                  kind="plain"
+                  className="px-2 text-copy-15"
+                  data-testid={`view-${scope}`}
+                  aria-pressed={land.scope === scope}
+                  onClick={() => {
+                    lookAt(land.scope === scope ? 'shed' : scope);
+                    setOpen(false);
+                  }}
+                >
+                  {land.scope === scope ? <Check aria-hidden /> : null}
+                  {t(label)}
+                </Button>
+              ))}
+            </div>
             <div className="grid grid-cols-2 gap-2">
               {views.map(([view, label]) => (
                 <Button key={view} kind="plain" className="px-2 text-copy-15" onClick={() => goToView(view)}>

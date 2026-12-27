@@ -2063,6 +2063,18 @@ export const mr: Record<string, string> = {
   "land.view.space.officialBy": "सरकारी ({by}): {n} चौरस फूट",
   "land.view.space.usual": "नेहमीचे: {n} चौरस फूट ({verify})",
   "land.view.space.tightUsual": "जागा कमी आहे: नेहमीच्या आकड्यापेक्षा {pct}% कमी ({verify}).",
+  "land.view.live.land": "संपूर्ण जमीन",
+  "land.view.live.space": "कोंबड्यांची जागा",
+  "land.view.live.back": "शेडकडे परत",
+  "land.view.live.seeAll": "संपूर्ण जमीन पहा",
+  "land.view.live.seeSheds": "शेडकडे परत जा",
+  "land.view.live.used": "{total} चौरस मीटरपैकी {used} चौरस मीटरवर शेड आहेत.",
+  "land.view.live.free": "{free} चौरस मीटरवर शेड नाही आणि ती इतर कामासाठी राखलेलीही नाही.",
+  "land.view.live.short": "त्यांच्यासाठी आणखी सुमारे {area} चौरस मीटर जमीन लागेल.",
+  "land.view.live.openOff": "उघडलेले शेड बसले नाही. ते तुमच्या जमिनीच्या बाजूला दाखवले आहे.",
+  "land.view.live.ages": "ब्रॉयलरचे वय",
+  "land.view.live.allAges": "सर्व वय",
+  "land.view.live.age": "दिवस {from} ते {to}",
   // land: view (end)
   // land: guide (start)
   // Only the guide task writes here.

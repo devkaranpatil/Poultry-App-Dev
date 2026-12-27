@@ -1,0 +1,70 @@
+/**
+ * Every name over a farm of several houses, or on its land: parts, houses, metres and alerts, placed together so that
+ * none covers another. A farm of one house without land keeps its own two sets (PartLabels, ShedAlertMarks).
+ */
+import { useI18n } from '@/context/I18nContext';
+import type { PlacedShed } from '@/lib/farmYard';
+import { optionKey, type BirdType, type FarmConfig } from '@/types/farm';
+import type { LandFit } from '@/types/land';
+import { mainRow, plotInScene } from './birdSpace';
+import { GroundWords, groundSpots } from './LandGround';
+import { SpreadLabels, houseSpots, type LandHouse, type SceneLabel } from './LandSheds';
+import { partSpots, type ModelPart } from './PartLabels';
+import { alertPlaces, alertSpots, type AlertedHouse, type SceneAlerts } from './ShedAlertMarks';
+import { OtherShedName } from './OtherSheds';
+
+export type NamedHouse = LandHouse & { birdType: BirdType; shedCount: number; named: boolean };
+
+interface SceneNamesProps {
+  config: FarmConfig;
+  /** Every house, in the order of their ids: a house's number is the same here, on the plan and in the list. */
+  houses: NamedHouse[];
+  /** Other houses beside the open shed, when the land is not known. */
+  placed: PlacedShed[];
+  fit: LandFit | null;
+  /** Looking at all the land: every house is named and the ground has its metres; the parts of the shed have no names. */
+  whole: boolean;
+  onOpenPart?: (part: ModelPart) => void;
+  openedPart: ModelPart | null;
+  onOpenHouse?: (id: string) => void;
+  alerts?: SceneAlerts;
+}
+
+export function SceneNames({ config, houses, placed, fit, whole, onOpenPart, openedPart, onOpenHouse, alerts }: SceneNamesProps) {
+  const { t } = useI18n();
+  const labels: SceneLabel[] = [];
+  if (onOpenPart && !whole) labels.push(...partSpots(config, openedPart, onOpenPart, t));
+  let alerted: AlertedHouse[] = [];
+  if (fit) {
+    const place = plotInScene(fit, config.id);
+    const moved = <T extends SceneLabel>(label: T): T => ({ ...label, at: [label.at[0] + place.x, label.at[1], label.at[2] + place.z] });
+    // Over the open shed its parts have their names; its own would only stand among them.
+    labels.push(...houseSpots(fit, houses, config.id, place, t, onOpenHouse).filter((label) => whole || label.id !== config.id).map(moved));
+    if (whole) labels.push(...groundSpots(fit, t).map(({ id, at, words }) => moved({ id, at, node: <GroundWords>{words}</GroundWords> })));
+    alerted = houses.flatMap((house): AlertedHouse[] => {
+      const row = mainRow(fit.placed.filter((shed) => shed.houseId === house.id));
+      const at: [number, number, number] | null =
+        house.id === config.id && !whole ? [0, house.ridgeHeight + 2.2, 0] : row ? [(row.x0 + row.x1) / 2 + place.x, house.ridgeHeight + 4.2, (row.z0 + row.z1) / 2 + place.z] : null;
+      return at ? [{ id: house.id, birdType: house.birdType, at }] : [];
+    });
+  } else {
+    alerted = alertPlaces(config, placed);
+    if (onOpenHouse) {
+      for (const { shed, x } of placed) {
+        const number = houses.findIndex((house) => house.id === shed.id) + 1;
+        const own = houses[number - 1];
+        const twice = houses.filter((house) => house.birdType === shed.birdType).length > 1;
+        const sheds = shed.shedCount === 1 ? t('groups.shedsOne') : t('groups.sheds', { count: shed.shedCount });
+        const name = own?.named ? own.name : `${twice ? `${number} · ` : ''}${t(optionKey('bird', shed.birdType))}`;
+        labels.push({
+          id: shed.id,
+          at: [x, shed.ridgeHeight + 1, 0],
+          tappable: true,
+          node: <OtherShedName house={shed.id} bird={shed.birdType} words={`${name} · ${sheds}`} onOpen={() => onOpenHouse(shed.id)} />,
+        });
+      }
+    }
+  }
+  if (alerts) labels.push(...alertSpots(alerted, alerts, t));
+  return <SpreadLabels labels={labels} zIndexRange={[16, 0]} />;
+}

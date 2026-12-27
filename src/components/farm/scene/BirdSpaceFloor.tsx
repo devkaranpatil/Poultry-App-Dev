@@ -35,7 +35,7 @@ function squareShape(tight: boolean): THREE.BufferGeometry {
  * The space each bird has. On the floor of the open shed, one square for each bird; beside the shed, blocks of a hundred
  * squares to the same scale for the space now, the usual figure and the ages asked for.
  */
-export function BirdSpaceFloor(space: BirdSpace) {
+export function BirdSpaceFloor({ words = true, ...space }: BirdSpace & { words?: boolean }) {
   const { t } = useI18n();
   const { length, width, birds, sqftPerBird, normSqftPerBird, normSource, ages, cages, quality } = space;
   const less = lessSpacePct(sqftPerBird, normSqftPerBird);
@@ -98,9 +98,9 @@ export function BirdSpaceFloor(space: BirdSpace) {
         </span>
       ),
     })),
-    {
+    ...(words ? [{
       id: 'words',
-      at: [-width / 4, 0.1, length / 2 + 4],
+      at: [-width / 4, 0.1, length / 2 + 4] as [number, number, number],
       node: (
         <div aria-hidden="true" data-testid="bird-space-words" className="w-56 rounded-xl border border-border bg-card/95 px-3 py-2 text-label-13 leading-snug text-foreground">
           {warning ? <p className="font-semibold text-warning">{warning}</p> : null}
@@ -109,7 +109,7 @@ export function BirdSpaceFloor(space: BirdSpace) {
           ))}
         </div>
       ),
-    },
+    }] : []),
   ];
   return (
     <group name="bird-space" userData={{ birds, shown: grid?.shown ?? 0, lessSpacePct: less }}>

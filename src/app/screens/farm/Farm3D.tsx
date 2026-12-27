@@ -6,7 +6,9 @@ import type { ModelPart } from '@/components/farm/scene/PartLabels';
 import { useSceneController } from '@/components/farm/scene/useSceneController';
 import { useFarm, useFarmBase } from '@/context/FarmWorkspaceContext';
 import { useFarmManager } from '@/hooks/useWork';
-import { alertsByBird } from '@/lib/work';
+import { alertsByHouse } from '@/lib/work';
+import { houses } from '@/lib/shedGroups';
+import { ViewWords } from '@/components/farm/scene/ViewWords';
 import { useI18n } from '@/context/I18nContext';
 import { SECTION_VIEW } from '@/lib/farmSections';
 import { isScenePart, type FarmPart } from '@/lib/farmParts';
@@ -24,7 +26,7 @@ export default function Farm3D({ part, onOpen, tools }: { part: FarmPart | null;
   const navigate = useNavigate();
   const { data: work } = useFarmManager();
   const { modelConfig: config, previewing } = farm;
-  const alerts = useMemo(() => (work?.alerts.length ? { byBird: alertsByBird(work.alerts, config.birdType), onOpen: () => navigate(`${base}/today`) } : undefined), [work, config.birdType, navigate, base]);
+  const alerts = useMemo(() => (work?.alerts.length ? { byHouse: alertsByHouse(work.alerts, houses(config), config.id), onOpen: () => navigate(`${base}/today`) } : undefined), [work, config, navigate, base]);
   const controller = useSceneController({
     config,
     isReady: farm.isModelRenderable,
@@ -34,7 +36,7 @@ export default function Farm3D({ part, onOpen, tools }: { part: FarmPart | null;
     selectedPart: isScenePart(part) ? part : null,
     onSelectedPartChange: onOpen,
   });
-  const { goToView, requestCamera, dragState, isMobile, photoOpen, setPhotoOpen, liveView } = controller;
+  const { goToView, lookAt, land, requestCamera, dragState, isMobile, photoOpen, setPhotoOpen, liveView } = controller;
 
   // The camera goes to the part that was opened and comes back when it closes. On a phone the panel takes part of the
   // screen, so the view is fitted again to the room it has left.
@@ -44,27 +46,34 @@ export default function Farm3D({ part, onOpen, tools }: { part: FarmPart | null;
     const before = last.current;
     last.current = part;
     const section = part ? LOOK_AT[part] : undefined;
+    // The parts about the floor's space and the land are seen in their own views.
+    const scope = (part as string) === 'space' ? 'space' : (part as string) === 'land' ? 'land' : null;
     const move = () => {
-      if (section) goToView(SECTION_VIEW[section]);
+      if (scope) lookAt(scope);
+      else if (before && ['space', 'land'].includes(before)) goToView('auto');
+      else if (section) goToView(SECTION_VIEW[section]);
       else if (isMobile && isScenePart(part)) requestCamera({ kind: 'frame', part });
-      else if (part === null ? isMobile || LOOK_AT[before!] : before && LOOK_AT[before]) goToView('auto');
+      else if (part === null ? isMobile || LOOK_AT[before!] : (before && LOOK_AT[before]) || land.scope !== 'shed') goToView('auto');
     };
     const timer = window.setTimeout(move, isMobile ? 300 : 0);
     return () => window.clearTimeout(timer);
-  }, [part, previewing, isMobile, goToView, requestCamera]);
+  }, [part, previewing, isMobile, goToView, lookAt, land.scope, requestCamera]);
 
   // The names stand around the outside of the shed; from inside it they would hang in the air. On a phone the picture
   // is small while a part is open, and the list of parts is right under it.
   const named = !previewing && (part === null || (!isMobile && !LOOK_AT[part]));
+  // Looking at all the land, the houses are what there is to tap, whatever part is open.
+  const allLand = !previewing && land.scope === 'land';
   return (
     <div className="absolute inset-0">
       <div className="absolute inset-0 isolate">
-        <SceneCanvas controller={controller} openedPart={part ? LABELLED[part] : null} onOpenPart={named ? (opened) => onOpen(opened === 'feed' ? 'feeding' : opened) : undefined} alerts={named ? alerts : undefined} onOpenBirds={named ? (bird) => farm.act([{ action: 'openBirds', to: bird }]) : undefined} />
+        <SceneCanvas controller={controller} openedPart={part ? LABELLED[part] : null} onOpenPart={named ? (opened) => onOpen(opened === 'feed' ? 'feeding' : opened) : undefined} alerts={named || allLand ? alerts : undefined} onOpenHouse={named || allLand ? (id) => farm.act([{ action: 'openHouse', to: id }]) : undefined} />
       </div>
       <div className="absolute right-3 top-3 z-10 flex gap-2">
         {tools}
         <ViewMenu controller={controller} />
       </div>
+      <ViewWords land={land} onLook={lookAt} />
       {dragState ? (
         <p aria-live="polite" data-testid="drag-readout" className="pointer-events-none absolute left-1/2 top-20 z-10 -translate-x-1/2 rounded-xl bg-foreground px-4 py-2 text-copy-17 font-semibold tabular-nums text-background">
           {dragState.text} <span className="font-normal opacity-80">{t('viewport.dragCancel')}</span>

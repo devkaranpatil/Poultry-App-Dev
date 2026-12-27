@@ -25,6 +25,8 @@ interface SceneEnvironmentProps {
   width: number;
   /** The ground all the sheds of the farm take; trees and hills stay off it. */
   yard: { length: number; width: number };
+  /** Looking at all the land, which haze must not hide. */
+  clear?: boolean;
 }
 
 /**
@@ -32,7 +34,7 @@ interface SceneEnvironmentProps {
  * FarmModel; this sets the place it stands in. The sky and lights are SkyRig's, moved by the day clock; the landscape
  * (group `environment-<id>`) is the land, whose materials read the light from liveSky.
  */
-export function SceneEnvironment({ environment, clock, quality, reach, length, width, yard }: SceneEnvironmentProps) {
+export function SceneEnvironment({ environment, clock, quality, reach, length, width, yard, clear: unhazed }: SceneEnvironmentProps) {
   const land = LANDSCAPE_LOOKS[environment];
   const snowing = useDayClock(clock, (state) => state.veil === 'snow');
   const raining = useDayClock(clock, (state) => state.veil !== 'snow' && !['clear', 'cloudy'].includes(stormStage(state.storm)));
@@ -46,9 +48,10 @@ export function SceneEnvironment({ environment, clock, quality, reach, length, w
 
   return (
     <>
-      <SkyRig clock={clock} environment={environment} quality={quality} reach={reach} />
+      <SkyRig clock={clock} environment={environment} quality={quality} reach={reach} clear={unhazed} />
       <group name={`environment-${environment}`}>
-        {land.grid && (
+        {/* Over hundreds of metres the two-metre lines would only shimmer. */}
+        {land.grid && reach.extent <= 400 && (
           // A faint grid near the house, in the soil's own colour, for a sense of scale.
           <group ref={grid}>
             <Grid

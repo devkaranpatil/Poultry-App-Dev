@@ -24,6 +24,8 @@ import {
 } from '@/lib/viewMath';
 import { ORBIT_STEP } from '@/lib/viewportKeys';
 import { partBounds } from './scene/partBounds';
+import { fitBoxView } from './scene/landView';
+import type { LookRequest } from './scene/useLandViews';
 
 export type { CameraPreset } from '@/lib/viewMath';
 
@@ -35,6 +37,7 @@ export type CameraRequest = { id: number } & (
   | { kind: 'orbit'; azimuth: number; polar: number }
   | { kind: 'opposite' }
   | { kind: 'zoom'; factor: number }
+  | ({ kind: 'look' } & LookRequest)
 );
 
 interface CameraControllerProps {
@@ -44,6 +47,8 @@ interface CameraControllerProps {
   reducedMotion: boolean;
   /** Controls distance limits, so a framed part is never pushed back out by the orbit. */
   limits: { minDistance: number; maxDistance: number };
+  /** On a farm with land: how far the plot and what stands round it reach, so none of it is cut off. */
+  landExtent?: number;
 }
 
 /**
@@ -60,7 +65,7 @@ const toVec = (vector: THREE.Vector3): Vec3 => [vector.x, vector.y, vector.z];
  * move that interrupts another keeps the camera's speed rather than stopping it dead. Any orbit by the user cancels a move in progress. Config changes never move the camera, so
  * resizing the house does not make the view jump.
  */
-export function CameraController({ config, orbitControlsRef, request, reducedMotion, limits }: CameraControllerProps) {
+export function CameraController({ config, orbitControlsRef, request, reducedMotion, limits, landExtent }: CameraControllerProps) {
   const camera = useThree((state) => state.camera) as THREE.PerspectiveCamera;
   const scene = useThree((state) => state.scene);
   const size = useThree((state) => state.size);
@@ -139,6 +144,8 @@ export function CameraController({ config, orbitControlsRef, request, reducedMot
   useEffect(() => {
     if (!request || handledRef.current === request.id) return;
     handledRef.current = request.id;
+    // A view asked for before the first frame takes the place of the opening one.
+    if (orbitControlsRef.current) initializedRef.current = true;
     const current = currentView();
     const latest = configRef.current;
     let next: View;
@@ -163,11 +170,14 @@ export function CameraController({ config, orbitControlsRef, request, reducedMot
       case 'zoom':
         next = zoomView(current, request.factor, limits, houseBox(latest));
         break;
+      case 'look':
+        next = fitBoxView(request.box, { fov: camera.fov, aspect: size.width / Math.max(size.height, 1), polar: request.polar, insets: request.insets });
+        break;
       default:
         return;
     }
     moveTo(next);
-  }, [request, camera, scene, size, limits, currentView, moveTo, viewFor]);
+  }, [request, camera, scene, size, limits, currentView, moveTo, viewFor, orbitControlsRef]);
 
   useFrame((_, delta) => {
     const transition = transitionRef.current;
@@ -176,6 +186,17 @@ export function CameraController({ config, orbitControlsRef, request, reducedMot
     const t = Math.min(transition.elapsed / transition.duration, 1);
     apply(interpolateView(transition.from, transition.to, easeFrom(t, transition.slope)));
     if (t >= 1) transitionRef.current = null;
+    invalidate();
+  }, CAMERA_PRIORITY);
+
+  // From far off the near plane moves out too: with it close, flat ground a kilometre away would flicker.
+  useFrame(() => {
+    const away = camera.position.distanceTo(orbitControlsRef.current?.target ?? new THREE.Vector3());
+    const near = landExtent ? THREE.MathUtils.clamp(away * 0.004, 0.1, 20) : 0.1;
+    const far = landExtent ? Math.max(2000, away + landExtent * 6) : 2000;
+    if (Math.abs(camera.near - near) < near * 0.1 && Math.abs(camera.far - far) < far * 0.05) return;
+    Object.assign(camera, { near, far });
+    camera.updateProjectionMatrix();
     invalidate();
   }, CAMERA_PRIORITY);
 

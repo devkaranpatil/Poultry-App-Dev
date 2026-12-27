@@ -2084,6 +2084,18 @@ export const messages: Record<Locale, Record<string, string>> = {
     "land.view.space.officialBy": "Official ({by}): {n} sq ft",
     "land.view.space.usual": "Usual: {n} sq ft ({verify})",
     "land.view.space.tightUsual": "Tight: {pct}% less space than the usual figure ({verify}).",
+    "land.view.live.land": "Whole land",
+    "land.view.live.space": "Space for birds",
+    "land.view.live.back": "Back to the shed",
+    "land.view.live.seeAll": "See all your land",
+    "land.view.live.seeSheds": "Back to the sheds",
+    "land.view.live.used": "Sheds stand on {used} sq m of {total} sq m.",
+    "land.view.live.free": "{free} sq m has no shed and is not kept for other uses.",
+    "land.view.live.short": "About {area} sq m more land is needed for them.",
+    "land.view.live.openOff": "The open shed did not fit. It is drawn beside your land.",
+    "land.view.live.ages": "Broiler age",
+    "land.view.live.allAges": "All ages",
+    "land.view.live.age": "Day {from} to {to}",
     // land: view (end)
     // land: guide (start)
     // Only the guide task writes here.
