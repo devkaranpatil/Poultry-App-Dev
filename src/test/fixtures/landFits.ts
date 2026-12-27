@@ -1,6 +1,7 @@
 import type { LandHouse } from '@/components/farm/scene/LandSheds';
 import type { BirdType } from '@/types/farm';
 import type { LandFit, PlacedOnLand } from '@/types/land';
+import real from './realLandFits.json';
 
 /** Hand-made answers of the placing rule, for the pictures of the land. Not the rule itself (src/lib/landFit.ts). */
 export function sheds(houseId: string, places: Array<[x: number, z: number]>, lengthM: number, widthM: number): PlacedOnLand[] {
@@ -44,3 +45,8 @@ export const TEN_HOUSES = (() => {
     houses: ids.map((id, i) => house(id, i === 3 ? LONG_NAME : `House ${i + 1}`, birds[i % 4], i % 3 === 1 ? { housingSystem: 'environment-controlled', roofSheet: 'puf-panel' } : {})),
   };
 })();
+
+/** What fitOnLand (src/lib/landFit.ts) really answers for these farms, written down on 2026-12-27; each holds its land and houses too. */
+export const REAL = Object.fromEntries(
+  Object.entries(real).map(([name, farm]) => [name, { fit: farm.fit as LandFit, houses: farm.houses.map((each, i) => house(each.id, i === 1 ? LONG_NAME : `House ${i + 1}`, each.birdType as BirdType)) }])
+) as Record<keyof typeof real, { fit: LandFit; houses: ReturnType<typeof house>[] }>;

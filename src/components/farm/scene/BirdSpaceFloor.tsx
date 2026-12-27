@@ -1,15 +1,13 @@
 import { useMemo } from 'react';
-import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { useI18n } from '@/context/I18nContext';
-import { formatNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { SQUARE_CAP, lessSpacePct, spaceGrid, squareSide, type SpaceByAge } from './birdSpace';
+import { floorGrid, lessSpacePct, spaceFigures, spaceWords, squareSide, type BirdSpace } from './birdSpace';
 import { InstanceSet } from './instanceSet';
 import { InstancedPart } from './instancing';
+import { SpreadLabels, type SceneLabel } from './LandSheds';
 import { LITTER_TOP } from './ShedInterior';
-import type { RenderQuality } from './shedLayout';
 import { useDisposal } from './structureHelpers';
 
 /** Each block beside the shed is for this many birds, ten by ten: one square alone would be too small to see. */
@@ -33,31 +31,18 @@ function squareShape(tight: boolean): THREE.BufferGeometry {
   return whole;
 }
 
-const feet = (value: number) => String(Math.round(value * 100) / 100);
-
-export interface BirdSpaceFloorProps {
-  /** The open shed's floor in metres, and the birds in this one shed. */
-  length: number;
-  width: number;
-  birds: number;
-  sqftPerBird: number;
-  /** The official figure for this bird and shed; null when there is none. */
-  normSqftPerBird: number | null;
-  /** Space by age to compare with (BROILER_SPACE_BY_AGE.ages, or only the one chosen). */
-  ages?: readonly SpaceByAge[];
-  /** Hens in cages: the figure is shed floor for each hen, so nothing is marked on the floor under the cages. */
-  cages?: boolean;
-  quality: RenderQuality;
-}
-
 /**
  * The space each bird has. On the floor of the open shed, one square for each bird; beside the shed, blocks of a hundred
- * squares to the same scale for the space now, the official figure and the ages asked for.
+ * squares to the same scale for the space now, the usual figure and the ages asked for.
  */
-export function BirdSpaceFloor({ length, width, birds, sqftPerBird, normSqftPerBird, ages, cages = false, quality }: BirdSpaceFloorProps) {
+export function BirdSpaceFloor(space: BirdSpace) {
   const { t } = useI18n();
+  const { length, width, birds, sqftPerBird, normSqftPerBird, normSource, ages, cages, quality } = space;
   const less = lessSpacePct(sqftPerBird, normSqftPerBird);
-  const grid = useMemo(() => (cages ? null : spaceGrid({ length, width, birds, sqftPerBird }, SQUARE_CAP[quality])), [cages, length, width, birds, sqftPerBird, quality]);
+  const grid = useMemo(
+    () => floorGrid({ length, width, birds, sqftPerBird, normSqftPerBird: null, normSource: null, cages, quality }),
+    [cages, length, width, birds, sqftPerBird, quality]
+  );
 
   const floor = useMemo(() => {
     const set = new InstanceSet();
@@ -71,14 +56,9 @@ export function BirdSpaceFloor({ length, width, birds, sqftPerBird, normSqftPerB
   }, [grid, length]);
 
   const blocks = useMemo(() => {
-    const wanted = [
-      { key: 'now', sqft: sqftPerBird, tight: less > 0, words: t('land.view.space.now', { n: feet(sqftPerBird) }) },
-      ...(normSqftPerBird === null ? [] : [{ key: 'official', sqft: normSqftPerBird, tight: false, words: t('land.view.space.official', { n: feet(normSqftPerBird) }) }]),
-      ...(ages ?? []).map((age) => ({ key: `day-${age.fromDay}`, sqft: age.sqftPerBird, tight: false, words: t('land.view.space.age', { from: age.fromDay, to: age.toDay, n: feet(age.sqftPerBird) }) })),
-    ].filter((block) => squareSide(block.sqft) > 0);
     let z = length / 2;
-    return wanted.map((block) => {
-      const side = squareSide(block.sqft);
+    return spaceFigures({ length, width, birds: 0, sqftPerBird, normSqftPerBird, normSource, ages, quality: 'lite' }, t).map((figure) => {
+      const side = squareSide(figure.sqft);
       const size = side * BLOCK_SIDE;
       const x = -width / 2 - 1.5 - size / 2;
       const set = new InstanceSet();
@@ -88,9 +68,9 @@ export function BirdSpaceFloor({ length, width, birds, sqftPerBird, normSqftPerB
       // In front of the block, so its words do not hide its squares.
       const at: [number, number, number] = [x, 0.1, z + BLOCK_GAP * 0.4];
       z -= size + BLOCK_GAP;
-      return { ...block, set, at };
+      return { ...figure, set, at };
     });
-  }, [sqftPerBird, normSqftPerBird, ages, less, length, width, t]);
+  }, [sqftPerBird, normSqftPerBird, normSource, ages, length, width, t]);
 
   const built = useMemo(
     () => ({
@@ -104,42 +84,40 @@ export function BirdSpaceFloor({ length, width, birds, sqftPerBird, normSqftPerB
   useDisposal(items);
 
   if (blocks.length === 0) return null;
-  const lines = [
-    cages
-      ? t('land.view.space.cage')
-      : grid
-        ? grid.shown < Math.floor(birds)
-          ? t('land.view.space.part', { shown: formatNumber(grid.shown), birds: formatNumber(birds) })
-          : t('land.view.space.all', { birds: formatNumber(birds) })
-        : t('land.view.space.none'),
-    t('land.view.space.blocks'),
+  const { warning, lines } = spaceWords(space, t);
+  const labels: SceneLabel[] = [
+    ...blocks.map((block) => ({
+      id: block.key,
+      at: block.at,
+      node: (
+        <span
+          aria-hidden="true"
+          className={cn('block whitespace-nowrap rounded-full border-2 bg-card px-3 py-0.5 text-label-13 font-semibold', block.tight ? 'border-dashed border-warning text-warning' : 'border-primary text-foreground')}
+        >
+          {block.words}
+        </span>
+      ),
+    })),
+    {
+      id: 'words',
+      at: [-width / 4, 0.1, length / 2 + 4],
+      node: (
+        <div aria-hidden="true" data-testid="bird-space-words" className="w-56 rounded-xl border border-border bg-card/95 px-3 py-2 text-label-13 leading-snug text-foreground">
+          {warning ? <p className="font-semibold text-warning">{warning}</p> : null}
+          {lines.map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+        </div>
+      ),
+    },
   ];
   return (
     <group name="bird-space" userData={{ birds, shown: grid?.shown ?? 0, lessSpacePct: less }}>
       <InstancedPart name="bird-space-floor" set={floor} geometry={less > 0 ? built.crossed : built.plain} material={built.material} receiveShadow={quality !== 'lite'} />
-      {blocks.map((block, i) => (
-        <group key={block.key}>
-          <InstancedPart name={`bird-space-${block.key}`} set={block.set} geometry={block.tight ? built.crossed : built.plain} material={built.material} receiveShadow={quality !== 'lite'} />
-          <Html position={block.at} zIndexRange={[13, 0]} style={{ pointerEvents: 'none' }}>
-            {/* The words hang under the nearest block's figure, so the two never lie on each other. */}
-            <div aria-hidden="true" className="flex w-56 -translate-x-14 -translate-y-3.5 flex-col items-start gap-1.5">
-              <span
-                className={cn('block whitespace-nowrap rounded-full border-2 bg-card px-3 py-0.5 text-label-13 font-semibold', block.tight ? 'border-dashed border-warning text-warning' : 'border-primary text-foreground')}
-              >
-                {block.words}
-              </span>
-              {i === 0 ? (
-                <div data-testid="bird-space-words" className="rounded-xl border border-border bg-card/95 px-3 py-2 text-label-13 leading-snug text-foreground">
-                  {less > 0 ? <p className="font-semibold text-warning">{t('land.view.space.tight', { pct: less })}</p> : null}
-                  {lines.map((line) => (
-                    <p key={line}>{line}</p>
-                  ))}
-                </div>
-              ) : null}
-            </div>
-          </Html>
-        </group>
+      {blocks.map((block) => (
+        <InstancedPart key={block.key} name={`bird-space-${block.key}`} set={block.set} geometry={block.tight ? built.crossed : built.plain} material={built.material} receiveShadow={quality !== 'lite'} />
       ))}
+      <SpreadLabels labels={labels} zIndexRange={[13, 0]} />
     </group>
   );
 }

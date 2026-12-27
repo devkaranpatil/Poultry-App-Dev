@@ -2049,13 +2049,20 @@ export const mr: Record<string, string> = {
   "land.view.notPlaced": "जमिनीवर जागा मिळाली नाही",
   "land.view.space.now": "आता: {n} चौरस फूट",
   "land.view.space.official": "सरकारी: {n} चौरस फूट",
-  "land.view.space.age": "दिवस {from} ते {to}: {n} चौरस फूट",
+  "land.view.space.age": "{by}, दिवस {from} ते {to}: {n} चौरस फूट",
   "land.view.space.all": "एक चौकोन एका पक्ष्याचा आहे: {birds} पक्षी.",
   "land.view.space.part": "एक चौकोन एका पक्ष्याचा आहे. दाराच्या बाजूने {birds} पैकी {shown} पक्षी दाखवले आहेत.",
   "land.view.space.none": "दाखवण्यासाठी अजून पक्षी नाहीत.",
   "land.view.space.blocks": "शेडजवळचा प्रत्येक भाग 100 पक्ष्यांसाठी आहे.",
   "land.view.space.tight": "जागा कमी आहे: सरकारी आकड्यापेक्षा {pct}% कमी.",
   "land.view.space.cage": "ही प्रत्येक कोंबडीच्या वाट्याला येणारी शेडमधील जागा आहे, चालण्याची वाट धरून. ही पिंजऱ्यातील जागा नाही.",
+  "land.view.edgeLineBoth": "तुटक रेषा: कडेला आणि पट्ट्यांच्या जमिनीजवळ {n} मीटर जागा मोकळी ठेवली आहे.",
+  "land.view.reservedAll": "इतर कामासाठी ठेवलेली जमीन आणि तिच्याजवळचे मोकळे {n} मीटर सोडल्यावर शेडसाठी जागा उरत नाही.",
+  "land.view.whole": "तुमची पूर्ण जमीन. चौकटीतला भाग खाली मोठा करून दाखवला आहे.",
+  "land.view.part": "शेड असलेला भाग, मोठा करून.",
+  "land.view.space.officialBy": "सरकारी ({by}): {n} चौरस फूट",
+  "land.view.space.usual": "नेहमीचे: {n} चौरस फूट ({verify})",
+  "land.view.space.tightUsual": "जागा कमी आहे: नेहमीच्या आकड्यापेक्षा {pct}% कमी ({verify}).",
   // land: view (end)
   // land: guide (start)
   // Only the guide task writes here.

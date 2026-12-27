@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import norms from '../../shared/poultry-norms.json';
-import { BROILER_SPACE_BY_AGE, SQUARE_CAP, lessSpacePct, plotInScene, plotParts, spaceGrid, squareSide } from '@/components/farm/scene/birdSpace';
-import { landFit, sheds } from './fixtures/landFits';
+import { BROILER_SPACE_BY_AGE, SQUARE_CAP, lessSpacePct, mainRow, plotInScene, plotParts, spaceGrid, spreadLabels, squareSide, usualSpace } from '@/components/farm/scene/birdSpace';
+import { REAL, landFit, sheds } from './fixtures/landFits';
 
 const birdsOn = (length: number, width: number, sqft: number) => Math.floor((length * width * 10.7639) / sqft + 1e-9);
 
@@ -86,11 +86,66 @@ describe('the parts of a plot', () => {
     expect(plotParts({ plot: { lengthM: 0, widthM: 8, assumedSquare: false }, reserved: null, edgeM: 5 })).toBeNull();
   });
 
+  it('keep the edge free beside the reserved ground too, as the placing rule does', () => {
+    expect(plotParts(REAL.keptZ.fit)!.inner).toEqual({ x0: -25, x1: 25, z0: -45, z1: 25 });
+    expect(plotParts(REAL.keptX.fit)!.inner).toEqual({ x0: -55, x1: 35, z0: -10, z1: 10 });
+    expect(plotParts(REAL.keptZ.fit)!.strip).toContainEqual({ x0: -30, x1: 30, z0: 25, z1: 30 });
+    expect(plotParts(REAL.keptX.fit)!.strip).toContainEqual({ x0: 35, x1: 40, z0: -10, z1: 10 });
+    for (const { fit } of Object.values(REAL)) {
+      const { inner } = plotParts(fit)!;
+      for (const shed of fit.placed) {
+        expect(shed.x - shed.widthM / 2).toBeGreaterThan(inner!.x0 - 0.01);
+        expect(shed.x + shed.widthM / 2).toBeLessThan(inner!.x1 + 0.01);
+        expect(shed.z - shed.lengthM / 2).toBeGreaterThan(inner!.z0 - 0.01);
+        expect(shed.z + shed.lengthM / 2).toBeLessThan(inner!.z1 + 0.01);
+      }
+    }
+  });
+
+  it('tell whether the reserved ground or the edge leaves no room', () => {
+    expect(plotParts(REAL.keptAll.fit)).toMatchObject({ inner: null, takenBy: 'reserved' });
+    expect(plotParts(REAL.keptZ.fit)!.takenBy).toBeNull();
+    const narrow = { plot: { lengthM: 60, widthM: 8, assumedSquare: false }, edgeM: 5 };
+    expect(plotParts({ ...narrow, reserved: null })!.takenBy).toBe('edge');
+    expect(plotParts({ ...narrow, reserved: { side: 'z', depthM: 5 } })!.takenBy).toBe('edge');
+  });
+
   it('puts the open house’s first shed at the origin, or the plot clear of it', () => {
     const fit = landFit({ placed: sheds('h1', [[-20, 3], [0, 3]], 45, 7.6) });
     expect(plotInScene(fit, 'h1')).toEqual({ x: 20, z: -3 });
     const beside = plotInScene(fit, 'h2');
     // The widest shed is 18 m, so it reaches 9 m from the origin.
     expect(beside.x - fit.plot.widthM / 2).toBeGreaterThan(9);
+  });
+});
+
+describe('who gives the usual space', () => {
+  it('is official only when an official source confirms it', () => {
+    expect(usualSpace('broiler', 'open-sided')).toEqual({ sqftPerBird: 1, source: { name: 'NABARD', verified: true } });
+    expect(usualSpace('broiler', 'environment-controlled')).toEqual({ sqftPerBird: 0.7, source: { name: null, verified: false } });
+    expect(usualSpace('layer-floor', 'open-sided')!.source).toEqual({ name: 'ICAR', verified: true });
+    expect(usualSpace('broiler', 'backyard')).toBeNull();
+  });
+});
+
+describe('names on a picture', () => {
+  it('stand over the middle of a house’s longest row', () => {
+    expect(mainRow(REAL.keptX.fit.placed)).toEqual({ x0: -55, x1: 5.4, z0: -10, z1: 8 });
+    const twoRows = sheds('h1', [[50, 0], [0, 60], [20, 60]], 40, 8);
+    expect(mainRow(twoRows)).toEqual({ x0: -4, x1: 24, z0: 40, z1: 80 });
+    expect(mainRow([])).toBeNull();
+  });
+
+  it('never lie on each other and stay in the picture, moving no name that has room', () => {
+    const picture = { width: 280, height: 416 };
+    const close = Array.from({ length: 10 }, (_, i) => ({ x: 4 + i * 8, y: 5, width: 26, height: 26 }));
+    const spots = spreadLabels(close, picture);
+    spots.forEach((a, i) => {
+      expect(a.x).toBeGreaterThanOrEqual(13);
+      expect(a.y).toBeGreaterThanOrEqual(13);
+      expect(a.x).toBeLessThanOrEqual(267);
+      for (const b of spots.slice(i + 1)) expect(Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y))).toBeGreaterThanOrEqual(26);
+    });
+    expect(spreadLabels([{ x: 100, y: 100, width: 26, height: 26 }, { x: 200, y: 100, width: 26, height: 26 }], picture)).toEqual([{ x: 100, y: 100 }, { x: 200, y: 100 }]);
   });
 });

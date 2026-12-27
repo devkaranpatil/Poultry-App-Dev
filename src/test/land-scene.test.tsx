@@ -1,13 +1,13 @@
 import type { ReactNode } from 'react';
-import { act, createRoot, extend, type ReconcilerRoot } from '@react-three/fiber';
+import { act, advance, createRoot, extend, type ReconcilerRoot } from '@react-three/fiber';
 import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BirdSpaceFloor } from '@/components/farm/scene/BirdSpaceFloor';
 import { LandGround } from '@/components/farm/scene/LandGround';
 import { LandSheds } from '@/components/farm/scene/LandSheds';
-import { BROILER_SPACE_BY_AGE } from '@/components/farm/scene/birdSpace';
-import { I18nProvider } from '@/context/I18nContext';
-import { ACRE, STRIP_OF_LAND, TEN_HOUSES, house, landFit, sheds } from './fixtures/landFits';
+import { BROILER_SPACE_BY_AGE, spaceFigures, spaceWords } from '@/components/farm/scene/birdSpace';
+import { I18nProvider, translate } from '@/context/I18nContext';
+import { ACRE, REAL, STRIP_OF_LAND, TEN_HOUSES, house, landFit, sheds } from './fixtures/landFits';
 
 // The scene graph is real; only the drawing is not, as jsdom has no WebGL.
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -104,10 +104,52 @@ describe('the land in 3D', () => {
     await draw(null);
     expect(freed.mock.calls.length).toBeGreaterThanOrEqual(11);
   });
+
+  it('names the open house when it has one shed, and when that has no place on the land', async () => {
+    await draw(<LandSheds {...REAL.acres100} openHouseId="h1" quality="high" onOpenHouse={() => {}} />);
+    expect(holder).toHaveTextContent('1House 1· 1 shed');
+    await draw(<LandSheds {...REAL.keptAll} openHouseId="h1" quality="high" onOpenHouse={() => {}} />);
+    expect(holder).toHaveTextContent('1House 1');
+  });
+
+  it.each(['acres10', 'acres20', 'acres100', 'acres500'] as const)('keeps the names apart when all the land is in view on a phone: %s', async (name) => {
+    const { fit } = REAL[name];
+    await draw(<LandSheds {...REAL[name]} openHouseId="h1" quality="lite" onOpenHouse={() => {}} />);
+    const { camera, scene } = root.render(<I18nProvider><LandSheds {...REAL[name]} openHouseId="h1" quality="lite" onOpenHouse={() => {}} /></I18nProvider>).getState();
+    const middle = scene.getObjectByName('land-sheds')!.position;
+    const far = Math.max(fit.plot.lengthM, fit.plot.widthM);
+    await act(async () => {
+      Object.assign(camera, { far: far * 6 });
+      (camera as THREE.PerspectiveCamera).updateProjectionMatrix();
+      camera.position.set(middle.x, far * 1.4, middle.z + far * 1.4);
+      camera.lookAt(middle);
+      camera.updateMatrixWorld();
+    });
+    await act(async () => advance(1));
+    const spots = [...holder.querySelectorAll<HTMLElement>('[data-label]')].map((label) => {
+      const at = /translate3d\((-?[\d.]+)px, ?(-?[\d.]+)px/.exec((label.parentElement!.parentElement as HTMLElement).style.transform)!;
+      return { x: Number(at[1]), y: Number(at[2]) };
+    });
+    expect(spots).toHaveLength(REAL[name].houses.length);
+    spots.forEach((a, i) => {
+      expect(a.x).toBeGreaterThanOrEqual(22);
+      expect(a.x).toBeLessThanOrEqual(338);
+      // jsdom measures nothing, so each name counts as its smallest size, 44 px.
+      for (const b of spots.slice(i + 1)) expect(Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y))).toBeGreaterThanOrEqual(44);
+    });
+  });
+
+  it('frees the materials of the ground', async () => {
+    const scene = await draw(<LandGround fit={ACRE.fit} openHouseId="h1" quality="high" />);
+    const freed = new Set<string>();
+    for (const name of ['land-fill', 'land-marks']) (mesh(scene, name).material as THREE.Material).addEventListener('dispose', () => freed.add(name));
+    await draw(null);
+    expect([...freed].sort()).toEqual(['land-fill', 'land-marks']);
+  });
 });
 
 describe('the birds’ space in 3D', () => {
-  const floor = { length: 14, width: 7, birds: 1054, sqftPerBird: 1, normSqftPerBird: 1, quality: 'high' as const };
+  const floor = { length: 14, width: 7, birds: 1054, sqftPerBird: 1, normSqftPerBird: 1, normSource: { name: 'NABARD', verified: true }, quality: 'high' as const };
 
   it('marks one square a bird inside the walls, with the official square beside the shed', async () => {
     const scene = await draw(<BirdSpaceFloor {...floor} />);
@@ -117,7 +159,7 @@ describe('the birds’ space in 3D', () => {
       expect(Math.abs(at(marked, i).x)).toBeLessThan(3.5);
       expect(Math.abs(at(marked, i).z)).toBeLessThan(7);
     }
-    expect(at(mesh(scene, 'bird-space-official'), 0).x).toBeLessThan(-3.5);
+    expect(at(mesh(scene, 'bird-space-usual'), 0).x).toBeLessThan(-3.5);
     expect(holder).toHaveTextContent('One square is one bird: 1,054 birds.');
     expect(holder).not.toHaveTextContent('Tight');
   });
@@ -127,7 +169,7 @@ describe('the birds’ space in 3D', () => {
     const marked = mesh(scene, 'bird-space-floor');
     expect(marked.count).toBeLessThanOrEqual(2000);
     expect(marked.geometry).toBe(mesh(scene, 'bird-space-now').geometry);
-    expect(marked.geometry).not.toBe(mesh(scene, 'bird-space-official').geometry);
+    expect(marked.geometry).not.toBe(mesh(scene, 'bird-space-usual').geometry);
     expect(holder).toHaveTextContent('Tight: 30% less space than the official figure.');
     expect(holder).toHaveTextContent(/of 15,377 birds are marked/);
     expect(holder).toHaveTextContent('Now: 0.7 sq ft');
@@ -136,7 +178,42 @@ describe('the birds’ space in 3D', () => {
   it('adds a block for each broiler age asked for', async () => {
     const scene = await draw(<BirdSpaceFloor {...floor} ages={BROILER_SPACE_BY_AGE.ages} />);
     expect(mesh(scene, 'bird-space-day-19').count).toBe(100);
-    expect(holder).toHaveTextContent('Day 19 to 42: 1.1 sq ft');
+    expect(holder).toHaveTextContent('TNAU, day 19 to 42: 1.1 sq ft');
+  });
+
+  it('calls a figure official only when an official source confirms it, in every language', async () => {
+    await draw(<BirdSpaceFloor {...floor} />);
+    expect(holder).toHaveTextContent('Official (NABARD): 1 sq ft');
+    const controlled = { ...floor, sqftPerBird: 0.5, normSqftPerBird: 0.7, normSource: { name: null, verified: false } };
+    await draw(<BirdSpaceFloor {...controlled} />);
+    expect(holder).toHaveTextContent('Usual: 0.7 sq ft (Verify)');
+    expect(holder).toHaveTextContent('Tight: 29% less space than the usual figure (Verify).');
+    expect(holder).not.toHaveTextContent(/official/i);
+    for (const normSource of [controlled.normSource, null]) {
+      for (const [language, official, verify] of [['hi', 'सरकारी', 'जाँच लें'], ['mr', 'सरकारी', 'तपासा']] as const) {
+        const t = (key: string, vars?: Record<string, string | number>) => translate(language, key, vars);
+        const said = [...spaceFigures({ ...controlled, normSource }, t).map((figure) => figure.words), spaceWords({ ...controlled, normSource }, t).warning].join(' ');
+        expect(said).not.toContain(official);
+        expect(said).toContain(verify);
+      }
+    }
+  });
+
+  it('gives the same words for the page beside the canvas', async () => {
+    await draw(<BirdSpaceFloor {...floor} sqftPerBird={0.5} birds={2109} />);
+    const t = (key: string, vars?: Record<string, string | number>) => translate('en', key, vars);
+    const { warning, lines } = spaceWords({ ...floor, sqftPerBird: 0.5, birds: 2109 }, t);
+    for (const said of [warning!, ...lines]) expect(holder).toHaveTextContent(said);
+  });
+
+  it('frees its shapes and its material', async () => {
+    const scene = await draw(<BirdSpaceFloor {...floor} sqftPerBird={0.5} birds={2109} />);
+    const freed = new Set<unknown>();
+    const note = (event: { target: unknown }) => freed.add(event.target);
+    const things = [mesh(scene, 'bird-space-now').geometry, mesh(scene, 'bird-space-usual').geometry, mesh(scene, 'bird-space-now').material as THREE.Material];
+    for (const thing of things) (thing as THREE.BufferGeometry).addEventListener('dispose', note);
+    await draw(null);
+    expect(freed.size).toBe(3);
   });
 
   it('never marks the floor for hens in cages, and says what the figure is', async () => {
@@ -148,7 +225,7 @@ describe('the birds’ space in 3D', () => {
   it('holds up with no birds, no official figure and no known space', async () => {
     const scene = await draw(<BirdSpaceFloor {...floor} birds={0} normSqftPerBird={null} />);
     expect(scene.getObjectByName('bird-space-floor')).toBeUndefined();
-    expect(scene.getObjectByName('bird-space-official')).toBeUndefined();
+    expect(scene.getObjectByName('bird-space-usual')).toBeUndefined();
     expect(holder).toHaveTextContent('There are no birds to mark yet.');
     expect((await draw(<BirdSpaceFloor {...floor} sqftPerBird={0} normSqftPerBird={null} />)).getObjectByName('bird-space')).toBeUndefined();
   });

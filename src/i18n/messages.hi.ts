@@ -2062,13 +2062,20 @@ export const hi: Record<string, string> = {
   "land.view.notPlaced": "ज़मीन पर जगह नहीं मिली",
   "land.view.space.now": "अभी: {n} वर्ग फुट",
   "land.view.space.official": "सरकारी: {n} वर्ग फुट",
-  "land.view.space.age": "दिन {from} से {to}: {n} वर्ग फुट",
+  "land.view.space.age": "{by}, दिन {from} से {to}: {n} वर्ग फुट",
   "land.view.space.all": "एक चौकोर एक पक्षी का है: {birds} पक्षी।",
   "land.view.space.part": "एक चौकोर एक पक्षी का है। दरवाज़े की तरफ़ से {birds} में से {shown} पक्षी दिखाए हैं।",
   "land.view.space.none": "दिखाने के लिए अभी कोई पक्षी नहीं है।",
   "land.view.space.blocks": "शेड के पास का हर हिस्सा 100 पक्षियों के लिए है।",
   "land.view.space.tight": "जगह कम है: सरकारी आंकड़े से {pct}% कम।",
   "land.view.space.cage": "यह हर मुर्गी के हिस्से का शेड का फ़र्श है, रास्ते मिलाकर। यह पिंजरे के अंदर की जगह नहीं है।",
+  "land.view.edgeLineBoth": "टूटी रेखा: किनारे पर और धारीदार ज़मीन के पास {n} मीटर जगह खाली रखी है।",
+  "land.view.reservedAll": "दूसरे काम के लिए रखी ज़मीन और उसके पास खाली रखे {n} मीटर के बाद शेड के लिए जगह नहीं बचती।",
+  "land.view.whole": "आपकी पूरी ज़मीन। डिब्बे वाला हिस्सा नीचे बड़ा करके दिखाया है।",
+  "land.view.part": "शेड वाला हिस्सा, बड़ा करके।",
+  "land.view.space.officialBy": "सरकारी ({by}): {n} वर्ग फुट",
+  "land.view.space.usual": "सामान्य: {n} वर्ग फुट ({verify})",
+  "land.view.space.tightUsual": "जगह कम है: सामान्य आंकड़े से {pct}% कम ({verify})।",
   // land: view (end)
   // land: guide (start)
   // Only the guide task writes here.
