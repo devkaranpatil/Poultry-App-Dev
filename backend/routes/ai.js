@@ -282,14 +282,15 @@ router.post("/chat", requireAuth, aiRateLimiter, requireAiConfigured, async (req
   const cacheable = turns.length === 1 && !whatIfService.looksLikeWhatIf(question);
   const cache = getAnswerCache();
   if (cacheable) {
-    const raw = req.body?.config || {};
+    // The checked farm, not the request: the browser sends the state as stateName.
+    const { stateName, district, birdType } = project.config;
     cache
       .recordQuestion({
         question,
         locale: schemas.locale.parse(req.body?.locale),
-        state: String(raw.state || ""),
-        district: String(raw.district || ""),
-        birdType: String(raw.birdType || ""),
+        state: String(stateName || ""),
+        district: String(district || ""),
+        birdType: String(birdType || ""),
       })
       .catch((err) => console.error("AI question stats:", err?.message || err));
     const hit = await cache.lookup({ question, language: project.language, facts: project.facts }).catch((err) => {

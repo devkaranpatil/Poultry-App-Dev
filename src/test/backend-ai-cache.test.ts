@@ -4,7 +4,7 @@ import { createRequire } from 'module';
 import os from 'os';
 import path from 'path';
 import request from 'supertest';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { installFakeSupabase } from './helpers/fakeSupabase';
 
 const supabase = installFakeSupabase();
@@ -14,7 +14,7 @@ process.env.LLM_MODELS_DIR = path.join(os.tmpdir(), 'farm-no-models');
 
 const require = createRequire(import.meta.url);
 const app = require('../../backend/app');
-const { connectDb, closeDb } = require('../../backend/config/db');
+const { connectDb, closeDb, query } = require('../../backend/config/db');
 const { setAiClientForTesting, setProvidersForTesting } = require('../../backend/services/ai');
 const knowledge = require('../../backend/services/rag');
 
@@ -196,6 +196,16 @@ describe('chat answer cache', () => {
     expect((await ask(token, [{ role: 'user', content: 'First try?' }])).status).toBeGreaterThanOrEqual(500);
     setProvidersForTesting([hosted(ROOF_ANSWER).provider]);
     expect((await ask(token, [{ role: 'user', content: 'Second try?' }])).status).toBe(200);
+  });
+
+  it('records the state of a farm sent the way the browser sends it, as stateName', async () => {
+    setProvidersForTesting([hosted(ROOF_ANSWER).provider]);
+    const { state, ...rest } = config;
+    await ask(user('cache-state'), [{ role: 'user', content: 'Which state is recorded?' }], { config: { ...rest, stateName: state } });
+    await vi.waitFor(async () => {
+      const { rows } = await query("select state, district, bird_type from ai_question_stats where question = 'Which state is recorded?'");
+      expect(rows).toEqual([{ state: 'Maharashtra', district: 'Nagpur', bird_type: 'broiler' }]);
+    });
   });
 
   it('rejects feedback without a valid cache id', async () => {

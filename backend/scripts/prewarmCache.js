@@ -10,6 +10,7 @@
 
 const fs = require("fs");
 const path = require("path");
+const { feedingSystemFor } = require("../services/poultry/planner");
 
 const LOCALES = ["en", "hi", "mr"];
 const EVAL_FILE = path.resolve(__dirname, "../../datasets/eval/assistant-questions.json");
@@ -20,9 +21,15 @@ function selectPrewarmJobs(rowsByLocale, baseProject, assumptions) {
   for (const locale of LOCALES) {
     for (const row of rowsByLocale[locale] || []) {
       const config = { ...baseProject };
-      if (row.state) config.state = row.state;
-      if (row.district) config.district = row.district;
-      if (row.birdType) config.birdType = row.birdType;
+      // A district only means something with its state: older rows have none, and keep the sample farm's place.
+      if (row.state) {
+        config.state = row.state;
+        config.district = row.district || "";
+      }
+      if (row.birdType && row.birdType !== config.birdType) {
+        config.birdType = row.birdType;
+        config.feedingSystem = feedingSystemFor(row.birdType); // caged layers cannot be fed by hand
+      }
       jobs.push({
         locale,
         question: row.question,
@@ -82,6 +89,7 @@ async function main() {
       const trailer = at >= 0 ? JSON.parse(text.slice(at + MARKER.length)) : {};
       const outcome = outcomeOf(response.ok, trailer);
       tally[outcome] += 1;
+      if (outcome === "failed") console.error(`  [${job.locale}] ${job.question}: HTTP ${response.status} ${text.slice(0, 300)}`);
     } catch (err) {
       tally.failed += 1;
       console.error(`  [${job.locale}] ${job.question}: ${err.message}`);
