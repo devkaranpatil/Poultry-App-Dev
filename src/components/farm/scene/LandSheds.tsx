@@ -1,5 +1,6 @@
-import { useMemo, useRef, type ReactNode } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Html } from '@react-three/drei';
+import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { useI18n } from '@/context/I18nContext';
@@ -71,43 +72,82 @@ export interface SceneLabel {
   tappable?: boolean;
 }
 
+interface Size {
+  width: number;
+  height: number;
+}
+/** Until the browser has measured a name, it counts as the smallest thing a finger can tap. */
+const UNMEASURED: Size = { width: 44, height: 44 };
+
+/** A name with the line back to its place. The browser tells its size when that changes: reading it on every frame would lay out the page each time. */
+function LabelBox({ id, sizes, lines, onSize, children }: { id: string; sizes: Map<string, Size>; lines: Map<string, HTMLElement>; onSize: () => void; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const line = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const watch = new ResizeObserver(([{ contentRect }]) => {
+      sizes.set(id, { width: contentRect.width || UNMEASURED.width, height: contentRect.height || UNMEASURED.height });
+      onSize();
+    });
+    watch.observe(box.current!);
+    lines.set(id, line.current!);
+    return () => {
+      watch.disconnect();
+      sizes.delete(id);
+      lines.delete(id);
+    };
+  }, [id, sizes, lines, onSize]);
+  return (
+    <div ref={box} className="relative w-max" data-label={id}>
+      <span ref={line} aria-hidden="true" className="pointer-events-none absolute left-1/2 top-1/2 -z-10 h-0.5 origin-left bg-foreground" />
+      {children}
+    </div>
+  );
+}
+
 /**
  * Names over the scene that never lie on each other and stay inside the view. From far off, houses that stand side by side
  * are a few pixels apart: their names then move apart, each with a line to its own place.
  */
 export function SpreadLabels({ labels, zIndexRange }: { labels: SceneLabel[]; zIndexRange: [number, number] }) {
   const group = useRef<THREE.Group>(null);
-  const boxes = useRef(new Map<string, HTMLDivElement>());
-  const last = useRef<{ key: string; spots: Map<string, [number, number]> }>({ key: '', spots: new Map() });
+  const invalidate = useThree((state) => state.invalidate);
+  const [sizes] = useState(() => new Map<string, Size>());
+  const [lines] = useState(() => new Map<string, HTMLElement>());
+  const placed = useRef<{ key: string; spots: Map<string, [number, number]> }>({ key: '', spots: new Map() });
+  // On a phone that draws only when asked, a new size is a reason to draw.
+  const onSize = useCallback(() => invalidate(), [invalidate]);
 
-  // drei asks for each name on every frame; the places of all of them are worked out once, and only when something moved.
-  const spots = (camera: THREE.Camera, view: { width: number; height: number }) => {
+  const place = (camera: THREE.Camera, view: Size) => {
+    camera.updateMatrixWorld();
+    group.current?.updateWorldMatrix(true, false);
     const forward = camera.getWorldDirection(new THREE.Vector3());
+    const point = new THREE.Vector3();
     const wanted = labels.map(({ id, at }) => {
-      const point = new THREE.Vector3(...at);
+      point.set(...at);
       group.current?.localToWorld(point);
-      const ahead = point.clone().sub(camera.position).dot(forward) > 0;
+      const ahead = (point.x - camera.position.x) * forward.x + (point.y - camera.position.y) * forward.y + (point.z - camera.position.z) * forward.z > 0;
       point.project(camera);
-      const box = boxes.current.get(id);
-      return { id, ahead, x: ((point.x + 1) / 2) * view.width, y: ((1 - point.y) / 2) * view.height, width: box?.offsetWidth || 44, height: box?.offsetHeight || 44 };
+      return { id, ahead, x: ((point.x + 1) / 2) * view.width, y: ((1 - point.y) / 2) * view.height, ...(sizes.get(id) ?? UNMEASURED) };
     });
-    const key = `${view.width}|${view.height}|${wanted.map((w) => `${w.id},${w.ahead},${w.x.toFixed(1)},${w.y.toFixed(1)},${w.width},${w.height}`).join('|')}`;
-    if (key === last.current.key) return last.current.spots;
+    const key = `${view.width}|${view.height}|${lines.size}|${wanted.map((w) => `${w.id},${w.ahead},${w.x.toFixed(1)},${w.y.toFixed(1)},${w.width},${w.height}`).join('|')}`;
+    if (key === placed.current.key) return;
     // A name that would be wholly out of sight stays there; one cut by the edge of the view is brought in.
     const seen = wanted.filter((w) => w.ahead && Math.abs(w.x - view.width / 2) < (view.width + w.width) / 2 && Math.abs(w.y - view.height / 2) < (view.height + w.height) / 2);
     const moved = spreadLabels(seen, view);
-    const found = new Map<string, [number, number]>(wanted.map((w) => [w.id, [w.x, w.y]]));
-    seen.forEach((w, i) => found.set(w.id, [moved[i].x, moved[i].y]));
+    const spots = new Map<string, [number, number]>(wanted.map((w) => [w.id, [w.x, w.y]]));
+    seen.forEach((w, i) => spots.set(w.id, [moved[i].x, moved[i].y]));
     for (const w of wanted) {
-      const line = boxes.current.get(w.id)?.firstElementChild as HTMLElement | null | undefined;
-      const [x, y] = found.get(w.id)!;
+      const line = lines.get(w.id);
+      const [x, y] = spots.get(w.id)!;
       if (!line) continue;
       line.style.width = `${Math.hypot(w.x - x, w.y - y)}px`;
       line.style.transform = `rotate(${Math.atan2(w.y - y, w.x - x)}rad)`;
     }
-    last.current = { key, spots: found };
-    return found;
+    placed.current = { key, spots };
   };
+
+  // Once a frame for all names: after the camera has moved (drei moves it at -1), before drei asks for each name's place (at 0).
+  useFrame(({ camera, size }) => place(camera, size), -0.5);
 
   return (
     <group ref={group}>
@@ -118,19 +158,15 @@ export function SpreadLabels({ labels, zIndexRange }: { labels: SceneLabel[]; zI
           position={at}
           zIndexRange={zIndexRange}
           style={{ pointerEvents: tappable ? 'auto' : 'none' }}
-          calculatePosition={(_, camera, view) => spots(camera, view).get(id) ?? [0, 0]}
+          calculatePosition={(_, camera, view) => {
+            // A new name is asked for before the first frame.
+            if (!placed.current.spots.has(id)) place(camera, view);
+            return placed.current.spots.get(id) ?? [0, 0];
+          }}
         >
-          <div
-            className="relative w-max"
-            data-label={id}
-            ref={(box) => {
-              if (box) boxes.current.set(id, box);
-              else boxes.current.delete(id);
-            }}
-          >
-            <span aria-hidden="true" className="pointer-events-none absolute left-1/2 top-1/2 -z-10 h-0.5 origin-left bg-foreground" />
+          <LabelBox id={id} sizes={sizes} lines={lines} onSize={onSize}>
             {node}
-          </div>
+          </LabelBox>
         </Html>
       ))}
     </group>

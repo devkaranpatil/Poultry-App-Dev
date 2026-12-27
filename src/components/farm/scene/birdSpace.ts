@@ -259,11 +259,11 @@ export interface Label {
   height: number;
 }
 
-const LABEL_GAP = 2;
+export const LABEL_GAP = 2;
 const overlap = (a: Label, b: Label) => Math.abs(a.x - b.x) < (a.width + b.width) / 2 + LABEL_GAP && Math.abs(a.y - b.y) < (a.height + b.height) / 2 + LABEL_GAP;
 
 /** Places along a line, in the same order, at least their own sizes apart and inside `room` as far as it goes. */
-function lineUp(wanted: number[], sizes: number[], room: number): number[] {
+export function lineUp(wanted: number[], sizes: number[], room: number): number[] {
   const at = [...wanted];
   const apart = (i: number) => (sizes[i - 1] + sizes[i]) / 2 + LABEL_GAP;
   for (let i = 0; i < at.length; i += 1) at[i] = Math.max(at[i], i === 0 ? sizes[0] / 2 : at[i - 1] + apart(i));
@@ -272,11 +272,10 @@ function lineUp(wanted: number[], sizes: number[], room: number): number[] {
 }
 
 /**
- * Names that lie on each other leave their places for a line of names beside them, in the same order, so the lines back
- * to their places do not cross. `beside`: how far after the places that line runs; without it there are two, before and
- * after. Names with room, and names too wide to line up, keep their places.
+ * Names that lie on each other leave their places for two lines of names, before and after them, in the same order, so the
+ * lines back to their places do not cross. Names with room, and names too wide to line up, keep their places.
  */
-function linedUp(labels: Label[], picture: { width: number; height: number }, beside?: number): Label[] {
+function linedUp(labels: Label[], picture: { width: number; height: number }): Label[] {
   const result = [...labels];
   const waiting = new Set(labels.keys());
   for (const first of labels.keys()) {
@@ -287,13 +286,13 @@ function linedUp(labels: Label[], picture: { width: number; height: number }, be
     const span = (of: 'x' | 'y') => Math.max(...cluster.map((i) => labels[i][of])) - Math.min(...cluster.map((i) => labels[i][of]));
     const [along, across, size, thick] = span('y') > span('x') ? (['y', 'x', 'height', 'width'] as const) : (['x', 'y', 'width', 'height'] as const);
     cluster.sort((a, b) => labels[a][along] - labels[b][along] || a - b);
-    const lines = beside === undefined ? [cluster.filter((_, i) => i % 2 === 0), cluster.filter((_, i) => i % 2 === 1)] : [cluster];
+    const lines = [cluster.filter((_, i) => i % 2 === 0), cluster.filter((_, i) => i % 2 === 1)];
     if (lines.some((line) => line.reduce((sum, i) => sum + labels[i][size] + LABEL_GAP, 0) > picture[size])) continue;
     const places = cluster.map((i) => labels[i][across]);
-    const step = beside ?? Math.max(...cluster.map((i) => labels[i][thick])) / 2 + 20;
+    const step = Math.max(...cluster.map((i) => labels[i][thick])) / 2 + 20;
     lines.forEach((line, n) => {
       const spots = lineUp(line.map((i) => labels[i][along]), line.map((i) => labels[i][size]), picture[size]);
-      const to = beside === undefined && n === 0 ? Math.min(...places) - step : Math.max(...places) + step;
+      const to = n === 0 ? Math.min(...places) - step : Math.max(...places) + step;
       line.forEach((i, k) => {
         result[i] = { ...labels[i], [along]: spots[k], [across]: to };
       });
@@ -304,13 +303,13 @@ function linedUp(labels: Label[], picture: { width: number; height: number }, be
 
 /**
  * Moves names apart so that none lies on another and all are inside the picture; names with room keep their places. The
- * caller draws a line from a name that has moved to its place. `beside` as in linedUp.
+ * caller draws a line from a name that has moved to its place.
  */
-export function spreadLabels(labels: Label[], picture: { width: number; height: number }, beside?: number): Array<{ x: number; y: number }> {
+export function spreadLabels(labels: Label[], picture: { width: number; height: number }): Array<{ x: number; y: number }> {
   const done: Label[] = [];
   const within = (at: number, size: number, all: number) => (size >= all ? all / 2 : Math.min(Math.max(at, size / 2), all - size / 2));
   // Lining up can put a name on one that was clear of it, so every place is checked once more.
-  for (const label of linedUp(labels, picture, beside)) {
+  for (const label of linedUp(labels, picture)) {
     const inside = (x: number, y: number): Label => ({ ...label, x: within(x, label.width, picture.width), y: within(y, label.height, picture.height) });
     let best = inside(label.x, label.y);
     const free = (at: Label) => done.every((other) => !overlap(at, other));

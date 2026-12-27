@@ -5,7 +5,7 @@ import { I18nProvider } from '@/context/I18nContext';
 import { messages } from '@/i18n/messages';
 import { hi } from '@/i18n/messages.hi';
 import { mr } from '@/i18n/messages.mr';
-import { ACRE, LONG_NAME, REAL, STRIP_OF_LAND, TEN_HOUSES, landFit } from './fixtures/landFits';
+import { ACRE, LONG_NAME, REAL, STRIP_OF_LAND, SWEEP, TEN_HOUSES, landFit } from './fixtures/landFits';
 
 const show = (props: Partial<Parameters<typeof LandPlan>[0]> = {}) =>
   render(
@@ -15,6 +15,59 @@ const show = (props: Partial<Parameters<typeof LandPlan>[0]> = {}) =>
   );
 const rects = (id: string) => [...screen.getByTestId(`plan-house-${id}`).querySelectorAll('rect')];
 const num = (el: Element, name: string) => Number(el.getAttribute(name));
+
+interface Edges {
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+}
+const touch = (a: Edges, b: Edges) => a.x0 < b.x1 - 0.01 && b.x0 < a.x1 - 0.01 && a.y0 < b.y1 - 0.01 && b.y0 < a.y1 - 0.01;
+const inside = ([x, y]: number[], box: Edges) => x > box.x0 && x < box.x1 && y > box.y0 && y < box.y1;
+/** The ground from the first to the last of these sheds: a number may stand between two sheds of its own house. */
+const round = (all: Edges[]): Edges => ({ x0: Math.min(...all.map((e) => e.x0)), x1: Math.max(...all.map((e) => e.x1)), y0: Math.min(...all.map((e) => e.y0)), y1: Math.max(...all.map((e) => e.y1)) });
+/** Whether a line passes through a box: what is left of it after a cut at each of the four sides. */
+function crosses([x1, y1, x2, y2]: number[], box: Edges): boolean {
+  let from = 0;
+  let to = 1;
+  for (const [at, step, low, high] of [[x1, x2 - x1, box.x0, box.x1], [y1, y2 - y1, box.y0, box.y1]]) {
+    if (step === 0) {
+      if (at <= low || at >= high) return false;
+    } else {
+      from = Math.max(from, Math.min((low - at) / step, (high - at) / step));
+      to = Math.min(to, Math.max((low - at) / step, (high - at) / step));
+    }
+  }
+  return from < to;
+}
+
+/** What is wrong with the numbers of the plan on the screen, on a 320 px and on a 360 px phone. */
+function wrongs({ fit, houses }: Pick<Parameters<typeof LandPlan>[0], 'fit' | 'houses'>): string[] {
+  const [vx, vy, vw, vh] = [...document.querySelectorAll('svg[role=img]')].at(-1)!.getAttribute('viewBox')!.split(' ').map(Number);
+  const shown = houses.filter((each) => fit.placed.some((shed) => shed.houseId === each.id));
+  return [280, 328].flatMap((room) => {
+    // As wide as the screen, less the page's margins, and never taller than 26rem.
+    const px = Math.min(room, (416 * vw) / vh);
+    const scale = px / vw;
+    const shedsOf = (id: string) => rects(id).map((rect): Edges => ({ x0: (num(rect, 'x') - vx) * scale, x1: (num(rect, 'x') + num(rect, 'width') - vx) * scale, y0: (num(rect, 'y') - vy) * scale, y1: (num(rect, 'y') + num(rect, 'height') - vy) * scale }));
+    const numbers = shown.map(({ id }) => {
+      const { left, top, maxWidth } = screen.getByTestId(`plan-badge-${id}`).style;
+      const x = (parseFloat(left) / 100) * px;
+      const y = (parseFloat(top) / 100) * vh * scale;
+      const half = maxWidth ? ((parseFloat(maxWidth) / 100) * px) / 2 : 12;
+      const lines = [...(screen.queryByTestId(`plan-line-${id}`)?.querySelectorAll('line') ?? [])].map((line) => [(num(line, 'x1') - vx) * scale, (num(line, 'y1') - vy) * scale, (num(line, 'x2') - vx) * scale, (num(line, 'y2') - vy) * scale]);
+      return { id, box: { x0: x - half, x1: x + half, y0: y - 12, y1: y + 12 }, lines };
+    });
+    return numbers.flatMap(({ id, box, lines }) => [
+      ...(box.x0 < -0.01 || box.y0 < -0.01 || box.x1 > px + 0.01 || box.y1 > vh * scale + 0.01 ? [`${id} is cut at ${room}`] : []),
+      ...(lines.length === 0 && !touch(box, round(shedsOf(id))) ? [`${id} is away from its sheds without a line at ${room}`] : []),
+      ...(lines.length > 0 && !shedsOf(id).some((shed) => crosses(lines[1], shed) && inside(lines.at(-1)!, shed)) ? [`the line of ${id} ends beside its sheds at ${room}`] : []),
+      ...numbers.filter((other) => other.id > id && touch(box, other.box)).map((other) => `${id} lies on ${other.id} at ${room}`),
+      ...numbers.filter((other) => other.id !== id && lines.some((line) => crosses(line, other.box))).map((other) => `the line of ${id} runs under ${other.id} at ${room}`),
+      ...houses.filter((other) => other.id !== id && shedsOf(other.id).some((shed) => touch(box, shed))).map((other) => `${id} is on a shed of ${other.id} at ${room}`),
+    ]);
+  });
+}
 
 afterEach(() => window.localStorage.clear());
 
@@ -46,28 +99,39 @@ describe('the land from above', () => {
     }
   });
 
-  it.each(['acres10', 'acres20', 'acres100', 'acres500', 'keptX', 'keptZ'] as const)('keeps the numbers apart and by their own sheds at 360 px: %s', (name) => {
+  it.each(Object.keys(REAL) as Array<keyof typeof REAL>)('keeps every number whole, apart from the others and off their sheds and lines: %s', (name) => {
     show(REAL[name]);
-    const picture = screen.getAllByRole('img').at(-1)!;
-    const [vx, vy, vw, vh] = picture.getAttribute('viewBox')!.split(' ').map(Number);
-    // The room on a 360 px phone, less the page's margins, and the 26rem limit on the height.
-    const px = Math.min(328, (416 * vw) / vh);
-    const spots = REAL[name].houses.map((each) => {
-      const { left, top } = screen.getByTestId(`plan-badge-${each.id}`).style;
-      return { id: each.id, x: (parseFloat(left) / 100) * px, y: ((parseFloat(top) / 100) * px * vh) / vw };
-    });
-    spots.forEach((a, i) => {
-      for (const b of spots.slice(i + 1)) expect(Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)), `${a.id} ${b.id}`).toBeGreaterThanOrEqual(24);
-      // On its own row of sheds, or joined to it by a line.
-      const mine = rects(a.id).map((rect) => ({ x0: ((num(rect, 'x') - vx) / vw) * px, x1: ((num(rect, 'x') + num(rect, 'width') - vx) / vw) * px, y0: ((num(rect, 'y') - vy) / vw) * px, y1: ((num(rect, 'y') + num(rect, 'height') - vy) / vw) * px }));
-      const on = a.x >= Math.min(...mine.map((r) => r.x0)) - 1 && a.x <= Math.max(...mine.map((r) => r.x1)) + 1 && a.y >= Math.min(...mine.map((r) => r.y0)) - 1 && a.y <= Math.max(...mine.map((r) => r.y1)) + 1;
-      expect(on || Boolean(screen.queryByTestId(`plan-line-${a.id}`)), a.id).toBe(true);
-      // Never on another house's shed: there it would name the wrong one.
-      const others = REAL[name].houses.filter((each) => each.id !== a.id).flatMap((each) => rects(each.id));
-      const under = others.filter((rect) => a.x > ((num(rect, 'x') - vx) / vw) * px && a.x < ((num(rect, 'x') + num(rect, 'width') - vx) / vw) * px && a.y > ((num(rect, 'y') - vy) / vw) * px && a.y < ((num(rect, 'y') + num(rect, 'height') - vy) / vw) * px);
-      expect(under, a.id).toEqual([]);
-    });
+    expect(wrongs(REAL[name])).toEqual([]);
   });
+
+  it('does so on regular farms of every size and shape', () => {
+    const wrong: string[] = [];
+    for (const farm of SWEEP) {
+      const { unmount } = show(farm);
+      wrong.push(...wrongs(farm).map((each) => `${farm.name}: ${each}`));
+      unmount();
+    }
+    expect(SWEEP.length).toBeGreaterThan(100);
+    expect(wrong).toEqual([]);
+  }, 60_000);
+
+  it('marks on the small picture only ground that is the farmer’s', () => {
+    let marked = 0;
+    for (const farm of [...Object.values(REAL), ...SWEEP]) {
+      const { unmount } = show(farm);
+      const mark = screen.queryByTestId('plan-mark');
+      if (mark) {
+        marked += 1;
+        const [land] = mark.parentElement!.querySelectorAll(':scope > rect');
+        for (const [from, size] of [['x', 'width'], ['y', 'height']]) {
+          expect(num(mark, from)).toBeGreaterThanOrEqual(num(land, from) - 1e-6);
+          expect(num(mark, from) + num(mark, size)).toBeLessThanOrEqual(num(land, from) + num(land, size) + 1e-6);
+        }
+      }
+      unmount();
+    }
+    expect(marked).toBeGreaterThan(10);
+  }, 60_000);
 
   it('draws the built corner of large land larger, with a scale for each picture', () => {
     show(REAL.acres100);

@@ -1,6 +1,7 @@
 import type { LandHouse } from '@/components/farm/scene/LandSheds';
 import type { BirdType } from '@/types/farm';
 import type { LandFit, PlacedOnLand } from '@/types/land';
+import sweep from './landSweep.json';
 import real from './realLandFits.json';
 
 /** Hand-made answers of the placing rule, for the pictures of the land. Not the rule itself (src/lib/landFit.ts). */
@@ -50,3 +51,14 @@ export const TEN_HOUSES = (() => {
 export const REAL = Object.fromEntries(
   Object.entries(real).map(([name, farm]) => [name, { fit: farm.fit as LandFit, houses: farm.houses.map((each, i) => house(each.id, i === 1 ? LONG_NAME : `House ${i + 1}`, each.birdType as BirdType)) }])
 ) as Record<keyof typeof real, { fit: LandFit; houses: ReturnType<typeof house>[] }>;
+
+/** What fitOnLand answers for regular farms: 1 to 500 acres, sides 1:1 to 8:1, 1 to 10 houses. A shed is its house, x, z, length and width. */
+export const SWEEP = sweep.map(({ name, houses, edge, plot, sheds: placed }) => ({
+  name,
+  fit: landFit({
+    plot: { lengthM: plot[0], widthM: plot[1], assumedSquare: false },
+    edgeM: edge,
+    placed: placed.map(([of, x, z, lengthM, widthM], index) => ({ houseId: `h${of}`, index, x, z, lengthM, widthM })),
+  }),
+  houses: Array.from({ length: houses }, (_, i) => house(`h${i + 1}`, `House ${i + 1}`)),
+}));

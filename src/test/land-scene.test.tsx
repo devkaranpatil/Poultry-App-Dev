@@ -27,6 +27,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   holder.remove();
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
@@ -137,6 +138,54 @@ describe('the land in 3D', () => {
       // jsdom measures nothing, so each name counts as its smallest size, 44 px.
       for (const b of spots.slice(i + 1)) expect(Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y))).toBeGreaterThanOrEqual(44);
     });
+  });
+
+  it('reads no sizes from the page while the camera turns, works the places out once a frame, and stops watching at the end', async () => {
+    const watching = new Map<Element, ResizeObserverCallback>();
+    vi.stubGlobal('ResizeObserver', class {
+      private mine: Element[] = [];
+      constructor(private readonly changed: ResizeObserverCallback) {}
+      observe(el: Element) {
+        this.mine.push(el);
+        watching.set(el, this.changed);
+      }
+      unobserve() {}
+      disconnect() {
+        for (const el of this.mine) watching.delete(el);
+      }
+    });
+    const read = vi.fn();
+    for (const name of ['offsetWidth', 'offsetHeight', 'clientWidth', 'clientHeight'] as const) vi.spyOn(HTMLElement.prototype, name, 'get').mockImplementation(() => (read(), 60));
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(() => (read(), { width: 60, height: 60 } as DOMRect));
+    await draw(<LandSheds {...TEN_HOUSES} openHouseId="h1" quality="lite" onOpenHouse={() => {}} />);
+    const { camera } = root.render(<I18nProvider><LandSheds {...TEN_HOUSES} openHouseId="h1" quality="lite" onOpenHouse={() => {}} /></I18nProvider>).getState();
+    const look = async (angle: number, frame: number) => {
+      camera.position.set(Math.sin(angle) * 300, 300, Math.cos(angle) * 300);
+      camera.lookAt(0, 0, 0);
+      await act(async () => advance(frame));
+    };
+    const at = () => [...holder.querySelectorAll<HTMLElement>('[data-label]')].map((label) => (label.parentElement!.parentElement as HTMLElement).style.transform);
+    await look(0, 1);
+    const before = at();
+    expect(before).toHaveLength(10);
+    expect(watching.size).toBe(10);
+    read.mockClear();
+    const projected = vi.spyOn(THREE.Vector3.prototype, 'project');
+    await look(1, 2);
+    expect(at()).not.toEqual(before);
+    expect(projected).toHaveBeenCalledTimes(10);
+    await look(2, 3);
+    expect(read).not.toHaveBeenCalled();
+
+    // A name that has become wider moves the others away.
+    const [wide, ...rest] = at();
+    const [el, changed] = [...watching].find(([box]) => (box as HTMLElement).dataset.label === 'h2')!;
+    changed([{ target: el, contentRect: { width: 330, height: 200 } } as unknown as ResizeObserverEntry], {} as ResizeObserver);
+    await look(2, 4);
+    expect(at()).not.toEqual([wide, ...rest]);
+    expect(read).not.toHaveBeenCalled();
+    await draw(null);
+    expect(watching.size).toBe(0);
   });
 
   it('frees the materials of the ground', async () => {

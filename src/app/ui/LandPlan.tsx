@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { useI18n } from '@/context/I18nContext';
-import { groundOf, mainRow, plotParts, spreadLabels, type Ground } from '@/components/farm/scene/birdSpace';
+import { LABEL_GAP, groundOf, lineUp, mainRow, plotParts, type Ground } from '@/components/farm/scene/birdSpace';
 import { formatNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { optionKey, type BirdType } from '@/types/farm';
@@ -50,40 +50,113 @@ function built(houses: House[]): Box {
   return { x, y, width: Math.max(...sheds.map((shed) => shed.x + shed.width)) - x, height: Math.max(...sheds.map((shed) => shed.y + shed.height)) - y };
 }
 
-/** Where the houses' numbers and names go: numbers first, all apart; then the names that have room over their own sheds. */
-function badges(view: Box, houses: House[]) {
-  const phone = onPhone(view);
-  const shown = houses.flatMap(({ row, ...house }) => (row ? [{ house, row, x: (row.x + row.width / 2 - view.x) * phone.scale, y: (row.y + row.height / 2 - view.y) * phone.scale, width: BADGE, height: BADGE }] : []));
-  if (shown.length === 0) return [];
-  // Numbers without room over their sheds stand clear of all sheds, on the side where the land is empty.
-  const all = built(houses);
-  const down = Math.max(...shown.map((a) => a.y)) - Math.min(...shown.map((a) => a.y)) > Math.max(...shown.map((a) => a.x)) - Math.min(...shown.map((a) => a.x));
-  const beside = down ? (all.x + all.width - view.x) * phone.scale - Math.max(...shown.map((a) => a.x)) : (all.y + all.height - view.y) * phone.scale - Math.max(...shown.map((a) => a.y));
-  const spots = spreadLabels(shown, phone, beside + ROOM - BADGE / 2);
-  const sizes = shown.map((label, i) => ({ ...label, ...spots[i], moved: Math.hypot(spots[i].x - label.x, spots[i].y - label.y) > 1, place: { x: label.x, y: label.y } }));
-  return sizes.map((label, i) => {
-    const room = label.row.width * phone.scale * 0.96;
-    const clear = sizes.every((other, k) => k === i || Math.abs(other.y - label.y) >= BADGE || Math.abs(other.x - label.x) >= (room + Math.max(BADGE, other.row.width * phone.scale)) / 2);
-    return { ...label, named: !label.moved && room > 70 && clear, share: (room / phone.width) * 100, left: (label.x / phone.width) * 100, top: (label.y / phone.height) * 100, phone };
-  });
+/** A house's number on the picture, in a phone's pixels. */
+interface Badge {
+  house: House;
+  x: number;
+  y: number;
+  /** For a number that stands beside the sheds: where its line bends, and where on its own shed the line ends. */
+  line?: { bend: Spot; end: Spot };
+  /** How wide the number and the name may be, when there is room for the name. */
+  room?: number;
+}
+interface Spot {
+  x: number;
+  y: number;
+}
+interface Layout {
+  view: Box;
+  badges: Badge[];
 }
 
-const crowded = (view: Box, houses: House[]) => badges(view, houses).some((badge) => badge.moved);
+const edges = ({ x, y, width, height }: Box) => ({ x0: x, y0: y, x1: x + width, y1: y + height });
+const meet = (a: Box, b: Box) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+/** The middle of each house's longest row of sheds, in metres; none for a house without a place on the land. */
+const middles = (houses: House[]) => houses.flatMap((house) => (house.row ? [{ house, row: house.row, x: house.row.x + house.row.width / 2, y: house.row.y + house.row.height / 2 }] : []));
 
-/** The view, made larger to the right and below until numbers that need it have room beside the sheds. */
-function withRoom(view: Box, houses: House[]): Box {
-  if (!crowded(view, houses)) return view;
-  const all = built(houses);
-  const next = { ...view };
-  for (let i = 0; i < 100; i += 1) {
-    const { scale } = onPhone(next);
-    const right = (next.x + next.width - all.x - all.width) * scale;
-    const below = (next.y + next.height - all.y - all.height) * scale;
-    if (all.height > all.width ? right >= ROOM : below >= ROOM) break;
-    if (all.height > all.width) next.width *= 1.05;
-    else next.height *= 1.05;
+/** Every number over its own sheds, the view made larger where its edge would cut one; null when one lies on another or on another house's shed. */
+function overSheds(from: Box, houses: House[]): Layout | null {
+  const places = middles(houses);
+  if (places.length === 0) return { view: from, badges: [] };
+  let view = from;
+  for (let i = 0; i < 40; i += 1) {
+    const half = BADGE / 2 / onPhone(view).scale;
+    const now = edges(view);
+    const x0 = Math.min(now.x0, ...places.map((at) => at.x - half));
+    const y0 = Math.min(now.y0, ...places.map((at) => at.y - half));
+    view = { x: x0, y: y0, width: Math.max(now.x1, ...places.map((at) => at.x + half)) - x0, height: Math.max(now.y1, ...places.map((at) => at.y + half)) - y0 };
   }
-  return next;
+  const { scale } = onPhone(view);
+  const boxes = places.map(({ x, y }) => ({ x: x - BADGE / 2 / scale, y: y - BADGE / 2 / scale, width: BADGE / scale, height: BADGE / scale }));
+  const clear = (box: Box, i: number) =>
+    places.every(({ house }, k) => k === i || !meet(box, boxes[k])) && houses.every((house) => house === places[i].house || !house.sheds.some((shed) => meet(box, shed)));
+  if (!boxes.every(clear)) return null;
+  // The names that have room over their own sheds, one after the other, so that none lies on a name already there.
+  const wide = [...boxes];
+  return {
+    view,
+    badges: places.map(({ house, row, x, y }, i) => {
+      const box = { ...boxes[i], x: x - row.width * 0.48, width: row.width * 0.96 };
+      const named = box.width * scale > 70 && clear(box, i) && wide.every((other, k) => k === i || !meet(box, other));
+      if (named) wide[i] = box;
+      return { house, x: (x - view.x) * scale, y: (y - view.y) * scale, room: named ? box.width * scale : undefined };
+    }),
+  };
+}
+
+const side = (a: Spot, b: Spot, c: Spot) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+/** How often the lines cross each other or run over the end of another: the fewer, the easier to follow. */
+function tangles(lines: Array<{ bend: Spot; end: Spot }>): number {
+  let count = 0;
+  lines.forEach((a, i) => {
+    const long = Math.hypot(a.end.x - a.bend.x, a.end.y - a.bend.y);
+    lines.forEach((b, k) => {
+      if (k > i && side(a.bend, a.end, b.bend) * side(a.bend, a.end, b.end) < 0 && side(b.bend, b.end, a.bend) * side(b.bend, b.end, a.end) < 0) count += 1;
+      const along = ((b.end.x - a.bend.x) * (a.end.x - a.bend.x) + (b.end.y - a.bend.y) * (a.end.y - a.bend.y)) / long;
+      if (k !== i && along > 0 && along < long && Math.abs(side(a.bend, a.end, b.end)) / long < 5) count += 1;
+    });
+  });
+  return count;
+}
+
+/**
+ * All numbers in one line clear of every shed, to the right of them or below, each joined to its own house. The view is
+ * made larger until that line has room. Every line leaves its number straight towards the sheds and bends only when it is
+ * past all of them, so it never runs under another number.
+ */
+function besideSheds(from: Box, houses: House[], down: boolean): Layout {
+  const places = middles(houses);
+  const all = edges(built(houses));
+  const need = places.length * BADGE;
+  const view = { ...from };
+  for (let i = 0; i < 40; i += 1) {
+    const { scale } = onPhone(view);
+    view.width = Math.max(view.width, down ? all.x1 - view.x + ROOM / scale : need / scale);
+    view.height = Math.max(view.height, down ? need / scale : all.y1 - view.y + ROOM / scale);
+  }
+  const { width, height, scale } = onPhone(view);
+  // On the shed nearest the middle: between two sheds, the end of a line would not say whose they are.
+  const ends = places.map(({ house, x, y }) => {
+    const [near] = house.sheds.map((shed) => ({ x: shed.x + shed.width / 2, y: shed.y + shed.height / 2 })).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
+    return { house, end: { x: (near.x - view.x) * scale, y: (near.y - view.y) * scale } };
+  });
+  const [along, across] = down ? (['y', 'x'] as const) : (['x', 'y'] as const);
+  ends.sort((a, b) => a.end[along] - b.end[along] || b.end[across] - a.end[across]);
+  const line = (down ? all.x1 - view.x : all.y1 - view.y) * scale + ROOM - BADGE / 2;
+  const spots = lineUp(ends.map(({ end }) => end[along]), ends.map(() => BADGE - LABEL_GAP), down ? height : width);
+  const spot = (at: number, to: number): Spot => (down ? { x: to, y: at } : { x: at, y: to });
+  return { view, badges: ends.map(({ house, end }, i) => ({ house, ...spot(spots[i], line), line: { bend: spot(spots[i], line - BADGE / 2 - 2), end } })) };
+}
+
+/** Where the numbers go: over their sheds when all have room there, or else all beside the sheds, on the side that is easier to read. */
+function laidOut(view: Box, houses: House[]): Layout {
+  const over = overSheds(view, houses);
+  if (over) return over;
+  const [best] = [false, true]
+    .map((down) => besideSheds(view, houses, down))
+    .map((layout) => ({ layout, worth: onPhone(layout.view).scale / (1 + tangles(layout.badges.flatMap(({ line }) => line ?? [])) / 4) }))
+    .sort((a, b) => b.worth - a.worth);
+  return best.layout;
 }
 
 /** A line between two places given in a phone's pixels, in the picture's metres. */
@@ -97,6 +170,7 @@ const lineTo = (view: Box, from: { x: number; y: number }, to: { x: number; y: n
 interface PictureProps {
   /** The ground to show, in metres on the screen's axes. */
   view: Box;
+  badges?: Badge[];
   land: Box;
   inner: Box | null;
   reserved: Box | null;
@@ -109,11 +183,11 @@ interface PictureProps {
   onOpenHouse?: (id: string) => void;
 }
 
-function Picture({ view, land, inner, reserved, houses, mark, label, pointed, onPoint, onOpenHouse }: PictureProps) {
+function Picture({ view, badges = [], land, inner, reserved, houses, mark, label, pointed, onPoint, onOpenHouse }: PictureProps) {
   const { t } = useI18n();
   const hatch = useId();
   const bar = roundLength(mark ? view.width / 1.8 : view.width / 3);
-  const names = mark ? [] : badges(view, houses);
+  const phone = onPhone(view);
   const stripe = view.width / (mark ? 20 : 45);
   return (
     // Never taller than a phone's screen leaves room for: a plot deeper than it is wide gets a narrower picture.
@@ -155,31 +229,32 @@ function Picture({ view, land, inner, reserved, houses, mark, label, pointed, on
             </g>
           ))}
           {mark ? <rect {...mark} data-testid="plan-mark" fill="none" className="stroke-primary" strokeWidth={3} vectorEffect="non-scaling-stroke" /> : null}
-          {names.map(({ house, moved, x, y, place, phone }) =>
-            moved ? (
+          {badges.map(({ house, line, ...at }) =>
+            line ? (
               <g key={house.id} data-testid={`plan-line-${house.id}`} className="pointer-events-none" strokeLinecap="round">
-                <line {...lineTo(view, { x, y }, place, phone.scale)} className="stroke-foreground" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+                <line {...lineTo(view, at, line.bend, phone.scale)} className="stroke-foreground" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+                <line {...lineTo(view, line.bend, line.end, phone.scale)} className="stroke-foreground" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
                 {/* A dot on the house the number is about, light round dark so that it shows on every shed. */}
-                <line {...lineTo(view, place, place, phone.scale)} className="stroke-card" strokeWidth={9} vectorEffect="non-scaling-stroke" />
-                <line {...lineTo(view, place, place, phone.scale)} className="stroke-foreground" strokeWidth={5} vectorEffect="non-scaling-stroke" />
+                <line {...lineTo(view, line.end, line.end, phone.scale)} className="stroke-card" strokeWidth={9} vectorEffect="non-scaling-stroke" />
+                <line {...lineTo(view, line.end, line.end, phone.scale)} className="stroke-foreground" strokeWidth={5} vectorEffect="non-scaling-stroke" />
               </g>
             ) : null
           )}
         </svg>
         {/* Outside the SVG, so the letters keep their size however large the land is. */}
-        {names.map(({ house, named, left, top, share }) => (
+        {badges.map(({ house, x, y, room }) => (
           <span
             key={house.id}
             aria-hidden="true"
             data-testid={`plan-badge-${house.id}`}
             className={cn(
               'pointer-events-none absolute flex h-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center gap-1 rounded-full border border-foreground bg-card text-label-13 font-bold leading-none text-foreground',
-              named ? 'px-2' : 'w-6'
+              room ? 'px-2' : 'w-6'
             )}
-            style={{ left: `${left}%`, top: `${top}%`, maxWidth: named ? `${share}%` : undefined }}
+            style={{ left: `${(x / phone.width) * 100}%`, top: `${(y / phone.height) * 100}%`, maxWidth: room ? `${(room / phone.width) * 100}%` : undefined }}
           >
             {house.number}
-            {named ? <span className="truncate font-semibold leading-tight">{house.name}</span> : null}
+            {room ? <span className="truncate font-semibold leading-tight">{house.name}</span> : null}
           </span>
         ))}
       </div>
@@ -192,20 +267,26 @@ function Picture({ view, land, inner, reserved, houses, mark, label, pointed, on
 }
 
 /** The part of the plot with the sheds, when drawing only that makes them clearly larger and they need it; null otherwise. */
-function closer(view: Box, houses: House[], margin: number): Box | null {
+function closer(view: Box, whole: Layout, houses: House[], margin: number): Layout | null {
   const sheds = houses.flatMap((house) => house.sheds);
   if (sheds.length === 0) return null;
   const all = built(houses);
   const x = Math.max(view.x, all.x - margin);
   const y = Math.max(view.y, all.y - margin);
-  const near = withRoom(
-    { x, y, width: Math.min(view.x + view.width, all.x + all.width + margin) - x, height: Math.min(view.y + view.height, all.y + all.height + margin) - y },
-    houses
-  );
-  const { scale } = onPhone(view);
-  const gain = onPhone(near).scale / scale;
+  const near = laidOut({ x, y, width: Math.min(view.x + view.width, all.x + all.width + margin) - x, height: Math.min(view.y + view.height, all.y + all.height + margin) - y }, houses);
+  const { scale } = onPhone(whole.view);
+  const gain = onPhone(near.view).scale / scale;
   const thinnest = Math.min(...sheds.map((shed) => Math.min(shed.width, shed.height))) * scale;
-  return (gain >= 1.8 && thinnest < 12) || (gain >= 1.25 && crowded(view, houses)) ? near : null;
+  return (gain >= 1.8 && thinnest < 12) || (gain >= 1.25 && whole.badges.some((badge) => badge.line)) ? near : null;
+}
+
+/** The part of a view that is the farmer's land. */
+function onLand(view: Box, land: Box): Box {
+  const a = edges(view);
+  const b = edges(land);
+  const x = Math.max(a.x0, b.x0);
+  const y = Math.max(a.y0, b.y0);
+  return { x, y, width: Math.min(a.x1, b.x1) - x, height: Math.min(a.y1, b.y1) - y };
 }
 
 /**
@@ -253,7 +334,8 @@ export function LandPlan({
   // The farmer's own words for a plot: its long side is its length, whichever way the sheds run.
   const length = formatNumber(Math.max(fit.plot.lengthM, fit.plot.widthM));
   const width = formatNumber(Math.min(fit.plot.lengthM, fit.plot.widthM));
-  const near = closer(view, rows, fit.edgeM * 1.3);
+  const whole = laidOut(view, rows);
+  const near = closer(view, whole, rows, fit.edgeM * 1.3);
   const picture = {
     land,
     inner: inner && box(inner),
@@ -270,14 +352,14 @@ export function LandPlan({
         <>
           <div className="flex items-center gap-4">
             <div className="w-28 shrink-0">
-              <Picture {...picture} view={view} mark={near} />
+              <Picture {...picture} view={view} mark={onLand(near.view, land)} />
             </div>
             <p className="text-copy-14 leading-relaxed text-muted-foreground">{t('land.view.whole')}</p>
           </div>
-          <Picture {...picture} label={t('land.view.part')} view={near} onPoint={setPointed} onOpenHouse={onOpenHouse} />
+          <Picture {...picture} label={t('land.view.part')} {...near} onPoint={setPointed} onOpenHouse={onOpenHouse} />
         </>
       ) : (
-        <Picture {...picture} view={withRoom(view, rows)} onPoint={setPointed} onOpenHouse={onOpenHouse} />
+        <Picture {...picture} {...whole} onPoint={setPointed} onOpenHouse={onOpenHouse} />
       )}
 
       <figcaption className="space-y-1 text-copy-14 leading-relaxed text-muted-foreground">
