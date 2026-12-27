@@ -2051,7 +2051,32 @@ export const messages: Record<Locale, Record<string, string>> = {
     // Only the screen task writes here.
     // land: screen (end)
     // land: view (start)
-    // Only the view task writes here.
+    "land.view.metres": "{n} m",
+    "land.view.aboutMetres": "about {n} m",
+    "land.view.keptFree": "{n} m kept free",
+    "land.view.reserved": "Kept for other uses",
+    "land.view.planName": "Your land from above, {length} m long and {width} m wide, with {sheds} on it.",
+    "land.view.noLand": "Give the size of your land and we will draw it.",
+    "land.view.size": "The land: {length} m long and {width} m wide.",
+    "land.view.square": "We know only the area, so we drew a square. Give the two sides for a true picture.",
+    "land.view.edgeLine": "Dashed line: the {n} m along the edge is kept free.",
+    "land.view.edgeAll": "The {n} m to keep free along the edge takes all of this land.",
+    "land.view.reservedLine": "Striped ground: {area} sq m kept for other uses.",
+    "land.view.unplacedOne": "We could not place 1 shed, so it is not drawn.",
+    "land.view.unplaced": "We could not place {count} sheds, so they are not drawn.",
+    "land.view.houses": "Sheds on the land",
+    "land.view.shedSize": "{length} × {width} m each",
+    "land.view.open": "Open now",
+    "land.view.notPlaced": "Not placed on the land",
+    "land.view.space.now": "Now: {n} sq ft",
+    "land.view.space.official": "Official: {n} sq ft",
+    "land.view.space.age": "Day {from} to {to}: {n} sq ft",
+    "land.view.space.all": "One square is one bird: {birds} birds.",
+    "land.view.space.part": "One square is one bird. {shown} of {birds} birds are marked, from the door.",
+    "land.view.space.none": "There are no birds to mark yet.",
+    "land.view.space.blocks": "Each block beside the shed is for 100 birds.",
+    "land.view.space.tight": "Tight: {pct}% less space than the official figure.",
+    "land.view.space.cage": "This is shed floor for each hen, with the aisles. It is not her space in the cage.",
     // land: view (end)
     // land: guide (start)
     // Only the guide task writes here.

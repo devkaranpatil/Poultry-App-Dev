@@ -1,0 +1,155 @@
+import type { ReactNode } from 'react';
+import { act, createRoot, extend, type ReconcilerRoot } from '@react-three/fiber';
+import * as THREE from 'three';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { BirdSpaceFloor } from '@/components/farm/scene/BirdSpaceFloor';
+import { LandGround } from '@/components/farm/scene/LandGround';
+import { LandSheds } from '@/components/farm/scene/LandSheds';
+import { BROILER_SPACE_BY_AGE } from '@/components/farm/scene/birdSpace';
+import { I18nProvider } from '@/context/I18nContext';
+import { ACRE, STRIP_OF_LAND, TEN_HOUSES, house, landFit, sheds } from './fixtures/landFits';
+
+// The scene graph is real; only the drawing is not, as jsdom has no WebGL.
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+extend(THREE);
+let root: ReconcilerRoot<HTMLCanvasElement>;
+let holder: HTMLDivElement;
+
+beforeEach(() => {
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+  holder = document.createElement('div');
+  const canvas = document.createElement('canvas');
+  holder.append(canvas);
+  document.body.append(holder);
+  const gl = { domElement: canvas, render() {}, setSize() {}, setPixelRatio() {}, shadowMap: {}, xr: { addEventListener() {}, removeEventListener() {} } };
+  root = createRoot(canvas).configure({ gl: gl as unknown as THREE.WebGLRenderer, frameloop: 'never', size: { width: 360, height: 640, top: 0, left: 0 } });
+});
+afterEach(async () => {
+  await act(async () => root.unmount());
+  holder.remove();
+  vi.restoreAllMocks();
+});
+
+async function draw(node: ReactNode) {
+  let scene!: THREE.Scene;
+  await act(async () => {
+    scene = root.render(<I18nProvider>{node}</I18nProvider>).getState().scene;
+  });
+  scene.updateMatrixWorld(true);
+  return scene;
+}
+const mesh = (scene: THREE.Scene, name: string) => scene.getObjectByName(name) as THREE.InstancedMesh;
+function at(object: THREE.InstancedMesh, i: number) {
+  const matrix = new THREE.Matrix4();
+  object.getMatrixAt(i, matrix);
+  return new THREE.Vector3().setFromMatrixPosition(matrix.premultiply(object.matrixWorld));
+}
+
+describe('the land in 3D', () => {
+  it('lays the plot round the open shed, which stands at the origin', async () => {
+    const scene = await draw(<LandGround fit={ACRE.fit} openHouseId="h1" quality="high" />);
+    const box = new THREE.Box3().setFromObject(scene.getObjectByName('land-marks')!);
+    expect(box.min.x).toBeCloseTo(20 - 31.8, 3);
+    expect(box.max.x).toBeCloseTo(20 + 31.8, 3);
+    expect(holder).toHaveTextContent('about 63.6 m');
+    expect(holder).toHaveTextContent('5 m kept free');
+  });
+
+  it('shows the ground kept for other uses, and draws less on lite', async () => {
+    const full = mesh(await draw(<LandGround fit={STRIP_OF_LAND.fit} openHouseId="h1" quality="high" />), 'land-marks').count;
+    expect(holder).toHaveTextContent('Kept for other uses');
+    const lite = mesh(await draw(<LandGround fit={STRIP_OF_LAND.fit} openHouseId="h1" quality="lite" />), 'land-marks').count;
+    expect(lite).toBeLessThan(full);
+  });
+
+  it('draws nothing for land with no size', async () => {
+    const scene = await draw(<LandGround fit={landFit({ placed: [], plot: { lengthM: 0, widthM: 0, assumedSquare: true } })} openHouseId="h1" quality="high" />);
+    expect(scene.getObjectByName('land-ground')).toBeUndefined();
+  });
+
+  it('draws every placed shed but the open one, at its place and size', async () => {
+    const scene = await draw(<LandSheds {...ACRE} openHouseId="h1" quality="high" onOpenHouse={() => {}} />);
+    expect(mesh(scene, 'land-sheds-h1').count).toBe(1);
+    expect(at(mesh(scene, 'land-sheds-h1'), 0).x).toBeCloseTo(17.6, 4);
+    const other = mesh(scene, 'land-sheds-h2');
+    expect(at(other, 0).toArray().map((n) => Math.round(n * 10) / 10)).toEqual([38, 0, -8]);
+    other.geometry.computeBoundingBox();
+    const size = other.geometry.boundingBox!.getSize(new THREE.Vector3());
+    // The roof reaches past the walls: 0.45 m at the ends.
+    expect(size.z).toBeCloseTo(30.9, 2);
+    expect(size.y).toBeGreaterThan(3.4);
+  });
+
+  it('opens another house by its name, once for each house, and leaves the open one alone', async () => {
+    const open = vi.fn();
+    await draw(<LandSheds {...TEN_HOUSES} openHouseId="h1" quality="high" onOpenHouse={open} />);
+    const names = [...holder.querySelectorAll<HTMLButtonElement>('button')];
+    expect(names).toHaveLength(9);
+    names[0].click();
+    expect(open).toHaveBeenCalledExactlyOnceWith('h2');
+    expect(holder).toHaveTextContent('House 1');
+  });
+
+  it('keeps 500 sheds to one draw a house, and frees their shapes', async () => {
+    const houses = Array.from({ length: 10 }, (_, i) => house(`h${i}`, `House ${i}`));
+    const fit = landFit({ placed: houses.flatMap((each, i) => sheds(each.id, Array.from({ length: 50 }, (_, n) => [n * 20, i * 70] as [number, number]), 60, 7.6)) });
+    const scene = await draw(<LandSheds fit={fit} houses={houses} openHouseId="h0" quality="high" />);
+    const drawn: THREE.InstancedMesh[] = [];
+    scene.traverse((object) => (object as THREE.InstancedMesh).isInstancedMesh && drawn.push(object as THREE.InstancedMesh));
+    expect(drawn).toHaveLength(10);
+    expect(drawn.reduce((sum, each) => sum + each.count, 0)).toBe(499);
+    const freed = vi.fn();
+    for (const each of drawn) each.geometry.addEventListener('dispose', freed);
+    (drawn[0].material as THREE.Material).addEventListener('dispose', freed);
+    await draw(null);
+    expect(freed.mock.calls.length).toBeGreaterThanOrEqual(11);
+  });
+});
+
+describe('the birds’ space in 3D', () => {
+  const floor = { length: 14, width: 7, birds: 1054, sqftPerBird: 1, normSqftPerBird: 1, quality: 'high' as const };
+
+  it('marks one square a bird inside the walls, with the official square beside the shed', async () => {
+    const scene = await draw(<BirdSpaceFloor {...floor} />);
+    const marked = mesh(scene, 'bird-space-floor');
+    expect(marked.count).toBe(1054);
+    for (let i = 0; i < marked.count; i += 1) {
+      expect(Math.abs(at(marked, i).x)).toBeLessThan(3.5);
+      expect(Math.abs(at(marked, i).z)).toBeLessThan(7);
+    }
+    expect(at(mesh(scene, 'bird-space-official'), 0).x).toBeLessThan(-3.5);
+    expect(holder).toHaveTextContent('One square is one bird: 1,054 birds.');
+    expect(holder).not.toHaveTextContent('Tight');
+  });
+
+  it('tells tight space by its pattern and in words, and says when only a part is marked', async () => {
+    const scene = await draw(<BirdSpaceFloor {...floor} length={100} width={10} sqftPerBird={0.7} birds={15377} />);
+    const marked = mesh(scene, 'bird-space-floor');
+    expect(marked.count).toBeLessThanOrEqual(2000);
+    expect(marked.geometry).toBe(mesh(scene, 'bird-space-now').geometry);
+    expect(marked.geometry).not.toBe(mesh(scene, 'bird-space-official').geometry);
+    expect(holder).toHaveTextContent('Tight: 30% less space than the official figure.');
+    expect(holder).toHaveTextContent(/of 15,377 birds are marked/);
+    expect(holder).toHaveTextContent('Now: 0.7 sq ft');
+  });
+
+  it('adds a block for each broiler age asked for', async () => {
+    const scene = await draw(<BirdSpaceFloor {...floor} ages={BROILER_SPACE_BY_AGE.ages} />);
+    expect(mesh(scene, 'bird-space-day-19').count).toBe(100);
+    expect(holder).toHaveTextContent('Day 19 to 42: 1.1 sq ft');
+  });
+
+  it('never marks the floor for hens in cages, and says what the figure is', async () => {
+    const scene = await draw(<BirdSpaceFloor {...floor} cages sqftPerBird={0.85} normSqftPerBird={0.85} />);
+    expect(scene.getObjectByName('bird-space-floor')).toBeUndefined();
+    expect(holder).toHaveTextContent('It is not her space in the cage.');
+  });
+
+  it('holds up with no birds, no official figure and no known space', async () => {
+    const scene = await draw(<BirdSpaceFloor {...floor} birds={0} normSqftPerBird={null} />);
+    expect(scene.getObjectByName('bird-space-floor')).toBeUndefined();
+    expect(scene.getObjectByName('bird-space-official')).toBeUndefined();
+    expect(holder).toHaveTextContent('There are no birds to mark yet.');
+    expect((await draw(<BirdSpaceFloor {...floor} sqftPerBird={0} normSqftPerBird={null} />)).getObjectByName('bird-space')).toBeUndefined();
+  });
+});

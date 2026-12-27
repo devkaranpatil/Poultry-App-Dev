@@ -2043,7 +2043,32 @@ export const hi: Record<string, string> = {
   // Only the screen task writes here.
   // land: screen (end)
   // land: view (start)
-  // Only the view task writes here.
+  "land.view.metres": "{n} मी",
+  "land.view.aboutMetres": "लगभग {n} मी",
+  "land.view.keptFree": "{n} मी खाली रखा",
+  "land.view.reserved": "दूसरे काम के लिए",
+  "land.view.planName": "ऊपर से आपकी ज़मीन, {length} मीटर लंबी और {width} मीटर चौड़ी, उस पर {sheds}।",
+  "land.view.noLand": "अपनी ज़मीन का नाप बताइए, हम उसका चित्र बना देंगे।",
+  "land.view.size": "ज़मीन: {length} मीटर लंबी और {width} मीटर चौड़ी।",
+  "land.view.square": "हमें सिर्फ़ क्षेत्रफल पता है, इसलिए चौकोर ज़मीन बनाई है। सही चित्र के लिए दोनों तरफ़ की लंबाई बताइए।",
+  "land.view.edgeLine": "टूटी रेखा: किनारे की {n} मीटर ज़मीन खाली रखी है।",
+  "land.view.edgeAll": "किनारे पर {n} मीटर खाली रखने में ही यह पूरी ज़मीन चली जाती है।",
+  "land.view.reservedLine": "धारीदार ज़मीन: {area} वर्ग मीटर दूसरे काम के लिए रखी है।",
+  "land.view.unplacedOne": "1 शेड के लिए हमें जगह नहीं मिली, इसलिए वह चित्र में नहीं है।",
+  "land.view.unplaced": "{count} शेड के लिए हमें जगह नहीं मिली, इसलिए वे चित्र में नहीं हैं।",
+  "land.view.houses": "ज़मीन पर बने शेड",
+  "land.view.shedSize": "हर एक {length} × {width} मी",
+  "land.view.open": "अभी खुला है",
+  "land.view.notPlaced": "ज़मीन पर जगह नहीं मिली",
+  "land.view.space.now": "अभी: {n} वर्ग फुट",
+  "land.view.space.official": "सरकारी: {n} वर्ग फुट",
+  "land.view.space.age": "दिन {from} से {to}: {n} वर्ग फुट",
+  "land.view.space.all": "एक चौकोर एक पक्षी का है: {birds} पक्षी।",
+  "land.view.space.part": "एक चौकोर एक पक्षी का है। दरवाज़े की तरफ़ से {birds} में से {shown} पक्षी दिखाए हैं।",
+  "land.view.space.none": "दिखाने के लिए अभी कोई पक्षी नहीं है।",
+  "land.view.space.blocks": "शेड के पास का हर हिस्सा 100 पक्षियों के लिए है।",
+  "land.view.space.tight": "जगह कम है: सरकारी आंकड़े से {pct}% कम।",
+  "land.view.space.cage": "यह हर मुर्गी के हिस्से का शेड का फ़र्श है, रास्ते मिलाकर। यह पिंजरे के अंदर की जगह नहीं है।",
   // land: view (end)
   // land: guide (start)
   // Only the guide task writes here.
