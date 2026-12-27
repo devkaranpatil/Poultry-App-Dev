@@ -59,13 +59,75 @@ describe('"Which house?"', () => {
 
   // nine: house 1 is the broiler shed, houses 2 and 3 (h9, h10) are the layers that can be chosen.
   it.each([
-    ['House 2', 'h9'], ['2', 'h9'], ['number 2', 'h9'], ['the second one', 'h9'], ['second house', 'h9'], ['house two', 'h9'],
-    ['मुर्गीघर 2', 'h9'], ['दूसरा', 'h9'], ['दूसरे वाला', 'h9'], ['कोंबडीघर 2', 'h9'], ['दुसरे', 'h9'], ['दुसरे कोंबडीघर', 'h9'],
-    ['doosra wala', 'h9'], ['dusra', 'h9'], ['ghar number 3', 'h10'], ['तीसरा', 'h10'], ['तिसरे', 'h10'], ['3rd', 'h10'],
+    ['House 2', 'h9'], ['2', 'h9'], ['number 2', 'h9'], ['house two', 'h9'], ['मुर्गीघर 2', 'h9'], ['कोंबडीघर 2', 'h9'],
+    ['2 number house', 'h9'], ['house no 2', 'h9'], ['no. 2', 'h9'], ['house number 2', 'h9'], ['२ नंबर', 'h9'], ['घर नंबर 2', 'h9'],
+    ['मुर्गीघर दो', 'h9'], ['कोंबडीघर दोन', 'h9'], ['दो', 'h9'], ['do', 'h9'], ['two', 'h9'], ['House 2.', 'h9'], ['house 2 please', 'h9'],
+    ['remove house 2', 'h9'], ['हटाओ मुर्गीघर 2', 'h9'], ['काढा कोंबडीघर 2', 'h9'], ['hatao ghar number 2', 'h9'],
+    ['ghar number 3', 'h10'], ['तीसरा', 'h10'], ['तिसरे', 'h10'], ['3rd', 'h10'],
   ])('"%s" picks it', (reply, id) => {
     const { question } = whichOf(nine);
     const answer = tell(reply, nine, { question });
     expect(answer).toMatchObject({ kind: 'do', actions: [{ action: 'removeHouse', to: id }] });
+  });
+
+  // Choices are houses 2 and 3: "the second one" is house 2 of the farm, or the second of the two offered.
+  it.each(['the second one', 'second house', 'doosra wala', 'dusra', 'दूसरा', 'दूसरे वाला', 'दुसरे', 'दुसरे कोंबडीघर', 'second layer house'])(
+    '"%s" fits two houses, so it is asked again', (reply) => {
+      const { question } = whichOf(nine);
+      expect(tell(reply, nine, { question })).toMatchObject({ kind: 'ask', question: { id: 'which-house' } });
+    });
+
+  // All houses are offered: place in the farm and place in the list are one.
+  it.each(['the second one', 'second house', 'doosra wala', 'दूसरा', 'दुसरे कोंबडीघर', '2nd'])('"%s" is house 2 when every house is offered', (reply) => {
+    const farm = farmOf({ id: 'h1', birdType: 'layer-floor', others: ['h9', 'h10'].map((id) => group({ id, birdType: 'layer-floor' })) as FarmConfig['others'] });
+    const { question } = whichOf(farm);
+    expect(question.choices).toHaveLength(3);
+    expect(tell(reply, farm, { question })).toMatchObject({ kind: 'do', actions: [{ action: 'removeHouse', to: 'h9' }] });
+  });
+
+  // Words that only answer, refusals, and everything outside the closed form.
+  it.each([
+    'house 2 nahi', 'no house 2', 'दूसरा नहीं', 'कोंबडीघर 2 नको', 'घर 2 मत हटाओ', "don't remove house 2", 'house 2 cancel', 'no 2', '2 रहने दो',
+    'हां दो', 'जी दो', 'ji do', 'haan do', 'any one', 'haan ek', 'हो एक', 'both 2', 'yes 2', 'ok house 2', '2 wala ok', 'हटा दो', 'कर दो', 'remove two', 'ek number',
+    'house', 'number', 'the one', 'that one', 'no one', 'the big one', 'maybe the last', 'house 2 and 3', 'दोन्ही', 'सब',
+  ])('"%s" is asked again', (reply) => {
+    for (const farm of [nine, eleven]) {
+      const { question } = whichOf(farm);
+      expect(tell(reply, farm, { question }), reply).toMatchObject({ kind: 'ask', question: { id: 'which-house' } });
+    }
+  });
+
+  it.each([
+    ['haan', 'haan'], ['ok', 'ok'], ['yes', 'yes'], ['no', 'no'], ['2', '2'], ['house 2', 'house 2'], ['second', 'second'], ['the one', 'the one'],
+    ['...', '...'], ['...', '!'], ['both', 'both'], ['हां', 'हां'], ['please', 'please'], ['2 number', '2 number'], ['layers', 'layers'], ['घर दो', 'घर दो'],
+  ])('a house named "%s" is not picked by "%s"', (name, reply) => {
+    const farm = farmOf({ id: 'h1', others: [group({ id: 'h2', birdType: 'layer-floor' }), group({ id: 'h3', birdType: 'layer-floor', name })] as FarmConfig['others'] });
+    const answer = tell(reply, farm, { question: whichOf(farm).question });
+    if (answer.kind === 'do') expect(answer.actions[0].to).toBe('h2'); // the number shown, never the name
+    else expect(['ask', 'unclear']).toContain(answer.kind);
+  });
+
+  it('asks again when a name and a number point to different houses', () => {
+    for (const name of ['house 2', '2']) {
+      const farm = farmOf({ id: 'h1', others: [group({ id: 'h2', birdType: 'layer-floor' }), group({ id: 'h3', birdType: 'layer-floor', name })] as FarmConfig['others'] });
+      expect(tell(name, farm, { question: whichOf(farm).question }), name).toMatchObject({ kind: 'ask' });
+    }
+  });
+
+  it('takes a house id for no answer', () => {
+    const farm = farmOf({ id: 'h1', others: ['haan', 'yes'].map((id) => group({ id, birdType: 'layer-floor' })) as FarmConfig['others'] });
+    for (const reply of ['haan', 'yes']) expect(tell(reply, farm, { question: whichOf(farm).question }), reply).toMatchObject({ kind: 'ask' });
+  });
+
+  it('opens a house by the order asked, said again', () => {
+    const farm = houses(['h2', 'h3']);
+    const { question } = tell('open the layers', farm);
+    expect(question.id).toBe('which-house');
+    for (const reply of ['open house 2', 'show me house 2', 'kholo ghar 2', 'दिखाओ मुर्गीघर 2', 'उघडा कोंबडीघर 2']) {
+      expect(tell(reply, farm, { question }), reply).toMatchObject({ kind: 'do', actions: [{ action: 'openHouse', to: 'h2' }] });
+    }
+    // The other order is not said again by it.
+    expect(tell('remove house 2', farm, { question }).actions?.[0]).not.toMatchObject({ action: 'openHouse' });
   });
 
   it.each(['1', 'House 1', 'the first one', 'पहला', '4', 'house 10', '2 sheds', '2 birds', '5000 birds', '2 3'])('"%s" names no choice, so it is asked again', (reply) => {
@@ -263,5 +325,81 @@ describe('speed on ten houses of many small sheds', () => {
   it('gives the same answer every time', () => {
     const [farm] = farms;
     expect(JSON.stringify(tell('I have 100 acres, I want more profit', farm))).toBe(JSON.stringify(tell('I have 100 acres, I want more profit', farm)));
+  });
+});
+
+/* ------------------------------ fix round 2 ------------------------------ */
+
+const fixed = (farm: FarmState, text: string, more: object = {}) => ({ answer: tell(text, farm, more), farm });
+
+describe('the space a bird belongs to the bird it was set for', () => {
+  const roomy = () => farmOf({ stockingDensity: 2.5 });
+
+  it('clears it when the bird changes, so 5000 desi birds are 5000', () => {
+    const { answer, farm } = fixed(roomy(), 'can I keep 5000 desi birds on 2 acres');
+    expect(factOf(answer, 'asked-fit').fits).toBe(true);
+    const built = after(farm, answer.offer);
+    expect(built.config.stockingDensity).toBeNull();
+    expect(birdsOf(built)).toBeGreaterThanOrEqual(5000);
+  });
+
+  it('keeps a promise for random questions', () => {
+    let seed = 7;
+    const pick = <T,>(list: T[]) => list[(seed = (seed * 48271) % 2147483647) % list.length];
+    const broken: string[] = [];
+    let promised = 0;
+    for (let i = 0; i < 250; i++) {
+      const patch = { birdType: pick(['broiler', 'desi', 'layer-floor']), stockingDensity: pick([null, 0.8, 1.5, 2.5, 4]) } as Partial<FarmConfig>;
+      const farm = farmOf(patch);
+      const text = `can I keep ${pick([500, 2000, 5000, 9000, 15000])} ${pick(['desi birds', 'broilers', 'layers on floor', 'birds'])} on ${pick([0.5, 1, 2, 5])} acres`;
+      const answer = tell(text, farm);
+      const said = factOf(answer, 'asked-fit') ?? factOf(answer, 'land-most');
+      if (!answer.offer || said?.fits === false) continue;
+      promised += 1;
+      const birds = birdsOf(after(farm, answer.offer));
+      if (birds < (said.asked ?? said.birds)) broken.push(`${JSON.stringify(patch)} ${text}: ${birds}`);
+    }
+    expect(promised).toBeGreaterThan(50);
+    expect(broken).toEqual([]);
+  });
+});
+
+describe('the ground the farmer keeps', () => {
+  const kept = () => farmOf({ land: { areaSqm: ACRE, reservedSqm: 1000 } });
+
+  it('is named when another choice holds the number too, without "sheds of the usual length"', () => {
+    const answer = tell('can I keep 10000 birds on 1 acre', kept());
+    expect(factOf(answer, 'asked-fit').fits).toBe(false);
+    expect(factOf(answer, 'kept-ground')).toMatchObject({ sqm: 1000 });
+    const holding = (answer.proposals ?? []).filter((each: any) => each.figures.birds >= 10000);
+    expect(holding.length).toBeGreaterThan(0);
+    expect(factOf(answer, 'kept-ground').holds).toBe(true);
+    if (holding.every((each: any) => each.kind === 'housing')) {
+      expect(factOf(answer, 'asked-fit')).toMatchObject({ asNow: true });
+      expect(factOf(answer, 'asked-fit').usual).toBeUndefined();
+    } else expect(factOf(answer, 'asked-fit').usual).toBe(true);
+  });
+});
+
+describe('the limit that stopped it is the one named', () => {
+  it('says money, not the planner\'s ceiling, when money cut the farm down', () => {
+    const farm = farmOf({ land: { areaSqm: 100 * ACRE } });
+    const offer = tell('how to fit more chickens in same land', farm);
+    expect(factOf(offer, 'planner-ceiling')).toBeDefined();
+    const answer = tell('I only have 60 lakh', farm, { talk: offer.talk });
+    expect(answer.kind).toBe('offer');
+    expect(answer.proposals.length).toBeGreaterThan(0);
+    expect(factOf(answer, 'money-limit')).toMatchObject({ costInr: 6_000_000 });
+    expect(factOf(answer, 'planner-ceiling')).toBeUndefined();
+  });
+});
+
+describe('"on my land" with no size', () => {
+  it.each(['how many birds fit on my land', 'how many birds on my land', 'how many sheds can I build on my land', 'मेरी जमीन पर कितने पक्षी आएंगे', 'माझ्या जमिनीवर किती पक्षी बसतील'])('"%s" uses the land kept on the farm, or asks its size', (text) => {
+    const farm = farmOf({ land: { areaSqm: 2 * ACRE } });
+    expect(factOf(tell(text, farm), 'land-most').areaSqm).toBeCloseTo(2 * ACRE, 0);
+    const asked = tell(text);
+    expect(asked).toMatchObject({ kind: 'ask', question: { id: 'land-size' } });
+    expect(factOf(tell('2 acres', farmOf(), { question: asked.question }), 'land-most')).toBeDefined();
   });
 });

@@ -61,7 +61,7 @@ function factText(fact: FarmFact, t: TranslateFn): string {
     case 'asked-fit': {
       const about = { asked: n('asked'), bird: bird(), area: areaText(Number(fact.areaSqm), t) };
       if (fact.fits) return t(fact.sheds === 1 ? 'land.fact.askedYesOne' : 'land.fact.askedYes', { ...about, ...sizes() });
-      return t(fact.usual ? 'land.fact.askedNoUsual' : 'land.fact.askedNo', about);
+      return t(fact.usual ? 'land.fact.askedNoUsual' : fact.asNow ? 'land.fact.askedNoAsNow' : 'land.fact.askedNo', about);
     }
     case 'land-needed':
     case 'land-short': {
@@ -77,8 +77,11 @@ function factText(fact: FarmFact, t: TranslateFn): string {
     case 'by-profit':
     case 'for-land':
       return t(`land.fact.${fact.id}`, { area: areaText(Number(fact.areaSqm), t) });
-    case 'reserved':
     case 'kept-ground':
+      return t(fact.holds ? 'land.fact.keptChoice' : 'land.fact.kept-ground', { area: areaText(Number(fact.sqm), t) });
+    case 'money-limit':
+      return t('land.fact.money-limit', { cost: rupees(Number(fact.costInr), t) });
+    case 'reserved':
       return t(`land.fact.${fact.id}`, { area: areaText(Number(fact.sqm), t) });
     case 'can-add-house':
       return t('land.fact.canAdd', { max: n('max'), houses: n('houses'), bird: bird(), birds: n('birds') });

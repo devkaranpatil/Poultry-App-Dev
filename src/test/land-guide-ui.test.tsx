@@ -15,6 +15,14 @@ import { calc, middle, renderFarm } from './helpers/renderFarm';
 import * as calculationService from '@/services/calculation.service';
 import * as aiService from '@/services/ai.service';
 
+// What is handed to the voice, and what VoiceBar says again on the first tap.
+const voiced = vi.hoisted(() => ({ speak: vi.fn<(id: string, text: string) => void>(), again: null as null | (() => void) }));
+vi.mock('@/hooks/useSpeechOutput', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/hooks/useSpeechOutput')>()),
+  useSpeechOutput: () => ({ supported: true, speaking: null, speak: voiced.speak, stop: () => {} }),
+  useFirstTap: (again: () => void) => ((voiced.again = again), false),
+}));
+
 vi.mock('@/services/ai.service', async (importOriginal) => ({ ...(await importOriginal<typeof aiService>()), getAiStatus: vi.fn(), readOrderWithAi: vi.fn(), streamChat: vi.fn() }));
 
 const require = createRequire(import.meta.url);
@@ -254,5 +262,73 @@ describe('fix round 1 on the screen', () => {
     expect(one).toBe(t(language)('land.fact.askedYesOne', { asked: '900', bird: t(language)(optionKey('bird', 'broiler')), area: areaText(4046.86, t(language)), length: '20', width: '7' }));
     const farm = after(farmOf(), [{ action: 'addHouse', to: 'broiler' }]);
     expect(changeText(farm, after(farm, [{ action: 'removeHouse', to: 'h2' }]), t(language))).toContain(t(language)('land.said.removedToOne'));
+  });
+});
+
+describe('fix round 2: what the voice and the talk are given', () => {
+  const spoken = () => voiced.speak.mock.calls.map(([, text]) => text);
+  const last = () => spoken().at(-1)!;
+  const withVoice = async () => {
+    window.localStorage.setItem('farm.assistant.voice', 'on');
+    await open();
+  };
+  const order = async (words: string, ...actions: FarmAction[]) => {
+    vi.mocked(calculationService.sayToFarm).mockResolvedValueOnce({ kind: 'do', actions });
+    await type(words);
+    await waitFor(() => expect(spoken().length).toBeGreaterThan(0));
+  };
+  /** VoiceBar says the line again: on the first tap, and when the sound is switched on. */
+  const saidAgain = () => {
+    voiced.speak.mockClear();
+    act(() => void voiced.again!());
+    fireEvent.click(box().getByRole('button', { name: 'Turn the voice off' }));
+    fireEvent.click(box().getByRole('button', { name: 'Turn the voice on' }));
+    expect(spoken()).toHaveLength(2);
+    return spoken();
+  };
+
+  it.each(['naming', 'opening a named house'])('never hands the voice a house\'s name after %s', async (what) => {
+    await withVoice();
+    await order('name it', { action: 'houseName', to: 'Zebra' });
+    if (what === 'opening a named house') {
+      await order('add', { action: 'addHouse', to: 'broiler' });
+      voiced.speak.mockClear();
+      await order('open the other', { action: 'openHouse', to: 'h1' });
+    }
+    await waitFor(() => expect(last()).toContain(what === 'naming' ? 'I changed the name of this house.' : 'House 1'));
+    expect(line()).toContain('Zebra');
+    for (const text of [...spoken(), ...saidAgain()]) expect(text).not.toContain('Zebra');
+  });
+
+  it('speaks the short text and shows the whole one', async () => {
+    await withVoice();
+    await type('how many birds on 2 acres');
+    await waitFor(() => expect(spoken().length).toBeGreaterThan(0));
+    const shownOnly = t('en')('land.fact.not-counted');
+    expect(line()).toContain(shownOnly);
+    for (const text of [...spoken(), ...saidAgain()]) expect(text).not.toContain(shownOnly);
+  });
+
+  it('forgets the talk\'s land once the land is undone', async () => {
+    await open();
+    await type('I have 5 acres');
+    await type('how to fit more chickens in same land');
+    expect(line()).toContain('For 5 acres:');
+    await type('no');
+    await type('undo');
+    await type('how to fit more chickens in same land');
+    expect(line()).not.toContain('For 5 acres:');
+    expect(line()).toContain('How much land');
+  });
+
+  it('takes land set on the screen over the talk\'s', async () => {
+    await open();
+    await type('how to fit more chickens in same land');
+    await type('1 acre');
+    expect(line()).toContain('For 1 acre:');
+    await type('no');
+    act(() => void middle.act!([{ action: 'landArea', to: 3 * 4046.86 }]));
+    await type('how to fit more chickens in same land');
+    expect(line()).toContain('For 3 acres:');
   });
 });

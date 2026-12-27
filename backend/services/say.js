@@ -51,6 +51,9 @@ function say({ text, config, assumptions = {}, loanTerms, land = null, question 
     const read = readHouse(text, question, now.config);
     if (read === "again") return { kind: "ask", question };
     if (read) return carryOut(read.actions);
+    // Something else may be a new order; what nothing reads is still an answer to this question.
+    const other = say({ text, config, assumptions, loanTerms, land, question: null, talk, runCalculation });
+    return other.kind === "unclear" ? { kind: "ask", question } : other;
   } else if (question && !TALK_QUESTIONS.has(question.id)) {
     const answer = readAnswer(text, question);
     if (answer) return carryOut(answer.actions);

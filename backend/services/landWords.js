@@ -398,7 +398,13 @@ function readFit(said) {
     const wants = !isCount || asked.birds === asked.sheds ? {} : { wants: asked.birds ? "birds" : "sheds" };
     return aboutLand(said, { kind: "fit-land", ...told, ...wants });
   }
-  if (has(whole, LAND) || has(whole, FIELD) || (isCount && asked.sheds && !asked.birds)) return null;
+  if (has(whole, LAND) || has(whole, FIELD)) {
+    // "On my land", with no size said: the land kept on the farm, or its size is asked. Sheds alone must be ones
+    // that could be, or "how many sheds on my land" counts those that stand.
+    if (!isCount || size || !MY_LAND.test(whole) || (asked.sheds && !asked.birds && !fits)) return null;
+    return { kind: "fit-land", ...told, ...(asked.birds === asked.sheds ? {} : { wants: asked.birds ? "birds" : "sheds" }) };
+  }
+  if (isCount && asked.sheds && !asked.birds) return null;
   if (size?.bare) return { kind: "ask-unit", numbers: size.bare, about: "fit-shed", ...told };
   if (size && !(size.size.lengthM && size.size.widthM)) return null;
   if (!size && !(fits && (has(whole, NAMES.SHED) || has(whole, THIS_PLACE)))) return null;
@@ -406,6 +412,10 @@ function readFit(said) {
 }
 
 /* ------------------------------ the land ------------------------------ */
+
+const MY_LAND = new RegExp(
+  `(?:${exact("my|our|mer[aei]|hamar[aei]|apn[aei]|majh[a-z]*|maz[a-z]*|aa?mch[a-z]*", "मेरा|मेरी|मेरे|हमारा|हमारी|हमारे|अपना|अपनी|अपने|माझा|माझी|माझे|माझ्या|आमचा|आमची|आमचे|आमच्या").source}) (?:own )?(?:${LAND.source}|${FIELD.source})`
+);
 
 const PROFIT = exact("profit|profitable|munaf[ae]|nafa|fayda|phayda", "मुनाफा|मुनाफे|नफा|नफ्याचा|फायदा");
 const EARN = exact("earn|income|kama(?:i|u|na|ne|o)?|utpann?a", "कमाई|कमाना|कमाने|कमाऊं|कमाऊ|आमदनी|उत्पन्न|कमवायचे");

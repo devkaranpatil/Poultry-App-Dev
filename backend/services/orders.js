@@ -5,7 +5,7 @@
 
 const ACTIONS = require("../../shared/farm-actions.json");
 const LIMITS = require("../../shared/poultry-limits.json");
-const { numbersAsDigits, readNumbers, tidy } = require("./spokenNumbers");
+const { fold, numbersAsDigits, readNumbers, tidy } = require("./spokenNumbers");
 const W = require("./orderWords");
 const { compareHouseIds } = require("../validators/houseRules");
 const { flockSize } = require("./flock");
@@ -451,59 +451,117 @@ const ORDINALS = [
   "ninth|9th|nauv[ae]|नौव[ाीे]|नवव[ाीे]|नवव्या",
   "tenth|10th|dasv[ae]|दसव[ाीे]|दहाव[ाीे]|दहाव्या",
 ].map((each) => new RegExp(`^(?:${each})$`));
-const HOUSE_WORD = /^(?:house|home|ghar|murgighar|number|num|no|घर|घरातील|मुर्गीघर|कोंबडीघर|कोंबडीघरातील|नंबर|क्रमांक)$/;
-const SHED_WORD = /^(?:sheds?|शेड)$/;
-const HOUSE_FILLER = /^(?:the|that|this|which|one|wala|wali|wale|vala|vali|please|ji|ko|wo|voh|वो|वह|यह|ते|हा|ही|वाला|वाली|वाले|वाल|को|का|की|चा|ची|चे|ला|च)$/;
-const DEMONSTRATIVE = /^(?:the|that|this|which|wo|voh|वो|वह|यह|ते|हा|ही)$/;
-/** Words that answer without saying which. None of them ever picks a house. */
-const NAMES_NONE = /^(?:yes|yeah|ok|okay|sure|haan|han|ha|ho|hoy|hmm|hum|hai|hi|hu|no|nope|nahi|nahin|nako|both|all|none|either|any|them|she|he|हाँ|हां|हा|हो|होय|जी|है|हे|नहीं|नही|नाही|नको|दोनों|दोनो|सब|सभी|दोन्ही|सगळे|सगळी|[a-z]\d+)$/;
+/**
+ * The answer to "which house?" is a closed form: the whole of what was said, with each word taken as one letter.
+ * H a house word, N "number", D digits, W a number word, O an ordinal, U "one" after an ordinal, F "wala",
+ * T "the", S "sheds" (a count), B a bird. X is any other word.
+ */
+const KINDS_OF_WORD = [
+  ["D", /^\d{1,6}$/],
+  ["N", "number|num|nambar|नंबर|नम्बर|क्रमांक|नं"],
+  ["S", /^sheds$/],
+  ["H", "house|home|ghar|murgighar|kombdighar|shed|घर|घरातील|मुर्गीघर|कोंबडीघर|कोंबडीघरातील|शेड"],
+  ["F", "wala|wali|wale|vala|vali|वाला|वाली|वाले|वाल"],
+  ["T", "the"],
+].map(([letter, pattern]) => [letter, typeof pattern === "string" ? new RegExp(`^(?:${fold(pattern)})$`) : pattern]);
+const BIRD_WORDS = [W.BIRDS, W.LAYERS, ...Object.values(W.CHOICES.bird)];
+/** Words that answer without saying which, or only fill the answer out. None of them ever picks a house. */
+const NAMES_NONE = new RegExp(`^(?:${fold("a|an|that|this|which|one|wo|voh|yes|yeah|ok|okay|sure|haan|han|ha|ho|hoy|hmm|hum|hai|hi|hu|both|all|none|either|any|them|she|he|ji|ko|please|pls|plz|sir|वो|वह|यह|ते|हा|ही|हां|हो|होय|जी|है|हे|दोनों|दोनो|सब|सभी|दोन्ही|सगळे|सगळी|कृपया|को|का|की|चा|ची|चे|ला|च")}|[a-z]\\d+)$`);
+/** Any of these, anywhere in the answer, is a refusal: nothing is picked. */
+const REFUSED = new RegExp(
+  `${W.NOT.source}|(?<![a-z])(?:cancel|neither|none|rehne do|rahne do|jaane do|jane do|rahu de)(?![a-z])|(?<![\\u0900-\\u097f])(?:${fold("रहने दो|जाने दो|राहू दे|राहू द्या|कैंसल|कॅन्सल|रद्द")})`
+);
+/** The order that was asked about, said again before the house. */
+const SAID_AGAIN = [
+  ["removeHouse", "remove|delete|drop|hatao|hata do|हटाओ|हटा दो|हटवा|काढा|काढून टाका"],
+  ["openHouse", "open|show me|show|kholo|खोलो|खोल दो|दिखाओ|उघडा|दाखवा"],
+].map(([action, verbs]) => [action, new RegExp(`^(?:(?:please|pls|plz|कृपया) )?(?:${fold(verbs)})(?: |$)`)]);
+const HOUSE_BEFORE_NO = new RegExp(`(?<![a-z\\u0900-\\u097f])(${fold("house|ghar|murgighar|shed|घर|मुर्गीघर|कोंबडीघर|शेड")}) no(?=\\.? ?\\d)`, "g");
 
 const tokensOf = (text) => text.split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean);
+/** The words of an answer or of a name, one spelling for each: "No. 2" is "number 2", "3 rd" is "3rd". */
+const answerText = (text) =>
+  tidy(text)
+    .replace(/(\d) +(st|nd|rd|th)(?![a-z])/g, "$1$2")
+    .replace(HOUSE_BEFORE_NO, "$1 number")
+    .replace(/(?<![a-z])(?:number|no)\. ?(?=\d)/g, "number ")
+    .replace(/(?<![a-z])(?:murgi|kombdi) ghar(?![a-z])/g, "ghar")
+    .replace(new RegExp(fold("(?:मुर्गी|कोंबडी) घर"), "g"), "घर")
+    .replace(/(?<![a-z])(?:poultry|chicken) house(?![a-z])/g, "house");
+
+/** The number a word stands for: "2", "two", "दोन", "do"; null when it is none. */
+const numberOf = (token) => {
+  const digits = token === "do" ? "2" : numbersAsDigits(token).trim();
+  return /^\d{1,6}$/.test(digits) ? Number(digits) : null;
+};
+
+/** Each word as its kind and, for a number or an ordinal, its value. */
+function kindsOf(tokens) {
+  const words = [];
+  for (const token of tokens) {
+    const ordinal = ORDINALS.findIndex((pattern) => pattern.test(token));
+    const listed = KINDS_OF_WORD.find(([, pattern]) => pattern.test(token))?.[0];
+    let word = { letter: "X", token };
+    if (ordinal >= 0) word = { letter: "O", token, value: ordinal + 1 };
+    else if ((token === "one" || token === "ek" || token === "एक") && words.at(-1)?.letter === "O") word = { letter: "U", token };
+    else if (listed) word = { letter: listed, token, ...(listed === "D" ? { value: Number(token) } : {}) };
+    else if (numberOf(token) !== null) word = { letter: "W", token, value: numberOf(token) };
+    else if (BIRD_WORDS.some((pattern) => token.search(pattern) === 0)) word = { letter: "B", token };
+    words.push(word);
+  }
+  return words;
+}
+const isPlainWord = (word) => word.letter !== "X" || NAMES_NONE.test(word.token);
+
+/** The house the form of an answer points to: { house } (none when the form fits two), or null when it is no form. */
+function placedBy(words, isAlone, all, offered) {
+  const shape = words.map((word) => word.letter).join("");
+  const value = words.find((word) => word.value !== undefined)?.value;
+  // "Ek number" is praise, so "one" goes before "number" only as a digit.
+  const isNumbered = /^(?:HN?|N)[DW]$/.test(shape) || /^DNH?$|^DH$|^D$/.test(shape) || (/^WNH?$/.test(shape) && value > 1) || (shape === "W" && isAlone);
+  if (isNumbered) return { house: all[value - 1] };
+  if (!/^T?O[UFHBN]{0,3}$/.test(shape)) return null;
+  // An ordinal may count the houses of the farm, the houses offered, or those of the bird named: all must agree.
+  const birds = words.filter((word) => word.letter === "B").map((word) => word.token);
+  const isThatBird = (house) =>
+    birds.every((token) =>
+      token.search(W.LAYERS) === 0
+        ? house.birdType.startsWith("layer")
+        : Object.entries(W.CHOICES.bird).filter(([, pattern]) => token.search(pattern) === 0).every(([birdType]) => house.birdType === birdType));
+  const readings = new Set([all[value - 1], offered[value - 1], ...(birds.length > 0 ? [all.filter(isThatBird)[value - 1]] : [])].filter(Boolean));
+  const [house] = readings;
+  return { house: readings.size === 1 && isThatBird(house) ? house : undefined };
+}
 
 /**
  * What the words say to "which house?": the actions of the house they name, "again" when they answer without naming
- * one of the choices, and null when they say something else. A house is named by its place in the farm's list (the
- * order of the ids, as the browser numbers them) or by the farmer's name for it; its id is never read from the words.
+ * one of the choices or refuse, and null when they say something else. Only a closed form picks a house: its number
+ * (the place in the farm's list, the order of the ids, as the browser numbers them), an ordinal, or the farmer's own
+ * name for it. Its id is never read from the words.
  */
 function readHouse(text, question, config) {
   const all = [config, ...(config.others ?? [])].filter((house) => house.id).sort((a, b) => compareHouseIds(a.id, b.id));
+  const offered = all.filter((house) => question.choices.some((each) => each.id === house.id));
   const pick = (house) => {
     const chosen = house && question.choices.find((each) => each.id === house.id);
     return chosen ? { actions: chosen.actions } : "again";
   };
-  const tokens = tokensOf(tidy(text).replace(/(\d) +(st|nd|rd|th)(?![a-z])/g, "$1$2"));
-  const said = tokens.join(" ");
-  const named = all.filter((house) => house.name && tokensOf(tidy(house.name)).join(" ") === said);
-  if (named.length > 0) return pick(named.length === 1 ? named[0] : null);
-
-  const values = new Set();
-  let isCounted = false; // a plain number that could count sheds or birds
-  let other = false; // a shed or a bird is named
-  let marked = false; // "house" or "shed" stands before the number, or an ordinal is used
-  for (const [at, token] of tokens.entries()) {
-    const ordinal = ORDINALS.findIndex((pattern) => pattern.test(token));
-    const digits = numbersAsDigits(token).trim();
-    if (ordinal >= 0) {
-      values.add(ordinal + 1);
-      marked = true;
-    } else if (/^\d{1,6}$/.test(digits)) {
-      const last = tokens[at - 1] ?? "";
-      // "The first one" says one house; "that one" says none.
-      if (token === "one" && ORDINALS.some((pattern) => pattern.test(last))) continue;
-      if (token === "one" && DEMONSTRATIVE.test(last)) continue;
-      values.add(Number(digits));
-      if (HOUSE_WORD.test(last) || SHED_WORD.test(last)) marked = true;
-      else isCounted = true;
-    } else if (HOUSE_WORD.test(token)) {
-      if (token !== "no" || tokens.length > 1) marked ||= token === "house" || token === "ghar" || token.endsWith("घर");
-    } else if (SHED_WORD.test(token) || [W.BIRDS, W.LAYERS, ...Object.values(W.CHOICES.bird)].some((pattern) => token.search(pattern) === 0)) other = true;
-    else if (!HOUSE_FILLER.test(token) && !NAMES_NONE.test(token)) return null;
-  }
-  if (values.size !== 1) return tokens.length > 0 ? "again" : null;
-  // "2 sheds" and "2 birds" fit two readings while a house is being asked for.
-  if (other && isCounted && !marked) return "again";
-  const [value] = values;
-  return pick(all[value - 1]);
+  const whole = answerText(text);
+  if (REFUSED.test(whole)) return "again";
+  let said = tokensOf(whole).join(" ");
+  const everything = said;
+  const asked = question.choices[0]?.actions[0]?.action;
+  for (const [action, verb] of SAID_AGAIN) if (action === asked) said = said.replace(verb, "");
+  said = said.replace(/^(?:(?:please|pls|plz|कृपया) )+|(?: (?:please|pls|plz|कृपया))+$/g, "");
+  const words = kindsOf(tokensOf(said));
+  const named = said ? all.filter((house) => house.name && tokensOf(answerText(house.name)).join(" ") === said) : [];
+  const placed = placedBy(words, said === everything && words.length === 1, all, offered);
+  if (placed) return pick(named.every((house) => house === placed.house) ? placed.house : null);
+  // A name picks only when one of its words is a word of its own: a house named "haan" or "2" is not picked by it.
+  if (named.length > 0 && !words.every(isPlainWord)) return pick(named.length === 1 ? named[0] : null);
+  if (named.length > 0) return "again";
+  const isAnswer = words.every(isPlainWord) && (words.length > 0 || everything !== "" || whole !== "");
+  return isAnswer ? "again" : null;
 }
 
 /** Nothing is said but the bird, its shed, small words and `more`. */

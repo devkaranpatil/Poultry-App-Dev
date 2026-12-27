@@ -665,3 +665,33 @@ describe('speed', () => {
     expect(readFileSync(`${process.cwd()}/backend/validators/requestSchemas.js`, 'utf8')).toContain(`.max(${MAX_CHARS})`);
   });
 });
+
+// "On my land" with no size: the land kept on the farm, or its size is asked.
+describe('on the land the farmer has', () => {
+  it.each([
+    ['how many birds fit on my land', {}],
+    ['how many birds on my land', {}],
+    ['how many birds can I keep on my land?', {}],
+    ['how many layers fit on my land', { birdFamily: 'layer' }],
+    ['how many sheds can I build on my land', { wants: 'sheds' }],
+    ['mere land mein kitne birds aa sakte hain', {}],
+    ['meri zameen par kitni murgi', {}],
+    ['meri zameen par kitne shed ban sakte hain', { wants: 'sheds' }],
+    ['mere plot mein kitni murgi aa sakti hain', {}],
+    ['मेरी जमीन पर कितने पक्षी आएंगे', {}],
+    ['मेरी जमीन में कितनी मुर्गियां आ सकती हैं', {}],
+    ['मेरी जमीन पर कितने शेड बन सकते हैं', { wants: 'sheds' }],
+    ['माझ्या जमिनीवर किती पक्षी बसतील', {}],
+    ['माझ्या जमिनीत किती कोंबड्या मावतील', {}],
+    ['माझ्या जमिनीवर किती शेड बांधता येतील', { wants: 'sheds' }],
+  ])('"%s" is about that land', (text, told) => {
+    expect(read(text)).toMatchObject({ kind: 'fit-land', ...told });
+    expect(read(text)).not.toHaveProperty('land');
+  });
+
+  it.each([
+    'how many birds do I have on my land', 'how many birds are there on my land', 'how many sheds on my land', 'how many sheds do I have on my land',
+    'how much is my land worth', 'how many birds died on my land', 'how many days on my land', 'how many birds did I sell from my land', 'how many birds on his land',
+    'my land', 'meri zameen par kitni murgi hai', 'meri zameen kitni hai', 'मेरी जमीन पर कितनी मुर्गियां हैं', 'मेरी जमीन कितनी है', 'माझ्या जमिनीवर किती कोंबड्या आहेत', 'माझी जमीन किती आहे',
+  ])('"%s" is not', (text) => expect(read(text)).toBeNull());
+});

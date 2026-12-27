@@ -202,10 +202,12 @@ function choices(about, land, { costInr = Infinity, allowed = () => true } = {})
   const found = [];
   // Cut down to a cost, a farm must still keep more birds than the farm has now.
   let most = costInr === Infinity ? 0 : clientFigures(about).birds;
+  let overMoney = false; // the farm as it is costs more than there is
   const offer = (kind, wanted) => {
     const shape = mostBeside(land, config, { birdType: wanted.birdType ?? birdType, housingSystem: wanted.housingSystem ?? housingSystem, maxShedLengthM: wanted.maxShedLengthM });
     if (!shape || found.length === 3) return null;
     let farm = farmOf(about, land, kind, { ...wanted, shape });
+    if (farm && farm.figures.financedCostInr > costInr) overMoney ||= kind === "land-fits";
     if (farm && farm.figures.financedCostInr > costInr) farm = withinCost(about, land, kind, { ...wanted, shape }, costInr);
     if (!farm || !farm.land.fits || !allowed(farm) || farm.figures.birds <= most) return null;
     most = farm.figures.birds;
@@ -222,7 +224,7 @@ function choices(about, land, { costInr = Infinity, allowed = () => true } = {})
     const farm = farmOf(about, land, "batches", { shape: first.config, prices: { cleaningDays: usual } });
     if (farm && farm.figures.financedCostInr <= costInr && allowed(farm)) found.push(farm);
   }
-  return { proposals: found, stoppedBy: asItIs?.stoppedBy ?? null };
+  return { proposals: found, stoppedBy: overMoney ? "money" : (asItIs?.stoppedBy ?? null) };
 }
 
 /** More birds than now that leave a bigger loss: said before anything else about them. */
@@ -265,7 +267,8 @@ function buildActions(config, birdType, shape) {
   const actions = [];
   if (birdType !== config.birdType) actions.push({ action: "bird", to: birdType });
   if (housing !== config.housingSystem) actions.push({ action: "housing", to: housing });
-  if (config.stockingDensity !== null && config.stockingDensity < sqftPerBird(birdType, housing)) actions.push({ action: "floorSpace", to: null });
+  // The farmer's own space was set for the bird that is there: another bird gets the official figure.
+  if (config.stockingDensity !== null && (birdType !== config.birdType || config.stockingDensity < sqftPerBird(birdType, housing))) actions.push({ action: "floorSpace", to: null });
   for (const [action, field] of [["width", "width"], ["length", "length"], ["sheds", "shedCount"]]) {
     if (shape[field] !== config[field] || birdType !== config.birdType) actions.push({ action, to: shape[field] });
   }
@@ -346,12 +349,15 @@ function fitLand(about, wish, land) {
   const same = birdType === config.birdType;
   const found = same ? choices(about, land) : { proposals: most ? [farmOf(about, land, "land-fits", { birdType, housingSystem, shape: most })].filter(Boolean) : [] };
   const holds = !over && found.proposals.some((each) => each.figures.birds >= asked);
-  // Where a choice holds them after all, they only do not fit in sheds of the usual length.
-  const facts = [fact("asked-fit", { asked, fits: false, bird: birdType, areaSqm: land.areaSqm, ...(holds ? { usual: true } : {}) }), over];
-  if (!over && !holds) {
+  // Where a choice holds them after all: longer sheds of this kind, or else another kind of shed or bird.
+  const longer = holds && found.proposals.some((each) => each.kind === "longer" && each.figures.birds >= asked);
+  const facts = [fact("asked-fit", { asked, fits: false, bird: birdType, areaSqm: land.areaSqm, ...(longer ? { usual: true } : holds ? { asNow: true } : {}) }), over];
+  if (!over) {
     const open = { ...land, reservedSqm: undefined };
     const kept = land.reservedSqm > 0 && (isPlaced(open) || mostBeside(open, config, { birdType, housingSystem })?.birds >= asked);
-    facts.push(kept && fact("kept-ground", { sqm: land.reservedSqm }));
+    facts.push(kept && fact("kept-ground", { sqm: land.reservedSqm, ...(holds ? { holds: true } : {}) }));
+  }
+  if (!over && !holds) {
     const needSqm = squareNeeded(config, land, { ...config, birdType, housingSystem, stockingDensity: own, ...usual });
     if (needSqm !== null) facts.push(fact("land-needed", { needSqm, haveSqm: land.areaSqm }));
   }
@@ -415,7 +421,8 @@ function fill(about, land, isShort, limit) {
   const now = totalBirds(config);
   const [first] = proposals;
   if (fit.fits && isShort) facts.push(fact("land-enough", { birds: now, areaSqm: land.areaSqm }));
-  if (stoppedBy && stoppedBy !== "land") facts.push(fact(stoppedBy, { max: stoppedBy === "shed-limit" ? LIMITS.shedCount.max : LIMITS.plannerMaxBirds }));
+  if (stoppedBy === "money") facts.push(fact("money-limit", { costInr: limit.costInr }));
+  else if (stoppedBy && stoppedBy !== "land") facts.push(fact(stoppedBy, { max: stoppedBy === "shed-limit" ? LIMITS.shedCount.max : LIMITS.plannerMaxBirds }));
   if (first) facts.push(spaceFact(first.config.birdType, first.config.housingSystem, first.config.stockingDensity), fact("not-counted"));
   return offerFarms(about, land, proposals, facts);
 }
