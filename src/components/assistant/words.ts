@@ -28,7 +28,7 @@ const OPTION_GROUP: Record<string, string> = {
 
 /** A proposal's name: what is different about it. */
 export function proposalTitle(proposal: Pick<BargainProposal, 'kind' | 'changes' | 'config'>, t: TranslateFn): string {
-  if (proposal.kind === 'smaller' || proposal.kind === 'bigger') return t(`assist.kind.${proposal.kind}`);
+  if (['smaller', 'bigger', 'land-fits', 'longer', 'batches'].includes(proposal.kind)) return t(`assist.kind.${proposal.kind}`);
   if (proposal.kind === 'contract' || proposal.kind === 'independent') return t(`assist.kind.${proposal.kind}`);
   const named = proposal.changes
     .filter((change) => change.field in OPTION_GROUP)
@@ -54,7 +54,11 @@ const NOTES_IN_FRONT = new Set(['cannot-have-both', 'asked-costs-profit']);
 export const leadText = (note: BargainNote | null, count: number, t: TranslateFn) => (note && NOTES_IN_FRONT.has(note) ? t(`assist.note.${note}`) : t(count === 1 ? 'assist.foundOne' : 'assist.found'));
 
 /** One farm on offer, as the guide says it. */
-export const proposalText = (p: BargainProposal, now: FarmFigures, t: TranslateFn) => `${proposalTitle(p, t)}: ${t('assist.birds', { n: formatNumber(p.figures.birds) })}. ${effect(now, p.figures, t)}`;
+export const proposalText = (p: BargainProposal, now: FarmFigures, t: TranslateFn, area?: (sqm: number) => string) =>
+  [
+    `${proposalTitle(p, t)}: ${t('assist.birds', { n: formatNumber(p.figures.birds) })}. ${effect(now, p.figures, t)}`,
+    p.usedSqm && area ? t('land.offer.used', { cost: rupees(p.figures.financedCostInr, t), area: area(p.usedSqm) }) : '',
+  ].filter(Boolean).join(' ');
 
 /** What a farm option gives up; `asked` is the farm the answers led to. */
 export function compromise(option: Pick<PlanOption, 'kind' | 'figures'>, asked: FarmFigures, t: TranslateFn): string {

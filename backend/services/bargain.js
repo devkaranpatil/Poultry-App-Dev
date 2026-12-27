@@ -9,11 +9,75 @@ const { OPTION_WORDS, clientConfig, figures, scenarioSetup } = require("./whatIf
 const { withEnglishFarmingTerms } = require("./assistant/search");
 const { UNITS } = require("./orderWords");
 const { numbersAsDigits } = require("./spokenNumbers");
-const { checkLand } = require("./poultry/shedLayout");
+const { layoutSheds } = require("./poultry/shedLayout");
+const { readLand, shapeFor } = require("./poultry/landFit");
+const { fitsOn, search, withPlacings } = require("./placings");
+const { flockSize, floorAreaFor, spaceFor } = require("./flock");
 
 const MIN_BIRDS = 20;
 const MAX_BIRDS = 50000;
 const MAX_PROPOSALS = 3;
+
+/* ------------------------------ the farm on its land ------------------------------ */
+
+/** Every house of a farm as the placing rule takes it, the open one first. */
+function footprintsOf(config) {
+  return [config, ...(config.others ?? [])].map((house, at) => ({
+    id: house.id ?? `h${at + 1}`,
+    birdType: house.birdType,
+    length: Number(house.length),
+    width: Number(house.width),
+    shedCount: house.shedCount || 1,
+    birds: (house.shedCount || 1) * (flockSize({ ...house, length: Number(house.length), width: Number(house.width), housing: house.housingSystem }) ?? 0),
+  }));
+}
+
+/**
+ * The land a farm is worked out on: what was said, else the farm's own. Ground the farm keeps for other uses stays kept
+ * on land said afresh, as it does when that land is set on the farm.
+ */
+function landFor(said, config) {
+  const read = readLand(said);
+  if (!read) return readLand(config.land);
+  const kept = read.reservedSqm ?? config.land?.reservedSqm;
+  return kept > 0 ? { ...read, reservedSqm: Math.min(kept, read.areaSqm) } : read;
+}
+
+/** Whether every house of the farm can be placed; null when the land is not known. */
+function onLand(config, land) {
+  if (!land) return null;
+  return { availableSqm: Math.max(0, land.areaSqm - (land.reservedSqm ?? 0)), fits: fitsOn(land, footprintsOf(config)) };
+}
+
+/** The most shed counts tried for the open house beside others, so the search stays short. */
+const MOST_SHAPES = 12;
+
+/** Another shape of the open house's sheds that holds the same birds and lets every house be placed; null when none is found. */
+function reshaped(config, land) {
+  const [open, ...others] = footprintsOf(config);
+  const { birdType, housingSystem, stockingDensity = null } = config;
+  const space = spaceFor(birdType, housingSystem, stockingDensity);
+  if (space === null || open.birds <= 0) return null;
+  const shape = (found) => ({ ...config, shedCount: found.shedCount, length: found.length, width: found.width });
+  const works = (found) => (onLand(shape(found), land).fits ? found : null);
+  if (others.length === 0) {
+    const layout = layoutSheds({ birds: open.birds, birdType, housingSystem, stockingDensity, land });
+    if (layout.land.fits && !layout.capped) return works(layout);
+    const other = shapeFor({ land, birds: open.birds, space, housingSystem, preferWidth: open.width });
+    return other && works(other);
+  }
+  if (!fitsOn(land, others)) return null;
+  const may = search();
+  const area = floorAreaFor({ birds: open.birds, birdType, housing: housingSystem, stockingDensity });
+  const width = Math.min(open.width, housingSystem === "environment-controlled" ? LIMITS.width.max : LIMITS.openShedRecommendedWidth);
+  for (let shedCount = 1; shedCount <= MOST_SHAPES && may(); shedCount++) {
+    const length = Math.ceil((area / shedCount / width) * 10) / 10;
+    if (length > LIMITS.plannerMaxShedLength) continue;
+    const found = works({ shedCount, length: Math.max(LIMITS.length.min, length), width });
+    if (found) return found;
+  }
+  return null;
+}
 
 /* ------------------------------ reading the words ------------------------------ */
 
@@ -182,6 +246,7 @@ function bargain({ text, wish: given, allowed = () => true, config: rawConfig, a
   if (base.errors) return { kind: "invalid", errors: base.errors };
   const current = { config: base.config, assumptions: base.result.assumptions };
   const now = figures(base.result);
+  const ground = landFor(land, base.config);
   const wish = given ?? readWish(text, current);
   if (!wish) return { kind: "unclear" };
   // "I have 30 lakh and want 20,000 a month": the income is the goal, the money a limit on it.
@@ -193,8 +258,20 @@ function bargain({ text, wish: given, allowed = () => true, config: rawConfig, a
   const design = (kind, change) => {
     const key = JSON.stringify(change);
     if (tried.has(key)) return tried.get(key) && { ...tried.get(key), kind };
-    const { config, next, changes } = scenarioSetup(current.config, current.assumptions, { ...change });
-    const calc = changes.length > 0 ? runCalculation(config, next) : null;
+    let { config, next, changes } = scenarioSetup(current.config, current.assumptions, { ...change });
+    let calc = changes.length > 0 ? runCalculation(config, next) : null;
+    // A flock that cannot be placed in its usual sheds may be placed in others. A length asked for is kept.
+    const isResized = ["birds", "birdType", "housingSystem"].some((field) => field in change) && !("lengthM" in change);
+    if (ground && isResized && calc && !calc.errors && !onLand(calc.config, ground).fits) {
+      const other = reshaped(calc.config, ground);
+      if (other) {
+        const sizes = { shedCount: other.shedCount, length: other.length, width: other.width };
+        const resized = Object.entries(sizes).filter(([field, to]) => calc.config[field] !== to);
+        changes = [...changes, ...resized.map(([field, to]) => ({ field, from: calc.config[field], to }))];
+        config = { ...config, ...sizes };
+        calc = runCalculation(config, next);
+      }
+    }
     if (calc?.errors) refusal = Object.values(calc.errors)[0];
     const made =
       calc && !calc.errors
@@ -204,7 +281,7 @@ function bargain({ text, wish: given, allowed = () => true, config: rawConfig, a
             config: clientConfig(calc.config),
             assumptions: calc.result.assumptions,
             figures: figures(calc.result),
-            land: checkLand(calc.config, land),
+            land: onLand(calc.config, ground),
           }
         : null;
     tried.set(key, made);
@@ -334,4 +411,4 @@ const isGoal = (text) => {
 /** Whether an amount of money is named: "I only have 15 lakh". */
 const namesMoney = (text) => /(?:₹|(?<![a-z])rs\.?) ?\d|\d ?(?:lakh|crore)/.test(plain(text));
 
-module.exports = { bargain, isGoal, namesMoney, namesProfit, readWish };
+module.exports = { bargain: withPlacings(bargain), footprintsOf, isGoal, landFor, namesMoney, namesProfit, onLand, readWish };

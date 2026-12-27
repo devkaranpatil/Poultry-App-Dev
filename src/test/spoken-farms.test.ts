@@ -46,3 +46,16 @@ it('leaves every order of the request set to the server', () => {
   expect(all.length).toBeGreaterThan(90);
   expect(all.filter((text) => wantsAnotherFarm(text) || farmAsked(text) !== null || readPart(text) !== null)).toEqual([]);
 });
+
+describe('the land and the space for birds, opened by name', () => {
+  it.each([
+    ['open land', 'land'], ['show me the land', 'land'], ['show the space for each bird', 'space'], ['show land size', 'land'], ['ज़मीन दिखाओ', 'land'], ['मेरी जमीन खोलो', 'land'], ['जमीन दाखवा', 'land'], ['zameen dikhao', 'land'], ['jamin dakhva', 'land'],
+    ['show space for birds', 'space'], ['open space', 'space'], ['जगह दिखाओ', 'space'], ['जागा दाखवा', 'space'], ['पक्षियों की जगह दिखाओ', 'space'], ['jagah dikhao', 'space'], ['jaga dakhva', 'space'],
+  ])('"%s"', (said, part) => expect(readPart(said)).toBe(part));
+
+  it.each([
+    'how much land do I need', 'add space', 'more space', 'show more space', 'increase the space', 'जगह बढ़ाओ', 'और जगह चाहिए', 'जागा वाढवा', 'जमीन कशी दाखवायची काय', 'zameen 2 acre hai',
+    'ज़मीन 2 एकड़ है', 'open Green Land farm', 'मेरा ज़मीन वाला फार्म खोलो', 'show me the landscape', 'show me the spacing', 'zyada jagah dikhao', 'aur zameen dikhao', 'chhat dikhao',
+    'show the land cost', 'जमीन का खर्च दिखाओ', 'जमिनीचे कर्ज दाखवा', 'show the land report', 'पानी की जगह दिखाओ', 'show the feed space', 'show the land loan', 'climate of my land दिखाओ', 'खाद की जगह दिखाओ', 'show manure space', 'जमीन का जोखिम दिखाओ', 'जागेचा अहवाल दाखवा', 'show me the जमीन का जोखिम', 'show me the पानी की जगह', 'show the weather on my land',
+  ])('not "%s"', (said) => expect(readPart(said)).toBeNull());
+});

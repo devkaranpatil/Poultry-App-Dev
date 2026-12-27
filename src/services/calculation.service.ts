@@ -118,7 +118,9 @@ export async function compareDesign(
 
 /** A farm the assistant offers: its setup and prices, ready to take, and its figures. */
 export interface BargainProposal {
-  kind: 'asked' | 'contract' | 'independent' | 'bird' | 'housing' | 'roof' | 'feeding' | 'smaller' | 'bigger';
+  kind: 'asked' | 'contract' | 'independent' | 'bird' | 'housing' | 'roof' | 'feeding' | 'smaller' | 'bigger' | 'land-fits' | 'longer' | 'batches';
+  /** The ground under the sheds, on the farms offered for the farmer's land. */
+  usedSqm?: number;
   changes: Array<{ field: string; from: unknown; to: unknown }>;
   config: FarmConfig;
   assumptions: PoultryAssumptions;
@@ -163,11 +165,19 @@ export interface ServerQuestion {
   expects?: string;
   /** More or less, when only that was said. */
   way?: 1 | -1;
+  /** The farmer's words the question is about, which the server reads again with the answer. */
+  words?: string;
+}
+
+/** One thing the server found out about land, space or houses, with its numbers (backend/services/landTalk.js). */
+export interface FarmFact {
+  id: string;
+  [value: string]: string | number | boolean;
 }
 
 /** What the farmer wants and has ruled out so far. The server writes it (backend/services/talk.js); the browser keeps it and sends it back. */
 export interface FarmTalk {
-  goal: 'words' | 'size' | 'longer' | 'bird' | 'none';
+  goal: 'words' | 'size' | 'longer' | 'bird' | 'fill' | 'none';
   wish?: string;
   budgetInr?: number;
   land?: PlanLand | null;
@@ -181,10 +191,12 @@ export interface FarmTalk {
 
 export type SayAnswer =
   /** `talk`: only when the order takes back something ruled out before. */
-  | { kind: 'do'; actions: FarmAction[]; talk?: FarmTalk }
+  | { kind: 'do'; actions: FarmAction[]; facts?: FarmFact[]; talk?: FarmTalk }
+  /** A question answered: nothing is changed. `offer`: actions to carry out only if the farmer says yes. */
+  | { kind: 'tell'; facts: FarmFact[]; offer?: FarmAction[]; talk?: FarmTalk }
   | { kind: 'ask'; question: ServerQuestion; talk?: FarmTalk }
   /** `moreLoses`: a bigger farm of the same birds would only lose more. */
-  | { kind: 'offer'; note: BargainNote | null; now: FarmFigures; proposals: BargainProposal[]; talk?: FarmTalk; moreLoses?: boolean }
+  | { kind: 'offer'; note: BargainNote | null; now: FarmFigures; proposals: BargainProposal[]; facts?: FarmFact[]; talk?: FarmTalk; moreLoses?: boolean }
   | { kind: 'unclear' };
 
 /** What the farmer's words ask of the farm on the screen, read by fixed rules on the server. `question` is the one still open. */
@@ -193,7 +205,7 @@ export async function sayToFarm(
   { config, assumptions, loanTerms, land, question, talk }: { config: FarmConfig; assumptions: Partial<PoultryAssumptions>; loanTerms?: LoanTerms; land?: PlanLand | null; question?: ServerQuestion | null; talk?: FarmTalk | null },
   signal?: AbortSignal
 ): Promise<SayAnswer> {
-  const open = question && { id: question.id, expects: question.expects, way: question.way, choices: question.choices.map(({ id, actions }) => ({ id, actions })) };
+  const open = question && { id: question.id, expects: question.expects, way: question.way, words: question.words, choices: question.choices.map(({ id, actions }) => ({ id, actions })) };
   const response = await postJson<{ success: true; data: SayAnswer }>(
     '/api/farm/say',
     { text, config: toFarmPayload(config), assumptions, loanTerms, land: land ?? null, question: open ?? null, talk: talk ?? null },

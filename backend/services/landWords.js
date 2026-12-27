@@ -125,7 +125,7 @@ const clean = (text) => {
 
 /* ------------------------------ things ------------------------------ */
 
-const LAND = noun("land|lands|plot|farm ?land|zameen", "जमीन|जमिन|प्लॉट|प्लाट");
+const LAND = noun("land|lands|plot|farm ?land|zameen|jamini[tn]|jamini[vw]ar", "जमीन|जमिन|प्लॉट|प्लाट");
 /** Land under crops is land too, but "my farm" is not: that may be the sheds. */
 const FIELD = noun("agricultur(?:al|e)|khet|kheti|shet|sheti", "खेत|शेत");
 const HOUSE = noun("(?:(?:poultry|chickens?|birds?|hen) )?(?:houses?|coops?)|murgi ?(?:ghar|khana)|kombdi ?ghar", "मुर्गी ?घर|मुर्गी ?खान|पोल्ट्री (?:हाउस|हाऊस|शेड)|कोंबडी ?घर|हाउस|हाऊस|कुक्कुट ?गृह");
@@ -249,7 +249,7 @@ const isAllKnown = (whole, spans, patterns, small) => restOf(whole, spans, patte
 
 /** Small words of politeness and place that are in every wish. */
 const COMMON = "please pls plz sir ji kindly so well then now just total altogether about around nearly of in on for with to at a an one i we me us ka ki ke ko mein me main par pe se hi madhe madhye var sathi la cha chi che chya dijiye जी कृपया का की के को में पर से ही कुल एकूण लगभग करीब सुमारे मध्ये मधे वर साठी ला चा ची चे च्या एक ek दीजिए";
-const OURS = "my our mera meri mere hamara hamari hamare apna apni apne majha majhi majhe maza mazi maze amchi amcha amche मेरा मेरी मेरे हमारा हमारी हमारे अपना अपनी अपने माझा माझी माझे माझ्या आमचा आमची आमचे आमच्या";
+const OURS = "my our mera meri mere hamara hamari hamare apna apni apne majha majhi majhe majhya maza mazi maze mazya amchi amcha amche amchya aamchya मेरा मेरी मेरे हमारा हमारी हमारे अपना अपनी अपने माझा माझी माझे माझ्या आमचा आमची आमचे आमच्या";
 const IS = "is hai hain ahe है हैं आहे आहेत";
 
 /** "Can I", "how do I", "sakta hu", "शकतो": asked, and to be answered with an offer. */
@@ -328,7 +328,7 @@ const FITS = exact(
 );
 /** Verbs that only ask what could be beside "can", "should" or "sakte": alone they count what is there. */
 const KEEPS = exact(
-  "keep|put|raise|rear|grow|stay|live|build|place|make|house|aa|rakh|paal|pal(?:an)?|baith|sama|reh|rah|ban|bana|laga|ho|bandhu|thevu|thevta|palu|basu",
+  "keep|put|raise|rear|grow|stay|live|build|place|make|house|aa|rakh|paal|pal(?:an)?|baith|sama|reh|rah|ban|bana|laga|ho|bandhu|bandhta|thevu|thevta|palu|basu",
   "आ|रख|पाल|बैठ|समा|रह|बन|बना|लगा|हो|बांधू|बांधता|ठेवू|ठेवता|पाळू|पाळता|बसू|बसवू|राहू"
 );
 const COULD = exact("can|could|will|would|should|possible|sak[ae]n?|sakt[aei]|sakenge|shakt[oae]|shakt[ae]t|shakel|shaktil|jay?en?g[aie]|yetil|to", "सकता|सकते|सकती|सकें|सकेंगे|सकेंगी|शकतो|शकते|शकता|शकतात|शकेल|शकतील|जाएंगी|जाएंगे|जायेंगी|जायेंगे|जाएगी|येतील|येईल");
@@ -398,7 +398,13 @@ function readFit(said) {
     const wants = !isCount || asked.birds === asked.sheds ? {} : { wants: asked.birds ? "birds" : "sheds" };
     return aboutLand(said, { kind: "fit-land", ...told, ...wants });
   }
-  if (has(whole, LAND) || has(whole, FIELD) || (isCount && asked.sheds && !asked.birds)) return null;
+  if (has(whole, LAND) || has(whole, FIELD)) {
+    // "On my land", with no size said: the land kept on the farm, or its size is asked. Sheds alone must be ones
+    // that could be, or "how many sheds on my land" counts those that stand.
+    if (!isCount || size || !MY_LAND.test(whole) || (asked.sheds && !asked.birds && !fits)) return null;
+    return { kind: "fit-land", ...told, ...(asked.birds === asked.sheds ? {} : { wants: asked.birds ? "birds" : "sheds" }) };
+  }
+  if (isCount && asked.sheds && !asked.birds) return null;
   if (size?.bare) return { kind: "ask-unit", numbers: size.bare, about: "fit-shed", ...told };
   if (size && !(size.size.lengthM && size.size.widthM)) return null;
   if (!size && !(fits && (has(whole, NAMES.SHED) || has(whole, THIS_PLACE)))) return null;
@@ -406,6 +412,10 @@ function readFit(said) {
 }
 
 /* ------------------------------ the land ------------------------------ */
+
+const MY_LAND = new RegExp(
+  `(?:${exact("my|our|mer[aei]|hamar[aei]|apn[aei]|majh[a-z]*|maz[a-z]*|aa?mch[a-z]*", "मेरा|मेरी|मेरे|हमारा|हमारी|हमारे|अपना|अपनी|अपने|माझा|माझी|माझे|माझ्या|आमचा|आमची|आमचे|आमच्या").source}) (?:own )?(?:${LAND.source}|${FIELD.source})`
+);
 
 const PROFIT = exact("profit|profitable|munaf[ae]|nafa|fayda|phayda", "मुनाफा|मुनाफे|नफा|नफ्याचा|फायदा");
 const EARN = exact("earn|income|kama(?:i|u|na|ne|o)?|utpann?a", "कमाई|कमाना|कमाने|कमाऊं|कमाऊ|आमदनी|उत्पन्न|कमवायचे");
@@ -660,4 +670,27 @@ function readLandWish(text) {
   return (manner === "order" ? readShort(said) : null) ?? readFill(said) ?? readAddHouse(said, manner) ?? readSeveralHouses(said, manner) ?? (manner === "order" ? readSetLand(said) : null);
 }
 
-module.exports = { MAX_CHARS, readLandWish };
+/** Words that may stand around a size said as the answer to "how much land?". */
+const AROUND_LAND = setOf(COMMON, OURS, IS, "it its it's the area");
+
+/**
+ * The words read as nothing but a size, for an open land question: `{ lengthM, widthM }` for two sides, "one" for a
+ * single length, null for anything else.
+ */
+function readSides(text) {
+  if (typeof text !== "string" || text.length > MAX_CHARS || isOddComma(text)) return null;
+  const spoken = clean(text);
+  if (!spoken || /(?:^|\s)[-−]\s*\d/.test(spoken) || RANGE.test(spoken)) return null;
+  const whole = spoken.replace(TWO_BEFORE_UNIT, "2");
+  const all = withUnits(whole);
+  const isOnlySize = (spans) => isAllKnown(whole, spans, [LAND, LENGTH, WIDTH, AND], AROUND_LAND);
+  const measured = sizeIn(whole, all);
+  if (measured !== "doubt" && measured?.size?.lengthM && measured.size.widthM) return isOnlySize(measured.spans) ? measured.size : null;
+  // "100 feet 50 feet": two sides with no "by" between them, each with its unit.
+  if (all.length === 0 || all.length > 2 || !all.every(isLong) || !isOnlySize(all.map((number) => ({ start: number.start, end: endOfUnit(whole, number) })))) return null;
+  if (all.length === 1) return "one";
+  const [first, second] = all.map((number) => metres(number.value, number.unit));
+  return { lengthM: Math.max(first, second), widthM: Math.min(first, second) };
+}
+
+module.exports = { MAX_CHARS, readLandWish, readSides };

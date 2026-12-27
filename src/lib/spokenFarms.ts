@@ -1,5 +1,5 @@
 import type { FarmPart } from '@/lib/farmParts';
-import { isNamed, readPlace, spoken, tidy } from '@/lib/spokenAnswers';
+import { isNamed, placeNamed, readPlace, spoken, tidy } from '@/lib/spokenAnswers';
 
 /**
  * Reads what the farmer says about their farms as a whole: start another, open a saved one, show one part of the shed.
@@ -72,7 +72,14 @@ export function farmsNamed<T extends Named>(farms: T[], name: string): T[] {
   });
 }
 
+/** In a sentence about a farm, "land" or "space" may be part of its name. */
+const FARM_SAID = pattern('\\bfarms?\\b|फार्म|फ़ार्म');
+/** "खाद की जगह" is the manure's; readPlace() knows the word only at the end of a sentence. */
+const MANURE_SAID = /खाद(?![\u0900-\u097f])/;
 const SHOW = pattern('^(show|open|go to|take me to|see)\\b|दिखा|खोल|दाखव|उघड');
+/** "Zameen dikhao": the same in Latin letters, read for the land and the space only. */
+const SHOW_ROMAN = pattern('\\b(dikhao|dikha do|dikhaiye|dakhva|dakhava|kholo)\\b');
+const MORE_ROMAN = pattern('\\b(aur|kam|zyada|jyada|jaast|jast)\\b');
 /** The parts that share the address of the shed. The more exact name comes first. */
 const PARTS: Array<[FarmPart, RegExp]> = [
   ['roofSheet', pattern('\\b(roof(ing)? )?sheets?\\b|शीट|पत्र')],
@@ -81,12 +88,20 @@ const PARTS: Array<[FarmPart, RegExp]> = [
   ['sideWalls', pattern('\\b(side )?walls?\\b|\\bcurtains?\\b|दीवार|भिंत|पर्द|पडद')],
   ['entry', pattern('\\b(door|doors|entry|entrance)\\b|दरवाज|प्रवेश')],
   ['frame', pattern('\\b(frame|pillars?)\\b|ढांच|खंभ|सांगाड|खांब')],
+  ['land', pattern('\\b(land|zameen|zamin|jameen|jamin)\\b|ज़मीन|जमीन|जमिन')],
+  ['space', pattern('\\b(space|jagah|jaga)\\b|जगह|जागा')],
   ['size', pattern('\\bsize\\b|आकार')],
 ];
 
 /** "Show me the roof": the part to open. Only short requests, so "show me a cheaper roof" stays a wish. */
 export function readPart(said: string): FarmPart | null {
   const text = spoken(said);
-  if (!SHOW.test(text) || ASKING.test(text) || text.split(' ').length > 6 || pattern('^open[ -]sided|\\b(less|more|cheaper|lower|higher|another|other|with)\\b|सस्त|स्वस्त|कम|ज्यादा|जास्त').test(text)) return null;
-  return PARTS.find(([, words]) => words.test(text))?.[0] ?? null;
+  const isShow = SHOW.test(text);
+  if (!(isShow || (SHOW_ROMAN.test(text) && !MORE_ROMAN.test(text))) || ASKING.test(text) || text.split(' ').length > 6 || pattern('^open[ -]sided|\\b(less|more|cheaper|lower|higher|another|other|with)\\b|सस्त|स्वस्त|कम|ज्यादा|जास्त').test(text)) return null;
+  const part = PARTS.find(([, words]) => words.test(text))?.[0] ?? null;
+  if (part !== 'land' && part !== 'space') return isShow ? part : null;
+  // Another page or part named with it wins: "show the land cost", "पानी की जगह". "Space for birds" is the space.
+  const place = placeNamed(said);
+  const isOther = place !== null && place !== 'sheds' && !(part === 'space' && place === 'chickens');
+  return isOther || MANURE_SAID.test(text) || FARM_SAID.test(text) ? null : part;
 }
