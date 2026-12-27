@@ -1,6 +1,7 @@
 import { translate } from '@/context/I18nContext';
 import { farmTotals, type FarmTotals } from '@/lib/farmTotals';
 import { computeLoanPlan, poultryLoanTerms, type LoanPlan, type LoanTerms } from '@/lib/loan';
+import { buildLandReport, type LandReport } from './landReport';
 import type { PoultryAssumptions, PoultryReturns } from '@/lib/poultryFinance';
 import { assumptionSource } from '@/lib/poultrySources';
 import { sectionCostLabel } from '@/lib/sectionCosts';
@@ -49,8 +50,15 @@ export interface ReportData {
   /** The assumptions the figures were worked out with. */
   assumptions: PoultryAssumptions;
   financials: PoultryReturns;
-  /** All the sheds of a farm with different birds, or null; everything else in the report but the loan is about the open sheds. */
+  /**
+   * All the sheds of a farm with several houses, or null; everything else in the report but the loan is about the open
+   * sheds. `names` follow `kinds`, each house by its number, name and bird.
+   */
   whole: (FarmTotals & { names: string[] }) | null;
+  /** The land, every house on it, and the houses kept tighter than the official figure. */
+  landReport: LandReport;
+  /** The open house, as the notes about "these sheds only" name it. */
+  openName: string;
   /** What the first page states: the whole farm's birds, cost and year. */
   totals: FarmTotals;
   /** Bank loan, repayment schedule and debt cover for the project. */
@@ -95,6 +103,11 @@ export function buildReportData(input: BuildReportInput): ReportData {
   const assumptions = result.assumptions;
   const financials = result.returns;
   const totals = farmTotals(result);
+  const landReport = buildLandReport(config, result, tr);
+  const titled = (id: string | undefined, bird: string) => {
+    const house = landReport.houses.find((each) => each.id === id);
+    return house ? `${house.title} (${house.bird})` : bird;
+  };
   const items = [
     { label: tr('cost.civil'), amount: cost.civilCost },
     { label: tr('cost.roofSheet'), amount: cost.roofSheetCost },
@@ -141,7 +154,9 @@ export function buildReportData(input: BuildReportInput): ReportData {
     result,
     assumptions,
     financials,
-    whole: totals.kinds.length > 0 ? { ...totals, names: totals.kinds.map((kind) => tr(optionKey('bird', kind.birdType))) } : null,
+    whole: totals.kinds.length > 0 ? { ...totals, names: totals.kinds.map((kind) => titled(kind.id, tr(optionKey('bird', kind.birdType)))) } : null,
+    landReport,
+    openName: titled(totals.kinds.length > 0 ? config.id : undefined, tr(optionKey('bird', config.birdType))),
     totals,
     loan: computeLoanPlan(totals.returns.capitalCost, totals.returns.subsidyAmount, totals.returns, input.loanTerms ?? poultryLoanTerms(config.birdType)),
     costItems: items.map((item) => ({ ...item, share: item.amount / itemsTotal })),

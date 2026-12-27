@@ -2,6 +2,7 @@ import type { Locale } from '@/i18n/messages';
 import { formatINR } from '@/lib/format';
 import { PROJECTION_YEARS } from '@/lib/poultryFinance';
 import { priceFieldOf, type PriceField } from '@/lib/priceSensitivity';
+import { landHeading, shedsText } from './landReport';
 import type { ReportData, ReportTranslate } from './reportData';
 
 /**
@@ -45,17 +46,37 @@ const STYLE = `
   tr.total td { font-weight: 700; border-top: 1.5px solid #1d5b44; }
   ul { margin: 1mm 0; padding-left: 5mm; }
   footer { margin-top: 8mm; font-size: 8.5pt; color: #55645c; }
+  table.houses { font-size: 9.5pt; }
+  table.houses td:first-child, table.land td { overflow-wrap: anywhere; }
+  table.land td:first-child { width: 32%; color: #55645c; }
+  table.long { break-inside: auto; }
+  tr { break-inside: avoid; }
+  .note ul { margin: 1mm 0; }
+  .note p { margin: 1mm 0 0; }
 `;
 
-/** The farm with all its sheds, kind by kind, and what the pages after it are about. */
-function wholeFarmHtml({ whole, labels }: ReportData, t: ReportTranslate): string {
-  if (!whole) return '';
-  const row = (name: string, birds: number, cost: number, year: number, kind = '') =>
-    `<tr${kind}><td>${esc(name)}</td><td class="n">${esc(num(birds, 0))}</td><td class="n">${esc(rupees(cost))}</td><td class="n">${esc(rupees(year))}</td></tr>`;
-  const head = [t('groups.label'), t('report.print.birds'), t('groups.build'), t('report.print.profitYear')].map((label, index) => `<th${index ? ' class="n"' : ''}>${esc(label)}</th>`).join('');
-  return `<h2>${esc(t('groups.whole'))}</h2>
-<table><thead><tr>${head}</tr></thead><tbody>${whole.kinds.map((kind, index) => row(whole.names[index], kind.birds, kind.projectCost, kind.annualProfit)).join('')}${row(t('groups.whole'), whole.birds, whole.projectCost, whole.returns.annualProfit, ' class="total"')}</tbody></table>
-<p class="meta">${esc(t('groups.wholeHint'))} ${esc(t('groups.only', { bird: labels.bird }))}</p>`;
+/** The land, then every house in a row of its own, and on a farm of several the whole farm under them. */
+function landHousesHtml({ whole, landReport, openName }: ReportData, t: ReportTranslate): string {
+  const { land, houses } = landReport;
+  if (houses.length === 0) return '';
+  const money = (value: number | null) => (value === null ? '–' : rupees(value));
+  const row = (name: string, sheds: string, birds: number, cost: number | null, revenue: number | null, profit: number | null, kind = '') =>
+    `<tr${kind}><td>${name}</td><td>${esc(sheds)}</td><td class="n">${esc(num(birds, 0))}</td><td class="n">${esc(money(cost))}</td><td class="n">${esc(money(revenue))}</td><td class="n">${esc(money(profit))}</td></tr>`;
+  const head = [t('report.col.house'), t('report.col.sheds'), t('report.print.birds'), t('groups.build'), t('report.col.revenue'), t('report.print.profitYear')]
+    .map((label, index) => `<th${index > 1 ? ' class="n"' : ''}>${esc(label)}</th>`)
+    .join('');
+  const rows = houses.map((house) => row(esc(`${house.title} (${house.bird})`), shedsText(house, t), house.birds, house.projectCost, house.annualRevenue, house.annualProfit)).join('');
+  const total = whole ? row(esc(t('groups.whole')), '', whole.birds, whole.projectCost, whole.returns.annualRevenue, whole.returns.annualProfit, ' class="total"') : '';
+  const landTable = land.length ? `<table class="land"><tbody>${land.map(([label, value]) => `<tr><td>${esc(label)}</td><td>${esc(value)}</td></tr>`).join('')}</tbody></table>` : '';
+  return `<h2>${esc(landHeading(landReport, Boolean(whole), t))}</h2>
+${landTable}<table class="houses long"><thead><tr>${head}</tr></thead><tbody>${rows}${total}</tbody></table>
+${whole ? `<p class="meta">${esc(t('groups.wholeHint'))} ${esc(t('groups.only', { bird: openName }))}</p>` : ''}`;
+}
+
+/** Houses kept tighter than the official figure, told in words at the top of the page. */
+function tightHtml({ landReport }: ReportData, t: ReportTranslate): string {
+  if (landReport.warnings.length === 0) return '';
+  return `<div class="note"><strong>${esc(t('report.tight.title'))}</strong><ul>${landReport.warnings.map((each) => `<li>${esc(each)}</li>`).join('')}</ul><p>${esc(t('report.tight.effect'))}</p></div>`;
 }
 
 export function renderReportHtml(data: ReportData, { t, locale }: { t: ReportTranslate; locale: Locale }): string {
@@ -136,7 +157,7 @@ export function renderReportHtml(data: ReportData, { t, locale }: { t: ReportTra
 <p class="meta">${esc(data.location || t('report.print.noLocation'))} · ${esc(date)}</p>
 ${review}
 <div class="keys">${keys}</div>
-${wholeFarmHtml(data, t)}
+${tightHtml(data, t)}${landHousesHtml(data, t)}
 <h2>${esc(t('report.print.shed'))}</h2>
 ${shed}
 <h2>${esc(t('report.print.capitalCost'))}</h2>
@@ -207,8 +228,8 @@ export function renderBankSummaryHtml(data: ReportData, { t, locale }: { t: Repo
   // Its own line, not a table cell: a scheme's full name is long, and the figures' column does not wrap.
   const schemeLine = `<p><b>${esc(t('bank.scheme'))}:</b> ${esc(scheme)}</p>`;
 
-  // On a farm with different birds a price is that of the open sheds' bird.
-  const ofBird = data.whole ? ` (${labels.bird})` : '';
+  // On a farm of several houses a price is that of the open one.
+  const ofBird = data.whole ? ` (${data.openName})` : '';
   const field = priceFieldOf(financials, assumptions);
   const planPrice = Number((assumptions as unknown as Record<string, number>)[field]);
   const priceText = (value: number) => t(PRICE_KEY[field], { price: num(value, 2) });
@@ -256,7 +277,7 @@ export function renderBankSummaryHtml(data: ReportData, { t, locale }: { t: Repo
 <p class="meta">${esc(`${labels.bird}: ${num(result.flock.birds, 0)} · ${labels.housing} · ${num(config.length)} m × ${num(config.width)} m · ${labels.farmingModel}`)}</p>
 ${review}
 <div class="keys">${keys}</div>
-${data.whole ? `<p>${esc(data.whole.names.map((name, index) => `${name}: ${num(data.whole!.kinds[index].birds, 0)}`).join(' · '))}</p>` : ''}
+${tightHtml(data, t)}
 <h2>${esc(t('bank.finance'))}</h2>
 ${finance}
 ${schemeLine}
@@ -266,7 +287,7 @@ ${earnings}
 <h2>${esc(t('report.print.loan'))}</h2>
 ${repayment}
 <h2>${esc(t('bank.risk'))}</h2>
-<ul>${risks.map((item) => `<li>${esc(item)}</li>`).join('')}</ul>
+<ul>${risks.map((item) => `<li>${esc(item)}</li>`).join('')}</ul>${data.landReport.houses.length ? `\n${landHousesHtml(data, t)}` : ''}
 <footer>${esc(t('report.print.disclaimer'))}</footer>
 </body>
 </html>`;

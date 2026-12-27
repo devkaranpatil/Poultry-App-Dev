@@ -1,5 +1,7 @@
 import type { Workbook, Worksheet } from 'exceljs';
 import { PROJECTION_YEARS, RUNNING_COST_CYCLE_DAYS } from '@/lib/poultryFinance';
+import { translate } from '@/context/I18nContext';
+import { landHeading, shedsText } from './landReport';
 import { downloadBlob, reportFileName, type ReportData } from './reportData';
 import { APP_NAME } from '@/config/app';
 
@@ -68,6 +70,8 @@ export async function buildExcelWorkbook(data: ReportData): Promise<Workbook> {
   const sectionSheet = workbook.addWorksheet('By section');
   const returns = workbook.addWorksheet('Production & returns');
   const wholeSheet = data.whole ? workbook.addWorksheet('Whole farm') : null;
+  const { landReport } = data;
+  const houseSheet = landReport.houses.length > 0 ? workbook.addWorksheet('Land and houses') : null;
   const loanSheet = workbook.addWorksheet('Bank loan');
   const compliance = workbook.addWorksheet('Schemes & compliance');
   const climate = workbook.addWorksheet('Climate');
@@ -337,8 +341,8 @@ export async function buildExcelWorkbook(data: ReportData): Promise<Workbook> {
   const wholeTotalRow = 5 + (whole?.kinds.length ?? 0);
   const wholeRef = (key: (typeof WHOLE_COLUMNS)[number]) => `'Whole farm'!$${'BCDEFGH'[WHOLE_COLUMNS.indexOf(key)]}$${wholeTotalRow}`;
   if (whole && wholeSheet) {
-    sheetTitle(wholeSheet, 'The whole farm', `The other sheets, except the bank loan, are for these sheds only: ${labels.bird}.`);
-    wholeSheet.columns = [{ width: 26 }, { width: 12 }, ...WHOLE_COLUMNS.slice(1).map(() => ({ width: 18 }))];
+    sheetTitle(wholeSheet, 'The whole farm', `The other sheets, except the bank loan, are for these sheds only: ${data.openName}.`);
+    wholeSheet.columns = [{ width: 40 }, { width: 12 }, ...WHOLE_COLUMNS.slice(1).map(() => ({ width: 18 }))];
     wholeSheet.getRow(4).values = ['Birds', 'Housed', 'Capital cost', 'Cost to start', 'Financed cost', 'Revenue a year', 'Running cost a year', 'Profit a year'];
     styleHeaderRow(wholeSheet, 4);
     const live = { birds: sheetRef('birds'), capitalCost: `Cost!$B$${capitalRow}`, projectCost: `Cost!$B$${projectRow}`, financedCost: sheetRef('financed'), annualRevenue: sheetRef('revenue'), annualOperatingCost: sheetRef('cost'), annualProfit: sheetRef('profit') };
@@ -359,6 +363,35 @@ export async function buildExcelWorkbook(data: ReportData): Promise<Workbook> {
       cell.numFmt = key === 'birds' ? NUMBER_FORMAT : INR_FORMAT;
     });
     wholeSheet.getRow(wholeTotalRow).font = { bold: true };
+  }
+
+  /* -------------------------- Land and houses -------------------------- */
+  // Names are the farmer's text. They go in as strings, which Excel never works out as formulas.
+  if (houseSheet) {
+    const en = (key: string, vars?: Record<string, string | number>) => translate('en', key, vars);
+    sheetTitle(houseSheet, landHeading(landReport, Boolean(whole), en));
+    houseSheet.columns = [{ width: 34 }, { width: 40 }, { width: 22 }, { width: 36 }, { width: 10 }, { width: 18 }, { width: 18 }, { width: 18 }];
+    let row = 3;
+    for (const [label, value] of landReport.land) {
+      houseSheet.getCell(`A${row}`).value = label;
+      houseSheet.getCell(`B${row}`).value = value;
+      houseSheet.mergeCells(`B${row}:H${row}`);
+      houseSheet.getCell(`B${row}`).alignment = { wrapText: true, vertical: 'top' };
+      if (value.length > 110) houseSheet.getRow(row).height = 30;
+      row += 1;
+    }
+    row += 1;
+    houseSheet.getRow(row).values = ['House', 'Name', 'Bird', 'Sheds and size', 'Birds', 'Cost to start', 'Revenue a year', 'Profit a year'];
+    styleHeaderRow(houseSheet, row);
+    for (const house of landReport.houses) {
+      row += 1;
+      const at = houseSheet.getRow(row);
+      at.values = [house.number, house.label, house.bird, shedsText(house, en), house.birds, house.projectCost ?? '-', house.annualRevenue ?? '-', house.annualProfit ?? '-'];
+      at.alignment = { wrapText: true, vertical: 'top' };
+      at.getCell(1).alignment = { horizontal: 'left', vertical: 'top' };
+      at.getCell(5).numFmt = NUMBER_FORMAT;
+      [6, 7, 8].forEach((column) => (at.getCell(column).numFmt = INR_FORMAT));
+    }
   }
 
   /* ----------------------------- Bank loan ----------------------------- */
@@ -466,6 +499,18 @@ export async function buildExcelWorkbook(data: ReportData): Promise<Workbook> {
   ]);
   summary.getCell('A14').value = 'Planning estimate, not a quotation. Confirm prices, schemes and siting locally.';
   summary.getCell('A14').font = { italic: true, color: { argb: MUTED } };
+  if (data.whole) summary.getCell('B5').alignment = { wrapText: true, vertical: 'top' };
+  if (landReport.warnings.length > 0) {
+    summary.getCell('A16').value = translate('en', 'report.tight.title');
+    summary.getCell('A16').font = { bold: true, color: { argb: 'FFA66814' } };
+    [...landReport.warnings, translate('en', 'report.tight.effect')].forEach((words, index) => {
+      const row = 17 + index;
+      summary.getCell(`A${row}`).value = words;
+      summary.mergeCells(`A${row}:D${row}`);
+      summary.getCell(`A${row}`).alignment = { wrapText: true, vertical: 'top' };
+      summary.getRow(row).height = 48;
+    });
+  }
 
   /* -------------------------------- Shed ------------------------------- */
   sheetTitle(shedSheet, 'The shed and the birds');
