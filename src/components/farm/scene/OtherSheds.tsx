@@ -46,5 +46,5 @@ function OtherShed({ shed, x, quality, onOpen }: PlacedShed & { quality: RenderQ
 
 /** The farm's sheds for other birds, one building for each kind, as the open sheds are drawn as one. */
 export function OtherSheds({ placed, quality, onOpen }: { placed: PlacedShed[]; quality: RenderQuality; onOpen?: (bird: BirdType) => void }) {
-  return placed.map(({ shed, x }) => <OtherShed key={shed.birdType} shed={shed} x={x} quality={quality} onOpen={onOpen ? () => onOpen(shed.birdType) : undefined} />);
+  return placed.map(({ shed, x }) => <OtherShed key={shed.id} shed={shed} x={x} quality={quality} onOpen={onOpen ? () => onOpen(shed.birdType) : undefined} />);
 }

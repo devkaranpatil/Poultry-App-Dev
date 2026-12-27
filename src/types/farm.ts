@@ -2,7 +2,9 @@ import indiaLocations from '../../shared/india-locations.json';
 import poultryLimits from '../../shared/poultry-limits.json';
 import type { PlanSection } from '@/types/plan';
 import type { BatchDates, PoultryAssumptions, PoultryReturns } from '@/lib/poultryFinance';
+import { cleanHouseName, fillHouseIds, normalizeFarmLand } from '@/lib/houseRules';
 import { normalizeGroups } from '@/lib/shedGroups';
+import type { Crowding, FarmLand } from '@/types/land';
 import {
   DEFAULT_POULTRY_CONFIG,
   type BeneficiaryCategory,
@@ -31,14 +33,24 @@ export type {
   SideWalls,
 } from '@/types/poultry';
 
-/** Sheds of another bird on the same farm; state, district and category are the farm's. */
-export interface ShedGroup extends Omit<PoultryConfig, 'state' | 'district' | 'beneficiaryCategory'> {
+/** What tells one house (sheds of one size and one bird) from another. */
+export interface HouseLabel {
+  /** 1 to 8 letters and digits; it stays with the house whichever one is open. */
+  id: string;
+  /** The farmer's own name for it: text of at most 40 characters, never trusted. */
+  name?: string;
+}
+
+/** Another house of the same farm, not the open one; state, district, category and land are the farm's. */
+export interface ShedGroup extends Omit<PoultryConfig, 'state' | 'district' | 'beneficiaryCategory'>, HouseLabel {
   /** Only the prices and rates the farmer changed; the rest are the usual ones for the bird and the state. */
   prices: Record<string, number>;
 }
 
-/** The setup the planner works on: the open sheds, and the farm's sheds of other birds (absent when there are none). */
-export interface FarmConfig extends PoultryConfig {
+/** The setup the planner works on: the open house, and the farm's other houses (absent when there are none). */
+export interface FarmConfig extends PoultryConfig, HouseLabel {
+  /** The farmer's land; absent when it is not known. */
+  land?: FarmLand;
   others?: ShedGroup[];
 }
 
@@ -95,7 +107,7 @@ export const OPEN_SHED_MAX_WIDTH = poultryLimits.openShedMaxWidth;
 /** The width the planner suggests for an open-sided shed (TNAU: 22 to 25 ft); wider needs a ridge vent. */
 export const OPEN_SHED_RECOMMENDED_WIDTH = poultryLimits.openShedRecommendedWidth;
 
-export const DEFAULT_CONFIG: FarmConfig = DEFAULT_POULTRY_CONFIG;
+export const DEFAULT_CONFIG: FarmConfig = { id: 'h1', ...DEFAULT_POULTRY_CONFIG };
 
 /** Which sidebar sections are complete; the 3D view's checklist follows it. */
 export interface SetupSectionProgress {
@@ -130,7 +142,8 @@ function pickShedCount(value: unknown): number {
 
 /**
  * Builds a complete setup from partial or untrusted input (saved setups, share links, localStorage), keeping only
- * known fields, replacing invalid values with defaults, and making the choices a bird or shed type forces.
+ * known fields, replacing invalid values with defaults, and making the choices a bird or shed type forces. Houses
+ * without a good id of their own get one: h1, h2, ... on a farm from before there were ids.
  */
 export function normalizeFarmConfig(config?: Partial<FarmConfig> | null): FarmConfig {
   const input: Partial<Record<keyof FarmConfig, unknown>> = config ?? {};
@@ -139,7 +152,13 @@ export function normalizeFarmConfig(config?: Partial<FarmConfig> | null): FarmCo
   const tiers = Number(input.cageTiers);
   // Sizes from a share link or an old save are kept within the limits the screens enforce, ridge above the eaves.
   const eavesHeight = pickDimension('eavesHeight', input.eavesHeight, d.eavesHeight);
+  const others = normalizeGroups(input.others);
+  const [id, ...otherIds] = fillHouseIds([input.id, ...others.map((each) => each.id)]);
+  const name = cleanHouseName(input.name);
+  const land = normalizeFarmLand(input.land);
   const next: FarmConfig = {
+    id,
+    ...(name ? { name } : {}),
     length: pickDimension('length', input.length, d.length),
     width: pickDimension('width', input.width, d.width),
     eavesHeight,
@@ -162,9 +181,10 @@ export function normalizeFarmConfig(config?: Partial<FarmConfig> | null): FarmCo
     beneficiaryCategory: pickOption(CATEGORY_OPTIONS, input.beneficiaryCategory, d.beneficiaryCategory),
     state: pickString(input.state, d.state),
     district: pickString(input.district, d.district),
+    ...(land ? { land } : {}),
+    ...(others.length > 0 ? { others: others.map((each, index) => ({ ...each, id: otherIds[index] })) } : {}),
   };
-  const others = normalizeGroups(input.others, next.birdType);
-  return keepCompatible(others.length > 0 ? { ...next, others } : next);
+  return keepCompatible(next);
 }
 
 /**
@@ -211,6 +231,8 @@ export interface FlockInfo {
   product: 'meat' | 'eggs';
   sqftPerBird: number | null;
   normSqftPerBird: number | null;
+  /** Only when the farmer's own space is below the official figure; no other figure counts it. */
+  crowding: Crowding | null;
 }
 
 export interface WorkingCapital {
@@ -335,8 +357,8 @@ export interface ReferenceContext {
   } | null;
 }
 
-/** One kind of bird on a farm that has several. */
-export interface KindFigures {
+/** One house on a farm that has several. */
+export interface KindFigures extends HouseLabel {
   birdType: BirdType;
   farmingModel: FarmingModel;
   shedCount: number;
@@ -354,7 +376,7 @@ export interface KindFigures {
 /** The money of a year, for one kind of bird or for the whole farm. */
 export type MoneyYear = Pick<PoultryReturns, 'capitalCost' | 'subsidyAmount' | 'netInvestment' | 'annualRevenue' | 'annualOperatingCost' | 'annualProfit' | 'paybackYears'>;
 
-/** All the sheds of a farm with several kinds of birds together. */
+/** All the sheds of a farm with several houses together. */
 export interface WholeFarm {
   birds: number;
   shedCount: number;
@@ -364,12 +386,12 @@ export interface WholeFarm {
   projectCost: number;
   financedCost: number;
   returns: MoneyYear;
-  /** The open sheds first. */
+  /** One for each house, the open one first; two may keep the same bird. */
   kinds: KindFigures[];
 }
 
 export interface CalculationResult {
-  /** Only on a farm with several kinds of birds; everything else here is about the open sheds. */
+  /** Only on a farm with several houses; everything else here is about the open sheds. */
   farm?: WholeFarm;
   /** Identical sheds this result covers (1 when the farm has one shed). */
   shedCount: number;

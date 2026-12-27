@@ -28,6 +28,8 @@ const NAME: Record<string, string> = {
   sideWalls: 'design.tab.sideWalls', entry: 'design.tab.entry', feeding: 'design.tab.feeding', cageTiers: 'design.cageTiers', state: 'left.state', district: 'left.district', category: 'design.category',
   length: 'left.length', width: 'left.width', eavesHeight: 'left.eaves', ridgeHeight: 'left.ridge', sheds: 'start.result.shedCount', floorSpace: 'design.stockingDensity', birds: 'assist.row.birds',
   addBirds: 'groups.add', openBirds: 'groups.openName', removeBirds: 'groups.openName',
+  addHouse: 'groups.add', openHouse: 'groups.openName', removeHouse: 'groups.openName', houseName: 'groups.openName',
+  landArea: 'start.result.landAvailable', landLength: 'left.length', landWidth: 'left.width', landReserved: 'start.result.landAvailable',
   loanSharePct: 'loan.share', interestPct: 'loan.interest', tenureYears: 'loan.tenure', moratoriumMonths: 'loan.moratorium', loanFrequency: 'loan.frequency',
 };
 /** The options.* group a choice's values are named under. */
@@ -105,7 +107,7 @@ export function refusalQuestion({ action, reason, limits, suits }: Refusal, acti
   const id = action.action;
   const what = nameOf(id, t);
   /** The whole order with this one part put right, so nothing else that was said is lost. */
-  const instead = (to: string | number) => actions.map((each) => (each === action ? { action: id, to } : each));
+  const instead = (to: string | number) => (actions.includes(action) ? actions.map((each) => (each === action ? { action: id, to } : each)) : [...actions, { action: id, to }]);
   const spec = specOf(id);
   if (reason === 'outside-limits' && limits && spec) {
     const now = id === 'birds' ? flockOf(farm.config) : Number(read(farm, spec));

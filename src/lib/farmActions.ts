@@ -1,12 +1,13 @@
 import FARM_ACTION_LIST from '../../shared/farm-actions.json';
 import limits from '../../shared/poultry-limits.json';
 import { withConfig, type FarmState } from '@/lib/farmState';
+import { LAND_LIMITS, MAX_HOUSES, areaOf, cleanHouseName, landKey } from '@/lib/houseRules';
 import { flockSize, lengthForBirds } from '@/lib/flock';
 import { ASSUMPTION_LIMITS, LOAN_LIMITS, type Range } from '@/lib/inputLimits';
 import { PERIODS_PER_YEAR, normalizeLoanTerms, type LoanTerms } from '@/lib/loan';
 import type { PoultryAssumptions } from '@/lib/poultryFinance';
 import type { PoultryConfig } from '@/types/poultry';
-import { addBirds, birdsKept, isMixed, openBirds, removeBirds } from '@/lib/shedGroups';
+import { addBirds, addHouse, birdsKept, houses, housesOf, isMixed, openBirds, openHouse, removeBirds, removeHouse } from '@/lib/shedGroups';
 import { MIN_RISE, PART_VALUES, isOptionLocked, type OptionPart } from '@/lib/sceneEdit';
 import {
   BIRD_OPTIONS,
@@ -23,14 +24,15 @@ import {
   type DimensionKey,
   type FarmConfig,
 } from '@/types/farm';
+import type { FarmLand } from '@/types/land';
 
 interface ActionSpec {
   id: string;
-  /** `groups`: the sheds of one kind of bird, added, opened or removed. */
+  /** `groups`: the houses of the farm and its land. The language model is never given these (orderReading.js). */
   group: 'settings' | 'price' | 'loan' | 'groups';
   field: string;
-  /** `birds` sets the shed's length to hold that many. */
-  kind: 'choice' | 'number' | 'birds';
+  /** `birds` sets the shed's length to hold that many; `land` is a number of the farm's land. */
+  kind: 'choice' | 'number' | 'birds' | 'land' | 'text';
   unit?: string;
 }
 
@@ -46,14 +48,15 @@ export interface FarmAction {
 
 export interface Refusal {
   action: FarmAction;
-  reason: 'unknown' | 'not-a-number' | 'whole-number' | 'outside-limits' | 'no-such-choice' | 'does-not-suit';
+  reason: 'unknown' | 'not-a-number' | 'whole-number' | 'outside-limits' | 'no-such-choice' | 'does-not-suit' | 'needs-land-area';
   /** What is allowed, for a number outside it. */
   limits?: Range;
-  /** The choices that do suit this farm. */
+  /** The choices that do suit this farm. For `openBirds` and `removeBirds`, the ids of the houses when several keep that bird. */
   suits?: Array<string | number>;
 }
 
-export type ActionResult = { ok: true; farm: FarmState } | { ok: false; refusal: Refusal };
+/** `reserveCut`: the ground kept for other uses was more than the land that is left, and is now all of it (sq m). */
+export type ActionResult = { ok: true; farm: FarmState; reserveCut?: { from: number; to: number } } | { ok: false; refusal: Refusal };
 
 type Value = string | number;
 type Refuse = (reason: Refusal['reason'], more?: Pick<Refusal, 'limits' | 'suits'>) => ActionResult;
@@ -176,17 +179,131 @@ function choose(farm: FarmState, spec: ActionSpec, { to }: FarmAction, refuse: R
   return accept(put(farm, spec, to));
 }
 
-const GROUP_CHANGE: Record<string, (farm: FarmState, bird: BirdType) => FarmState | null> = { addBirds, openBirds, removeBirds };
+const GROUP_CHANGE: Record<string, (farm: FarmState, bird: BirdType) => FarmState | null> = { addBirds, addHouse, openBirds, removeBirds };
 
-/** Adds, opens or removes the sheds of one kind of bird. */
-function changeGroups(farm: FarmState, spec: ActionSpec, { to }: FarmAction, refuse: Refuse): ActionResult {
-  const kept = birdsKept(farm.config);
-  const all = BIRD_OPTIONS.map((option) => option.value) as BirdType[];
-  const suits = spec.id === 'addBirds' ? all.filter((bird) => !kept.includes(bird)) : spec.id === 'removeBirds' && !isMixed(farm.config) ? [] : kept;
-  const bird = all.find((each) => each === to);
+const ALL_BIRDS = BIRD_OPTIONS.map((option) => option.value) as BirdType[];
+
+/** The birds a house can be added, opened or removed by. */
+function birdsFor(id: string, { config }: FarmState): BirdType[] {
+  const kept = birdsKept(config);
+  const isFull = (config.others?.length ?? 0) + 1 >= MAX_HOUSES;
+  if (id === 'addHouse') return isFull ? [] : ALL_BIRDS;
+  if (id === 'addBirds') return isFull ? [] : ALL_BIRDS.filter((bird) => !kept.includes(bird));
+  return id === 'removeBirds' && !isMixed(config) ? [] : kept;
+}
+
+/** Adds, opens or removes a house by its bird. */
+function changeByBird(farm: FarmState, spec: ActionSpec, { to }: FarmAction, refuse: Refuse): ActionResult {
+  const suits = birdsFor(spec.id, farm);
+  const bird = ALL_BIRDS.find((each) => each === to);
   if (!bird) return refuse('no-such-choice', { suits });
   const next = GROUP_CHANGE[spec.id](farm, bird);
+  if (next) return accept(next);
+  const several = spec.id.startsWith('add') ? [] : housesOf(farm.config, bird);
+  return refuse('does-not-suit', { suits: several.length > 1 ? several : suits });
+}
+
+/** Opens or removes the house with this id. */
+function changeById(farm: FarmState, spec: ActionSpec, { to }: FarmAction, refuse: Refuse): ActionResult {
+  const ids = houses(farm.config).map((each) => each.id);
+  const id = ids.find((each) => each === to);
+  const suits = spec.id === 'removeHouse' && ids.length === 1 ? [] : ids;
+  if (!id) return refuse('no-such-choice', { suits });
+  const next = (spec.id === 'openHouse' ? openHouse : removeHouse)(farm, id);
   return next ? accept(next) : refuse('does-not-suit', { suits });
+}
+
+/** Names the open house; null or an empty name takes the name away. */
+function nameHouse(farm: FarmState, _spec: ActionSpec, { to }: FarmAction, refuse: Refuse): ActionResult {
+  if (to !== null && typeof to !== 'string') return refuse('no-such-choice');
+  const name = cleanHouseName(to);
+  if (name === farm.config.name) return accept(farm);
+  const { name: _name, ...config } = farm.config;
+  return accept({ ...farm, config: name ? { ...config, name } : config });
+}
+
+type LandSide = 'lengthM' | 'widthM';
+const down = (value: number) => Math.floor(value * 100 + 1e-6) / 100;
+const up = (value: number) => Math.ceil(value * 100 - 1e-6) / 100;
+
+/** How long a side can be, so that the land and its other side stay within their limits. */
+function sideLimits(land: LandDraft, side: LandSide): Range {
+  const { side: any, areaSqm } = LAND_LIMITS;
+  const other = land[side === 'lengthM' ? 'widthM' : 'lengthM'];
+  if (other !== undefined) return { min: any.min, max: Math.min(any.max, down(areaSqm.max / other)) };
+  return { min: Math.max(any.min, up(land.areaSqm / any.max)), max: Math.min(any.max, down(land.areaSqm / any.min)) };
+}
+
+/** The land while a list of actions is carried out: an area of 0 is not known yet. */
+type LandDraft = FarmLand;
+
+/**
+ * One number of the land. Two sides make the area; an area said afterwards clears them. One side is kept beside the
+ * area as it was given. `to: null` takes away what the action sets, and for the area the whole land. Whether the
+ * numbers go together is seen once, when the whole list is done (settleLand).
+ */
+function draftLand(draft: LandDraft, spec: ActionSpec, action: FarmAction, refuse: Refuse): LandDraft | ActionResult {
+  const field = spec.field as keyof FarmLand;
+  const { [field]: now, ...rest } = draft;
+  if (action.to === null) return field === 'areaSqm' ? { areaSqm: 0 } : ({ areaSqm: 0, ...rest } as LandDraft);
+  const asked = numberFrom(action, now ?? (field === 'reservedSqm' ? 0 : NaN));
+  if (asked === null) return refuse('not-a-number');
+  const value = round(asked, 2);
+  if (value === now) return draft;
+  const range: Range = field === 'areaSqm' ? LAND_LIMITS.areaSqm : field === 'reservedSqm' ? { min: 0, max: LAND_LIMITS.areaSqm.max } : LAND_LIMITS.side;
+  if (value < range.min || value > range.max) return refuse('outside-limits', { limits: { ...range } });
+  const { reservedSqm } = draft;
+  if (field === 'areaSqm') return { areaSqm: value, ...(reservedSqm === undefined ? {} : { reservedSqm }) };
+  const next: LandDraft = { ...draft, [field]: value };
+  return next.lengthM !== undefined && next.widthM !== undefined ? { ...next, areaSqm: areaOf(next.lengthM, next.widthM) } : next;
+}
+
+/** What a list of actions said of the land and did not take back: the area, the sides (the last one said is last) and the reserve. */
+interface LandAsked { last: FarmAction; areaSqm?: number; sides: { field: LandSide; metres: number; action: FarmAction }[]; reserve?: FarmAction }
+
+function noteLand(asked: LandAsked | null, field: keyof FarmLand, action: FarmAction, draft: LandDraft): LandAsked {
+  const isSet = action.to !== null;
+  const before: LandAsked = { ...(asked ?? { sides: [] }), last: action };
+  if (field === 'reservedSqm') return { ...before, reserve: isSet ? action : undefined };
+  if (field === 'areaSqm') return isSet ? { ...before, areaSqm: draft.areaSqm } : { ...before, areaSqm: undefined, sides: [] };
+  const others = before.sides.filter((each) => each.field !== field);
+  return { ...before, sides: isSet ? [...others, { field, metres: draft[field]!, action }] : others };
+}
+
+/** The farm with the land a list of actions came to. A reserve from before is cut to land that is now smaller, which is said. */
+function settleLand(farm: FarmState, drafted: LandDraft, { last, areaSqm: areaSaid, sides: said, reserve }: LandAsked): ActionResult {
+  const refuse = (action: FarmAction, reason: Refusal['reason'], limits?: Range): ActionResult => ({ ok: false, refusal: { action, reason, ...(limits ? { limits } : {}) } });
+  const side = said[said.length - 1];
+  // An area and one side said together are the land, whichever was said first and whatever the land was before.
+  const draft: LandDraft = areaSaid !== undefined && said.length === 1 ? { areaSqm: areaSaid, reservedSqm: drafted.reservedSqm, [side.field]: side.metres } : drafted;
+  const { areaSqm, reservedSqm = 0, ...sides } = draft;
+  if (areaSqm === 0) return Object.keys(sides).length > 0 || reservedSqm > 0 ? refuse(last, 'needs-land-area') : accept(putLand(farm, null));
+  // Two sides that make too much land are put right by the last one; an area left without them, by itself.
+  const { min, max } = LAND_LIMITS.areaSqm;
+  const hasBoth = sides.lengthM !== undefined && sides.widthM !== undefined;
+  if ((areaSqm < min || areaSqm > max) && !(side && hasBoth)) return refuse({ action: 'landArea', to: areaSqm }, 'outside-limits', { min, max });
+  if (side) {
+    const limits = sideLimits(draft, side.field);
+    const value = draft[side.field];
+    if (value !== undefined && (value < limits.min || value > limits.max)) return refuse(side.action, 'outside-limits', limits);
+  }
+  if (reserve && reservedSqm > areaSqm) return refuse(reserve, 'outside-limits', { min: 0, max: areaSqm });
+  const kept = Math.min(reservedSqm, areaSqm);
+  const land: FarmLand = { areaSqm, ...sides, ...(kept > 0 ? { reservedSqm: kept } : {}) };
+  return { ok: true, farm: putLand(farm, land), ...(kept < reservedSqm ? { reserveCut: { from: reservedSqm, to: kept } } : {}) };
+}
+
+function putLand(farm: FarmState, land: FarmLand | null): FarmState {
+  if (landKey(land) === landKey(farm.config.land)) return farm;
+  const { land: _land, ...config } = farm.config;
+  return { ...farm, config: land ? { ...config, land } : config };
+}
+
+/** What carries out each action. */
+function handlerFor(spec: ActionSpec) {
+  if (spec.kind === 'text') return nameHouse;
+  if (spec.group === 'groups') return spec.field === 'id' ? changeById : changeByBird;
+  return spec.kind === 'choice' ? choose : spec.kind === 'birds' ? setBirds : setNumber;
 }
 
 /**
@@ -195,15 +312,25 @@ function changeGroups(farm: FarmState, spec: ActionSpec, { to }: FarmAction, ref
  */
 export function applyActions(farm: FarmState, actions: FarmAction[]): ActionResult {
   let next = farm;
+  let draft: LandDraft = farm.config.land ?? { areaSqm: 0 };
+  let asked = null as LandAsked | null;
   for (const action of actions) {
     const refuse: Refuse = (reason, more) => ({ ok: false, refusal: { action, reason, ...more } });
     const spec = FARM_ACTIONS.find((each) => each.id === action.action);
     if (!spec) return refuse('unknown');
-    const result = (spec.group === 'groups' ? changeGroups : spec.kind === 'choice' ? choose : spec.kind === 'birds' ? setBirds : setNumber)(next, spec, action, refuse);
+    if (spec.kind === 'land') {
+      const land = draftLand(draft, spec, action, refuse);
+      if ('ok' in land) return land;
+      draft = land;
+      asked = noteLand(asked, spec.field as keyof FarmLand, action, draft);
+      continue;
+    }
+    const result = handlerFor(spec)(next, spec, action, refuse);
     if (!result.ok) return result;
     next = result.farm;
   }
-  return accept(next);
+  // The land is seen to once, whatever the order its numbers were given in.
+  return asked ? settleLand(next, draft, asked) : accept(next);
 }
 
 /** The actions behind a change made in the 3D view, bird and shed type first because other choices depend on them. */

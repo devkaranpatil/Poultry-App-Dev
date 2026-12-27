@@ -49,6 +49,14 @@ export const ASSUMPTION_LIMITS: Record<string, Range> = {
   labourBirdsPerWorker: { min: 100, max: 50_000 },
 };
 
+const PERCENTAGES = ['mortalityPct', 'layingMortalityPct', 'insurancePctOfChickCost'];
+const KNOWN = new Set(Object.keys(ASSUMPTION_LIMITS));
+
+/** Whether the server takes this as an assumption: its wider ranges (poultryAssumptions in requestSchemas.js), held equal by a test. */
+export function isAcceptedAssumption(field: string, value: unknown): value is number {
+  return KNOWN.has(field) && typeof value === 'number' && value >= 0 && value <= (PERCENTAGES.includes(field) ? 100 : 100_000_000);
+}
+
 /** The value kept within its field's range; fields without a range are only kept finite and not negative. */
 export function clampAssumption(field: string, value: number): number {
   const safe = Number.isFinite(value) ? value : 0;

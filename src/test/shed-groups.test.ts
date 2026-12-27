@@ -43,9 +43,8 @@ describe('different birds in different sheds', () => {
     expect(change(looked, act(back, { action: 'length', to: 20 }), 9000).past).toHaveLength(2);
   });
 
-  it('refuses the same bird twice, however it is asked, and a bird that is not there', () => {
+  it('adds no bird by name that is there already, and opens or removes none that is not', () => {
     expect(reason(mixed, { action: 'addBirds', to: 'broiler' })).toMatchObject({ reason: 'does-not-suit', suits: ['layer-floor', 'desi'] });
-    expect(reason(mixed, { action: 'bird', to: 'broiler' })).toMatchObject({ reason: 'does-not-suit' });
     expect(reason(mixed, { action: 'openBirds', to: 'desi' })).toMatchObject({ reason: 'does-not-suit' });
     expect(reason(farm, { action: 'removeBirds', to: 'broiler' })).toMatchObject({ reason: 'does-not-suit', suits: [] });
   });
@@ -69,11 +68,12 @@ describe('different birds in different sheds', () => {
     expect(act(mixed, { action: 'bird', to: 'desi' }).loanTerms).toEqual(mixed.loanTerms);
   });
 
-  it('travels in a link, and a broken or doubled group is dropped', () => {
+  it('travels in a link, and a broken group is dropped', () => {
     expect(decodeShareParam(encodeShareParam(mixed.config))).toEqual(mixed.config);
     const group = mixed.config.others![0];
     const read = normalizeFarmConfig({ ...config, others: [group, { ...group, birdType: 'desi' }, { ...group, birdType: 'desi' }, null, { birdType: 'emu' }] as never });
     expect(birdsKept(read)).toEqual(['broiler', 'desi']);
+    expect(read.others!.map((each) => each.birdType)).toEqual(['broiler', 'desi', 'desi']);
     expect(read.others![0]).toMatchObject({ housingSystem: 'open-sided', prices: { feedInrPerKg: 41 } });
     expect('others' in normalizeFarmConfig(config)).toBe(false);
   });

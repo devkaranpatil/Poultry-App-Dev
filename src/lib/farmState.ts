@@ -1,3 +1,4 @@
+import { landKey } from '@/lib/houseRules';
 import { poultryLoanTerms, type LoanTerms } from '@/lib/loan';
 import { defaultPoultryAssumptions, type PoultryAssumptions } from '@/lib/poultryFinance';
 import type { FarmConfig } from '@/types/farm';
@@ -38,11 +39,18 @@ export function withConfig(farm: FarmState, config: FarmConfig): FarmState {
   return { ...farm, config, assumptions: assumptions as unknown as PoultryAssumptions };
 }
 
+/** Whether a field holds the same: land and the other houses are compared by what is in them. */
+function isSame(key: string, a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (key === 'land') return landKey(a as FarmConfig['land']) === landKey(b as FarmConfig['land']);
+  return key === 'others' && JSON.stringify(a) === JSON.stringify(b);
+}
+
 /** The names of what differs between two farms, such as `config.length` or `assumptions.feedInrPerKg`. */
 export function changedFields(a: FarmState, b: FarmState): string[] {
   return (['config', 'assumptions', 'loanTerms'] as const).flatMap((part) => {
     const from = a[part] as unknown as Record<string, unknown>;
     const to = b[part] as unknown as Record<string, unknown>;
-    return [...new Set([...Object.keys(from), ...Object.keys(to)])].filter((key) => from[key] !== to[key] && (key !== 'others' || JSON.stringify(from[key]) !== JSON.stringify(to[key]))).map((key) => `${part}.${key}`);
+    return [...new Set([...Object.keys(from), ...Object.keys(to)])].filter((key) => !isSame(key, from[key], to[key])).map((key) => `${part}.${key}`);
   });
 }

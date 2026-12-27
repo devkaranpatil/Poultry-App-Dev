@@ -63,9 +63,9 @@ describe('the figures of a farm with different birds', () => {
     expect(big.siting.length).toBeGreaterThan(alone.siting.length);
   });
 
-  it('refuses the same bird twice and sheds that cannot be', () => {
+  it('takes the same bird twice, and refuses sheds that cannot be', () => {
     const [group] = mixed.config.others!;
-    expect(run({ ...mixed.config, others: [{ ...group, birdType: 'layer-cage' }] }, {}).errors.others).toMatch(/only once/);
+    expect(run({ ...mixed.config, others: [group, { ...group, id: 'h3' }] }, {}).result.farm.kinds.map((kind: { birdType: string }) => kind.birdType)).toEqual(['layer-cage', 'broiler', 'broiler']);
     expect(run({ ...mixed.config, others: [{ ...group, length: 5000 }] }, {}).errors.others).toMatch(/Length/);
   });
 

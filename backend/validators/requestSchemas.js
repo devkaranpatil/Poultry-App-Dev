@@ -7,6 +7,7 @@
 ===================================================== */
 
 const { z } = require("zod");
+const { HOUSE_FIELDS, LAND_FIELDS, LAND_LIMITS, MAX_HOUSES, PLACE_FIELDS, cleanHouseName, houseIdProblem, isHouseId, isPlain, landProblem, normalizeFarmLand, pick } = require("./houseRules");
 
 const MAX_NAME_LENGTH = 120;
 const MAX_DESCRIPTION_LENGTH = 500;
@@ -19,7 +20,8 @@ const firstIssue = (error) => error.issues[0]?.message || "Invalid request";
 
 /* ------------------------------------ prices and rates ------------------------------------ */
 
-const finite = z.number({ error: "Must be a number" }).finite();
+// Only for what is no number: a number out of range keeps the message of its own check.
+const finite = z.number({ error: (issue) => (issue.code === "invalid_type" ? "Must be a number" : undefined) }).finite();
 
 // Every editable planning assumption (backend/services/poultry/production.js). Unknown keys are dropped.
 const POULTRY_ASSUMPTION_FIELDS = [
@@ -34,10 +36,11 @@ const PERCENT_FIELDS = ["mortalityPct", "layingMortalityPct", "insurancePctOfChi
 const poultryAssumptions = z
   .object(
     Object.fromEntries(
-      POULTRY_ASSUMPTION_FIELDS.map((field) => [
-        field,
-        (PERCENT_FIELDS.includes(field) ? finite.min(0).max(100) : finite.min(0).max(100_000_000)).optional(),
-      ])
+      POULTRY_ASSUMPTION_FIELDS.map((field) => {
+        const max = PERCENT_FIELDS.includes(field) ? 100 : 100_000_000;
+        const outside = `${field} must be between 0 and ${max}`;
+        return [field, finite.min(0, outside).max(max, outside).optional()];
+      })
     )
   )
   .default({});
@@ -47,9 +50,27 @@ const poultryAssumptions = z
 const shortText = z.string().trim().max(80);
 const dimension = z.number().finite().min(0).max(10_000);
 
-/** The sheds of another bird on the same farm (src/types/farm.ts ShedGroup). */
+/** What tells one house from another; farms from before houses had ids are saved without. */
+const houseLabel = {
+  id: z.string().refine(isHouseId, "A house id must be 1 to 8 letters and digits"),
+  // Cut to its longest and cleaned; a name of nothing is dropped.
+  name: z.string({ error: "The name of a house must be text" }).max(MAX_DESCRIPTION_LENGTH).transform(cleanHouseName),
+};
+
+/** The farmer's land (src/types/land.ts FarmLand); the area follows from two known sides. */
+const landSide = z.number().min(LAND_LIMITS.side.min).max(LAND_LIMITS.side.max).optional();
+const savedLand = z
+  .object({ areaSqm: z.number().min(LAND_LIMITS.areaSqm.min).max(LAND_LIMITS.areaSqm.max), lengthM: landSide, widthM: landSide, reservedSqm: z.number().min(0).max(LAND_LIMITS.areaSqm.max).optional() })
+  .superRefine((land, context) => {
+    const problem = landProblem(land);
+    if (problem) context.addIssue({ code: "custom", message: problem });
+  })
+  .transform((land) => (landProblem(land) ? land : normalizeFarmLand(land)));
+
+/** Another house of the same farm (src/types/farm.ts ShedGroup). */
 const savedGroup = z
   .object({
+    ...houseLabel,
     length: dimension,
     width: dimension,
     eavesHeight: dimension,
@@ -77,6 +98,7 @@ const savedGroup = z
 const savedConfig = z
   .object(
     {
+      ...houseLabel,
       length: dimension,
       width: dimension,
       eavesHeight: dimension,
@@ -97,7 +119,8 @@ const savedConfig = z
       state: shortText,
       stateName: shortText,
       district: shortText,
-      others: z.array(savedGroup).max(3),
+      land: savedLand,
+      others: z.array(savedGroup).max(MAX_HOUSES - 1, `A farm can have at most ${MAX_HOUSES} houses`),
       // The farmer's own words about the farm, kept with it so that no column has to be added.
       description: z.string().trim().max(MAX_DESCRIPTION_LENGTH),
       // The farmer's own prices and loan terms; what is missing follows the usual ones.
@@ -112,7 +135,12 @@ const savedConfig = z
     },
     { error: (issue) => (issue.input === undefined ? "Configuration payload is required" : "Configuration payload must be an object") }
   )
-  .partial();
+  .partial()
+  .superRefine((config, context) => {
+    const ids = [config, ...(config.others ?? [])].map((each) => each.id).filter((id) => id !== undefined);
+    const problem = houseIdProblem(ids);
+    if (problem) context.addIssue({ code: "custom", message: problem, path: ["id"] });
+  });
 
 const configurationName = z
   .string({ error: "Configuration name is required" })
@@ -169,8 +197,63 @@ const sectionId = z.enum(["sheds", "water", "feed", "chickens", "manure", "clima
 
 /* ------------------------------------ poultry ------------------------------------ */
 
+/** The fields of a farm that are numbers and words, as a message names them. */
+const SHED_NUMBERS = { length: "Length", width: "Width", eavesHeight: "Eaves height", ridgeHeight: "Ridge height", shedCount: "Number of sheds", stockingDensity: "Stocking density", cageTiers: "Cage tiers" };
+const SHED_WORDS = {
+  birdType: "Bird type", housingSystem: "Housing system", roofType: "Roof type", frameMaterial: "Frame", roofSheet: "Roof sheet", sideWalls: "Side walls", entry: "Entry",
+  feedingSystem: "Feeding system", farmingModel: "Farming model", beneficiaryCategory: "Beneficiary category", state: "State", stateName: "State", district: "District",
+};
+const MAX_NUMBER_CHARS = 20;
+const MAX_WORD_CHARS = 80;
+const isLongOrList = (value, longest) => (typeof value === "string" ? value.length > longest : typeof value === "object" && value !== null);
+
+/** What must never reach the calculator from one house, or null: long text, a list or an object where a value belongs. */
+function valueProblem(shed) {
+  const number = Object.keys(SHED_NUMBERS).find((field) => isLongOrList(shed[field], MAX_NUMBER_CHARS));
+  if (number) return `${SHED_NUMBERS[number]} must be a number`;
+  const word = Object.keys(SHED_WORDS).find((field) => isLongOrList(shed[field], MAX_WORD_CHARS));
+  return word ? `${SHED_WORDS[word]} selection is invalid` : null;
+}
+
+/** The other houses with their known fields and prices, or what is wrong with them. */
+function readOthers(others) {
+  if (!Array.isArray(others)) return { problem: "The other houses must be a list" };
+  // Counted before any of it is read.
+  if (others.length + 1 > MAX_HOUSES) return { problem: `A farm can have at most ${MAX_HOUSES} houses` };
+  const read = [];
+  for (const each of others) {
+    if (!isPlain(each)) return { problem: "Each house must have its own settings" };
+    const house = pick(each, HOUSE_FIELDS);
+    const problem = valueProblem(house);
+    if (problem) return { problem };
+    const prices = poultryAssumptions.unwrap().safeParse(each.prices ?? {});
+    if (!prices.success) return { problem: `Prices of a house: ${firstIssue(prices.error)}` };
+    read.push({ ...house, prices: prices.data });
+  }
+  return { read };
+}
+
+/**
+ * A farm sent to be worked out. Only the fields it is worked out from get through, and none as a value that could
+ * keep the server busy; the calculator then checks the values field by field. Short text such as "30" is a number.
+ */
+const unread = z.unknown().optional();
+const farmConfig = z
+  .object(Object.fromEntries([...HOUSE_FIELDS, ...PLACE_FIELDS, "land", "others"].map((field) => [field, unread])), { error: "A shed configuration is required" })
+  .transform((config, context) => {
+    const { others, land, ...own } = config;
+    const { read, problem } = others === undefined || others === null ? {} : readOthers(others);
+    const wrong = problem ?? valueProblem(own);
+    if (wrong) {
+      context.addIssue({ code: "custom", message: wrong });
+      return z.NEVER;
+    }
+    // Land that is no land is passed on as it is, for the calculator to refuse in its own words.
+    return { ...own, ...(land === undefined ? {} : { land: isPlain(land) ? pick(land, LAND_FIELDS) : land }), ...(read ? { others: read } : {}) };
+  });
+
 const poultryCalculateRequest = z.object({
-  config: z.record(z.string(), z.unknown(), { error: "A shed configuration is required" }),
+  config: farmConfig,
   assumptions: poultryAssumptions,
   bankFinanced: z.boolean().default(true),
 });
@@ -180,7 +263,7 @@ const amountOfLand = z.number().finite().positive().max(40_000_000).optional();
 const designOption = z.string().trim().min(1).max(40).optional();
 const farmBargainRequest = z.object({
   text: z.string({ error: "Say what you would like to change" }).trim().min(1, "Say what you would like to change").max(500),
-  config: z.record(z.string(), z.unknown(), { error: "A shed configuration is required" }),
+  config: farmConfig,
   assumptions: poultryAssumptions,
   land: z.object({ acres: amountOfLand, guntha: amountOfLand, areaSqm: amountOfLand, lengthM: amountOfLand, widthM: amountOfLand }).nullable().optional(),
 });
@@ -217,7 +300,7 @@ const farmSayRequest = farmBargainRequest.extend({
 const farmOrderRequest = z.object({ text: farmBargainRequest.shape.text });
 
 const farmCompareRequest = z.object({
-  config: z.record(z.string(), z.unknown(), { error: "A shed configuration is required" }),
+  config: farmConfig,
   assumptions: poultryAssumptions,
   change: z.object({
     birds: z.number().int().min(10).max(200000).optional(),
@@ -280,7 +363,7 @@ const newWorkerBody = z.object({ name: personName });
 const joinBody = z.object({ code: z.string().trim().min(20).max(100) });
 
 const poultryRiskRequest = z.object({
-  config: z.record(z.string(), z.unknown(), { error: "A shed configuration is required" }),
+  config: farmConfig,
   assumptions: poultryAssumptions,
   risk: z
     .object({
@@ -339,6 +422,7 @@ module.exports = {
   poultryRiskRequest,
   farmPlanRequest,
   farmBargainRequest,
+  farmConfig,
   farmSayRequest,
   farmOrderRequest,
   farmCompareRequest,

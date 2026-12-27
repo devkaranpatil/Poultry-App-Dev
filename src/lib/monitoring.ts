@@ -3,11 +3,56 @@
  * without a DSN (development, tests, forks) ship none of it. No personal data is sent: no IP address, no cookies, no
  * request bodies, and user emails are never attached.
  */
+import type { ErrorEvent } from "@sentry/react";
 import { isReloadingForStaleChunk } from "./staleChunks";
 
 type Reporter = (error: unknown, context?: Record<string, unknown>) => void;
 
 let reporter: Reporter | null = null;
+
+/** An address without what follows its path: a shared link holds the farm, its names and its land in `?setup=`. */
+const bare = (address: string) => address.replace(/[?#].*$/s, "");
+/** The same for every address inside a sentence. */
+const bareWithin = (text: string) => text.replace(/([\w/.-])[?#][^\s"'<>()]*=[^\s"'<>()]*/g, "$1");
+const ADDRESSES = new Set(["url", "from", "to"]);
+
+function bareData(data: Record<string, unknown>): Record<string, unknown> {
+  const clean = (key: string, value: unknown): unknown => {
+    if (typeof value === "string") return ADDRESSES.has(key) ? bare(value) : bareWithin(value);
+    return Array.isArray(value) ? value.map((each) => clean("", each)) : value;
+  };
+  return Object.fromEntries(Object.entries(data).map(([key, value]) => [key, clean(key, value)]));
+}
+
+/** An error report without the queries of the addresses in it. */
+export function withoutQueries(event: ErrorEvent): ErrorEvent {
+  const next = { ...event };
+  if (next.message) next.message = bareWithin(next.message);
+  if (next.transaction) next.transaction = bare(next.transaction);
+  if (next.request) {
+    const { query_string: _query, ...request } = next.request;
+    const headers = Object.entries(request.headers ?? {}).filter(([name]) => name.toLowerCase() !== "referer");
+    next.request = { ...request, ...(request.url ? { url: bare(request.url) } : {}), ...(request.headers ? { headers: Object.fromEntries(headers) } : {}) };
+  }
+  if (next.breadcrumbs) {
+    next.breadcrumbs = next.breadcrumbs.map((crumb) => ({
+      ...crumb,
+      ...(crumb.message ? { message: bareWithin(crumb.message) } : {}),
+      ...(crumb.data ? { data: bareData(crumb.data) } : {}),
+    }));
+  }
+  if (next.exception?.values) {
+    next.exception = {
+      ...next.exception,
+      values: next.exception.values.map((each) => ({
+        ...each,
+        ...(each.value ? { value: bareWithin(each.value) } : {}),
+        ...(each.stacktrace?.frames ? { stacktrace: { ...each.stacktrace, frames: each.stacktrace.frames.map((frame) => ({ ...frame, ...(frame.filename ? { filename: bare(frame.filename) } : {}), ...(frame.abs_path ? { abs_path: bare(frame.abs_path) } : {}) })) } } : {}),
+      })),
+    };
+  }
+  return next;
+}
 
 export function initMonitoring(): void {
   const dsn = import.meta.env.VITE_SENTRY_DSN as string | undefined;
@@ -23,7 +68,7 @@ export function initMonitoring(): void {
         // Browser extensions and third-party scripts are not ours to fix.
         allowUrls: [window.location.origin],
         // The page is reloading onto a new deploy; the old build's errors are expected (staleChunks.ts).
-        beforeSend: (event) => (isReloadingForStaleChunk() ? null : event),
+        beforeSend: (event) => (isReloadingForStaleChunk() ? null : withoutQueries(event)),
       });
       reporter = (error, context) => Sentry.captureException(error, context ? { extra: context } : undefined);
     })
