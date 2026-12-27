@@ -7,7 +7,7 @@ address from DuckDNS with HTTPS by Caddy. Chosen on 2026-11-08; prices and limit
 | Part | Where | Cost |
 |---|---|---|
 | Frontend (`npm run build`, static) | Cloudflare Pages, `<project>.pages.dev` | free, commercial use allowed, no bandwidth cap |
-| API and AI (`backend/`) | Oracle Cloud Always Free, Ampere A1: 4 OCPU, 24 GB, Ubuntu 24.04, Mumbai | free |
+| API and AI (`backend/`) | Oracle Cloud Always Free, Ampere A1: 2 OCPU, 12 GB, Ubuntu 24.04, Mumbai | free |
 | Address and HTTPS for the API | DuckDNS subdomain, Caddy certificate | free |
 | Database and login | Supabase free project (the existing one) | free |
 
@@ -29,7 +29,7 @@ Done already: the code, scripts and this guide are on `main`; an SSH key for the
 at `~/.ssh/kukkut_oracle` (public key `~/.ssh/kukkut_oracle.pub`, comment `kukkut-oracle`). Left, in order:
 
 - [x] Oracle Cloud account, home region **India West (Mumbai)** (the owner's account, 2026-11-27) (step 1)
-- [x] The server: Ubuntu 24.04, VM.Standard.A1.Flex, 4 OCPU, 24 GB, 50 GB disk; paste the contents of
+- [x] The server: Ubuntu 24.04, VM.Standard.A1.Flex, 2 OCPU, 12 GB, 50 GB disk; paste the contents of
       `~/.ssh/kukkut_oracle.pub` as its SSH key; note its public IP (step 2)
 - [x] Ingress rules for TCP 80 and 443 in the subnet's security list (step 2)
 - [x] DuckDNS subdomain pointing at the public IP, for example `kukkut-api.duckdns.org` (step 1 and 2)
@@ -62,7 +62,7 @@ The repository is private, so the server pulls over SSH with its own read-only G
 
 1. Compute > Instances > Create instance.
    - Image: **Canonical Ubuntu 24.04** (aarch64).
-   - Shape: **VM.Standard.A1.Flex**, 4 OCPU, 24 GB memory (the whole Always Free allowance) ("Always Free-eligible").
+   - Shape: **VM.Standard.A1.Flex**, 2 OCPU, 12 GB memory (the whole [Always Free allowance](https://docs.oracle.com/iaas/Content/FreeTier/resourceref.htm); the server had 4 OCPU, 24 GB until 2026-12-27) ("Always Free-eligible").
    - Networking: create a VCN with a public subnet, assign a public IPv4 address.
    - Add your SSH public key. Boot volume: 50 GB (Always Free covers up to 200 GB in total).
 2. If it says "out of host capacity" (common in Mumbai, which has one availability domain), run `python deploy/oracle/claim_instance.py --ssh-key ~/.ssh/kukkut_oracle.pub`. It needs `pip install oci` and an API key in `~/.oci/config` (Profile > Tokens and keys > Add API key). It creates the network with ports 22, 80 and 443 open, then asks for the server every 60 s until Oracle has room, and prints the public IP. It refuses sizes above the Always Free allowance.
