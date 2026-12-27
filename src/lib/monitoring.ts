@@ -18,12 +18,17 @@ const bare = (address: string) => address.replace(/[?#].*$/s, "");
 const bareWithin = (text: string) => text.slice(0, MAX_TEXT).replace(/([\w/.-])[?#][^\s"'<>()]*=[^\s"'<>()]*/g, "$1");
 const ADDRESSES = new Set(["url", "from", "to"]);
 
-function bareData(data: Record<string, unknown>): Record<string, unknown> {
-  const clean = (key: string, value: unknown): unknown => {
+/** Deeper than this, what a report carries is left out. */
+const MAX_DEPTH = 6;
+
+function bareData(data: Record<string, unknown>, depth = 0): Record<string, unknown> {
+  const clean = (key: string, value: unknown, level: number): unknown => {
     if (typeof value === "string") return ADDRESSES.has(key) ? bare(value) : bareWithin(value);
-    return Array.isArray(value) ? value.map((each) => clean("", each)) : value;
+    if (typeof value !== "object" || value === null) return value;
+    if (level >= MAX_DEPTH) return "[left out]";
+    return Array.isArray(value) ? value.map((each) => clean("", each, level + 1)) : bareData(value as Record<string, unknown>, level + 1);
   };
-  return Object.fromEntries(Object.entries(data).map(([key, value]) => [key, clean(key, value)]));
+  return Object.fromEntries(Object.entries(data).map(([key, value]) => [key, clean(key, value, depth)]));
 }
 
 /**
@@ -34,6 +39,7 @@ export function withoutQueries(event: ErrorEvent): ErrorEvent {
   const next = { ...event };
   if (next.message) next.message = bareWithin(next.message);
   if (next.transaction) next.transaction = bare(next.transaction);
+  if (next.extra) next.extra = bareData(next.extra);
   if (next.request) {
     const { query_string: _query, ...request } = next.request;
     const headers = Object.entries(request.headers ?? {}).filter(([name]) => name.toLowerCase() !== "referer");

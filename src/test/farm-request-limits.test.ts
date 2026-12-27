@@ -130,6 +130,13 @@ describe('error reports', () => {
     const sent = withoutQueries(event as never);
     expect(JSON.stringify(sent)).not.toContain('SECRET');
     expect(sent).toMatchObject({ transaction: '/farm', request: { url: 'https://kukkut.example/farm', headers: { 'User-Agent': 'x' } }, exception: { values: [{ stacktrace: { frames: [{ lineno: 3 }] } }] } });
+    const page2 = { page, list: [{ url: page }], where: 'calculate', status: 500 };
+    const more = withoutQueries({ extra: page2, breadcrumbs: [{ category: 'console', data: { arguments: ['failed', page2] } }] } as never);
+    const clean = { page: 'https://kukkut.example/farm', list: [{ url: 'https://kukkut.example/farm' }], where: 'calculate', status: 500 };
+    expect(more).toEqual({ extra: clean, breadcrumbs: [{ category: 'console', data: { arguments: ['failed', clean] } }] });
+    const round: Record<string, unknown> = { page };
+    round.self = round;
+    expect(JSON.stringify(withoutQueries({ extra: round } as never))).not.toContain('SECRET');
     expect(withoutQueries({ message: 'Is it down? Yes' } as never)).toEqual({ message: 'Is it down? Yes' });
   });
 });
