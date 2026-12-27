@@ -288,7 +288,7 @@ const UNDERSTOOD: Record<string, Record<string, Array<[string, object]>>> = {
       ['can i add multiple poultry houses', house(ASKED)],
       ['how do I add more poultry houses', house(ASKED)],
       ['can I have two houses on my land', house(ASKED)],
-      ['multiple poultry house for my land', house()],
+      ['multiple poultry house for my land', house(ASKED)],
       ['add more poultry houses', house()],
       ['can I build several layer houses on my land?', house({ birdFamily: 'layer', ...ASKED })],
     ],
@@ -312,7 +312,7 @@ const UNDERSTOOD: Record<string, Record<string, Array<[string, object]>>> = {
   'another house': {
     en: [
       ['add another house of 5,000 birds', house({ birds: 5000 })],
-      ['a second broiler shed 40 metres long', house({ bird: 'broiler', lengthM: 40 })],
+      ['a second broiler shed 40 metres long', house({ bird: 'broiler', lengthM: 40, ...ASKED })],
       ['add another house', house()],
       ['build a new shed for 3000 desi birds', house({ bird: 'desi', birds: 3000 })],
       ['add one more poultry house 30 by 100 feet', house(FEET)],
@@ -609,6 +609,33 @@ describe('what the guide understands today', () => {
   });
 });
 
+/** Farmland changes only on a plain order: a question in any shape is offered, or left to the model. */
+const NO_ORDER = [
+  'आणखी एक कोंबडीघर हवे का', 'आणखी एक कोंबडीघर पाहिजे का', 'नवीन कोंबडीघर पाहिजे का', 'नवीन शेड हवे का 5000 पक्ष्यांचे', 'ankhi ek kombdighar pahije ka', 'ankhi ek kombdighar have ka', 'ankhi ek kombdighar jodu ka',
+  'ek aur murgighar banau', 'naya shed 5000 murgi ka banau', 'ek aur murgighar jodu', 'ankhi ek kombdighar jodu', 'एक और मुर्गीघर जोड़ूं', 'एक और मुर्गीघर बनाऊं', 'आणखी एक कोंबडीघर जोडू', 'puri jamin me shed banau', 'पूरी जमीन पर शेड बनाऊं', 'पूरी जमीन पर शेड बनाएं',
+  'i can add another poultry house', 'we can build another poultry house', 'you can add another poultry house', 'i could add another poultry house', 'we could build another poultry house for layers', 'i can add more poultry houses',
+  'fill my land with sheds possible', 'fill my land with sheds how many', 'add another poultry house possible', 'add another poultry house or not', 'ek aur murgighar chahiye to', 'add another poultry house?', 'fill my land with sheds?',
+  'multiple poultry houses on my land', 'more poultry houses on my land', 'several poultry houses on my land', 'to add another poultry house', 'you want another poultry house', 'another house of 5000 birds', 'we add another poultry house',
+  'is it possible to add another poultry house', 'kya main dusra murgighar bana sakta hu', 'दूसरा मुर्गीघर बना सकता हूं क्या', 'दुसरे कोंबडीघर बांधू शकतो का',
+];
+const PLAIN_ORDERS = [
+  'add another poultry house', 'can you please add another poultry house', 'could you add another house of 3000 birds', 'i would like to add another poultry house', 'need another poultry house', 'fill my land with sheds', 'build as many sheds as possible on my land',
+  'ek aur murgighar jodo', 'ek aur murgighar chahiye', 'ek aur murgighar banana hai', 'naya shed 5000 murgi ka banao', 'puri jamin shed se bhar do', 'naya shed banao 5000 murgi ka',
+  'एक और मुर्गीघर बना दो', 'एक नया शेड बनाओ 5000 मुर्गियों का', 'पूरी जमीन पर शेड बना दो', 'आणखी एक कोंबडीघर हवे', 'आणखी एक कोंबडीघर बांधा', 'सगळी जमीन शेडने भरा',
+];
+
+describe('questions and orders', () => {
+  it.each(NO_ORDER)('"%s" is no order', (text) => expect(read(text) ?? ASKED).toMatchObject(ASKED));
+  it.each(PLAIN_ORDERS)('"%s" is an order', (text) => {
+    expect(['add-house', 'fill-land']).toContain(read(text)?.kind);
+    expect(read(text)).not.toHaveProperty('asked');
+  });
+  it.each(['tell me how many sheds', 'how many sheds'])('"we have 5 acres land %s" asks about the land', (rest) => expect(read(`we have 5 acres land ${rest}`)).toEqual(onLand(5, 'sheds')));
+  it('reads "how many broiler can i grow in 1 acre"', () => expect(read('how many broiler can i grow in 1 acre')).toEqual({ ...onLand(1, 'birds'), bird: 'broiler' }));
+  it('reads "how to keep more birds on my land" as the same land', () => expect(read('how to keep more birds on my land')).toEqual({ ...FILL, ...ASKED }));
+  it.each(['use whole land for house', 'fill my land with houses', 'dusra murgighar banao'])('"%s" is not read', (text) => expect(read(text)).toBeNull());
+});
+
 describe('speed', () => {
   const fill = (piece: string, length: number) => piece.repeat(Math.ceil(length / piece.length)).slice(0, length);
   const PIECES = ['a', '1', ' ', 'how many ', '2 acres ', '30 by 100 ', 'एकड़ ', 'क', 'न', 'कितनी मुर्गियां ', 'bhai ', 'भाई ', 'more profit ', '1 ', '1x', "1'", 'half an ', 'one ', 'and a half ', 'लाख ', 'ek aur ', 'layers in cages ', 'जमीन कम है ', '?', '- ', '1,', 'a1', '😀'];
@@ -623,6 +650,15 @@ describe('speed', () => {
     const slow = PIECES.map((piece) => ({ piece, ms: Math.min(...[1, 2, 3].map(() => timed(fill(piece, length)))) })).filter(({ ms }) => ms >= 50);
     expect(slow).toEqual([]);
   });
+
+  it('reads any two words of its lists, each repeated, in no time', () => {
+    const WORDS = ['add ', 'new ', 'नई ', 'और ', 'aur ek ', 'another ', 'second ', 'एक ', 'shed ', 'शेड ', 'house ', 'मुर्गीघर ', 'coop ', 'my land ', 'जमीन ', 'same land ', 'not enough ', 'कम ', 'no ', 'space ', 'fill ', 'भर दो ', 'all ', 'पूरी ', 'birds ', '5000 birds ', 'मुर्गियां ', 'layers ', 'cage ', 'how many ', 'किती ', 'can i ', 'सकता ', 'का ', 'ka ', 'want ', 'चाहिए ', 'more ', 'ज्यादा ', 'profit ', 'i have ', '2 acres ', 'सवा दो ', '30 by 100 ', '40 feet ', 'लंबा ', 'fit ', 'आएंगी ', 'for ', 'possible ', 'शेडने', 'क'];
+    const texts = WORDS.flatMap((a) => WORDS.flatMap((b) => [`add ${fill(a, 248)}${fill(b, 248)}`, fill(a + b, MAX_CHARS)]));
+    texts.slice(0, 300).forEach(timed);
+    // Read three times when it was slow once, as another test may have had the processor. 15 ms is the goal; a busy machine gets 50.
+    const slow = texts.filter((text) => timed(text) >= 15 && Math.min(timed(text), timed(text), timed(text)) >= 50);
+    expect(slow.map((text) => text.slice(0, 20))).toEqual([]);
+  }, 60_000);
 
   it('reads no text longer than the endpoint takes', () => {
     expect(read(`I have 2 acres${' '.repeat(MAX_CHARS)}`)).toBeNull();
