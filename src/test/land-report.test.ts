@@ -185,6 +185,7 @@ describe('a house name is only ever text', { timeout: 30_000 }, () => {
     expect(all).toContain('House 1 *');
     expect(all).toContain('this English PDF cannot show');
     // Nothing garbled: the PDF draws Latin-1 only.
+    // eslint-disable-next-line no-control-regex
     for (const text of texts) expect(text).not.toMatch(/[^\x00-\xff]/);
     expect(all).not.toContain('\x00');
   });
