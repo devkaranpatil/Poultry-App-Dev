@@ -84,69 +84,269 @@ describe('1. a figure put back or typed again changes nothing', () => {
   });
 });
 
-describe('2. a field never shows a figure the farm does not have without saying so', () => {
-  it('tries the kept ground again once there is an area', async () => {
-    await open();
-    part('Land');
-    enter(field(/kept for other uses/), '0.5');
-    expect(within(editor()).getByRole('alert')).toHaveTextContent(en('land.screen.areaFirst'));
-    enter(field(/Land area/), '2');
-    expect(land()?.reservedSqm).toBeCloseTo(0.5 * 4046.86, 1);
-    expect(field(/kept for other uses/)).toHaveValue('0.5');
-    expect(within(editor()).queryByRole('alert')).toBeNull();
-  });
+const press = (name: string | RegExp) => fireEvent.click(within(editor()).getByRole('button', { name }));
+const offers = () => within(editor()).queryAllByRole('button', { name: /^(Use|Keep) / });
+const alerts = () => within(editor()).queryAllByRole('alert').map((each) => each.textContent).join(' ');
+const sides = (length: string, width: string) => {
+  type(field(/Length of the land/), length);
+  enter(field(/Width of the land/), width);
+};
+const AREA = /Land area/;
+const KEPT = /kept for other uses/;
 
-  it('tries too much kept ground again when the land grows', async () => {
+describe('2 and 3. only the farmer applies a figure', () => {
+  it('offers a refused area in the unit where it is good, and applies it in one step when pressed', async () => {
     await open(withLand({ areaSqm: 4046.86 }));
     part('Land');
-    enter(field(/kept for other uses/), '5');
-    expect(within(editor()).getByRole('alert')).toHaveTextContent(en('land.screen.tooMuchKept'));
-    enter(field(/Land area/), '10');
-    expect(land()?.reservedSqm).toBeCloseTo(5 * 4046.86, 1);
+    enter(field(AREA), '600');
+    unit('Hectares');
+    expect(alerts()).toMatch(/500 acres/);
+    unit('Guntha');
+    expect(land()).toEqual({ areaSqm: 4046.86 });
+    expect(field(AREA)).toHaveValue('600');
     expect(within(editor()).queryByRole('alert')).toBeNull();
+    const offer = within(editor()).getByRole('button', { name: 'Use 600 guntha' });
+    expect(offer).toHaveClass('min-h-12');
+    expect(offer.closest('[aria-live="polite"]')).not.toBeNull();
+    fireEvent.focus(field(AREA));
+    fireEvent.blur(field(AREA));
+    expect(land()).toEqual({ areaSqm: 4046.86 });
+    fireEvent.click(offer);
+    expect(land()?.areaSqm).toBeCloseTo(600 * 101.17, 1);
+    expect(offers()).toHaveLength(0);
+    expect(field(AREA)).toHaveFocus();
+    undo();
+    expect(land()).toEqual({ areaSqm: 4046.86 });
+    expect(screen.getByTestId('viewport-undo')).toBeDisabled();
   });
 
-  it('keeps the message of one side when an area is accepted', async () => {
+  it('keeps "abc" as typed through the units, and applies nothing', async () => {
+    await open(withLand({ areaSqm: 4046.86 }));
+    part('Land');
+    enter(field(AREA), 'abc');
+    for (const name of ['Guntha', 'Acres']) {
+      unit(name);
+      expect(field(AREA)).toHaveValue('abc');
+      expect(alerts()).toContain(en('land.screen.notNumber'));
+    }
+    expect(land()).toEqual({ areaSqm: 4046.86 });
+  });
+
+  it('leaves the kept ground alone while units change under a refused figure', async () => {
+    await open(withLand({ areaSqm: 4046.86, reservedSqm: 809.37 }));
+    part('Land');
+    enter(field(KEPT), '5');
+    unit('Hectares');
+    unit('Acres');
+    expect(field(KEPT)).toHaveValue('5');
+    expect(land()?.reservedSqm).toBe(809.37);
+  });
+
+  it('applies nothing while the arrow keys go past the units', async () => {
+    await open();
+    part('Land');
+    enter(field(AREA), '10000');
+    for (const name of ['Guntha', 'Hectares', 'Square feet']) unit(name);
+    expect(land()).toBeUndefined();
+    expect(field(AREA)).toHaveValue('10000');
+    expect(within(editor()).getByRole('button', { name: 'Use 10,000 sq ft' })).toBeInTheDocument();
+  });
+
+  it('keeps the sides when a refused area was left before them', async () => {
+    await open(withLand({ areaSqm: 5000 }));
+    part('Land');
+    enter(field(AREA), '600');
+    sides('100', '50');
+    expect(field(AREA)).toHaveValue('1.24');
+    unit('Guntha');
+    expect(offers()).toHaveLength(0);
+    expect(land()).toEqual({ areaSqm: 5000, lengthM: 100, widthM: 50 });
+  });
+
+  it('offers to keep the ground once there is an area, and says it for one acre or less', async () => {
+    await open();
+    part('Land');
+    enter(field(KEPT), '0.5');
+    enter(field(AREA), '2');
+    expect(land()).toEqual({ areaSqm: 8093.72 });
+    expect(field(KEPT)).toHaveValue('0.5');
+    press('Keep 0.5 acre for other uses');
+    expect(land()?.reservedSqm).toBeCloseTo(0.5 * 4046.86, 1);
+    undo();
+    expect(land()).toEqual({ areaSqm: 8093.72 });
+  });
+
+  it('offers the kept ground when the land grows', async () => {
+    await open(withLand({ areaSqm: 4046.86 }));
+    part('Land');
+    enter(field(KEPT), '5');
+    enter(field(AREA), '10');
+    expect(land()?.reservedSqm).toBeUndefined();
+    press('Keep 5 acres for other uses');
+    expect(land()?.reservedSqm).toBeCloseTo(5 * 4046.86, 1);
+  });
+
+  it('drops refused sides when an area is accepted', async () => {
     await open();
     part('Land');
     type(field(/Length of the land/), '100');
     fireEvent.keyDown(field(/Length of the land/), { key: 'Enter' });
-    enter(field(/Land area/), '2');
-    expect(field(/Length of the land/)).toHaveValue('100');
-    expect(within(editor()).getByRole('alert')).toHaveTextContent(en('land.screen.bothSides'));
+    expect(alerts()).toContain(en('land.screen.bothSides'));
+    enter(field(AREA), '2');
+    expect(field(/Length of the land/)).toHaveValue('');
+    expect(within(editor()).queryByRole('alert')).toBeNull();
   });
 
-  it('drops a message when its field goes back to what the farm has', async () => {
+  it('drops a refused figure when the farmer types again, when the farm figure changes and when the land goes', async () => {
     await open(withLand({ areaSqm: 4046.86 }));
     part('Land');
-    enter(field(/Land area/), '2');
-    enter(field(/Land area/), '9999');
-    expect(within(editor()).getByRole('alert')).toBeInTheDocument();
-    undo();
-    expect(field(/Land area/)).toHaveValue('1');
+    enter(field(AREA), '2');
+    enter(field(AREA), '9999');
+    type(field(AREA), '3');
     expect(within(editor()).queryByRole('alert')).toBeNull();
+    enter(field(AREA), '9999');
+    undo();
+    expect(field(AREA)).toHaveValue('1');
+    expect(within(editor()).queryByRole('alert')).toBeNull();
+    enter(field(KEPT), '5');
+    enter(field(AREA), '9999');
+    press(en('land.screen.removeLand'));
+    expect(field(AREA)).toHaveValue('');
+    expect(field(KEPT)).toHaveValue('');
+    expect(within(editor()).queryByRole('alert')).toBeNull();
+    expect(offers()).toHaveLength(0);
+  });
+
+  it('has the offer in all three languages', () => {
+    for (const locale of ['hi', 'mr'] as const) {
+      expect(messages[locale]['land.screen.use']).toMatch(/\{n\}.*\{unit\}/);
+      expect(messages[locale]['land.screen.keep']).toMatch(/\{n\}.*\{unit\}/);
+    }
   });
 });
 
-describe('3. a figure refused in one unit is tried again in another', () => {
-  it('takes 600 as guntha after refusing 600 acres', async () => {
+describe('too small, and what is a number', () => {
+  it('says an area is too small, not too large', async () => {
     await open();
     part('Land');
-    enter(field(/Land area/), '600');
-    expect(land()).toBeUndefined();
-    unit('Guntha');
-    expect(land()?.areaSqm).toBeCloseTo(600 * 101.17, 1);
-    expect(field(/Land area/)).toHaveValue('600');
-    expect(within(editor()).queryByRole('alert')).toBeNull();
+    unit('Square feet');
+    enter(field(AREA), '१.५');
+    expect(alerts()).toBe(en('land.screen.areaSmall', { sqm: '1', sqft: '11' }));
   });
 
-  it('also over land that was there before', async () => {
-    await open(withLand({ areaSqm: 4046.86 }));
-    part('Land');
-    enter(field(/Land area/), '600');
-    unit('Guntha');
-    expect(land()?.areaSqm).toBeCloseTo(600 * 101.17, 1);
+  it('takes digits with one point only', () => {
+    for (const text of ['0x10', '1e3', '-5', '1.2.3', 'Infinity', '+2', '.']) expect(parseAmount(text, { max: 1e9 }), text).toEqual({ error: 'positive' });
+    for (const [text, value] of [['.5', 0.5], ['5.', 5], ['1,00,000', 100000], [' २.५ ', 2.5]] as const) expect(parseAmount(text, { max: 1e9 }), text).toEqual({ value });
   });
+});
+
+/** The same numbers every run. */
+const random = (seed: number) => () => {
+  seed = (seed * 48271) % 2147483647;
+  return seed / 2147483647;
+};
+const SQM = { Acres: 4046.86, Guntha: 101.17, Hectares: 10_000, 'Square feet': 0.09290304 } as const;
+type UnitName = keyof typeof SQM;
+const TEXTS = ['', '0', '0.5', '1', '2', '5', '40', '100', '600', '10000', '१.५', 'abc', '1,000'];
+const FIELDS = { area: AREA, kept: KEPT, length: /Length of the land/, width: /Width of the land/ } as const;
+const numberOf = (text: string) => {
+  const plain = text.replace(/[,\s]/g, '').replace(/[०-९]/g, (digit) => String(digit.charCodeAt(0) - 2406));
+  return /^(\d+(\.\d*)?|\.\d+)$/.test(plain) ? Number(plain) : NaN;
+};
+const near = (a: number | undefined, b: number) => a !== undefined && Math.abs(a - b) < 0.02;
+
+describe('long mixed chains', () => {
+  it.each([11, 23, 47, 89, 131, 977])('never change the land but by what was finished or pressed (seed %i)', async (seed) => {
+    const next = random(seed);
+    const of = <T,>(list: readonly T[]) => list[Math.floor(next() * list.length)];
+    await open();
+    part('Land');
+    let shownIn: UnitName = 'Acres';
+    const before: string[] = [];
+    const chain: string[] = [];
+    const key = () => JSON.stringify(land() ?? null);
+
+    for (let step = 0; step < 40; step += 1) {
+      const was = land();
+      const old = key();
+      const what = of(['area', 'area', 'kept', 'kept', 'sides', 'unit', 'unit', 'remove', 'undo', 'press'] as const);
+      // What this step alone may make of the land; null when it may change nothing.
+      let allowed: ((now: NonNullable<ReturnType<typeof land>>) => boolean) | 'gone' | 'back' | null = null;
+      let said = what as string;
+
+      const area = (value: number) => (now: NonNullable<ReturnType<typeof land>>) =>
+        near(now.areaSqm, value * SQM[shownIn]) && now.lengthM === undefined && now.widthM === undefined && (now.reservedSqm ?? 0) === Math.min(was?.reservedSqm ?? 0, now.areaSqm);
+      const kept = (value: number) => (now: NonNullable<ReturnType<typeof land>>) =>
+        now.areaSqm === was?.areaSqm && now.lengthM === was?.lengthM && (value === 0 ? now.reservedSqm === undefined : near(now.reservedSqm, value * SQM[shownIn]));
+
+      if (what === 'area' || what === 'kept') {
+        const text = of(TEXTS);
+        said = `${what} "${text}"`;
+        enter(field(FIELDS[what]), text);
+        const value = numberOf(text);
+        if (what === 'area' && value > 0) allowed = area(value);
+        if (what === 'kept') allowed = text === '' ? kept(0) : value >= 0 ? kept(value) : null;
+      } else if (what === 'sides') {
+        const [length, width] = [of(TEXTS), of(TEXTS)];
+        said = `sides "${length}" x "${width}"`;
+        fireEvent.focus(field(FIELDS.length));
+        fireEvent.change(field(FIELDS.length), { target: { value: length } });
+        fireEvent.change(field(FIELDS.width), { target: { value: width } });
+        fireEvent.keyDown(field(FIELDS.width), { key: 'Enter' });
+        // A side that was not changed keeps what the field had.
+        const [l, w] = [numberOf((field(FIELDS.length).value || length)), numberOf((field(FIELDS.width).value || width))];
+        allowed = (now) =>
+          (now.lengthM === undefined && now.widthM === undefined && now.areaSqm === was?.areaSqm) || (now.lengthM === l && now.widthM === w && near(now.areaSqm, l * w));
+      } else if (what === 'unit') {
+        shownIn = of(Object.keys(SQM) as UnitName[]);
+        said = `unit ${shownIn}`;
+        unit(shownIn);
+      } else if (what === 'remove') {
+        const button = within(editor()).queryByRole('button', { name: en('land.screen.removeLand') });
+        if (!button) continue;
+        fireEvent.click(button);
+        allowed = 'gone';
+      } else if (what === 'undo') {
+        const button = screen.getByTestId('viewport-undo') as HTMLButtonElement;
+        if (button.disabled) continue;
+        fireEvent.click(button);
+        allowed = 'back';
+      } else {
+        const list = offers();
+        if (list.length === 0) continue;
+        const button = of(list);
+        said = button.textContent!;
+        const value = numberOf(/^(?:Use|Keep) ([\d,.]+) /.exec(said)![1]);
+        allowed = said.startsWith('Use') ? area(value) : kept(value);
+        fireEvent.click(button);
+        expect(key(), `${chain.join(' > ')} > ${said}: a pressed button applies`).not.toBe(old);
+      }
+      chain.push(said);
+      const story = `seed ${seed}: ${chain.join(' > ')}: ${old} -> ${key()}`;
+
+      if (allowed === 'back') expect(key(), story).toBe(before.pop());
+      else if (key() !== old) {
+        before.push(old);
+        if (allowed === 'gone') expect(land(), story).toBeUndefined();
+        else {
+          expect(allowed, story).not.toBeNull();
+          expect(typeof allowed === 'function' && allowed(land()!), story).toBe(true);
+        }
+      }
+
+      // A field with a figure the farm does not have says so.
+      const now = land();
+      const has = (sqm?: number) => (sqm === undefined ? '' : String(Math.round((sqm / SQM[shownIn]) * 100) / 100));
+      const farm = { area: has(now?.areaSqm), kept: has(now?.reservedSqm), length: String(now?.lengthM ?? ''), width: String(now?.widthM ?? '') };
+      for (const name of Object.keys(FIELDS) as (keyof typeof FIELDS)[]) {
+        const input = field(FIELDS[name]);
+        const same = input.value === farm[name] || (input.value !== '' && numberOf(input.value) === Number(farm[name] || NaN)) || (name === 'kept' && input.value === '0' && farm.kept === '');
+        if (same) continue;
+        const describedBy = input.getAttribute('aria-describedby');
+        expect(describedBy && document.getElementById(describedBy)?.textContent, `${story}: ${name} shows "${input.value}", farm has "${farm[name]}"`).toBeTruthy();
+      }
+    }
+  }, 60_000);
 });
 
 const setup = () => guestFarmFromPlan({ plan, goal: { reached: true, limits: [] }, showGoal: false, request: { ...request, land: { acres: 2 } } as PlanRequest, loan: null });

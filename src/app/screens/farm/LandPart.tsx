@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FocusEvent } from 'react';
 import { CheckCircle2, XCircle } from 'lucide-react';
 import { useFarm } from '@/context/FarmWorkspaceContext';
 import { useI18n } from '@/context/I18nContext';
-import type { FarmAction, Refusal } from '@/lib/farmActions';
+import { applyActions, type FarmAction, type Refusal } from '@/lib/farmActions';
 import { areaWords, houseLabel, squarePlotSqm } from '@/lib/farmLand';
 import { formatNumber } from '@/lib/format';
 import { LAND_LIMITS } from '@/lib/houseRules';
@@ -13,7 +13,7 @@ import { Button } from '../../ui/Button';
 import { Choices } from '../../ui/Choices';
 import { LandPlan } from '../../ui/LandPlan';
 import { TextEntry } from './TextEntry';
-import { useTyped } from './useTyped';
+import { useDraft, useFinishOnClose } from './useDraft';
 
 type Unit = StartAnswers['landUnit'];
 const UNITS: Record<Unit, number> = { acres: SQM_PER_ACRE, guntha: SQM_PER_GUNTHA, hectares: SQM_PER_HECTARE, sqft: SQM_PER_SQFT };
@@ -27,135 +27,195 @@ function typedNumber(text: string): number | null {
 
 type Field = 'area' | 'reserved' | 'sides';
 
+/**
+ * What a typed figure would do to the farm as it is now, in the unit shown: nothing (the field shows what the farm
+ * has), refused and why, or a change, with the words of the button that makes it.
+ */
+type Verdict = { kind: 'same' } | { kind: 'refused'; words: string } | { kind: 'change'; actions: FarmAction[]; offer: string };
+const SAME: Verdict = { kind: 'same' };
+
+/** The number as it was typed, not rounded: a button says exactly what it will do. */
+const exact = (value: number) => value.toLocaleString('en-IN', { maximumFractionDigits: 20 });
+
 /** The farmer's land: its size, its two sides and the ground kept for other uses, the plan from above, and what fits. */
 export function LandPart() {
   const { t } = useI18n();
-  const { config, act } = useFarm();
+  const { config, assumptions, loanTerms, act } = useFarm();
   const { land } = config;
   const [unit, setUnit] = useState<Unit>(() => loadStartAnswers()?.landUnit ?? 'acres');
-  // Each field keeps its own message: a figure left in a field that the farm does not have is never left unsaid.
-  const [problems, setProblems] = useState<Partial<Record<Field, string>>>({});
   const [cut, setCut] = useState<{ from: number; to: number } | null>(null);
   const unitName = t(`start.land.${unit}`);
-  const inUnit = (sqm: number, of: Unit = unit) => Math.round((sqm / UNITS[of]) * 100) / 100;
+  const inUnit = (sqm: number) => Math.round((sqm / UNITS[unit]) * 100) / 100;
   const shown = (sqm?: number) => (sqm === undefined ? '' : String(inUnit(sqm)));
   const metres = (value?: number) => (value === undefined ? '' : String(value));
 
-  const tell = (field: Field, words: string | null) =>
-    setProblems(({ [field]: now, ...rest }) => {
-      if (words === null) return now === undefined ? { ...rest } : rest;
-      return { ...rest, [field]: words };
-    });
-  const refused = ({ action, reason, limits }: Refusal): string => {
+  // Only the farmer applies a figure, by finishing its field or pressing its button. Nothing here does so by itself:
+  // a change of unit, of another field, or an undo only changes what is said about a figure left in a field.
+  const area = useDraft<string>();
+  const reserved = useDraft<string>();
+  const sides = useDraft<{ length: string; width: string }>();
+
+  const refusedBy = ({ action, reason, limits }: Refusal): string => {
     if (reason === 'needs-land-area') return t('land.screen.areaFirst');
     if (action.action === 'landReserved') return t('land.screen.tooMuchKept');
     if (action.action === 'landArea') return t('land.screen.areaLimit', { max: formatNumber(Math.round(LAND_LIMITS.areaSqm.max / SQM_PER_ACRE)) });
     return t('land.screen.sideLimit', { min: formatNumber(limits?.min ?? LAND_LIMITS.side.min), max: formatNumber(limits?.max ?? LAND_LIMITS.side.max) });
   };
-  const apply = (field: Field, actions: FarmAction[]) => {
-    const result = act(actions);
-    tell(field, result.ok ? null : refused(result.refusal));
-    if (result.ok && field !== 'reserved') setCut(result.reserveCut ?? null);
-    return result.ok;
+  const tried = (actions: FarmAction[], offer: string): Verdict => {
+    const result = applyActions({ config, assumptions, loanTerms }, actions);
+    return result.ok ? { kind: 'change', actions, offer } : { kind: 'refused', words: refusedBy(result.refusal) };
   };
+  const unitWords = (value: number) => t(`land.screen.${value <= 1 ? 'one' : 'many'}.${unit}`);
+  const notNumber: Verdict = { kind: 'refused', words: t('land.screen.notNumber') };
 
-  // The ground kept for other uses, as typed in a unit: what the farm already shows is left alone.
-  const tryReserved = (text: string, of: Unit = unit) => {
-    const value = typedNumber(text.trim() === '0' ? '' : text);
-    if (Number.isNaN(value)) return tell('reserved', t('land.screen.notNumber'));
-    const has = land?.reservedSqm;
-    if (value === null ? has === undefined : has !== undefined && value === inUnit(has, of)) {
-      reserved.restore();
-      return tell('reserved', null);
-    }
-    apply('reserved', [{ action: 'landReserved', to: value === null ? null : value * UNITS[of] }]);
-  };
-  // What was refused for want of land, or of more land, may be good now.
-  const retryReserved = (of: Unit = unit) => {
-    if (problems.reserved) tryReserved(reserved.draft, of);
-  };
-  const tryArea = (text: string, of: Unit = unit) => {
+  // An emptied area is left as it was: the land is taken away by its own button.
+  const judgeArea = (text: string): Verdict => {
     const value = typedNumber(text);
-    if (Number.isNaN(value)) {
-      tell('area', t('land.screen.notNumber'));
-      return false;
-    }
-    // An emptied area is left as it was (the land is taken away by its own button), and so is the figure shown.
-    if (value === null || (land && value === inUnit(land.areaSqm, of))) {
-      area.restore();
-      tell('area', null);
-      return false;
-    }
-    const taken = apply('area', [{ action: 'landArea', to: value * UNITS[of] }]);
-    if (taken) retryReserved(of);
-    return taken;
+    if (Number.isNaN(value)) return notNumber;
+    if (value === null || (land && value === inUnit(land.areaSqm))) return SAME;
+    const sqm = value * UNITS[unit];
+    const { min } = LAND_LIMITS.areaSqm;
+    if (sqm < min) return { kind: 'refused', words: t('land.screen.areaSmall', { sqm: formatNumber(min), sqft: formatNumber(Math.ceil(min / SQM_PER_SQFT)) }) };
+    return tried([{ action: 'landArea', to: sqm }], t('land.screen.use', { n: exact(value), unit: unitWords(value) }));
   };
-  const area = useTyped(shown(land?.areaSqm), (text) => void tryArea(text));
-  const reserved = useTyped(shown(land?.reservedSqm), (text) => tryReserved(text));
-  const changeUnit = (next: Unit) => {
-    setUnit(next);
-    // A figure refused in one unit may be good in another.
-    const taken = problems.area ? tryArea(area.draft, next) : false;
-    if (!taken) retryReserved(next);
+  // An emptied field, or 0, keeps no ground.
+  const judgeReserved = (text: string): Verdict => {
+    const value = typedNumber(text.trim() === '0' ? '' : text);
+    if (Number.isNaN(value)) return notNumber;
+    const has = land?.reservedSqm;
+    if (value === null ? has === undefined : has !== undefined && value === inUnit(has)) return SAME;
+    const amount = value ?? 0;
+    return tried([{ action: 'landReserved', to: value === null ? null : value * UNITS[unit] }], t('land.screen.keep', { n: exact(amount), unit: unitWords(amount) }));
   };
-
   // The two sides go together, so that a half-typed pair is never applied.
-  const applySides = (lengthText: string, widthText: string) => {
-    const length = typedNumber(lengthText);
-    const width = typedNumber(widthText);
-    if (Number.isNaN(length) || Number.isNaN(width)) return tell('sides', t('land.screen.notNumber'));
-    if ((length === null) !== (width === null)) return tell('sides', t('land.screen.bothSides'));
-    if (length === (land?.lengthM ?? null) && width === (land?.widthM ?? null)) return tell('sides', null);
-    if (apply('sides', [{ action: 'landLength', to: length }, { action: 'landWidth', to: width }])) retryReserved();
-  };
-  const length = useTyped(metres(land?.lengthM), (text) => applySides(text, width.draft));
-  const width = useTyped(metres(land?.widthM), (text) => applySides(length.draft, text));
-  const leaveSides = (event: FocusEvent<HTMLDivElement>) => {
-    if (event.currentTarget.contains(event.relatedTarget)) return;
-    // One finish applies both; the other then has nothing new to do.
-    if (length.draft !== metres(land?.lengthM) || width.draft !== metres(land?.widthM)) applySides(length.draft, width.draft);
+  const judgeSides = (typed: { length: string; width: string }): Verdict => {
+    const length = typedNumber(typed.length);
+    const width = typedNumber(typed.width);
+    if (Number.isNaN(length) || Number.isNaN(width)) return notNumber;
+    if ((length === null) !== (width === null)) return { kind: 'refused', words: t('land.screen.bothSides') };
+    if (length === (land?.lengthM ?? null) && width === (land?.widthM ?? null)) return SAME;
+    // What refuses two sides depends on them alone, so this button is never needed: a refused pair stays refused.
+    return tried([{ action: 'landLength', to: length }, { action: 'landWidth', to: width }], '');
   };
 
-  // A field that goes back to the farm's figure (undo, a new area removing the sides) takes its message with it.
-  useEffect(() => tell('area', null), [land?.areaSqm]);
-  useEffect(() => tell('reserved', null), [land?.reservedSqm]);
-  useEffect(() => tell('sides', null), [land?.lengthM, land?.widthM]);
+  const make = (actions: FarmAction[]) => {
+    const result = act(actions);
+    if (!result.ok) return;
+    const [{ action }] = actions;
+    if (action !== 'landReserved') setCut(result.reserveCut ?? null);
+    // A new area takes the place of a refused pair of sides, and the other way about.
+    if (action === 'landArea') sides.drop();
+    if (action === 'landLength') area.drop();
+  };
+  /** The farmer is done with a field: its figure is taken, or kept in the field with why not. */
+  const finish = <T,>(field: ReturnType<typeof useDraft<T>>, judge: (typed: T) => Verdict) => {
+    if (!field.draft || field.draft.done) return;
+    const verdict = judge(field.draft.typed);
+    if (verdict.kind === 'refused') return field.hold(field.draft.typed);
+    field.drop();
+    if (verdict.kind === 'change') make(verdict.actions);
+  };
+  const finishArea = () => finish(area, judgeArea);
+  const finishReserved = () => finish(reserved, judgeReserved);
+  const finishSides = () => finish(sides, judgeSides);
+  useFinishOnClose(() => {
+    finishArea();
+    finishSides();
+    finishReserved();
+  });
+
+  // A field whose own figure changes on the farm (undo, sides that give the area) shows that figure; with the land
+  // gone, every field does.
+  const { drop: dropArea } = area;
+  const { drop: dropReserved } = reserved;
+  const { drop: dropSides } = sides;
+  useEffect(() => dropArea(), [dropArea, land?.areaSqm]);
+  useEffect(() => dropReserved(), [dropReserved, land?.reservedSqm]);
+  useEffect(() => dropSides(), [dropSides, land?.lengthM, land?.widthM]);
+  const noLand = land === undefined;
+  useEffect(() => {
+    if (!noLand) return;
+    dropArea();
+    dropReserved();
+    dropSides();
+  }, [noLand, dropArea, dropReserved, dropSides]);
+
+  const lengthText = sides.draft?.typed.length ?? metres(land?.lengthM);
+  const widthText = sides.draft?.typed.width ?? metres(land?.widthM);
+  const typeSides = (change: Partial<{ length: string; width: string }>) => sides.type({ length: lengthText, width: widthText, ...change });
+  const leaveSides = (event: FocusEvent<HTMLDivElement>) => {
+    if (!event.currentTarget.contains(event.relatedTarget)) finishSides();
+  };
 
   const fit = useMemo(() => (land ? fitOnLand(land, houseFootprints(config)) : null), [land, config]);
   const square = useMemo(() => (fit && !fit.fits ? squarePlotSqm(config) : null), [fit, config]);
   const list = houses(config);
   const sheds = list.reduce((sum, house) => sum + house.shedCount, 0);
-  const alert = (field: Field) =>
-    problems[field] ? (
-      <p id={`land-${field}-problem`} role="alert" className="mt-1 text-copy-15 font-semibold text-destructive">
-        {problems[field]}
-      </p>
-    ) : null;
-  const tie = (field: Field) => (problems[field] ? { invalid: true, describedBy: `land-${field}-problem` } : {});
+  // Said again for the text left in a field whenever the unit or the farm changes.
+  const said: Record<Field, Verdict> = {
+    area: area.draft?.done ? judgeArea(area.draft.typed) : SAME,
+    reserved: reserved.draft?.done ? judgeReserved(reserved.draft.typed) : SAME,
+    sides: sides.draft?.done ? judgeSides(sides.draft.typed) : SAME,
+  };
+  const about = (field: Field) => {
+    const verdict = said[field];
+    return (
+      <>
+        {verdict.kind === 'refused' ? (
+          <p id={`land-${field}-problem`} role="alert" className="mt-1 text-copy-15 font-semibold text-destructive">
+            {verdict.words}
+          </p>
+        ) : null}
+        {/* Always here, so that a button is announced when it arrives. */}
+        <div aria-live="polite">
+          {verdict.kind === 'change' && verdict.offer ? (
+            <Button
+              id={`land-${field}-offer`}
+              kind="plain"
+              className="mt-2 w-full"
+              onClick={(event) => {
+                (field === 'area' ? area : reserved).drop();
+                make(verdict.actions);
+                // The button goes, so the keyboard goes back to its field; a tap does not, which would open the keypad.
+                if (event.detail === 0) document.getElementById(`land-${field}`)?.focus();
+              }}
+            >
+              {verdict.offer}
+            </Button>
+          ) : null}
+        </div>
+      </>
+    );
+  };
+  const tie = (field: Field) => {
+    const verdict = said[field];
+    if (verdict.kind === 'refused') return { invalid: true, describedBy: `land-${field}-problem` };
+    return verdict.kind === 'change' && verdict.offer ? { describedBy: `land-${field}-offer` } : {};
+  };
 
   return (
     <div className="space-y-4">
-      <Choices compact label={t('land.screen.unit')} value={unit} onChange={changeUnit} options={(Object.keys(UNITS) as Unit[]).map((value) => ({ value, label: t(`start.land.${value}`) }))} />
+      <Choices compact label={t('land.screen.unit')} value={unit} onChange={setUnit} options={(Object.keys(UNITS) as Unit[]).map((value) => ({ value, label: t(`start.land.${value}`) }))} />
       <div>
-        <TextEntry numeric id="land-area" label={t('land.screen.area', { unit: unitName })} draft={area.draft} onType={area.type} onDone={area.finish} {...tie('area')} />
-        {alert('area')}
+        <TextEntry numeric id="land-area" label={t('land.screen.area', { unit: unitName })} draft={area.draft?.typed ?? shown(land?.areaSqm)} onType={area.type} onDone={finishArea} {...tie('area')} />
+        {about('area')}
       </div>
       <div
         onBlur={leaveSides}
         onKeyDown={(event) => {
-          if (event.key === 'Enter') applySides(length.draft, width.draft);
+          if (event.key === 'Enter') finishSides();
         }}
       >
         <div className="grid grid-cols-2 gap-2">
-          <TextEntry numeric id="land-length" label={t('land.screen.length')} draft={length.draft} onType={length.type} {...tie('sides')} />
-          <TextEntry numeric id="land-width" label={t('land.screen.width')} draft={width.draft} onType={width.type} {...tie('sides')} />
+          <TextEntry numeric id="land-length" label={t('land.screen.length')} draft={lengthText} onType={(text) => typeSides({ length: text })} {...tie('sides')} />
+          <TextEntry numeric id="land-width" label={t('land.screen.width')} draft={widthText} onType={(text) => typeSides({ width: text })} {...tie('sides')} />
         </div>
         <p className="mt-1 text-copy-14 leading-snug text-muted-foreground">{t('land.screen.sidesHint')}</p>
-        {alert('sides')}
+        {about('sides')}
       </div>
       <div>
-        <TextEntry numeric id="land-reserved" label={t('land.screen.reserved', { unit: unitName })} draft={reserved.draft} onType={reserved.type} onDone={reserved.finish} {...tie('reserved')} />
-        {alert('reserved')}
+        <TextEntry numeric id="land-reserved" label={t('land.screen.reserved', { unit: unitName })} draft={reserved.draft?.typed ?? shown(land?.reservedSqm)} onType={reserved.type} onDone={finishReserved} {...tie('reserved')} />
+        {about('reserved')}
       </div>
       {cut && land?.reservedSqm === cut.to ? (
         <p role="status" data-testid="land-cut" className="rounded-xl border border-warning/50 bg-warning/10 p-3 text-copy-15">
@@ -178,7 +238,7 @@ export function LandPart() {
             openHouseId={config.id}
             onOpenHouse={(id) => act([{ action: 'openHouse', to: id }])}
           />
-          <Button kind="plain" onClick={() => apply('area', [{ action: 'landArea', to: null }])}>
+          <Button kind="plain" onClick={() => make([{ action: 'landArea', to: null }])}>
             {t('land.screen.removeLand')}
           </Button>
         </>
