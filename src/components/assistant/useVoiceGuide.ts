@@ -11,9 +11,10 @@ import type { FarmAction } from '@/lib/farmActions';
 import { isOfflineFailure } from '@/lib/savedResults';
 import { isPlainNo, readFarmOrder, readReply } from '@/lib/spokenAnswers';
 import { AiRequestError, readOrderWithAi } from '@/services/ai.service';
-import { bargainFarm, sayToFarm, type BargainNote, type BargainProposal, type FarmTalk, type SayAnswer } from '@/services/calculation.service';
+import { bargainFarm, sayToFarm, type BargainNote, type BargainProposal, type FarmFact, type FarmTalk, type SayAnswer } from '@/services/calculation.service';
 import { normalizeFarmConfig, type FarmConfig } from '@/types/farm';
 import type { FarmFigures, PlanLand, SectionId } from '@/types/plan';
+import { areaText, factsText } from './landText';
 import { changeText, moneyText, questionText, type Money } from './orderText';
 import { choiceSaid, isQuestion, readMove, readOwnAnswer, tryOrder, type FarmHands, type GuideCommand, type OpenQuestion } from './orders';
 import { leadText, proposalText } from './words';
@@ -39,6 +40,8 @@ interface Offer {
   base: string;
   /** A bigger farm of the same birds would only lose more. */
   moreLoses?: boolean;
+  /** What was found about the land the farms were worked out for. */
+  facts?: FarmFact[];
 }
 
 export const GUIDE = 'guide';
@@ -142,10 +145,11 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
   const show = (next: Offer, first: boolean) => {
     setQuestion(null);
     setOffered(next);
-    const farmText = proposalText(next.farms[next.at], next.now, t);
+    const farmText = proposalText(next.farms[next.at], next.now, t, (sqm) => areaText(sqm, t));
     const how = first ? t(next.farms.length > 1 ? 'voice.choose' : 'voice.chooseOne') : '';
     // Beside an offer only two lines are in sight, so the warning takes the place of the usual opening.
-    const lead = next.moreLoses && !next.note ? t('assist.moreLoses') : leadText(next.note, next.farms.length, t);
+    const loses = next.moreLoses ? t('assist.moreLoses') : '';
+    const lead = next.facts ? [loses, factsText(next.facts, t)].filter(Boolean).join(' ') : next.moreLoses && !next.note ? loses : leadText(next.note, next.farms.length, t);
     tell([first ? lead : '', farmText, how].filter(Boolean).join(' '));
   };
   const turn = (by: 1 | -1) => offer && show({ ...offer, at: (offer.at + by + offer.farms.length) % offer.farms.length }, false);
@@ -161,21 +165,22 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
     setOffered(null);
     tell(t('voice.kept'));
   };
-  /** Carries out an order at once, or asks what has to be known first. */
-  const carryOut = (actions: FarmAction[]) => {
+  /** Carries out an order at once, or asks what has to be known first. `found` is said after what was done. */
+  const carryOut = (actions: FarmAction[], found = '') => {
     if (!farm || !hands) return;
     setQuestion(null);
     setOffered(null);
     if (actions.length === 0) return tell(t('voice.kept'));
     const tried = tryOrder(hands.farm, actions, t);
     if ('question' in tried) return ask(tried.question);
-    const text = changeText(hands.farm, tried.farm, t);
-    if (!text) return tell(t('order.already'));
+    const changed = changeText(hands.farm, tried.farm, t);
+    if (!changed) return tell(found || t('order.already'));
+    const text = [changed, found].filter(Boolean).join(' ');
     hands.act(actions);
     setBefore(farm);
     const next = baseOf({ key: farm.key, config: tried.farm.config, assumptions: tried.farm.assumptions });
-    // Loan terms do not change what the farm costs or makes.
-    if (next === base) return tell(text);
+    // Loan terms and the land do not change what the farm costs or makes.
+    if (next === base || actions.every((each) => each.action.startsWith('land'))) return tell(text);
     stop();
     setSaid(text);
     setAwaited({ base: next, text, before: hands.money });
@@ -272,7 +277,9 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
 
   const send = async (text: string, open: OpenQuestion | null = asked) => {
     const typed = text.trim().slice(0, 500);
-    const narrows = open !== null && TALK_QUESTIONS.has(open.id);
+    // Answers the server reads: those of a talk about a goal, and of a question about the farmer's own words.
+    const talking = open !== null && TALK_QUESTIONS.has(open.id);
+    const narrows = talking || open?.words !== undefined;
     // The server knows these answers by their id, which is the same in every language.
     const wish = (narrows && choiceSaid(open, typed)?.id) || typed;
     // While the advisor writes, its own button stops it.
@@ -296,7 +303,7 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
       const read = open && !narrows && (choiceSaid(open, wish) ?? open.read?.(wish));
       if (read) return answerWith(read);
       // "No" to "how much money do you have?" is an answer to it.
-      if (open && reply === 'no' && (!narrows || open.id === 'what-wrong' || !isPlainNo(wish))) return carryOut([]);
+      if (open && reply === 'no' && (!talking || open.id === 'what-wrong' || !isPlainNo(wish))) return carryOut([]);
       const own = open?.local ? readOwnAnswer(open, wish) : null;
       if (own) return carryOut(own);
       if (reply === 'undo') return tell(t('order.nothingToUndo'));
@@ -335,9 +342,10 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
       if (found.kind !== 'unclear') {
         if (!isCurrent()) return;
         if (found.talk) setTalk({ key: farm?.key, so: found.talk });
-        if (found.kind === 'do') latest.current.carryOut(found.actions);
-        else if (found.kind === 'ask') ask(questionText(found.question, t));
-        else if (found.proposals.length > 0) show({ note: found.note, now: found.now, farms: found.proposals, at: 0, base, moreLoses: found.moreLoses }, true);
+        if (found.kind === 'do') latest.current.carryOut(found.actions, factsText(found.facts, t));
+        else if (found.kind === 'ask') ask(questionText(found.question, t, farm?.config));
+        else if (found.kind === 'tell') answerQuestion(found.facts, found.offer);
+        else if (found.proposals.length > 0) show({ note: found.note, now: found.now, farms: found.proposals, at: 0, base, moreLoses: found.moreLoses, facts: found.facts }, true);
         else {
           // With nothing left the farm on offer stays, to try another word on.
           if (found.note !== 'nothing-left') setOffered(null);
@@ -362,11 +370,29 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
     }
   };
 
+  /** A question answered with facts: nothing changes unless the farmer then says yes to what is offered. */
+  const answerQuestion = (facts: FarmFact[], offered_: FarmAction[] | undefined) => {
+    setOffered(null);
+    if (!offered_?.length) {
+      setQuestion(null);
+      return tell(factsText(facts, t));
+    }
+    ask({
+      id: 'land-offer',
+      local: true,
+      text: `${factsText(facts, t)} ${t('land.offer.ask')}`,
+      choices: [
+        { id: 'yes', label: t('land.offer.yes'), actions: offered_ },
+        { id: 'no', label: t('order.leaveIt'), actions: [] },
+      ],
+    });
+  };
+
   /** An answer that was tapped instead of said. */
   const answerWith = (choice: OpenQuestion['choices'][number]) => {
     // The other bird is worked out by the server; the word is the same in every language.
     if (choice.id === 'compare') return void send('compare');
-    if (asked && TALK_QUESTIONS.has(asked.id)) return void send(choice.label);
+    if (asked && (TALK_QUESTIONS.has(asked.id) || asked.words !== undefined)) return void send(choice.label);
     request.current?.abort();
     setWorking(false);
     setAwaited(null);
