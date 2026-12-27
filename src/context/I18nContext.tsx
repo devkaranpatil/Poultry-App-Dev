@@ -30,9 +30,10 @@ export function translate(language: Locale, key: string, vars?: Record<string, s
 
   if (!vars) return template;
 
-  return Object.entries(vars).reduce(
-    (acc, [varKey, value]) => acc.replace(new RegExp(`\\{${varKey}\\}`, "g"), String(value)),
-    template
+  // One pass with a function: what a variable holds (a farmer's name for a house) is never read as a placeholder
+  // or as a replacement pattern.
+  return template.replace(/\{([^{}]+)\}/g, (placeholder, name: string) =>
+    Object.prototype.hasOwnProperty.call(vars, name) ? String(vars[name]) : placeholder
   );
 }
 
