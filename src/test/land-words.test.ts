@@ -250,6 +250,55 @@ const UNDERSTOOD: Record<string, Record<string, Array<[string, object]>>> = {
     ],
     'mr-latin': [['majhyakade 100 ekar ahe, mala jast nafa hava', profit(100)]],
   },
+  'more profit, said in one breath': {
+    en: [
+      ['i got 100 aceres i want to make more profit add more farms', profit(100)],
+      ['I have 100 aceres, I want to make more profit addmore farms', profit(100)],
+      ['we have got 5 acres and want more income add more sheds', profit(5)],
+      ['I own 10 acres I want more profit and add more houses', profit(10)],
+      ['there are 20 acres i need more profit', profit(20)],
+    ],
+    hi: [
+      ['मेरे पास 100 एकड़ है मुझे ज्यादा मुनाफा चाहिए और फार्म जोड़ो', profit(100)],
+      ['हमारे पास 5 एकड़ जमीन है और ज्यादा कमाई चाहिए शेड जोड़ो', profit(5)],
+      ['मुझे ज्यादा कमाना है मेरे पास 10 एकड़ है', profit(10)],
+    ],
+    mr: [
+      ['माझ्याकडे 100 एकर आहे मला जास्त नफा हवा आणखी फार्म जोडा', profit(100)],
+      ['आमच्याकडे 5 एकर जमीन आहे आणि जास्त नफा पाहिजे अजून शेड जोडा', profit(5)],
+      ['मला जास्त नफा हवा माझ्याकडे 10 एकर आहे', profit(10)],
+    ],
+    hinglish: [
+      ['mere paas 100 acre hai mujhe zyada profit chahiye aur farm add karo', profit(100)],
+      ['hamare paas 5 acre hai aur zyada kamai chahiye shed jodo', profit(5)],
+      ['mujhe jyada munafa chahiye mere paas 10 acre hai', profit(10)],
+    ],
+  },
+  'several houses': {
+    en: [
+      ['can i add multiple poultry houses', house()],
+      ['how do I add more poultry houses', house()],
+      ['can I have two houses on my land', house()],
+      ['multiple poultry house for my land', house()],
+      ['add more poultry houses', house()],
+      ['can I build several layer houses on my land?', house({ birdFamily: 'layer' })],
+    ],
+    hi: [['क्या मैं एक से ज्यादा मुर्गीघर बना सकता हूं', house()], ['और मुर्गीघर कैसे जोड़ें', house()], ['क्या मेरी जमीन पर दो पोल्ट्री शेड बन सकते हैं', house()]],
+    mr: [['मी अनेक पोल्ट्री हाऊस जोडू शकतो का', house()], ['आणखी पोल्ट्री हाऊस कसे जोडायचे', house()], ['माझ्या जमिनीवर दोन पोल्ट्री शेड बांधू शकतो का', house()]],
+    hinglish: [['kya main multiple poultry house bana sakta hu', house()], ['aur poultry house kaise jodu', house()], ['meri zameen par do poultry house ban sakte hai kya', house()]],
+  },
+  'no space on the land': {
+    en: [
+      ['not enough space on my land', SHORT],
+      ['there is no space left on my land', SHORT],
+      ['land is not enough', SHORT],
+      ["I don't have enough land", SHORT],
+      ['no room on my plot for more sheds', SHORT],
+    ],
+    hi: [['मेरी जमीन पर जगह नहीं है', SHORT], ['जमीन पर पर्याप्त जगह नहीं है', SHORT], ['मेरी जमीन पर जगह नहीं बची', SHORT]],
+    mr: [['माझ्या जमिनीवर जागा नाही', SHORT], ['जमिनीवर पुरेशी जागा नाही', SHORT], ['जमिनीवर जागा उरली नाही', SHORT]],
+    hinglish: [['meri zameen par jagah nahi hai', SHORT], ['zameen par kaafi jagah nahi hai', SHORT], ['zameen pe jagah nahi bachi', SHORT]],
+  },
   'another house': {
     en: [
       ['add another house of 5,000 birds', house({ birds: 5000 })],
@@ -351,6 +400,9 @@ const NOT_THIS: Record<string, string[]> = {
     'I have 2 acres flooded', 'I had 2 acres', 'I have 2 acres of wheat', 'do I have 2 acres', 'how many acres do I have', 'I need 2 acres', 'what if I have 100 acres', 'I have 2 acres on lease',
     'how many birds died on 2 acres', 'how many birds do I have on 2 acres', 'how many birds are in this shed', 'how many eggs on 2 acres', 'how many workers for this shed', 'how many acres for 5000 birds',
     'do I have enough land', 'I have enough land', 'my land is not small', 'is my land too small', 'I do not have enough land for wheat', 'I do not have enough water', 'not enough space in the shed',
+    'add more farms', 'add more sheds', 'I got 100 acres of wheat', 'my brother got 100 acres and wants more profit', 'I got more profit from 2 acres', 'there are 100 acres near my farm',
+    'I have multiple poultry houses', 'my neighbour has multiple poultry houses', 'should I add more poultry houses', 'how many houses can I have on my land', 'remove multiple poultry houses', 'do not add more poultry houses', 'how much do more poultry houses cost', 'can I put more birds in poultry house', 'my land is small but not bad', 'he has 2 acres', 'is my land small what should I do', 'can i get 100 acres i want more profit', 'I have 2 acres what should I do', 'I got 2 acres on lease', 'can I sell two houses on my land', 'add two houses for my sons', 'can I add multiple sheds',
+    'not enough space for my birds', 'not enough space in the shed on my land', 'there is no space left in my shed', 'there is enough space on my land', 'is there no space on my land', 'no space on the road to my land', 'not enough water on my land',
     'do not fill my land with sheds', 'fill my land with water', 'fill the feeders', 'fill my land',
     'do not add another house', 'should I add another house', 'can I add another house of 5000 birds', 'the second shed is 40 metres long', 'make the second shed 40 metres long', 'I have a second shed 40 metres long',
     'my brother has another house of 5000 birds', 'add another shed', 'add 2 more houses', 'add a shed with 500 birds', 'add another shed and 500 birds', 'another 5000 birds', 'another house 2 metres longer', 'build a new house', 'add another house for my family', 'add another shed 20 metres from the road',
@@ -366,19 +418,19 @@ const NOT_THIS: Record<string, string[]> = {
   ],
   hi: [
     'तीन और शेड जोड़ो', 'शेड 20 मीटर लंबा करो', '2 एकड़ में पानी भर गया', 'मेरे पड़ोसी के पास 100 एकड़ है', 'क्या 2 एकड़ गेहूं के लिए काफी है', 'मेरे पास 2 एकड़ नहीं है', 'एक एकड़ की कीमत कितनी है',
-    'इस शेड में और कितनी मुर्गियां आएंगी', '2 एकड़ में कितना मुनाफा होगा', 'मेरे पास 2 एकड़ जमीन थी', 'मुझे 2 एकड़ जमीन चाहिए', 'मुझे 100 एकड़ जमीन चाहिए और ज्यादा मुनाफा', '1 एकड़ में 10000 मुर्गियां मर गईं', '1 एकड़ में 10000 मुर्गियां हैं क्या', 'मैंने 1 एकड़ बेच दी', 'शेड 100 बाय 200 फुट', 'जमीन पर 100 बाय 200 फुट का शेड बनाओ', 'मेरे भाई का प्लॉट 100 बाय 200 फुट है', 'क्या जमीन लीज पर लूं', 'मुझे 10 लाख का कर्ज चाहिए', 'कितनी मुर्गियां मर गईं', 'कितने अंडे', 'सिंचाई कैसे करूं', '500 लेयर और डालो',
+    'इस शेड में और कितनी मुर्गियां आएंगी', '2 एकड़ में कितना मुनाफा होगा', 'मेरे पास 2 एकड़ जमीन थी', 'मुझे 2 एकड़ जमीन चाहिए', 'मुझे 100 एकड़ जमीन चाहिए और ज्यादा मुनाफा', '1 एकड़ में 10000 मुर्गियां मर गईं', '1 एकड़ में 10000 मुर्गियां हैं क्या', 'मैंने 1 एकड़ बेच दी', 'शेड 100 बाय 200 फुट', 'जमीन पर 100 बाय 200 फुट का शेड बनाओ', 'मेरे भाई का प्लॉट 100 बाय 200 फुट है', 'और फार्म जोड़ो', 'मेरे पास दो मुर्गीघर हैं', 'और मुर्गीघर मत जोड़ो', 'मुर्गियों के लिए जगह नहीं है', 'शेड में जगह नहीं है', 'मेरी जमीन पर पानी नहीं है', 'क्या मेरी जमीन पर जगह नहीं है', 'क्या जमीन लीज पर लूं', 'मुझे 10 लाख का कर्ज चाहिए', 'कितनी मुर्गियां मर गईं', 'कितने अंडे', 'सिंचाई कैसे करूं', '500 लेयर और डालो',
     'मेरे भाई के पास 2 एकड़ जमीन है', 'भाई के पास 5 एकड़ है', 'मेरे पास 2 एकड़ गेहूं है', 'क्या मेरी जमीन कम है', 'मेरी जमीन कम नहीं है', 'जमीन कम करो', 'मेरे पास काफी जमीन है',
     'जमीन शेड से मत भरो', 'दूसरा शेड 40 मीटर लंबा करो', 'एक और शेड मत बनाओ', 'एक और शेड जोड़ो', 'क्या एक और शेड बनाऊं 5000 मुर्गियों का', 'शेड में कितनी मुर्गियां हैं', '2 एकड़ या 3 एकड़ में कितनी मुर्गियां',
   ],
   mr: [
     'आणखी 3 शेड जोडा', 'शेड 20 मीटर लांब करा', '2 एकर पाण्याखाली गेले', 'माझ्या शेजाऱ्याकडे 100 एकर आहे', '2 एकर गव्हासाठी पुरेसे आहे का', 'माझ्याकडे 2 एकर नाही', 'एका एकरची किंमत किती',
-    '1 एकरात 10000 कोंबड्या मेल्या', 'मी 1 एकर विकले', 'शेड 100 बाय 200 फूट', 'माझ्या भावाचा प्लॉट 100 बाय 200 फूट आहे', 'जमीन भाड्याने घेऊ का', 'मला 10 लाखाचे कर्ज हवे', 'किती कोंबड्या मेल्या', 'किती अंडी', 'पाणी कसे द्यायचे', '500 लेयर जोडा',
+    '1 एकरात 10000 कोंबड्या मेल्या', 'मी 1 एकर विकले', 'शेड 100 बाय 200 फूट', 'माझ्या भावाचा प्लॉट 100 बाय 200 फूट आहे', 'आणखी फार्म जोडा', 'माझ्याकडे दोन पोल्ट्री हाऊस आहेत', 'आणखी पोल्ट्री हाऊस जोडू नका', 'कोंबड्यांसाठी जागा नाही', 'शेडमध्ये जागा नाही', 'जमीन भाड्याने घेऊ का', 'मला 10 लाखाचे कर्ज हवे', 'किती कोंबड्या मेल्या', 'किती अंडी', 'पाणी कसे द्यायचे', '500 लेयर जोडा',
     'माझ्या भावाकडे 2 एकर जमीन आहे', 'माझ्याकडे पुरेशी जमीन आहे', 'माझ्याकडे पुरेशी जमीन आहे का', 'माझी जमीन कमी नाही', 'जमीन शेडने भरू नका', 'आणखी एक शेड बांधू नका', 'आणखी एक शेड बांधा',
     'दुसरे शेड 40 मीटर लांब करा', 'शेडमध्ये किती पक्षी आहेत', 'माझ्याकडे 2 एकर गहू आहे',
   ],
   hinglish: [
     '3 aur shed jodo', 'shed ko 20 meter lamba karo', '2 acre mein paani bhar gaya', 'mere padosi ke paas 100 acre hai', 'mere bhai ke paas 2 acre hai', 'bhai ke paas 5 acre hai', 'mere paas 2 acre nahi hai',
-    'ek acre ka daam kitna hai', '1 acre me 10000 murgi mar gayi', 'maine 1 acre bech diya', 'shed 100 by 200 feet', 'mere bhai ka plot 100 by 200 feet hai', 'zameen lease par lu kya', 'mujhe 10 lakh ka loan chahiye', 'kitni murgi mar gayi', 'kitne ande', 'sinchai kaise kare', '500 layer aur daalo',
+    'ek acre ka daam kitna hai', '1 acre me 10000 murgi mar gayi', 'maine 1 acre bech diya', 'shed 100 by 200 feet', 'mere bhai ka plot 100 by 200 feet hai', 'aur farm jodo', 'mere paas do poultry house hai', 'aur poultry house mat jodo', 'murgi ke liye jagah nahi hai', 'shed me jagah nahi hai', 'zameen lease par lu kya', 'mujhe 10 lakh ka loan chahiye', 'kitni murgi mar gayi', 'kitne ande', 'sinchai kaise kare', '500 layer aur daalo',
     'kya meri zameen kam hai', 'zameen kam karo', 'ek naya ghar banao', 'ek aur shed jodo', 'dusra shed 40 meter lamba karo', 'majhyakade 2 ekar nahi', 'shed me kitni murgi hai',
   ],
 };
@@ -389,6 +441,44 @@ describe('what is not such a wish', () => {
   it('takes no words but a text', () => {
     for (const text of [undefined, null, 5, {}, []]) expect(readLandWish(text)).toBeNull();
   });
+});
+
+/** Written the way farmers type, before it was known whether they are read. */
+const LOOSE: Array<[string, object]> = [
+  ['i hav 5 acer land how many chiken i can keep', onLand(5, 'birds')],
+  ['my land is 2 acer can i put 8000 broiler in it', holds(2, 8000, { bird: 'broiler' })],
+  ['we got 3 acres want more income add more sheds', profit(3)],
+  ['want to add one more poltry house for 3000 birds', house({ birds: 3000 })],
+  ['how meny birds come in shed 20 feet by 60 feet', shed({ lengthM: 18.29, widthM: 6.1 })],
+  ['land is very small not enough for more sheds', SHORT],
+  ['mere pas 4 ekar jameen he kitni murgi aayegi', onLand(4, 'birds')],
+  ['muje jyada kamai chahiye mere paas 10 acre he', profit(10)],
+  ['ek or shed banana he 4000 murgi ke liye', house({ birds: 4000 })],
+  ['jamin kam he kya kare', SHORT],
+  ['मेरे पास 3 एकड़ है कितने मुर्गी रख सकते है', onLand(3, 'birds')],
+  ['माझ्याकडे 1 एकर जागा आहे किती कोंबडी बसेल', onLand(1, 'birds')],
+  ['30*50 foot shed me kitna murga aayega', shed({ lengthM: 15.24, widthM: 9.14 })],
+  ['i want fill all my land with shed pls', FILL],
+  ['have 2 acers land how many shed i can make', onLand(2, 'sheds')],
+  ['i am having 3 acre land how much birds i can put', onLand(3, 'birds')],
+  ['we have 1 acer can we keep 6000 layers there', holds(1, 6000, { birdFamily: 'layer' })],
+  ['i got 10 acers now i want to earn more', profit(10)],
+  ['plz add new shed for 2000 desi murgi', house({ bird: 'desi', birds: 2000 })],
+  ['40 by 20 ft shed how many hens will come', shed({ lengthM: 12.19, widthM: 6.1 })],
+  ['no more space in my land', SHORT],
+  ['hamare pas 6 acre jagah he kitne shed ban sakte he', onLand(6, 'sheds')],
+  ['50 acre jamin he jyada kamana he kya karu', profit(50)],
+  ['muje ek naya shed chaiye 3000 broiler ke liye', house({ bird: 'broiler', birds: 3000 })],
+  ['meri jamin choti he', SHORT],
+  ['मेरे पास 4 एकर जमीन हे 10000 मुर्गी रख सकता हु क्या', holds(4, 10000)],
+  ['माझी जमीन 3 एकर आहे त्यात किती पक्षी बसतील', onLand(3, 'birds')],
+  ['is shed me kitni murgi ayegi batao na', shed()],
+  ['puri jamin me shed banana he', FILL],
+  ['i own 7 acres how many poultry sheds can come in it', onLand(7, 'sheds')],
+];
+
+describe('sentences typed in a hurry', () => {
+  it.each(LOOSE)('"%s"', (text, wish) => expect(read(text)).toEqual(wish));
 });
 
 /** The only sentences of today's tests that are read here: the design's table names each kind of them. */
