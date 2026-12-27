@@ -180,7 +180,7 @@ function converse({ text, talk: before, question, isGoal, config, assumptions, l
     const asks = (id) => !talk.skipped.includes(id);
     if (talk.budgetInr === undefined && asks("budget") && proposals.some((each) => each.figures.financedCostInr > now.financedCostInr)) return ask("budget", talk);
     const ground = footprintOf(config).areaSqm;
-    if (!talk.land && !land && asks("land") && proposals.some((each) => footprintOf(each.config).areaSqm > ground)) return ask("land", talk);
+    if (!talk.land && !land && !config.land && asks("land") && proposals.some((each) => footprintOf(each.config).areaSqm > ground)) return ask("land", talk);
     return found;
   };
 
