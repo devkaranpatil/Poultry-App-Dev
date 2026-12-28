@@ -2215,6 +2215,8 @@ export const messages: Record<Locale, Record<string, string>> = {
     "land.fact.size-too-big": "That is too big to be one shed.",
     "land.fact.no-choice": "I found no farm that fits this.",
     "land.fact.no-more": "I cannot offer more than your {birds} birds on this land.",
+    "land.fact.keepNow": "You keep {birds} birds now.",
+    "land.fact.needFor": "{asked} birds ({bird}) need a square plot of about {need}.",
     "land.source.nabard-broiler-model": "NABARD",
     "land.source.nabard-layer-model": "NABARD",
     "land.source.nabard-indigenous-model": "NABARD",

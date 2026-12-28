@@ -73,6 +73,10 @@ function factText(fact: FarmFact, t: TranslateFn): string {
     }
     case 'no-more':
       return t('land.fact.no-more', { birds: n('birds') });
+    case 'keep-now':
+      return t('land.fact.keepNow', { birds: n('birds') });
+    case 'land-need':
+      return t('land.fact.needFor', { asked: n('asked'), bird: bird(), need: areaText(Number(fact.needSqm), t) });
     case 'land-enough':
       return t('land.fact.enough', { birds: n('birds'), area: areaText(Number(fact.areaSqm), t) });
     case 'no-room':

@@ -2195,6 +2195,8 @@ export const mr: Record<string, string> = {
   "land.fact.size-too-big": "एका शेडसाठी हे फार मोठे आहे.",
   "land.fact.no-choice": "यात बसणारा फार्म मला सापडला नाही.",
   "land.fact.no-more": "या जमिनीवर तुमच्या {birds} पक्ष्यांपेक्षा जास्त सुचवण्यासारखे माझ्याकडे काही नाही.",
+  "land.fact.keepNow": "सध्या तुम्ही {birds} पक्षी ठेवता.",
+  "land.fact.needFor": "{asked} पक्ष्यांसाठी ({bird}) सुमारे {need} चा चौरस प्लॉट लागेल.",
   "land.source.nabard-broiler-model": "नाबार्ड",
   "land.source.nabard-layer-model": "नाबार्ड",
   "land.source.nabard-indigenous-model": "नाबार्ड",
