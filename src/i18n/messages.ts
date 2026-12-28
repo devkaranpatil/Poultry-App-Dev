@@ -2059,6 +2059,7 @@ export const messages: Record<Locale, Record<string, string>> = {
     "land.screen.remove": "Remove {house}",
     "land.screen.removed": "The house is removed. Undo brings it back.",
     "land.screen.renumber": "If you remove a house, later houses of the same bird get lower shed numbers in Today. Records stay under their old numbers.",
+    "land.screen.renumbered": "Sheds of {houses} now have new numbers. If you keep daily work for them, check the shed numbers on the Today screen.",
     "land.screen.nameOf": "Name of House {n}",
     "land.screen.birds": "{n} birds",
     "land.screen.housesFull": "A farm can have {max} houses here. Remove one to add another.",
