@@ -1,7 +1,8 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { useAuth } from '@/context/AuthContext';
 import { useFarm, useFarmBase } from '@/context/FarmWorkspaceContext';
+import { houses } from '@/lib/shedGroups';
 import { managerApi, workerApi, type ManagedFarm, type ManagerApi, type WorkApi, type WorkerDay } from '@/services/manager.service';
 
 export interface Work<T, A> {
@@ -42,6 +43,18 @@ export function useFarmManager(): OwnerWork & { farmId: string | null } {
   const farmId = base === '/farm' ? farm.autosave.savedId() : null;
   const api = useMemo(() => (token && farmId ? managerApi(token, farmId) : null), [token, farmId]);
   return { ...useWork(['manager', farmId], api), farmId };
+}
+
+/** Reads the work again once the farm is saved with other houses than the server told of, so that none is missing on Today. */
+export function useHousesInWork(): void {
+  const { farmId, data } = useFarmManager();
+  const { config, autosave } = useFarm();
+  const client = useQueryClient();
+  const mine = JSON.stringify(houses(config).map(({ id, name, birdType, shedCount }) => [id, name ?? '', birdType, shedCount]));
+  const told = data?.houses && JSON.stringify(data.houses.map(({ id, name, birdType, shedCount }) => [id, name ?? '', birdType, shedCount]));
+  useEffect(() => {
+    if (told && told !== mine && autosave.status === 'saved') void client.invalidateQueries({ queryKey: ['manager', farmId] });
+  }, [client, farmId, told, mine, autosave.status]);
 }
 
 export function useWorkerWork(key: string | null): WorkerWork {

@@ -67,6 +67,32 @@ describe('ids and names of houses', () => {
     expect(['h10', 'h2', 'h1', 'h01'].sort(rules.compareHouseIds)).toEqual(['h01', 'h1', 'h2', 'h10']);
     expect(nextHouseId(['h1', 'h4'])).toBe('h5');
     expect(nextHouseId(['h9999999'])).toBe('h1');
+    expect(nextHouseId(['h1'], 4)).toBe('h5');
+    expect(nextHouseId(['h6'], 4)).toBe('h7');
+  });
+
+  it('never gives a new house the id of one that has gone, whose birds may still be there', () => {
+    const start: FarmState = { config: normalizeFarmConfig(DEFAULT_CONFIG), assumptions: defaultPoultryAssumptions('broiler'), loanTerms: poultryLoanTerms('broiler') };
+    const ids = (farm: FarmState) => houses(farm.config).map((each) => each.id);
+    const add = (farm: FarmState) => addHouse(farm, 'broiler')!;
+    const three = add(add(start));
+    expect(ids(three)).toEqual(['h1', 'h2', 'h3']);
+    expect(three.config).not.toHaveProperty('lastHouseNo');
+    // One before the last goes: the next is after the last anyway.
+    expect(removeHouse(three, 'h2')!.config).not.toHaveProperty('lastHouseNo');
+    // The last two go, whichever is open, and the farm is saved and read again in between.
+    for (const opened of ['h1', 'h2', 'h3']) {
+      const left = removeHouse(removeHouse(openHouse(three, opened)!, 'h3')!, 'h2')!;
+      expect(ids(left)).toEqual(['h1']);
+      const read = { ...left, config: normalizeFarmConfig(JSON.parse(JSON.stringify(left.config))) };
+      expect(read.config.lastHouseNo).toBe(3);
+      const again = add(read);
+      expect(ids(again)).toEqual(['h1', 'h4']);
+      // It is the farm's, not a house's.
+      expect(openHouse(again, 'h1')!.config.lastHouseNo).toBe(3);
+      expect(again.config.others![0]).not.toHaveProperty('lastHouseNo');
+    }
+    for (const wrong of [0, -1, 1.5, 1e9, '3', null]) expect(normalizeFarmConfig({ lastHouseNo: wrong } as never)).not.toHaveProperty('lastHouseNo');
   });
 
   it.each([
@@ -225,7 +251,7 @@ describe('undo', () => {
     expect(history.past.map((each) => each.fields)).toEqual([['config.land'], ['config.name'], expect.arrayContaining(['config.id', 'config.others']), ['config.others']]);
     const last = history.now;
     for (let i = 0; i < 4; i += 1) history = undo(history);
-    expect(history.now).toBe(farm);
+    expect(history.now).toEqual({ ...farm, config: { ...farm.config, lastHouseNo: 2 } });
     for (let i = 0; i < 4; i += 1) history = redo(history);
     expect(history.now).toBe(last);
   });
@@ -376,8 +402,8 @@ describe('the farm manager with several houses of one bird', () => {
     expect(seen.flocks.map((each: { readyOn: string }) => each.readyOn)).toEqual(['2027-01-05', '2027-01-15', '2027-01-15']);
   });
 
-  it('offers no more sheds of one bird than can be written down', () => {
+  it('tells of every house with all its sheds', () => {
     const many = Array.from({ length: 4 }, (_, i) => sheds(`h${i + 2}`, 50));
-    expect(view(asOpen(many[0], many.slice(1)), []).kinds[0].sheds).toBe(100);
+    expect(view(asOpen(many[0], many.slice(1)), []).houses.map((each: { shedCount: number }) => each.shedCount)).toEqual([50, 50, 50, 50]);
   });
 });

@@ -38,7 +38,7 @@ describe('different birds in different sheds', () => {
     const looked = change(history, back, 5000);
     expect(looked.past).toHaveLength(1);
     expect(looked.now).toBe(back);
-    expect(undo(looked).now).toBe(farm);
+    expect(undo(looked).now).toEqual({ ...farm, config: { ...farm.config, lastHouseNo: 2 } });
     // A real change after looking is a step again.
     expect(change(looked, act(back, { action: 'length', to: 20 }), 9000).past).toHaveLength(2);
   });
@@ -51,7 +51,8 @@ describe('different birds in different sheds', () => {
 
   it('removes sheds, open or not, down to the last kind', () => {
     const farmAgain = act(mixed, { action: 'removeBirds', to: 'layer-cage' });
-    expect(farmAgain).toEqual(farm);
+    // The same farm again, but for the number that is not given to another house.
+    expect(farmAgain).toEqual({ ...farm, config: { ...farm.config, lastHouseNo: 2 } });
     expect('others' in farmAgain.config).toBe(false);
     const layers = act(mixed, { action: 'removeBirds', to: 'broiler' });
     expect(layers.config.birdType).toBe('layer-cage');

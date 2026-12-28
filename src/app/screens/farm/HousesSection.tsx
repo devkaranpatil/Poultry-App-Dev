@@ -37,7 +37,6 @@ export function HousesSection() {
   const { config, act } = useFarm();
   const list = houses(config);
   const several = list.length > 1;
-  const renumbers = new Set(list.map((house) => house.birdType)).size < list.length;
   const openNow = useRef(config.id);
   openNow.current = config.id;
   const houseIds = list.map((house) => house.id).join();
@@ -99,7 +98,6 @@ export function HousesSection() {
               </li>
             ))}
           </ul>
-          {renumbers ? <p className="text-copy-14 leading-snug text-muted-foreground">{t('land.screen.renumber')}</p> : null}
         </>
       ) : null}
       {several || config.name ? <HouseName key={config.id} openNow={openNow} /> : null}

@@ -1,5 +1,5 @@
 import { changedFields, type FarmState } from '@/lib/farmState';
-import { isSameFarm } from '@/lib/shedGroups';
+import { isSameFarm, keepLastHouseNo } from '@/lib/shedGroups';
 
 /** One step that can be taken back (or done again): the farm on the other side of it. */
 export interface FarmStep {
@@ -61,19 +61,19 @@ export function change(history: FarmHistory, next: FarmState, at: number, group?
 export function cancel(history: FarmHistory, group: string | undefined): FarmHistory {
   const step = history.past[history.past.length - 1];
   if (!group || step?.group !== group) return history;
-  return { now: step.farm, past: history.past.slice(0, -1), future: [] };
+  return { now: keepLastHouseNo(step.farm, history.now), past: history.past.slice(0, -1), future: [] };
 }
 
 /** Takes back the last step. A step moved this way is closed: nothing later merges into it. */
 export function undo(history: FarmHistory): FarmHistory {
   const step = history.past[history.past.length - 1];
   if (!step) return history;
-  return { now: step.farm, past: history.past.slice(0, -1), future: [...history.future, { farm: history.now, fields: step.fields, at: -Infinity }] };
+  return { now: keepLastHouseNo(step.farm, history.now), past: history.past.slice(0, -1), future: [...history.future, { farm: history.now, fields: step.fields, at: -Infinity }] };
 }
 
 /** Does the last undone step again. */
 export function redo(history: FarmHistory): FarmHistory {
   const step = history.future[history.future.length - 1];
   if (!step) return history;
-  return { now: step.farm, past: [...history.past, { farm: history.now, fields: step.fields, at: -Infinity }], future: history.future.slice(0, -1) };
+  return { now: keepLastHouseNo(step.farm, history.now), past: [...history.past, { farm: history.now, fields: step.fields, at: -Infinity }], future: history.future.slice(0, -1) };
 }

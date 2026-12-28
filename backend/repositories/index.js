@@ -108,6 +108,7 @@ const configurations = {
    * name is taken by a setup of another type (the polyhouse planner's), which is never overwritten.
    */
   async upsert({ id, userId, name, normalizedName, configType, config, now }) {
+    await manager.flocks.settle(userId, { normalizedName });
     const { rows } = await query(
       `insert into saved_configurations (id, user_id, name, normalized_name, config_type, config, created_at, updated_at)
        values ($1, $2, $3, $4, $5, $6::jsonb, $7::timestamptz, $7::timestamptz)
@@ -152,6 +153,7 @@ const configurations = {
    * unless what is stored is already the same.
    */
   async replaceDesign({ id, userId, config, baseUpdatedAt = null, now }) {
+    await manager.flocks.settle(userId, { farmId: id });
     const { rows } = await query(
       `update saved_configurations
           set config = jsonb_strip_nulls(jsonb_build_object('description', config->'description')) || $4::jsonb,

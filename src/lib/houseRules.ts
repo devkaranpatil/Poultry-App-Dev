@@ -48,10 +48,15 @@ export function fillHouseIds(given: readonly unknown[]): string[] {
   });
 }
 
-/** The id of one more house: after all the others, so the sheds of a bird keep their numbers. */
-export function nextHouseId(ids: readonly string[]): string {
-  const last = Math.max(0, ...ids.map((id) => Number(/^h(\d+)$/.exec(id)?.[1] ?? 0)));
-  const next = `h${last + 1}`;
+/** The highest number an id of the form h12 can have in its eight characters. */
+const MAX_HOUSE_NO = 9_999_999;
+export const isHouseNo = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= MAX_HOUSE_NO;
+/** The highest number among these ids; 0 when none has one. */
+export const highestHouseNo = (ids: readonly string[]): number => Math.max(0, ...ids.map((id) => Number(/^h(\d+)$/.exec(id)?.[1] ?? 0)));
+
+/** The id of one more house: after all the others and all there have been, whose flocks may still be running. */
+export function nextHouseId(ids: readonly string[], lastHouseNo = 0): string {
+  const next = `h${Math.max(lastHouseNo, highestHouseNo(ids)) + 1}`;
   return isHouseId(next) ? next : firstFree(new Set(ids));
 }
 

@@ -4,7 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useFarm, useFarmBase } from '@/context/FarmWorkspaceContext';
 import { useI18n } from '@/context/I18nContext';
 import { useFarmManager, type OwnerWork } from '@/hooks/useWork';
-import { shedHouse } from '@/lib/farmLand';
+import { houses } from '@/lib/shedGroups';
 import { formatNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { dayName, flockName } from '@/lib/work';
@@ -45,31 +45,33 @@ function Sure({ ask, warning, yes, busy, onYes }: { ask: string; warning: string
   );
 }
 
+type Free = { birdType: BirdType; houseId?: string; shedNo: number };
+/** Names a shed: by its house, or by its bird where the house is not known. */
+const value = ({ birdType, houseId, shedNo }: Pick<Flock, 'birdType' | 'houseId' | 'shedNo'>) => `${houseId ? `house ${houseId}` : birdType}:${shedNo}`;
+
 /** The chicks came: a flock starts. */
 function NewFlockScreen({ work, data, onDone }: Ready & { onDone: () => void }) {
   const { t } = useI18n();
   const farm = useFarm();
   // The sheds without birds; every flock lives in one of these.
-  const free = data.kinds.flatMap(({ birdType, sheds }) =>
-    Array.from({ length: sheds }, (_, i) => ({ birdType, shedNo: i + 1 })).filter((shed) => !data.flocks.some((flock) => !flock.closedOn && flock.birdType === shed.birdType && flock.shedNo === shed.shedNo))
-  );
-  const value = (shed: { birdType: string; shedNo: number }) => `${shed.birdType}:${shed.shedNo}`;
-  const [shed, setShed] = useState(free[0]);
+  const sheds: Free[] = data.houses
+    ? data.houses.flatMap(({ id, birdType, shedCount }) => Array.from({ length: shedCount }, (_, i) => ({ birdType, houseId: id, shedNo: i + 1 })))
+    : // A server from before flocks knew their house counts the sheds through all houses of a bird.
+      data.kinds.flatMap((kind) => Array.from({ length: kind.sheds }, (_, i) => ({ birdType: kind.birdType, shedNo: i + 1 })));
+  const taken = new Set(data.flocks.filter((flock) => !flock.closedOn).map(value));
+  const free = sheds.filter((shed) => !taken.has(value(shed)));
+  const [picked, setPicked] = useState<string | null>(null);
+  const shed: Free | undefined = free.find((each) => value(each) === picked) ?? free[0];
   const [placedOn, setPlacedOn] = useState(data.today);
+  // A count the farmer gave is theirs: choosing another shed does not write over it.
+  const [typed, setTyped] = useState<number | null>(null);
   // The birds one shed of its house holds; a farm may have two houses of one bird.
-  const holds = (at?: { birdType: BirdType; shedNo: number }) => {
-    const house = at && shedHouse(farm.config, at.birdType, at.shedNo);
+  const holds = () => {
+    const all = houses(farm.config);
+    const house = all.find((each) => each.id === shed?.houseId) ?? all.find((each) => each.birdType === shed?.birdType);
     return house ? Math.round(house.birds / Math.max(1, house.shedCount)) || 1000 : 1000;
   };
-  const [birds, setBirds] = useState(() => holds(free[0]));
-  // A count the farmer gave is theirs: choosing another shed does not write over it.
-  const [typed, setTyped] = useState(false);
-  const severalHouses = (farm.config.others?.length ?? 0) > 0;
-  const pick = (value_: string) => {
-    const next = free.find((each) => value(each) === value_)!;
-    setShed(next);
-    if (!typed) setBirds(holds(next));
-  };
+  const birds = typed ?? holds();
   if (!shed) {
     return (
       <WorkPage back title={t('work.newFlock')}>
@@ -85,14 +87,11 @@ function NewFlockScreen({ work, data, onDone }: Ready & { onDone: () => void }) 
     <WorkPage back title={t('work.newFlock')}>
       <form onSubmit={submit} className="space-y-5">
         {free.length > 1 ? (
-          <Choices compact label={t('work.whichShed')} value={value(shed)} onChange={pick} options={free.map((each) => ({ value: value(each), label: t('work.birdShed', { bird: t(optionKey('bird', each.birdType)), shed: each.shedNo }), hint: severalHouses ? shedHouse(farm.config, each.birdType, each.shedNo)?.name : undefined }))} />
+          <Choices compact label={t('work.whichShed')} value={value(shed)} onChange={setPicked} options={free.map((each) => ({ value: value(each), label: flockName(each, data, t) }))} />
         ) : (
-          <p className="text-copy-17 font-semibold">{t(optionKey('bird', shed.birdType))}</p>
+          <p className="text-copy-17 font-semibold">{flockName(shed, data, t)}</p>
         )}
-        <NumberStepper id="flock-birds" label={t('work.howMany')} value={birds} step={1} min={1} max={1_000_000} next={(from, direction) => from + direction * 50} onCommit={(count) => {
-          setBirds(count);
-          setTyped(true);
-        }} />
+        <NumberStepper id="flock-birds" label={t('work.howMany')} value={birds} step={1} min={1} max={1_000_000} next={(from, direction) => from + direction * 50} onCommit={setTyped} />
         <label className="block text-copy-17">
           {t('work.cameOn')}
           <input type="date" required value={placedOn} max={data.today} onChange={(event) => setPlacedOn(event.target.value)} className={cn(field, 'mt-1')} />
@@ -293,7 +292,7 @@ function Home({ data }: { data: ManagedFarm }) {
   );
   return (
     <WorkPage title={t('work.today')} about={dayName(data.today, language, true)}>
-      {running.length > 0 || data.alerts.length > 0 ? <Alerts alerts={data.alerts} flocks={data.flocks} /> : null}
+      {running.length > 0 || data.alerts.length > 0 ? <Alerts data={data} /> : null}
       {running.length > 0 ? (
         <section aria-labelledby="work-flocks">
           <h2 id="work-flocks" className="mb-2 font-display text-2xl font-bold">
@@ -301,7 +300,7 @@ function Home({ data }: { data: ManagedFarm }) {
           </h2>
           <ul className="space-y-3">
             {running.map((flock) => (
-              <FlockCard key={flock.id} flock={flock} flocks={data.flocks} today={data.today} />
+              <FlockCard key={flock.id} flock={flock} data={data} />
             ))}
           </ul>
           <div className="mt-4">{newFlock}</div>
@@ -320,7 +319,7 @@ function Home({ data }: { data: ManagedFarm }) {
             {closed.map((flock) => (
               <li key={flock.id}>
                 <Link to={at('flock', { flock: flock.id })} className="block py-3 hover:bg-accent">
-                  <span className="block text-copy-17 font-semibold">{flockName(flock, data.flocks, t)}</span>
+                  <span className="block text-copy-17 font-semibold">{flockName(flock, data, t)}</span>
                   <span className="block text-copy-15 text-muted-foreground">
                     {dayName(flock.placedOn, language)} – {dayName(flock.closedOn!, language)} · {t('work.flockEnd', { birds: formatNumber(flock.birdsNow), deaths: formatNumber(flock.deaths) })}
                   </span>

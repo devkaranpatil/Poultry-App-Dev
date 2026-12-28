@@ -29,6 +29,9 @@ export interface Vaccination {
 export interface WorkFlock {
   id: string;
   birdType: BirdType;
+  /** Its house, which may have gone from the farm; null when no house has had its bird. */
+  houseId?: string | null;
+  /** The shed in that house. */
   shedNo: number;
   birdsNow: number;
   ageDays: number;
@@ -65,6 +68,7 @@ export interface FarmAlert {
   level: 'now' | 'soon';
   flockId?: string;
   birdType?: BirdType;
+  houseId?: string | null;
   shedNo?: number;
   stockId?: string;
   vars: Record<string, string | number>;
@@ -78,10 +82,20 @@ export interface Worker {
   inviteEndsAt: string | null;
 }
 
+/** A house of the farm as it was last saved. */
+export interface WorkHouse {
+  id: string;
+  name?: string;
+  birdType: BirdType;
+  shedCount: number;
+}
+
 /** What a page of work is drawn from. */
 export interface WorkDay<F extends WorkFlock = WorkFlock> {
   /** Today in India, by the server. */
   today: string;
+  /** In the order of their ids. Absent only while the website is newer than its server. */
+  houses?: WorkHouse[];
   flocks: F[];
   stock: StockItem[];
   alerts: FarmAlert[];
@@ -96,7 +110,7 @@ export interface WorkerDay extends WorkDay {
 }
 
 export type DayEntry = Pick<FlockDay, 'deaths' | 'feedKg' | 'eggs' | 'note'>;
-export type NewFlock = { birdType: BirdType; shedNo: number; placedOn: string; birdsPlaced: number };
+export type NewFlock = { birdType: BirdType; houseId?: string; shedNo: number; placedOn: string; birdsPlaced: number };
 export type NewStock = { kind: StockItem['kind']; name: string; unit: StockUnit; amount: number; lowAt: number | null };
 
 /** A refused request. `code` names the reasons the app has its own words for; status 0 when the server was not reached. */

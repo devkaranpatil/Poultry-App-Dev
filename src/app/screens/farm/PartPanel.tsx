@@ -135,7 +135,7 @@ function BirdSettings() {
 }
 
 /** The one part that is open: its choices first, then what it needs, costs and rests on. */
-export function PartPanel({ part, onOpen, onClose, note }: { part: FarmPart; onOpen: (part: FarmPart) => void; onClose: () => void; note?: ReactNode }) {
+export function PartPanel({ part, onOpen, onClose }: { part: FarmPart; onOpen: (part: FarmPart) => void; onClose: () => void }) {
   const { t } = useI18n();
   const isUnderway = useFarm().isVisualizerReady;
   // Land and space explain themselves and have no section of costs of their own.
@@ -143,7 +143,6 @@ export function PartPanel({ part, onOpen, onClose, note }: { part: FarmPart; onO
   const help = own || part === 'water' || part === 'manure' ? null : `design.help.${part === 'climate' ? 'location' : part}`;
   return (
     <SidePanel title={t(farmPartLabelKey(part))} part={part} onClose={onClose}>
-      {note}
       <FarmStart part={part} onOpen={onOpen} />
       {part === 'land' ? (
         <LandPart />

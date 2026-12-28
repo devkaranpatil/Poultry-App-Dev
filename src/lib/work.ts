@@ -1,5 +1,6 @@
+import { titleOf } from '@/lib/farmLand';
 import { optionKey, type BirdType } from '@/types/farm';
-import type { FarmAlert, WorkFlock } from '@/services/manager.service';
+import type { FarmAlert, WorkDay, WorkFlock } from '@/services/manager.service';
 
 type Say = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -10,10 +11,19 @@ export function dayName(day: string, language: string, weekday = false): string 
   return new Date(day).toLocaleDateString(`${language}-IN-u-nu-latn`, { timeZone: 'UTC', day: 'numeric', month: 'short', ...(weekday ? { weekday: 'long' } : {}) });
 }
 
-/** "Broiler", or "Broiler · shed 2" where the farm has more sheds with that bird. */
-export function flockName({ birdType, shedNo }: Pick<WorkFlock, 'birdType' | 'shedNo'>, flocks: Array<Pick<WorkFlock, 'birdType' | 'shedNo'>>, t: Say): string {
-  const bird = t(optionKey('bird', birdType));
-  return shedNo > 1 || flocks.some((each) => each.birdType === birdType && each.shedNo !== shedNo) ? t('work.birdShed', { bird, shed: shedNo }) : bird;
+type Place = Pick<WorkFlock, 'birdType' | 'shedNo'> & { houseId?: string | null };
+
+/**
+ * "Broiler", or "House 2: Broiler, shed 3" where the farm has more houses or sheds. A flock whose house was taken off
+ * the farm says so.
+ */
+export function flockName({ birdType, houseId, shedNo }: Place, { flocks, houses }: Pick<WorkDay, 'flocks' | 'houses'>, t: Say): string {
+  const house = houses?.find((each) => each.id === houseId);
+  const bird = house ? titleOf(houses!, house.id, t, birdType) : t(optionKey('bird', birdType));
+  // Where the house is not known (a flock no house has the bird of, or a server from before), the number alone tells.
+  const several = house ? house.shedCount > 1 : flocks.some((each) => each.birdType === birdType && each.shedNo !== shedNo);
+  const name = shedNo > 1 || several ? t('work.birdShed', { bird, shed: shedNo }) : bird;
+  return houses && houseId && !house ? t('work.houseGone', { flock: name }) : name;
 }
 
 /** The days that can still be written: today and the seven before, from the day the chicks came. */
@@ -27,16 +37,15 @@ export interface ShedAlerts {
 }
 
 /**
- * The alerts over each house, by its id. `houses` come in the order of their ids: the farm manager numbers the sheds of
- * one bird through its houses in that order. Stock, and an alert that names no shed, stand over the open house.
+ * The alerts over each house, by its id. Stock, and an alert about a flock whose house has gone, stand over the open
+ * house; an alert that names no house stands over one of its bird, the open one first.
  */
-export function alertsByHouse(alerts: readonly FarmAlert[], houses: ReadonlyArray<{ id: string; birdType: BirdType; shedCount: number }>, openId: string): Map<string, ShedAlerts> {
+export function alertsByHouse(alerts: readonly FarmAlert[], houses: ReadonlyArray<{ id: string; birdType: BirdType }>, openId: string): Map<string, ShedAlerts> {
   const marks = new Map<string, ShedAlerts>();
   const open = houses.find((house) => house.id === openId);
-  for (const { birdType = open?.birdType, shedNo, level } of alerts) {
+  for (const { birdType, houseId, level } of alerts) {
     const same = houses.filter((house) => house.birdType === birdType);
-    let last = 0;
-    const own = shedNo ? (same.find((house) => shedNo <= (last += house.shedCount)) ?? same[same.length - 1]) : (same.find((house) => house.id === openId) ?? same[0]);
+    const own = houseId || !birdType ? (houses.find((house) => house.id === houseId) ?? open) : (same.find((house) => house.id === openId) ?? same[0]);
     if (!own) continue;
     const mark = marks.get(own.id);
     marks.set(own.id, { count: (mark?.count ?? 0) + 1, level: level === 'now' ? 'now' : (mark?.level ?? 'soon') });

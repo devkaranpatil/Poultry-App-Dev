@@ -2,7 +2,7 @@ import indiaLocations from '../../shared/india-locations.json';
 import poultryLimits from '../../shared/poultry-limits.json';
 import type { PlanSection } from '@/types/plan';
 import type { BatchDates, PoultryAssumptions, PoultryReturns } from '@/lib/poultryFinance';
-import { cleanHouseName, fillHouseIds, normalizeFarmLand } from '@/lib/houseRules';
+import { cleanHouseName, fillHouseIds, isHouseNo, normalizeFarmLand } from '@/lib/houseRules';
 import { normalizeGroups } from '@/lib/shedGroups';
 import type { Crowding, FarmLand } from '@/types/land';
 import {
@@ -51,6 +51,8 @@ export interface ShedGroup extends Omit<PoultryConfig, 'state' | 'district' | 'b
 export interface FarmConfig extends PoultryConfig, HouseLabel {
   /** The farmer's land; absent when it is not known. */
   land?: FarmLand;
+  /** The highest number a house of this farm has had, once that house has gone: its id is not given again. */
+  lastHouseNo?: number;
   others?: ShedGroup[];
 }
 
@@ -182,6 +184,7 @@ export function normalizeFarmConfig(config?: Partial<FarmConfig> | null): FarmCo
     state: pickString(input.state, d.state),
     district: pickString(input.district, d.district),
     ...(land ? { land } : {}),
+    ...(isHouseNo(input.lastHouseNo) ? { lastHouseNo: input.lastHouseNo } : {}),
     ...(others.length > 0 ? { others: others.map((each, index) => ({ ...each, id: otherIds[index] })) } : {}),
   };
   return keepCompatible(next);

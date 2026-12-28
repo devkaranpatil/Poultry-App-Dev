@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { saveDraft } from '@/lib/configPersistence';
-import { houseTitle, shedHouse, squarePlotSqm, tightHouses } from '@/lib/farmLand';
+import { houseTitle, squarePlotSqm, tightHouses } from '@/lib/farmLand';
 import { fitOnLand } from '@/lib/landFit';
 import { clearGuestFarm, guestFarmFromPlan, saveGuestFarm } from '@/lib/guestFarm';
 import { houseFootprints, houses } from '@/lib/shedGroups';
@@ -281,11 +281,6 @@ describe('two houses of one bird', () => {
     expect(houses(middle.config!).map((house) => house.name)).toEqual(['<b>East</b>', TWO.others![0].name, undefined]);
   });
 
-  it('say what removing does to records, only when later sheds get new numbers', async () => {
-    await open('/farm/chickens', TWO);
-    expect(within(editor()).getByTestId('houses')).toHaveTextContent(en('land.screen.renumber'));
-  });
-
   it('work with ids that are also names of object methods', async () => {
     await open('/farm', normalizeFarmConfig({ ...TWO, id: 'toString', others: [{ ...TWO.others![0], id: 'valueOf' }] }));
     fireEvent.click(switcher().getByRole('button', { name: new RegExp(TWO.others![0].name!) }));
@@ -302,15 +297,6 @@ describe('two houses of one bird', () => {
     expect(buttons).toHaveLength(1);
     fireEvent.click(buttons[0]);
     expect(within(screen.getByTestId('shed-switch')).getByRole('button', { pressed: true })).toHaveTextContent(TWO.others![0].name!);
-  });
-
-  it('number the sheds of a bird through its houses for the farm manager', () => {
-    const [first, second] = houses(TWO);
-    expect(shedHouse(TWO, 'broiler', 1)?.id).toBe(first.id);
-    expect(shedHouse(TWO, 'broiler', 2)?.id).toBe(second.id);
-    expect(shedHouse(TWO, 'broiler', 3)?.id).toBe(second.id);
-    expect(shedHouse(TWO, 'broiler', 9)?.id).toBe(second.id);
-    expect(shedHouse(TWO, 'desi', 1)).toBeUndefined();
   });
 
   it('are called by name, else by number, with the bird', () => {

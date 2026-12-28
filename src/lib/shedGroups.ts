@@ -1,4 +1,4 @@
-import { MAX_HOUSES, compareHouseIds, landKey, nextHouseId } from '@/lib/houseRules';
+import { MAX_HOUSES, compareHouseIds, highestHouseNo, landKey, nextHouseId } from '@/lib/houseRules';
 import { isAcceptedAssumption } from '@/lib/inputLimits';
 import { poultryLoanTerms } from '@/lib/loan';
 import { flockSize } from '@/lib/flock';
@@ -62,14 +62,14 @@ function changedPrices({ birdType, farmingModel, state }: FarmConfig, assumption
 }
 
 /** A house without what belongs to the farm. */
-function shedOf({ state: _state, district: _district, beneficiaryCategory: _category, land: _land, others: _others, ...shed }: FarmConfig): Omit<ShedGroup, 'prices'> {
+function shedOf({ state: _state, district: _district, beneficiaryCategory: _category, land: _land, lastHouseNo: _last, others: _others, ...shed }: FarmConfig): Omit<ShedGroup, 'prices'> {
   return shed;
 }
 const asGroup = ({ config, assumptions }: FarmState): ShedGroup => ({ ...shedOf(config), prices: changedPrices(config, assumptions) });
 
 /** A house as a farm of its own, at the farm's place and on its land. */
-export function groupConfig({ prices: _prices, ...shed }: ShedGroup, { state, district, beneficiaryCategory, land }: FarmConfig): FarmConfig {
-  return { ...shed, state, district, beneficiaryCategory, ...(land ? { land } : {}) };
+export function groupConfig({ prices: _prices, ...shed }: ShedGroup, { state, district, beneficiaryCategory, land, lastHouseNo }: FarmConfig): FarmConfig {
+  return { ...shed, state, district, beneficiaryCategory, ...(land ? { land } : {}), ...(lastHouseNo ? { lastHouseNo } : {}) };
 }
 
 function open(farm: FarmState, group: ShedGroup, others: ShedGroup[]): FarmState {
@@ -100,9 +100,16 @@ export function addHouse(farm: FarmState, bird: BirdType): FarmState | null {
   const all = [asGroup(farm), ...others];
   const same = all.find((each) => each.birdType === bird);
   const { name: _name, ...shed } = shedOf(
-    keepCompatible({ ...now, id: nextHouseId(all.map((each) => each.id)), birdType: bird, shedCount: 1, stockingDensity: null, farmingModel: same?.farmingModel ?? 'independent' })
+    keepCompatible({ ...now, id: nextHouseId(all.map((each) => each.id), now.lastHouseNo), birdType: bird, shedCount: 1, stockingDensity: null, farmingModel: same?.farmingModel ?? 'independent' })
   );
   return open(farm, { ...shed, prices: same?.prices ?? {} }, [...others, asGroup(farm)]);
+}
+
+/** A farm that takes the place of another one, still knowing the highest house number there has been: a flock may be running in a house it does not have. */
+export function keepLastHouseNo(next: FarmState, before: FarmState): FarmState {
+  const highest = ({ config }: FarmState) => highestHouseNo(everyHouse(config).map((each) => each.id));
+  const last = Math.max(before.config.lastHouseNo ?? 0, highest(before));
+  return last > Math.max(next.config.lastHouseNo ?? 0, highest(next)) ? { ...next, config: { ...next.config, lastHouseNo: last } } : next;
 }
 
 /** The farm without this house; null when it has no such house or no other. */
@@ -110,7 +117,8 @@ export function removeHouse(farm: FarmState, id: string): FarmState | null {
   const { others = [] } = farm.config;
   const gone = everyHouse(farm.config).find((each) => each.id === id);
   if (others.length === 0 || !gone) return null;
-  const next = gone === farm.config ? open(farm, others[0], others.slice(1)) : { ...farm, config: withOthers(farm.config, others.filter((each) => each !== gone)) };
+  const left = gone === farm.config ? open(farm, others[0], others.slice(1)) : { ...farm, config: withOthers(farm.config, others.filter((each) => each !== gone)) };
+  const next = keepLastHouseNo(left, farm);
   // One house again, whose usual loan is another one: only a loan the farmer never touched follows it.
   const usual = JSON.stringify(poultryLoanTerms(gone.birdType)) === JSON.stringify(farm.loanTerms);
   return usual && !isMixed(next.config) ? { ...next, loanTerms: poultryLoanTerms(next.config.birdType) } : next;

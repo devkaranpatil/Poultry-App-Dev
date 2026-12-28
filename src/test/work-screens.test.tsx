@@ -1,22 +1,22 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 // First of the app's own, because it mocks the service the others use.
-import { calc, renderFarm } from './helpers/renderFarm';
+import { calc, middle, renderFarm } from './helpers/renderFarm';
 import { JoinScreen, WorkerScreen } from '@/app/screens/work/WorkerScreens';
-import { I18nProvider } from '@/context/I18nContext';
+import { I18nProvider, translate } from '@/context/I18nContext';
 import { saveDraft } from '@/lib/configPersistence';
 import { saveOpenFarm } from '@/lib/openFarm';
-import { alertsByHouse, dayName, openDays } from '@/lib/work';
+import { alertsByHouse, dayName, flockName, openDays } from '@/lib/work';
 import { readPlace } from '@/lib/spokenAnswers';
-import type { ManagedFarm, WorkerDay } from '@/services/manager.service';
+import type { ManagedFarm, WorkerDay, WorkHouse } from '@/services/manager.service';
 import { SAMPLE_CONFIG, sampleResult } from './helpers/poultryResult';
 
 const FARM = '3f1c2b7a-0d6e-4f0a-9c55-1a2b3c4d5e6f';
 const source = { id: 'tnau-broiler-management', document: 'TNAU', url: 'https://agritech.tnau.ac.in', verified: true };
 const flock: ManagedFarm['flocks'][number] = {
-  id: 'f1', birdType: 'broiler', shedNo: 1, birdsPlaced: 1000, birdsNow: 996, deaths: 4, ageDays: 6, eggs: false, placedOn: '2026-12-18', closedOn: null, readyOn: '2027-01-29',
+  id: 'f1', birdType: 'broiler', houseId: 'h1', shedNo: 1, birdsPlaced: 1000, birdsNow: 996, deaths: 4, ageDays: 6, eggs: false, placedOn: '2026-12-18', closedOn: null, readyOn: '2027-01-29',
   days: [{ day: '2026-12-22', deaths: 4, feedKg: 40, eggs: null, note: 'Hot', by: 'Ramu' }],
   vaccinations: [
     { fromDay: 5, vaccine: 'RD F1', route: 'eye drop', from: '2026-12-23', to: '2026-12-25', doneOn: null, by: null },
@@ -25,11 +25,11 @@ const flock: ManagedFarm['flocks'][number] = {
   vaccinationSource: source,
 };
 const farm: ManagedFarm = {
-  today: '2026-12-24', kinds: [{ birdType: 'broiler', sheds: 1, eggs: false }], flocks: [flock], workers: [],
+  today: '2026-12-24', houses: [{ id: 'h1', birdType: 'broiler', shedCount: 1 }], kinds: [{ birdType: 'broiler', sheds: 1, eggs: false }], flocks: [flock], workers: [],
   stock: [{ id: 's1', kind: 'feed', name: 'Feed', unit: 'kg', left: 80, lowAt: 100 }],
   alerts: [
     { id: 'stock-low', level: 'now', stockId: 's1', vars: { name: 'Feed', unit: 'kg', left: 80 } },
-    { id: 'not-written', level: 'soon', flockId: 'f1', birdType: 'broiler', shedNo: 1, vars: { day: '2026-12-23' } },
+    { id: 'not-written', level: 'soon', flockId: 'f1', birdType: 'broiler', houseId: 'h1', shedNo: 1, vars: { day: '2026-12-23' } },
   ],
 };
 const server = vi.fn<(method: string, path: string, body: unknown, authorization: string) => { status?: number; body: object }>();
@@ -121,14 +121,14 @@ describe('Today, for the farmer', () => {
     fireEvent.blur(screen.getByLabelText('How many chicks'));
     fireEvent.change(screen.getByLabelText('The day they came'), { target: { value: '2026-12-20' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(changes()).toEqual([['POST', '/flocks', { birdType: 'broiler', shedNo: 1, placedOn: '2026-12-20', birdsPlaced: 900 }]]));
+    await waitFor(() => expect(changes()).toEqual([['POST', '/flocks', { birdType: 'broiler', houseId: 'h1', shedNo: 1, placedOn: '2026-12-20', birdsPlaced: 900 }]]));
   });
 
   it.each([
     ['keeps a typed number of chicks', '900', 900],
     ['fills in what the other shed holds while nothing is typed', null, null],
   ])('when another shed is chosen, %s', async (_, typed, expected) => {
-    server.mockImplementation(() => ({ body: { manager: { ...farm, kinds: [{ birdType: 'broiler', sheds: 2, eggs: false }], flocks: [], alerts: [], stock: [] } } }));
+    server.mockImplementation(() => ({ body: { manager: { ...farm, houses: [{ id: 'h1', birdType: 'broiler', shedCount: 2 }], flocks: [], alerts: [], stock: [] } } }));
     openToday();
     fireEvent.click(await screen.findByRole('link', { name: 'New chicks came' }));
     const count = await screen.findByLabelText('How many chicks');
@@ -139,6 +139,54 @@ describe('Today, for the farmer', () => {
     }
     fireEvent.click(screen.getByRole('radio', { name: /shed 2/ }));
     expect(screen.getByLabelText('How many chicks')).toHaveValue(expected ?? filled);
+  });
+
+  it('offers the free sheds of every house by name, and starts the flock in that house', async () => {
+    const houses: WorkHouse[] = [{ id: 'h1', birdType: 'broiler', shedCount: 1 }, { id: 'h2', name: 'Near the well', birdType: 'broiler', shedCount: 2 }];
+    server.mockImplementation(() => ({ body: { manager: { ...farm, houses, alerts: [], stock: [], flocks: [flock, { ...flock, id: 'f2', houseId: 'h2', shedNo: 1 }, { ...flock, id: 'f3', houseId: 'h9', shedNo: 2 }] } } }));
+    openToday();
+    expect((await screen.findAllByTestId('flock-card')).map((card) => within(card).getByRole('heading').textContent)).toEqual([
+      'House 1: Broiler', 'Near the well: Broiler, shed 1', 'Broiler, shed 2 (its house is no longer on the farm)',
+    ]);
+    fireEvent.click(screen.getByRole('link', { name: 'New chicks came' }));
+    await screen.findByLabelText('How many chicks');
+    // One shed is left, so there is nothing to choose.
+    expect(screen.getByText('Near the well: Broiler, shed 2')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(changes()).toEqual([['POST', '/flocks', expect.objectContaining({ birdType: 'broiler', houseId: 'h2', shedNo: 2 })]]));
+  });
+
+  it('offers a house as soon as it is saved, with the page open already', async () => {
+    let houses: WorkHouse[] = farm.houses!;
+    server.mockImplementation(() => ({ body: { manager: { ...farm, houses, alerts: [], stock: [] } } }));
+    const work = globalThis.fetch;
+    vi.stubGlobal('fetch', vi.fn(async (input: string, init: RequestInit = {}) => {
+      if (init.method !== 'PUT' || !String(input).includes('/api/configurations/')) return work(input, init);
+      const { config } = JSON.parse(String(init.body));
+      houses = [config, ...(config.others ?? [])].map(({ id, birdType, shedCount }) => ({ id, birdType, shedCount })).sort((x, y) => x.id.localeCompare(y.id));
+      return new Response(JSON.stringify({ success: true, configuration: { id: FARM, name: 'Nagpur', config, updatedAt: '2026-12-24T00:01:00Z' } }), { status: 200 });
+    }));
+    saveDraft(SAMPLE_CONFIG);
+    saveOpenFarm({ id: FARM, owner: null, onServer: true, updatedAt: '2026-12-24T00:00:00Z', dirty: false, name: 'Nagpur', config: SAMPLE_CONFIG, assumptions: {}, loanTerms: null });
+    renderFarm('/farm', { signedIn: true });
+    await screen.findByTestId('viewer', {}, { timeout: 3000 });
+    await act(async () => void middle.act!([{ action: 'addHouse', to: 'broiler' }]));
+    fireEvent.click(screen.getAllByRole('link', { name: /Today/ })[0]);
+    fireEvent.click(await screen.findByRole('link', { name: 'New chicks came' }));
+    expect(await screen.findByText(/Every shed has a flock/)).toBeInTheDocument();
+    expect(await screen.findByText('House 2: Broiler', {}, { timeout: 4000 })).toBeInTheDocument();
+  });
+
+  it('works with a server from before flocks knew their house', async () => {
+    const old = { ...flock, houseId: undefined };
+    server.mockImplementation(() => ({ body: { manager: { ...farm, houses: undefined, kinds: [{ birdType: 'broiler', sheds: 2, eggs: false }], alerts: [], stock: [], flocks: [old] } } }));
+    openToday();
+    expect(within(await screen.findByTestId('flock-card')).getByRole('heading')).toHaveTextContent(/^Broiler$/);
+    fireEvent.click(screen.getByRole('link', { name: 'New chicks came' }));
+    await screen.findByLabelText('How many chicks');
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(changes()).toEqual([['POST', '/flocks', expect.objectContaining({ birdType: 'broiler', shedNo: 2 })]]));
+    expect(changes()[0][2]).not.toHaveProperty('houseId');
   });
 
   it('writes stock that came in', async () => {
@@ -176,7 +224,7 @@ describe('Today, for the farmer', () => {
 });
 
 describe('a worker’s phone', () => {
-  const day: WorkerDay = { today: farm.today, worker: 'Ramu', farm: 'Nagpur farm', flocks: [flock], stock: farm.stock, alerts: farm.alerts };
+  const day: WorkerDay = { today: farm.today, houses: farm.houses, worker: 'Ramu', farm: 'Nagpur farm', flocks: [flock], stock: farm.stock, alerts: farm.alerts };
   const open = (path: string) =>
     render(
       <MemoryRouter initialEntries={[path]}>
@@ -228,28 +276,34 @@ describe('small rules', () => {
     expect(dayName('2026-12-24', 'mr')).toMatch(/^24 /);
     expect(dayName('2026-12-24', 'hi')).toMatch(/^24 /);
   });
-  it('puts the alerts over the sheds they are about', () => {
-    const houses = [{ id: 'h1', birdType: 'layer-cage', shedCount: 2 }, { id: 'h2', birdType: 'broiler', shedCount: 1 }, { id: 'h3', birdType: 'desi', shedCount: 1 }] as const;
-    const marks = alertsByHouse([...farm.alerts, { id: 'ready', level: 'soon', birdType: 'desi', vars: {} }], houses, 'h1');
-    expect([...marks]).toEqual([['h1', { count: 1, level: 'now' }], ['h2', { count: 1, level: 'soon' }], ['h3', { count: 1, level: 'soon' }]]);
+  it('puts each alert over the house it is about', () => {
+    const houses = [{ id: 'h2', birdType: 'broiler' }, { id: 'h10', birdType: 'broiler' }, { id: 'h11', birdType: 'desi' }] as const;
+    const about = (houseId: string | null | undefined, level: 'now' | 'soon', birdType: 'broiler' | 'desi' = 'broiler') => ({ id: 'ready' as const, level, birdType, houseId, shedNo: 1, vars: {} });
+    const marks = alertsByHouse([about('h2', 'soon'), about('h2', 'soon'), about('h10', 'now'), about('h11', 'soon', 'desi')], houses, 'h10');
+    expect([...marks]).toEqual([['h2', { count: 2, level: 'soon' }], ['h10', { count: 1, level: 'now' }], ['h11', { count: 1, level: 'soon' }]]);
+    // Stock, and a flock whose house has gone, stand over the open house.
+    expect([...alertsByHouse([{ id: 'stock-low', level: 'now', stockId: 's', vars: {} }, about('h7', 'soon')], houses, 'h11')]).toEqual([['h11', { count: 2, level: 'now' }]]);
+    // No house known: one of its bird, the open one first; nothing where no house has the bird.
+    expect([...alertsByHouse([about(null, 'soon')], houses, 'h10').keys()]).toEqual(['h10']);
+    expect([...alertsByHouse([about(undefined, 'soon')], houses, 'h11').keys()]).toEqual(['h2']);
+    expect(alertsByHouse([about(null, 'now', 'desi')], [{ id: 'valueOf', birdType: 'broiler' }], 'valueOf').size).toBe(0);
+    expect([...alertsByHouse([about('valueOf', 'soon')], [{ id: 'valueOf', birdType: 'broiler' }], 'valueOf').keys()]).toEqual(['valueOf']);
   });
 
-  it('gives two houses of one bird their own alerts, by the numbers their sheds have through both', () => {
-    // Sheds 1 and 2 are h2's, 3 to 5 are h10's, whichever is open. h2 stands before h10.
-    const houses = [{ id: 'h2', birdType: 'broiler', shedCount: 2 }, { id: 'h10', birdType: 'broiler', shedCount: 3 }] as const;
-    const about = (shedNo: number | undefined, level: 'now' | 'soon') => ({ id: 'ready' as const, level, birdType: 'broiler' as const, shedNo, vars: {} });
-    const marks = alertsByHouse([about(1, 'soon'), about(2, 'soon'), about(3, 'now'), about(9, 'soon')], houses, 'h10');
-    expect(marks.get('h2')).toEqual({ count: 2, level: 'soon' });
-    expect(marks.get('h10')).toEqual({ count: 2, level: 'now' });
-    // Stock, and an alert with no shed, stand over the open house (of that bird).
-    const loose = alertsByHouse([{ id: 'stock-low', level: 'now', stockId: 's', vars: {} }, about(undefined, 'soon')], houses, 'h10');
-    expect([...loose]).toEqual([['h10', { count: 2, level: 'now' }]]);
-  });
-
-  it('keeps a house whose id is a word of the language apart, and drops alerts about birds no house keeps', () => {
-    const houses = [{ id: 'valueOf', birdType: 'broiler', shedCount: 1 }] as const;
-    const marks = alertsByHouse([{ id: 'ready', level: 'soon', birdType: 'broiler', shedNo: 1, vars: {} }, { id: 'ready', level: 'now', birdType: 'desi', vars: {} }], houses, 'valueOf');
-    expect([...marks]).toEqual([['valueOf', { count: 1, level: 'soon' }]]);
+  it.each(['en', 'hi', 'mr'] as const)('names a flock by its house and shed (%s)', (locale) => {
+    const say = (key: string, vars?: Record<string, string | number>) => translate(locale, key, vars);
+    const bird = say('options.bird.broiler');
+    const one: WorkHouse = { id: 'h1', birdType: 'broiler', shedCount: 1 };
+    const name = (place: Partial<typeof flock>, houses?: WorkHouse[]) => flockName({ ...flock, ...place }, { flocks: [flock], houses }, say);
+    expect(name({}, [one])).toBe(bird);
+    expect(name({}, [{ ...one, shedCount: 2 }])).toBe(say('work.birdShed', { bird, shed: 1 }));
+    expect(name({}, [one, { id: 'h2', birdType: 'desi', shedCount: 1 }])).toBe(bird);
+    expect(name({}, [one, { ...one, id: 'h2' }])).toBe(`${say('land.screen.house', { n: 1 })}: ${bird}`);
+    // The house was given to another bird while these are still in it.
+    expect(name({ houseId: 'h2' }, [one, { id: 'h2', birdType: 'desi', shedCount: 1 }])).toBe(`${say('land.screen.house', { n: 2 })}: ${bird}`);
+    expect(name({ houseId: 'h5' }, [one])).toBe(say('work.houseGone', { flock: bird }));
+    expect(name({ houseId: null, shedNo: 3 }, [one])).toBe(say('work.birdShed', { bird, shed: 3 }));
+    expect(say('work.houseGone', { flock: bird })).toContain(bird);
   });
   it('is opened by voice in every language', () => {
     for (const said of ['Show today', 'open the stock', 'आज का काम दिखाओ', 'स्टॉक दिखाओ', 'आजचे काम दाखव', 'लसी दाखवा']) expect(readPlace(said), said).toBe('today');

@@ -2,6 +2,7 @@
 // that the farm is the farmer's own, or that the worker's key belongs to it. Ids from a request are always looked up
 // together with that farm, so an id of another farm finds nothing.
 const { query } = require("../config/db");
+const { housesOf, placeOf } = require("../services/manager");
 
 const CONFIG_TYPE = "poultry";
 const number = (value) => (value === null || value === undefined ? null : Number(value));
@@ -19,8 +20,8 @@ const farms = {
 /** The flocks of a farm with their days and vaccinations: those running, and the last ones that were closed. */
 async function flocksOf(farmId, limit = 60) {
   const { rows } = await query(
-    `select id, bird_type, shed_no, birds_placed, ${DAY("placed_on")} as placed_on, ${DAY("closed_on")} as closed_on
-       from farm_flocks where farm_id = $1 order by closed_on is not null, closed_on desc, placed_on desc, bird_type, shed_no limit $2`,
+    `select id, bird_type, house_id, shed_no, birds_placed, ${DAY("placed_on")} as placed_on, ${DAY("closed_on")} as closed_on
+       from farm_flocks where farm_id = $1 order by closed_on is not null, closed_on desc, placed_on desc, bird_type, house_id, shed_no limit $2`,
     [farmId, limit]
   );
   const ids = rows.map((row) => row.id);
@@ -32,6 +33,7 @@ async function flocksOf(farmId, limit = 60) {
   return rows.map((row) => ({
     id: row.id,
     birdType: row.bird_type,
+    houseId: row.house_id,
     shedNo: Number(row.shed_no),
     birdsPlaced: Number(row.birds_placed),
     placedOn: row.placed_on,
@@ -43,24 +45,49 @@ async function flocksOf(farmId, limit = 60) {
   }));
 }
 
+/**
+ * Gives the flocks written before flocks knew their house the one their shed number means on the farm as it is stored.
+ * Called before a farm is shown and before a new design is stored, so that no change can come in between. A flock stays
+ * as it is when no house has its bird, or when its shed has another flock by now.
+ */
+async function settle(userId, { farmId = null, normalizedName = null }) {
+  const { rows } = await query(
+    `select f.id, f.bird_type, f.shed_no, c.config from saved_configurations c join farm_flocks f on f.farm_id = c.id
+      where c.user_id = $1 and (c.id = $2::uuid or c.normalized_name = $3) and c.config_type = $4 and f.house_id is null`,
+    [userId, farmId, normalizedName, CONFIG_TYPE]
+  );
+  if (rows.length === 0) return;
+  const houses = housesOf(rows[0].config);
+  for (const row of rows) {
+    const place = placeOf(houses, { birdType: row.bird_type, shedNo: Number(row.shed_no) });
+    if (!place) continue;
+    try {
+      await query("update farm_flocks set house_id = $2, shed_no = $3 where id = $1 and house_id is null", [row.id, place.house.id, place.shedNo]);
+    } catch (error) {
+      if (error.code !== "23505") throw error;
+    }
+  }
+}
+
 const flocks = {
   listByFarm: flocksOf,
+  settle,
 
   async find(farmId, id) {
     const { rows } = await query(
-      `select id, bird_type, shed_no, birds_placed, ${DAY("placed_on")} as placed_on, ${DAY("closed_on")} as closed_on from farm_flocks where id = $1 and farm_id = $2`,
+      `select id, bird_type, house_id, shed_no, birds_placed, ${DAY("placed_on")} as placed_on, ${DAY("closed_on")} as closed_on from farm_flocks where id = $1 and farm_id = $2`,
       [id, farmId]
     );
     const row = rows[0];
-    return row ? { id: row.id, birdType: row.bird_type, shedNo: Number(row.shed_no), birdsPlaced: Number(row.birds_placed), placedOn: row.placed_on, closedOn: row.closed_on } : null;
+    return row ? { id: row.id, birdType: row.bird_type, houseId: row.house_id, shedNo: Number(row.shed_no), birdsPlaced: Number(row.birds_placed), placedOn: row.placed_on, closedOn: row.closed_on } : null;
   },
 
   /** Null when the shed still has a flock. */
-  async insert(farmId, { birdType, shedNo, placedOn, birdsPlaced }) {
+  async insert(farmId, { birdType, houseId, shedNo, placedOn, birdsPlaced }) {
     const { rows } = await query(
-      `insert into farm_flocks (farm_id, bird_type, shed_no, placed_on, birds_placed) values ($1, $2, $3, $4::date, $5)
+      `insert into farm_flocks (farm_id, bird_type, shed_no, placed_on, birds_placed, house_id) values ($1, $2, $3, $4::date, $5, $6)
        on conflict do nothing returning id`,
-      [farmId, birdType, shedNo, placedOn, birdsPlaced]
+      [farmId, birdType, shedNo, placedOn, birdsPlaced, houseId]
     );
     return rows[0]?.id ?? null;
   },
@@ -174,11 +201,11 @@ const workers = {
   async byToken(tokenHash) {
     const { rows } = await query(
       `update farm_workers w set last_seen_at = now() from saved_configurations c
-        where w.token_hash = $1 and c.id = w.farm_id returning w.id, w.name, c.id as farm_id, c.name as farm_name, c.config`,
+        where w.token_hash = $1 and c.id = w.farm_id returning w.id, w.name, c.id as farm_id, c.user_id, c.name as farm_name, c.config`,
       [tokenHash]
     );
     const row = rows[0];
-    return row ? { id: row.id, name: row.name, farm: { id: row.farm_id, name: row.farm_name, config: row.config } } : null;
+    return row ? { id: row.id, name: row.name, ownerId: row.user_id, farm: { id: row.farm_id, name: row.farm_name, config: row.config } } : null;
   },
 
   async remove(farmId, id) {

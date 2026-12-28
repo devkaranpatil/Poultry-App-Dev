@@ -85,13 +85,14 @@ router.use("/:farmId", requireAuth, safely("Farm manager", async (req, res, next
   // Not an id, or another person's farm: the same answer, so ids cannot be probed.
   const farm = isId(req.params.farmId) ? await farms.owned(req.params.farmId, req.user.id) : null;
   if (!farm) return missing(res, req, "Farm not found");
+  await flocks.settle(req.user.id, { farmId: farm.id });
   Object.assign(req, { farmId: farm.id, by: null });
   // Every change answers with the farm as it is now, so the screen never has to guess.
   req.answer = async (to, status = 200, more = {}) => {
     const [itsFlocks, itsStock, itsWorkers] = await Promise.all([flocks.listByFarm(farm.id), stock.listByFarm(farm.id), workers.listByFarm(farm.id)]);
     return success(to, { manager: rules.farmerView({ farm, flocks: itsFlocks, stock: itsStock, workers: itsWorkers, day: rules.today() }), ...more }, status, req);
   };
-  req.kinds = rules.kindsOf(farm.config);
+  req.houses = rules.housesOf(farm.config);
   return next();
 }), farmRouter);
 
@@ -100,11 +101,12 @@ farmRouter.get("/", safely("Farm manager", async (req, res) => req.answer(res)))
 farmRouter.post("/flocks", safely("New flock", async (req, res) => {
   const body = read(schemas.newFlockBody, req, res);
   if (!body) return undefined;
-  const kind = req.kinds.find((each) => each.birdType === body.birdType);
-  if (!kind || body.shedNo > kind.sheds) return failure(res, "The farm has no such shed", 400, undefined, req);
+  // Without a house it comes from an app open since before flocks had one: the number counts through the bird's houses.
+  const place = body.houseId ? { house: req.houses.find((each) => each.id === body.houseId), shedNo: body.shedNo } : rules.placeOf(req.houses, body);
+  if (place?.house?.birdType !== body.birdType || place.shedNo > place.house.sheds) return failure(res, "The farm has no such shed", 400, undefined, req);
   if (body.placedOn > rules.today()) return failure(res, "That day has not come yet", 400, undefined, req);
   if ((await flocks.listByFarm(req.farmId)).filter((each) => !each.closedOn).length >= LIMITS.flocks) return failure(res, "Too many flocks", 400, undefined, req);
-  const id = await flocks.insert(req.farmId, body);
+  const id = await flocks.insert(req.farmId, { ...body, houseId: place.house.id, shedNo: place.shedNo });
   return id ? req.answer(res, 201) : failure(res, "This shed still has a flock", 409, { code: "shed-taken" }, req);
 }));
 
@@ -176,6 +178,7 @@ workerRouter.use(safely("Worker", async (req, res, next) => {
   const [, key = ""] = String(req.headers.authorization || "").match(/^Worker (\S{20,100})$/) ?? [];
   const worker = key ? await workers.byToken(hash(key)) : null;
   if (!worker) return failure(res, "You are not on this farm any more", 401, { code: "not-on-farm" }, req);
+  await flocks.settle(worker.ownerId, { farmId: worker.farm.id });
   Object.assign(req, { farmId: worker.farm.id, by: worker.name });
   req.answer = async (to) => {
     const [itsFlocks, itsStock] = await Promise.all([flocks.listByFarm(worker.farm.id), stock.listByFarm(worker.farm.id)]);
