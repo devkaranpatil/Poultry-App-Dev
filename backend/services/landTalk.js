@@ -196,12 +196,13 @@ function withinCost(about, land, kind, wanted, costInr) {
  * The choices of design section 5, in their order: at most three, each keeping more birds than the one before.
  * `limit` is what a talk has ruled out since: a cost no farm may pass, and `allowed` for the rest.
  */
-function choices(about, land, { costInr = Infinity, allowed = () => true } = {}) {
+function choices(about, land, { costInr = Infinity, allowed = () => true, asked = Infinity } = {}) {
   const { config, assumptions } = about;
   const { birdType, housingSystem } = config;
   const found = [];
-  // Cut down to a cost, a farm must still keep more birds than the farm has now.
-  let most = costInr === Infinity ? 0 : clientFigures(about).birds;
+  // A farm that fits its land, or one cut down to a cost, is offered more birds than it keeps, or what was asked for.
+  const keep = costInr !== Infinity || fitOnLand(land, footprintsOf(config)).fits;
+  let most = keep ? Math.min(clientFigures(about).birds, asked - 1) : 0;
   let overMoney = false; // the farm as it is costs more than there is
   const offer = (kind, wanted) => {
     const shape = mostBeside(land, config, { birdType: wanted.birdType ?? birdType, housingSystem: wanted.housingSystem ?? housingSystem, maxShedLengthM: wanted.maxShedLengthM });
@@ -347,7 +348,7 @@ function fitLand(about, wish, land) {
     );
   }
   const same = birdType === config.birdType;
-  const found = same ? choices(about, land) : { proposals: most ? [farmOf(about, land, "land-fits", { birdType, housingSystem, shape: most })].filter(Boolean) : [] };
+  const found = same ? choices(about, land, { asked }) : { proposals: most ? [farmOf(about, land, "land-fits", { birdType, housingSystem, shape: most })].filter(Boolean) : [] };
   const holds = !over && found.proposals.some((each) => each.figures.birds >= asked);
   // Where a choice holds them after all: longer sheds of this kind, or else another kind of shed or bird.
   const longer = holds && found.proposals.some((each) => each.kind === "longer" && each.figures.birds >= asked);
@@ -424,6 +425,8 @@ function fill(about, land, isShort, limit) {
   if (stoppedBy === "money") facts.push(fact("money-limit", { costInr: limit.costInr }));
   else if (stoppedBy && stoppedBy !== "land") facts.push(fact(stoppedBy, { max: stoppedBy === "shed-limit" ? LIMITS.shedCount.max : LIMITS.plannerMaxBirds }));
   if (first) facts.push(spaceFact(first.config.birdType, first.config.housingSystem, first.config.stockingDensity), fact("not-counted"));
+  // Nothing keeps more than a farm that fits its land holds now: said, and nothing is offered.
+  else if (fit.fits && stoppedBy !== "money") return tell([...facts, fact("no-more", { birds: clientFigures(about).birds })]);
   return offerFarms(about, land, proposals, facts);
 }
 

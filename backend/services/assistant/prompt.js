@@ -1,5 +1,6 @@
 // What the assistant's model reads: its rules, the project's facts and the numbered sources.
 const { APP_NAME } = require("../../config/app");
+const { compareHouseIds } = require("../../validators/houseRules");
 const { CPCB_THRESHOLD_BIRDS, SITING_RULES } = require("../../data/poultry/siting");
 
 const LANGUAGES = { en: "English", hi: "Hindi", mr: "Marathi" };
@@ -116,20 +117,23 @@ function buildProjectFacts(config, result) {
       breakEvenUnit: r.product === "eggs" ? "Rs per egg" : config.farmingModel === "contract" ? "Rs per kg growing charge" : "Rs per kg live weight",
     },
     assumptions: result.assumptions,
-    // Only with different birds in different sheds: everything above is about the sheds of flock.birdType alone.
+    // Only on a farm of several houses: everything above is about the open house alone.
     ...(result.farm ? { wholeFarm: wholeFarmFacts(result.farm) } : {}),
   };
 }
 
+/** Each house by its number in the farm's list (services/orders.js orders them the same way). Its name is never sent. */
 function wholeFarmFacts({ birds, shedCount, financedCost, returns, kinds }) {
+  const ids = kinds.map((kind) => kind.id).sort((a, b) => compareHouseIds(a ?? "", b ?? ""));
   return {
-    note: "This farm keeps different birds in different sheds. The other figures here are for the sheds of flock.birdType only; these are for all the sheds. A question about the farm's total cost or profit is answered from here.",
+    note: "This farm has several houses. The other figures here are for the open house only (open: true below), not for all birds of its kind. The figures here are for all houses: answer a question about the farm's total cost or profit from them.",
     birds,
     shedCount,
     financedByFarmerInr: round(financedCost),
     yearlyProfitInr: round(returns.annualProfit),
     paybackYears: returns.paybackYears === null ? null : Math.round(returns.paybackYears * 10) / 10,
-    kinds: kinds.map((kind) => ({ birdType: kind.birdType, shedCount: kind.shedCount, birds: kind.birds, financedByFarmerInr: round(kind.financedCost), yearlyProfitInr: round(kind.annualProfit) })),
+    // The open house comes first in `kinds` (services/poultry/calculator.js).
+    kinds: kinds.map((kind, at) => ({ house: ids.indexOf(kind.id) + 1, open: at === 0, birdType: kind.birdType, shedCount: kind.shedCount, birds: kind.birds, financedByFarmerInr: round(kind.financedCost), yearlyProfitInr: round(kind.annualProfit) })),
   };
 }
 
