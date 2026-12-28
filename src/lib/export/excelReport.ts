@@ -3,7 +3,6 @@ import { PROJECTION_YEARS, RUNNING_COST_CYCLE_DAYS } from '@/lib/poultryFinance'
 import { translate } from '@/context/I18nContext';
 import { landHeading, shedsText } from './landReport';
 import { sheetAdjustments, writeLandSheet } from './excelLandSheet';
-import { boughtPayback, priceNotGiven } from './landMoneyReport';
 import { downloadBlob, reportFileName, type ReportData } from './reportData';
 import { APP_NAME } from '@/config/app';
 
@@ -290,7 +289,26 @@ export async function buildExcelWorkbook(data: ReportData): Promise<Workbook> {
       { key: 'other', label: 'Litter, power and other costs a bird a batch (₹)', value: a.otherCostInrPerBird, format: DECIMAL_FORMAT, input: true },
       { key: 'byProducts', label: 'Manure and empty bags a bird (₹)', value: a.manureInrPerBird + a.gunnyBagsInrPerBird, format: DECIMAL_FORMAT, input: true },
     ]);
-    const start = 5 + Object.keys(inp).length + 2;
+    // With money from the land, the manure price has a cell of its own, so that the Land sheet can follow it.
+    let apart = 0;
+    if (data.landMoney) {
+      const head = 5 + Object.keys(inp).length;
+      returns.getCell(`A${head}`).value = 'Manure and empty bags apart (type here)';
+      returns.getCell(`A${head}`).font = { bold: true };
+      Object.assign(
+        inp,
+        writeRows(returns, head + 1, [
+          { key: 'manureBird', label: 'Manure a bird (₹)', value: a.manureInrPerBird, format: DECIMAL_FORMAT, input: true },
+          { key: 'bags', label: 'Empty bags a bird (₹)', value: a.gunnyBagsInrPerBird, format: DECIMAL_FORMAT, input: true },
+        ])
+      );
+      returns.getCell(`A${inp.byProducts}`).value = 'Manure and empty bags a bird (₹): type in the two cells below';
+      const both = returns.getCell(`B${inp.byProducts}`);
+      both.value = { formula: `${ref('manureBird')}+${ref('bags')}`, result: a.manureInrPerBird + a.gunnyBagsInrPerBird };
+      both.fill = { type: 'pattern', pattern: 'none' };
+      apart = 3;
+    }
+    const start = 5 + Object.keys(inp).length - (apart ? 2 : 0) + apart + 2;
     returns.getRow(start - 1).values = ['Result', 'Value'];
     styleHeaderRow(returns, start - 1);
     out = {};
@@ -326,19 +344,6 @@ export async function buildExcelWorkbook(data: ReportData): Promise<Workbook> {
       returns.getCell(`B${r}`).value = { formula, result: row.result };
       returns.getCell(`B${r}`).numFmt = row.format;
     });
-  }
-  // The manure price of a meat house gets a cell of its own, so that the Land sheet can follow it.
-  if (data.landMoney && !layer) {
-    const free = Object.values(inp).reduce((last, r) => Math.max(last, r), 0) + 1;
-    returns.spliceRows(free, 0);
-    const split = writeRows(returns, 4 + returns.rowCount, [
-      { key: 'manureBird', label: 'Manure a bird (₹)', value: a.manureInrPerBird, format: DECIMAL_FORMAT, input: true },
-      { key: 'bags', label: 'Empty bags a bird (₹)', value: a.gunnyBagsInrPerBird, format: DECIMAL_FORMAT, input: true },
-    ]);
-    Object.assign(inp, split);
-    const both = returns.getCell(`B${inp.byProducts}`);
-    both.value = { formula: `${ref('manureBird')}+${ref('bags')}`, result: a.manureInrPerBird + a.gunnyBagsInrPerBird };
-    both.fill = { type: 'pattern', pattern: 'none' };
   }
   [out.profit, out.net, out.payback].forEach((r) => {
     returns.getCell(`B${r}`).font = { bold: true };
@@ -580,16 +585,25 @@ export async function buildExcelWorkbook(data: ReportData): Promise<Workbook> {
     { key: 'schemes', label: 'Schemes', value: result.schemes.noneApplies ? 'None applies: bank loan only' : `Up to Rs ${result.schemes.bestAmountInr.toLocaleString('en-IN')} (check the verdicts)` },
     { key: 'siting', label: 'Siting items not confirmed', value: data.siting.filter((rule) => !rule.ticked).length, format: '0' },
   ]);
-  const bought = boughtPayback(config, totals);
-  if (bought && lands) {
-    const result = 'years' in bought ? (bought.years ?? 'No payback') : priceNotGiven(bought.missing, (key, vars) => translate('en', key, vars));
-    writeRows(summary, 13, [{ key: 'paybackLand', label: translate('en', 'land.report.paybackLand'), value: { formula: lands.refs.paybackWithLand, result }, format: '0.0' }]);
+  // Also for a price of 0: the row is there to follow a price typed in later.
+  if (lands && config.land?.parts?.some((part) => part.kind === 'buy')) {
+    writeRows(summary, 13, [{ key: 'paybackLand', label: translate('en', 'land.report.paybackLand'), value: { formula: lands.refs.paybackWithLand, result: lands.paybackWithLand }, format: '0.0' }]);
     summary.getCell('A10').value = `${translate('en', 'land.report.paybackSheds')} (years)`;
   }
   saidAt(summary, 'C', 9);
   if (wholeSheet) saidAt(wholeSheet, 'A', wholeTotalRow + 2);
   if (houseSheet) saidAt(houseSheet, 'B', houseSheet.rowCount + 2);
   saidAt(loanSheet, 'A', loanSheet.rowCount + 2);
+  // The sentences beside the Summary's year are wrapped, and the sheet is printed one page wide, so that none is cut.
+  if (lands?.missing.length) {
+    summary.getColumn(3).width = 30;
+    lands.missing.forEach((_, index) => {
+      summary.getCell(`C${9 + index}`).alignment = { wrapText: true, vertical: 'top' };
+      ['A', 'B'].forEach((column) => (summary.getCell(`${column}${9 + index}`).alignment = { vertical: 'top' }));
+      summary.getRow(9 + index).height = 48;
+    });
+    summary.pageSetup = { ...summary.pageSetup, fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
+  }
   summary.getCell('A14').value = 'Planning estimate, not a quotation. Confirm prices, schemes and siting locally.';
   summary.getCell('A14').font = { italic: true, color: { argb: MUTED } };
   if (data.whole) summary.getCell('B5').alignment = { wrapText: true, vertical: 'top' };

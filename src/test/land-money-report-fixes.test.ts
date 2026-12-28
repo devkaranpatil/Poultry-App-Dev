@@ -305,3 +305,79 @@ describe('words', () => {
     expect(translate('hi', 'land.report.warn.lease-build-permission')).toContain('मुर्गीघर बनाने की इजाज़त');
   });
 });
+
+describe('Excel after an edit', { timeout: 60_000 }, () => {
+  const clear = (workbook: Workbook, sheet: string, label: string | RegExp) => {
+    workbook.getWorksheet(sheet)!.getCell(at2(workbook, sheet, label)).value = null;
+  };
+  const sheetText = (workbook: Workbook, sheet: string) => {
+    const { value } = evaluator(workbook);
+    return cells(workbook).filter((cell) => cell.sheet === sheet).map((cell) => String(value(sheet, cell.address) ?? '')).join('\n');
+  };
+  const full = landOf({ parts: [LEASE, BUY] });
+
+  it.each([
+    ['one house', farmOf({ land: full }), ['Summary', 'Bank loan']],
+    ['several houses', two(full), ['Summary', 'Whole farm', 'Land and houses', 'Bank loan']],
+  ] as Array<[string, FarmConfig, string[]]>)('says a given rent or price that is emptied, on every sheet with a year: %s', async (_label, config, sheets) => {
+    const workbook = await book(config);
+    for (const sheet of sheets) expect(sheetText(workbook, sheet)).not.toContain('is not given');
+    clear(workbook, 'Land', /^Rent a year/);
+    clear(workbook, 'Land', /^Price, bought ground/);
+    for (const sheet of sheets) {
+      expect(sheetText(workbook, sheet)).toContain(RENT_1);
+      expect(sheetText(workbook, sheet)).toContain(PRICE_1);
+    }
+  });
+
+  it.each([/^Loan share/, /^Interest a year/, /^Years/, /^Instalments a year/])('says an emptied loan cell %s is not given', async (label) => {
+    const workbook = await book(farmOf({ land: full }));
+    clear(workbook, 'Land', label);
+    const value = (row: RegExp) => evaluator(workbook).value('Land', at2(workbook, 'Land', row));
+    for (const row of [/^Loan amount/, /^Your own money/, /^Instalment \(|^Instalment$/, /^Instalments in a full year/, /^Both loans/]) expect(value(row)).toBe('not given');
+    expect(shown(workbook)).not.toMatch(/NaN|Infinity/);
+  });
+
+  it('takes a price of 0 as given, and keeps the payback row to follow a price typed later', async () => {
+    const config = farmOf({ land: landOf({ parts: [{ ...BUY, priceInr: 0 } as LandPart] }) });
+    for (const text of [printed(config), banked(config)]) {
+      expect(text).not.toContain('cannot be worked out');
+      expect(text).not.toContain('no land loan chosen');
+      expect(text).not.toContain('is not given');
+    }
+    const workbook = await book(config);
+    const paid = () => Number(evaluator(workbook).value('Summary', at2(workbook, 'Summary', 'Payback with the bought land')));
+    const before = paid();
+    expect(before).toBeGreaterThan(0);
+    set(workbook, 'Land', /^Price, bought ground/, 800_000);
+    expect(paid()).toBeGreaterThan(before);
+  });
+
+  it('heads the two manure cells among the inputs, and the combined row says where to type', async () => {
+    const workbook = await book(farmOf({ land: full }));
+    const name = 'Production & returns';
+    const sheet = workbook.getWorksheet(name)!;
+    const row = (label: RegExp) => sheet.getCell(at2(workbook, name, label)).row as unknown as string;
+    const head = Number(row(/^Manure and empty bags apart/));
+    expect(Number(row(/^Manure a bird/))).toBe(head + 1);
+    expect(Number(row(/^Empty bags a bird/))).toBe(head + 2);
+    expect(Number(row(/^Result$/))).toBeGreaterThan(head + 2);
+    expect(row(/^Manure and empty bags a bird \(₹\): type in the two cells below/)).toBeTruthy();
+  });
+
+  it('keeps the Summary’s notes on the printed page', async () => {
+    const workbook = await book(farmOf({ land: MISSING }));
+    const summary = workbook.getWorksheet('Summary')!;
+    expect(summary.getCell('C9').alignment?.wrapText).toBe(true);
+    expect(summary.pageSetup.fitToPage).toBe(true);
+    expect(summary.pageSetup.fitToWidth).toBe(1);
+  });
+});
+
+describe('the bank page on a narrow screen', () => {
+  it('lets the table of houses scroll inside itself, breaking no word, and prints as before', () => {
+    const page = banked(two(landOf({ parts: [LEASE] })));
+    expect(page).toContain('@media screen and (max-width: 600px) { table.houses { display: block; overflow-x: auto; } table.houses td:first-child { overflow-wrap: normal; } }');
+    expect(page).toContain('<table class="houses long" tabindex="0">');
+  });
+});

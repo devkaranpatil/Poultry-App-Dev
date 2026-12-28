@@ -82,9 +82,10 @@ function landHousesHtml({ whole, landReport, openName, totals }: ReportData, t: 
   const total = whole || totals.land ? row(esc(t('groups.whole')), '', totals.birds, totals.projectCost, totals.returns.annualRevenue, totals.returns.annualProfit, ' class="total"') : '';
   const landTable = land.length ? `<table class="land"><tbody>${land.map(([label, value]) => `<tr><td>${esc(label)}</td><td>${esc(value)}</td></tr>`).join('')}</tbody></table>` : '';
   // Devanagari marks stand above their line: without the room, a heading moved to the next page leaves them behind.
-  return `<style>h2 { padding-top: 1.5mm; }</style>
+  // On a narrow screen the six columns scroll inside the table, not the page; paper is not touched.
+  return `<style>h2 { padding-top: 1.5mm; } @media screen and (max-width: 600px) { table.houses { display: block; overflow-x: auto; } table.houses td:first-child { overflow-wrap: normal; } }</style>
 <h2>${esc(landHeading(landReport, Boolean(whole), t))}</h2>
-${landTable}<table class="houses long"><thead><tr>${head}</tr></thead><tbody>${rows}${ofLand}${total}</tbody></table>
+${landTable}<table class="houses long" tabindex="0"><thead><tr>${head}</tr></thead><tbody>${rows}${ofLand}${total}</tbody></table>
 ${whole ? `<p class="meta">${esc(t('groups.wholeHint'))}${onBankPage ? '' : ` ${esc(t('groups.only', { bird: openName }))}`}</p>` : ''}`;
 }
 

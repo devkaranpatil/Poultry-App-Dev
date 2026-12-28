@@ -106,7 +106,7 @@ export function buildLandMoneyReport(config: FarmConfig, result: CalculationResu
         return [label, join(areaWords(part.areaSqm, tr), money ? rent : '', years)];
       }
       const price = part.priceInr === undefined ? tr('land.report.priceMissing') : tr('land.report.price', { money: formatINR(part.priceInr) });
-      const loan = !part.loan ? tr('land.report.noLoan') : money && !landLoan(part) && !part.priceInr ? tr('land.report.loanNeedsPrice') : '';
+      const loan = !part.loan ? tr('land.report.noLoan') : money && part.priceInr === undefined ? tr('land.report.loanNeedsPrice') : '';
       return [label, join(areaWords(part.areaSqm, tr), money ? price : '', loan)];
     }),
   ];

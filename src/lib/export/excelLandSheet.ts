@@ -17,7 +17,9 @@ type Value = number | string | null | { formula: string; result: number | string
 
 export interface LandRefs {
   refs: { profit: string; net: string; payback: string; paybackWithLand: string };
-  /** The cells that say a rent or a price is not given; only those that say it now. */
+  /** What the payback with the bought land says now. */
+  paybackWithLand: number | string;
+  /** The cells that say a rent or a price is not given: empty while it is, so that a figure emptied later is said. */
   missing: Array<{ ref: string; words: string }>;
   /** The cell of one line of the farm's year, by its label. */
   lineOf: (label: string) => string;
@@ -156,12 +158,8 @@ export function writeLandSheet(sheet: Worksheet, data: ReportData, from: { sales
     notGiven ? priceNotGiven(notGiven, en) : priceInr
   );
   const paid = `IF(${profit}>0,(${net}+${price})/${profit},"No payback")`;
-  const withLand = line(
-    en('land.report.paybackLand'),
-    prices.length ? whileEmpty(prices, (k) => priceNotGiven(k, en), paid) : paid,
-    notGiven ? priceNotGiven(notGiven, en) : totals.returns.annualProfit > 0 ? (totals.returns.netInvestment + priceInr) / totals.returns.annualProfit : 'No payback',
-    '0.0'
-  );
+  const paidNow = notGiven ? priceNotGiven(notGiven, en) : totals.returns.annualProfit > 0 ? (totals.returns.netInvestment + priceInr) / totals.returns.annualProfit : 'No payback';
+  const withLand = line(en('land.report.paybackLand'), prices.length ? whileEmpty(prices, (k) => priceNotGiven(k, en), paid) : paid, paidNow, '0.0');
   data.year.cumulativeCashflow.forEach((_, year) => put(`Cumulative cash, year ${year}`, { formula: `-${net}+${profit}*${year}`, result: totals.returns.annualProfit * year - totals.returns.netInvestment }, INR_FORMAT));
 
   // Beside the year: what is not counted, and what a losing year means. Each goes away when it is no longer true.
@@ -171,7 +169,7 @@ export function writeLandSheet(sheet: Worksheet, data: ReportData, from: { sales
     const say = (k: number) => en(k === 1 ? one : many, { n: k });
     const now = cells.length - given;
     const ref = note({ formula: whileEmpty(cells, say, '""'), result: now ? say(now) : '' }, 80);
-    if (now) missing.push({ ref, words: say(now) });
+    missing.push({ ref, words: now ? say(now) : '' });
   };
   unsaid(rents, parts.filter((part) => part.kind === 'lease' && part.rentInrPerYear !== undefined).length, 'land.report.missingRent', 'land.report.missingRents');
   unsaid(prices, prices.length - notGiven, 'land.report.missingPrice', 'land.report.missingPrices');
@@ -183,6 +181,7 @@ export function writeLandSheet(sheet: Worksheet, data: ReportData, from: { sales
   const loans = parts.flatMap((part, index) => (part.kind === 'buy' && isLoanTerms(part.loan) ? [{ part, index, plan: computeLoanPlan(part.priceInr ?? 0, 0, { annualRevenue: 0, annualOperatingCost: 0 }, part.loan) }] : []));
   if (loans.length > 0) {
     head(en('land.report.loan'));
+    const termCells: string[] = [];
     const yearly = loans.map(({ part, index, plan }) => {
       const n = parts.length > 1 ? ` (${pieceLabel(parts, index, en).toLowerCase()})` : '';
       const { terms } = plan;
@@ -192,9 +191,14 @@ export function writeLandSheet(sheet: Worksheet, data: ReportData, from: { sales
       const years = put(`Years${n}`, terms.tenureYears, '0', true);
       const often = put(`Instalments a year${n}`, plan.periodsPerYear, '0', true);
       const holiday = put(`Interest-only instalments${n}`, plan.moratoriumPeriods, '0', true);
-      // Without the price there is no loan to work out; a 0 would read as one that costs nothing.
+      // Without the price or a term there is no loan to work out; a 0 would read as one that costs nothing.
+      termCells.push(sharePct, rate, years, often);
       const worked = (label: string, formula: string, result: number) =>
-        put(label, { formula: `IF(COUNT(${cost})=0,"${en('land.report.priceMissing')}",${formula})`, result: part.priceInr === undefined ? en('land.report.priceMissing') : result }, INR_FORMAT);
+        put(
+          label,
+          { formula: `IF(COUNT(${cost})=0,"${en('land.report.priceMissing')}",IF(COUNT(${sharePct},${rate},${years},${often})<4,"not given",${formula}))`, result: part.priceInr === undefined ? en('land.report.priceMissing') : result },
+          INR_FORMAT
+        );
       const amount = worked(`Loan amount${n}`, `${cost}*${sharePct}`, plan.loanAmount);
       worked(`Your own money for the land${n}`, `${cost}-${amount}`, (part.priceInr ?? 0) - plan.loanAmount);
       const instalment = worked(`Instalment${n}`, `IF(${amount}<=0,0,PMT(${rate}/${often},${years}*${often}-${holiday},-${amount}))`, plan.installment);
@@ -207,7 +211,7 @@ export function writeLandSheet(sheet: Worksheet, data: ReportData, from: { sales
     put(
       en('land.report.bothLoans'),
       {
-        formula: whileEmpty(costs, (k) => priceNotGiven(k, en), [sheds, ...yearly].join('+')),
+        formula: whileEmpty(costs, (k) => priceNotGiven(k, en), `IF(COUNT(${termCells.join(',')})<${termCells.length},"not given",${[sheds, ...yearly].join('+')})`),
         result: unpriced ? priceNotGiven(unpriced, en) : instalmentsInAYear(loan) + loans.reduce((all, each) => all + instalmentsInAYear(each.plan), 0),
       },
       INR_FORMAT
@@ -226,5 +230,5 @@ export function writeLandSheet(sheet: Worksheet, data: ReportData, from: { sales
     }
   }
 
-  return { refs: { profit, net, payback, paybackWithLand: withLand }, missing, lineOf: (label) => lines.get(label)! };
+  return { refs: { profit, net, payback, paybackWithLand: withLand }, paybackWithLand: paidNow, missing, lineOf: (label) => lines.get(label)! };
 }
