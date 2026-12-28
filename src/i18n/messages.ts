@@ -2193,6 +2193,17 @@ export const messages: Record<Locale, Record<string, string>> = {
     "land.uses.sprinkler": "sprinklers",
     "land.uses.where": "Where the leased and bought ground lies is only an example.",
     "land.uses.edgeLine": "Dashed line: {n} m is kept free along the edge and beside the other ground.",
+    "land.crop.rice": "Rice",
+    "land.crop.sugarcane": "Sugarcane",
+    "land.crop.groundnut": "Groundnut",
+    "land.crop.sorghum": "Sorghum (jowar)",
+    "land.crop.maize": "Maize",
+    "land.crop.ragi": "Ragi",
+    "land.crop.cotton": "Cotton",
+    "land.crop.blackgram": "Black gram",
+    "land.crop.soybean": "Soybean",
+    "land.crop.sesame": "Sesame",
+    "land.crop.sunflower": "Sunflower",
     // landcost: view (end)
     // land: guide (start)
     "land.area.acre": "1 acre",

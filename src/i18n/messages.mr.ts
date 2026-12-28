@@ -2173,6 +2173,17 @@ export const mr: Record<string, string> = {
   "land.uses.sprinkler": "तुषार सिंचन",
   "land.uses.where": "भाड्याची आणि विकत घेतलेली जमीन नेमकी कुठे आहे, हे फक्त एक उदाहरण आहे.",
   "land.uses.edgeLine": "तुटक रेषा: कडेला आणि इतर जमिनीजवळ {n} मी मोकळे ठेवले आहे.",
+  "land.crop.rice": "भात",
+  "land.crop.sugarcane": "ऊस",
+  "land.crop.groundnut": "भुईमूग",
+  "land.crop.sorghum": "ज्वारी",
+  "land.crop.maize": "मका",
+  "land.crop.ragi": "नाचणी",
+  "land.crop.cotton": "कापूस",
+  "land.crop.blackgram": "उडीद",
+  "land.crop.soybean": "सोयाबीन",
+  "land.crop.sesame": "तीळ",
+  "land.crop.sunflower": "सूर्यफूल",
   // landcost: view (end)
   // land: guide (start)
   // Waits for a native reader.

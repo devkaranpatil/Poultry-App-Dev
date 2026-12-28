@@ -113,9 +113,75 @@ describe('the ground beside the sheds in 3D', () => {
     expect(count(scene, 'land-part-marks')).toBeGreaterThan(20);
     expect(holder).toHaveTextContent('Leased ground: 2,000 sq m');
     expect(holder).toHaveTextContent('Bought ground: 1,000 sq m');
-    expect(holder).toHaveTextContent('Crop: 1,000 sq m');
+    expect(holder).toHaveTextContent('Maize: 1,000 sq m');
     expect(holder).toHaveTextContent('Not decided yet: 4,000 sq m');
     expect(holder).not.toHaveTextContent('Kept for other uses');
+  });
+
+  it('draws undecided ground bare and hatched, not green as a crop, with every stripe inside it', async () => {
+    const pieces = piecesFor([crop(1000, 'maize')]);
+    const scene = await draw(<LandGround fit={fit} openHouseId="h1" quality="high" pieces={pieces} />);
+    const hatch = scene.getObjectByName('land-undecided') as THREE.InstancedMesh;
+    expect(hatch.count).toBeGreaterThan(3);
+    const green = new THREE.Color('#7d9a5b');
+    const colour = new THREE.Color();
+    for (const name of ['land-fill', 'land-marks', 'land-undecided']) {
+      const mesh = scene.getObjectByName(name) as THREE.InstancedMesh;
+      for (let i = 0; i < mesh.count; i += 1) {
+        mesh.getColorAt(i, colour);
+        expect(Math.abs(colour.r - green.r) + Math.abs(colour.g - green.g) + Math.abs(colour.b - green.b)).toBeGreaterThan(0.05);
+      }
+    }
+    const piece = pieces.undecided!;
+    const origin = hatch.getWorldPosition(new THREE.Vector3());
+    const box = new THREE.Box3().setFromObject(hatch).translate(origin.negate().add(hatch.position));
+    expect(box.min.x).toBeGreaterThanOrEqual(piece.x - piece.widthM / 2 - 0.01);
+    expect(box.max.x).toBeLessThanOrEqual(piece.x + piece.widthM / 2 + 0.01);
+    expect(box.min.z).toBeGreaterThanOrEqual(piece.z - piece.lengthM / 2 - 0.01);
+    expect(box.max.z).toBeLessThanOrEqual(piece.z + piece.lengthM / 2 + 0.01);
+  });
+
+  it('keeps the names of pieces apart with the scene’s own rule, the largest placed first', async () => {
+    const pieces = piecesFor([{ kind: 'pond', areaSqm: 300 }, crop(3000, 'maize'), { kind: 'road', areaSqm: 200 }]);
+    await draw(<LandGround fit={fit} openHouseId="h1" quality="high" pieces={pieces} />);
+    const names = [...holder.querySelectorAll('[data-label]')].map((label) => label.textContent);
+    expect(names.slice(0, 4)).toEqual(['Maize: 3,000 sq m', 'Not decided yet: 1,500 sq m', 'Pond: 300 sq m', 'Road: 200 sq m']);
+    // As on a phone's own names: the metres of the sides are left to the words.
+    expect(names).toHaveLength(4);
+  });
+
+  it('runs the drip lines between the rows, where they are seen', async () => {
+    const pieces = piecesFor([crop(2000, 'maize', 'drip')]);
+    const scene = await draw(<LandUses pieces={pieces} quality="high" />);
+    // Across the rows: they run along the piece's long side.
+    const axis = pieces.uses[0].widthM >= pieces.uses[0].lengthM ? 'z' : 'x';
+    const spans = (name: string) => {
+      const mesh = scene.getObjectByName(name) as THREE.InstancedMesh;
+      const matrix = new THREE.Matrix4();
+      return Array.from({ length: mesh.count }, (_, i) => {
+        mesh.getMatrixAt(i, matrix);
+        const box = new THREE.Box3(new THREE.Vector3(-0.5, 0, -0.5), new THREE.Vector3(0.5, 1, 0.5)).applyMatrix4(matrix);
+        return [box.min[axis], box.max[axis]];
+      });
+    };
+    const rows = spans('land-crop-tall');
+    const lines = spans('land-use-lines');
+    expect(lines.length).toBeGreaterThan(3);
+    for (const [from, to] of lines) expect(rows.some(([a, b]) => from < b - 1e-6 && to > a + 1e-6)).toBe(false);
+  });
+
+  it('draws each of the eleven crops in its look: tall, middling, in water or low', async () => {
+    const look = async (id: string) => {
+      const scene = await draw(<LandUses pieces={piecesFor([crop(900, id)])} quality="high" />);
+      const set = ['land-crop-tall', 'land-crop-rice', 'land-crop-low'].find((name) => count(scene, name) > 0)!;
+      const matrix = new THREE.Matrix4();
+      (scene.getObjectByName(set) as THREE.InstancedMesh).getMatrixAt(0, matrix);
+      return [set, Math.round(new THREE.Vector3().setFromMatrixScale(matrix).y * 10) / 10];
+    };
+    for (const id of ['sugarcane', 'maize', 'sorghum', 'sunflower']) expect(await look(id), id).toEqual(['land-crop-tall', 2.2]);
+    expect(await look('cotton')).toEqual(['land-crop-low', 1.2]);
+    expect(await look('rice')).toEqual(['land-crop-rice', 0.5]);
+    for (const id of ['groundnut', 'ragi', 'blackgram', 'soybean', 'sesame', 'ricebean', 'constructor']) expect(await look(id), id).toEqual(['land-crop-low', 0.6]);
   });
 
   it('leaves the ground as it was without parts and uses', async () => {

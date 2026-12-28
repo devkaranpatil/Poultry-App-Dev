@@ -19,15 +19,17 @@ const CAP: Record<RenderQuality, number> = { high: 4000, balanced: 2400, lite: 1
 /** The most drip lines and sprinklers of one piece. */
 const LINES: Record<RenderQuality, number> = { high: 60, balanced: 36, lite: 16 };
 
-type CropLook = 'low' | 'tall' | 'rice';
+type CropLook = 'low' | 'middle' | 'tall' | 'rice';
 /** The look of a crop by its id (shared/crop-norms.json); a crop not named here is a low one. */
-const lookOf = (crop = ''): CropLook => (/sugarcane|maize|sorghum/.test(crop) ? 'tall' : /rice|paddy/.test(crop) ? 'rice' : 'low');
+const LOOKS = new Map<string, CropLook>([['sugarcane', 'tall'], ['maize', 'tall'], ['sorghum', 'tall'], ['sunflower', 'tall'], ['cotton', 'middle'], ['rice', 'rice']]);
+const lookOf = (crop = ''): CropLook => LOOKS.get(crop) ?? 'low';
 
 /** Metres between rows and the length of one drawn piece of a row, on a small field; both grow on a large one. */
-const ROWS: Record<CropLook, { apart: number; long: number; high: number; color: string }> = {
-  low: { apart: 1.2, long: 3, high: 0.6, color: '#3f8f34' },
-  tall: { apart: 1.6, long: 3, high: 2.2, color: '#86a23c' },
-  rice: { apart: 0.9, long: 2.5, high: 0.5, color: '#a6d04f' },
+const ROWS: Record<CropLook, { set: 'low' | 'tall' | 'rice'; apart: number; long: number; high: number; color: string }> = {
+  low: { set: 'low', apart: 1.2, long: 3, high: 0.6, color: '#3f8f34' },
+  middle: { set: 'low', apart: 1.4, long: 3, high: 1.2, color: '#5d8f57' },
+  tall: { set: 'tall', apart: 1.6, long: 3, high: 2.2, color: '#86a23c' },
+  rice: { set: 'rice', apart: 0.9, long: 2.5, high: 0.5, color: '#a6d04f' },
 };
 
 const SOIL = '#8a6a45';
@@ -89,16 +91,22 @@ function rowsOf({ x, z, widthM, lengthM }: Piece) {
   };
 }
 
+/**
+ * A line beside each of the piece's `count` rows, in the gap before it: under the plants it would not be seen. Rows fill
+ * the middle three quarters of their step at most (cropRows). With more rows than lines, only some rows have theirs.
+ */
+function dripLines(sets: Sets, piece: Piece, count: number, most: number) {
+  const rows = rowsOf(piece);
+  const step = rows.deep / count;
+  const lines = Math.min(count, most);
+  for (let i = 0; i < lines; i += 1) {
+    const [x, z] = rows.place(rows.long / 2, step * (Math.floor((i * count) / lines) + 0.06));
+    slab(sets.lines, x, z, ...rows.size(rows.long * 0.98, step * 0.1), 0.06, PIPE, 0.05);
+  }
+}
+
 function watering(sets: Sets, piece: Piece, quality: RenderQuality) {
   const rows = rowsOf(piece);
-  if (piece.irrigation === 'drip') {
-    const count = Math.max(1, Math.min(LINES[quality], Math.round(rows.deep / ROWS[lookOf(piece.crop)].apart)));
-    const wide = Math.max(0.05, Math.min(0.5, rows.deep * 0.004));
-    for (let i = 0; i < count; i += 1) {
-      const [x, z] = rows.place(rows.long / 2, (rows.deep * (i + 0.5)) / count);
-      slab(sets.lines, x, z, ...rows.size(rows.long * 0.98, wide), 0.06, PIPE, 0.05);
-    }
-  }
   if (piece.irrigation === 'sprinkler') {
     const apart = Math.max(10, Math.sqrt(piece.areaSqm / LINES[quality]));
     const across = Math.max(1, Math.round(rows.deep / apart));
@@ -150,23 +158,24 @@ function home(sets: Sets, { x, z, widthM, lengthM }: Piece) {
 }
 
 /** The rows of every crop, sharing `budget` instances: a field too large for it gets rows further apart and longer. */
-function cropRows(sets: Sets, crops: Piece[], budget: number) {
+function cropRows(sets: Sets, crops: Piece[], budget: number, quality: RenderQuality) {
   const wanted = crops.map((piece) => piece.areaSqm / (ROWS[lookOf(piece.crop)].apart * ROWS[lookOf(piece.crop)].long));
   const total = wanted.reduce((sum, each) => sum + each, 0);
   crops.forEach((piece, n) => {
     const look = lookOf(piece.crop);
-    const { apart, long, high, color } = ROWS[look];
-    const share = Math.max(1, Math.floor(total > budget ? (budget * wanted[n]) / total : wanted[n]));
+    const { set, apart, long, high, color } = ROWS[look];
+    const share = Math.max(1, total > budget ? Math.floor((budget * wanted[n]) / total) : Math.ceil(wanted[n]));
     const grown = Math.max(1, Math.sqrt(wanted[n] / share));
     const rows = rowsOf(piece);
     const count = Math.max(1, Math.min(share, Math.floor(rows.deep / (apart * grown))));
     const each = Math.max(1, Math.min(Math.floor(share / count), Math.round(rows.long / (long * grown))));
     const [step, length] = [rows.deep / count, rows.long / each];
     const thick = Math.min(step * 0.75, apart * grown * 0.75);
+    if (piece.irrigation === 'drip') dripLines(sets, piece, count, LINES[quality]);
     for (let i = 0; i < count; i += 1) {
       for (let j = 0; j < each; j += 1) {
         const [x, z] = rows.place(length * (j + 0.5), step * (i + 0.5));
-        sets[look].add([x, 0, z], [length * 0.96, high * Math.min(grown, 2), thick], color, rows.yaw);
+        sets[set].add([x, 0, z], [length * 0.96, high * Math.min(grown, 2), thick], color, rows.yaw);
       }
     }
   });
@@ -189,7 +198,8 @@ function planted(pieces: LandPieces, quality: RenderQuality): Sets {
   }
   // The rows get what is left, so the whole stays inside the cap whatever else is drawn.
   const used = Object.values(sets).reduce((sum, each: InstanceSet) => sum + each.count, 0);
-  cropRows(sets, crops, CAP[quality] - used);
+  const piped = crops.filter((piece) => piece.irrigation === 'drip').length * LINES[quality];
+  cropRows(sets, crops, CAP[quality] - used - piped, quality);
   return sets;
 }
 

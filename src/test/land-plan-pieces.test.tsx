@@ -30,7 +30,7 @@ afterEach(() => window.localStorage.clear());
 describe('the other ground on the plan', () => {
   it('lists each piece of the kept ground with its area', () => {
     show();
-    expect(items('Ground beside the sheds')).toEqual(['ACrop1,500 sq m · drip lines', 'BPond500 sq m', 'CRoad500 sq m', 'DHome500 sq m', 'Not decided yet1,000 sq m']);
+    expect(items('Ground beside the sheds')).toEqual(['AMaize1,500 sq m · drip lines', 'BPond500 sq m', 'CRoad500 sq m', 'DHome500 sq m', 'Not decided yet1,000 sq m']);
   });
 
   it('lists whose ground it is, and says the places are only an example', () => {
@@ -48,6 +48,15 @@ describe('the other ground on the plan', () => {
     expect(screen.getByTestId('plan-part-1').compareDocumentPosition(shed) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByText(/Striped ground/)).toBeNull();
     expect(screen.getByText(/beside the other ground/)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['en', ['Rice', 'Sugarcane', 'Groundnut', 'Sorghum (jowar)', 'Maize', 'Ragi']],
+    ['en', ['Cotton', 'Black gram', 'Soybean', 'Sesame', 'Sunflower', 'Crop']],
+  ])('names each crop of the list itself (%s)', (_lang, names) => {
+    const ids = names[0] === 'Rice' ? ['rice', 'sugarcane', 'groundnut', 'sorghum', 'maize', 'ragi'] : ['cotton', 'blackgram', 'soybean', 'sesame', 'sunflower', 'mystery'];
+    show({ pieces: piecesOf(fit, { areaSqm: 10000, uses: ids.map((crop) => ({ kind: 'crop', crop, areaSqm: 500 })) }) });
+    expect(items('Ground beside the sheds').slice(0, 6)).toEqual(names.map((name, i) => `${'ABCDEF'[i]}${name}500 sq m`));
   });
 
   it('takes the crop’s name from the caller, and keeps a long one whole', () => {
@@ -75,7 +84,8 @@ describe('the other ground on the plan', () => {
 
   it('speaks Hindi and Marathi with the same blanks', () => {
     const blanks = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
-    const keys = Object.keys(messages.en).filter((key) => key.startsWith('land.uses.'));
+    const keys = Object.keys(messages.en).filter((key) => key.startsWith('land.uses.') || key.startsWith('land.crop.'));
+    expect(keys.filter((key) => key.startsWith('land.crop.'))).toHaveLength(11);
     expect(keys.length).toBeGreaterThan(12);
     for (const dict of [hi, mr]) for (const key of keys) expect(dict[key] && blanks(dict[key]), key).toEqual(blanks(messages.en[key]));
   });

@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { Html } from '@react-three/drei';
+import { useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useI18n } from '@/context/I18nContext';
 import { pieceGround, pieceSpots, type LandPieces, type Piece } from '@/lib/landPieces';
@@ -8,6 +9,7 @@ import { plotInScene, plotParts, type Ground } from './birdSpace';
 import { groundSpots } from './groundSpots';
 import { InstanceSet } from './instanceSet';
 import { InstancedPart } from './instancing';
+import { SpreadLabels } from './LandSheds';
 import { LandUses } from './LandUses';
 import { geo } from './sceneGeometry';
 import type { RenderQuality } from './shedLayout';
@@ -17,10 +19,15 @@ const EDGE = '#fff6dc';
 const STRIP = '#e8dcb4';
 const RESERVED = '#7d9a5b';
 const FURROW = '#4d6b35';
+/** Ground kept but not yet decided, where other uses are drawn: bare and hatched, so it is not taken for a crop. */
+const BARE = '#c9c4b6';
+const HATCH = '#6c6e68';
 /** Leased ground is striped and bought ground dotted, so they are known apart by more than their colours. */
 const PART_LOOK = { lease: { tint: '#e3a82b', mark: '#8a5a00' }, buy: { tint: '#3f7fc4', mark: '#12477f' } };
 /** The most dashes along one side and the most furrows, so a plot of 500 acres costs no more than a small one. */
 const MARKS: Record<RenderQuality, number> = { high: 60, balanced: 40, lite: 16 };
+/** A picture narrower than this (px) is a phone's, as in SceneNames. */
+const NARROW = 500;
 
 /** Words that lie on the picture. Screen readers get the picture as one image, and the plan beside it says the same. */
 function GroundLabel({ position, children }: { position: [number, number, number]; children: string }) {
@@ -74,18 +81,37 @@ function marked(parts: Piece[], line: number, most: number) {
   return { fill, marks };
 }
 
+/** A bare slab with slanting stripes, each cut to stay inside it. */
+function hatched(ground: Ground | null, most: number) {
+  const set = new InstanceSet();
+  if (!ground) return set;
+  const { x0, x1, z0, z1 } = ground;
+  const [w, l] = [x1 - x0, z1 - z0];
+  set.add([(x0 + x1) / 2, -0.015, (z0 + z1) / 2], [w, 0.02, l], BARE);
+  const apart = Math.max(Math.min(3, Math.min(w, l) / 2), (w + l) / most);
+  const wide = apart * 0.25;
+  // Each stripe runs where x + z is the same.
+  for (let at = x0 + z0 + apart / 2; at < x1 + z1; at += apart) {
+    const [from, to] = [Math.max(x0, at - z1), Math.min(x1, at - z0)];
+    const long = (to - from) * Math.SQRT2 - wide;
+    if (long > 0) set.add([(from + to) / 2, 0.005, at - (from + to) / 2], [long, 0.02, wide], HATCH, Math.PI / 4);
+  }
+  return set;
+}
+
 /**
  * The plot under the farm: its edge, the strip kept free inside it, and the ground kept for other uses. With `pieces`
  * also what that ground is used for, and which ground is leased or bought.
  */
 export function LandGround({ fit, openHouseId, quality, labels = true, pieces, cropName }: { fit: LandFit; openHouseId: string; quality: RenderQuality; labels?: boolean; pieces?: LandPieces; cropName?: (id: string) => string }) {
   const { t } = useI18n();
+  // As house names are on a phone: all the land then has no room for the metres of its sides.
+  const narrow = useThree((state) => state.size.width < NARROW);
   const parts = useMemo(() => plotParts(fit), [fit]);
   const place = useMemo(() => plotInScene(fit, openHouseId), [fit, openHouseId]);
 
   const uses = pieces && pieces.uses.length > 0 ? pieces.uses : null;
-  // With uses given, only the ground still undecided keeps the look of kept ground.
-  const furrowed = useMemo(() => (uses ? (pieces!.undecided ? pieceGround(pieces!.undecided) : null) : (parts?.reserved ?? null)), [uses, pieces, parts]);
+  const undecided = useMemo(() => hatched(uses && pieces!.undecided ? pieceGround(pieces!.undecided) : null, MARKS[quality]), [uses, pieces, quality]);
 
   const built = useMemo(() => {
     const fill = new InstanceSet();
@@ -101,7 +127,8 @@ export function LandGround({ fit, openHouseId, quality, labels = true, pieces, c
       set.add([(g.x0 + g.x1) / 2, y + high / 2, (g.z0 + g.z1) / 2], [g.x1 - g.x0, high, g.z1 - g.z0], color);
 
     for (const piece of strip) lay(fill, piece, -0.03, 0.02, STRIP);
-    if (reserved) lay(fill, reserved, -0.03, 0.02, RESERVED);
+    // With uses given, they and the hatched rest say what the kept ground is.
+    if (reserved && !uses) lay(fill, reserved, -0.03, 0.02, RESERVED);
 
     lay(marks, { ...plot, x1: plot.x0 + line }, -0.02, 0.1, EDGE);
     lay(marks, { ...plot, x0: plot.x1 - line }, -0.02, 0.1, EDGE);
@@ -119,10 +146,10 @@ export function LandGround({ fit, openHouseId, quality, labels = true, pieces, c
       for (const x of [inner.x0, inner.x1]) dashes(inner.z0, inner.z1, (z0, z1) => ({ x0: x - thin / 2, x1: x + thin / 2, z0, z1 }));
       for (const z of [inner.z0, inner.z1]) dashes(inner.x0, inner.x1, (x0, x1) => ({ x0, x1, z0: z - thin / 2, z1: z + thin / 2 }));
     }
-    if (furrowed) {
+    if (reserved && !uses) {
       // Furrows, so the ground kept for other uses is known by more than its colour.
-      const [x0, x1] = [furrowed.x0 + line, furrowed.x1 - line];
-      const [z0, z1] = [furrowed.z0 + line, furrowed.z1 - line];
+      const [x0, x1] = [reserved.x0 + line, reserved.x1 - line];
+      const [z0, z1] = [reserved.z0 + line, reserved.z1 - line];
       const across = x1 - x0 > z1 - z0;
       const deep = across ? z1 - z0 : x1 - x0;
       if (x1 > x0 && z1 > z0) {
@@ -135,7 +162,7 @@ export function LandGround({ fit, openHouseId, quality, labels = true, pieces, c
       }
     }
     return { fill, marks };
-  }, [parts, furrowed, fit.edgeM, quality]);
+  }, [parts, uses, fit.edgeM, quality]);
 
   const bands = useMemo(() => {
     const side = Math.max(fit.plot.lengthM, fit.plot.widthM);
@@ -155,7 +182,8 @@ export function LandGround({ fit, openHouseId, quality, labels = true, pieces, c
 
   if (!parts) return null;
   // The pieces say what their ground is, so the one name for all the kept ground would only lie on theirs.
-  const spots = labels ? [...groundSpots(fit, t).filter((spot) => !uses || spot.id !== 'land-reserved'), ...(pieces ? pieceSpots(pieces, t, cropName) : [])] : [];
+  const named = labels && pieces ? pieceSpots(pieces, t, cropName) : [];
+  const ground = labels && !(narrow && named.length > 0) ? groundSpots(fit, t).filter((spot) => !uses || spot.id !== 'land-reserved') : [];
   return (
     <group name="land-ground" position={[place.x, 0, place.z]}>
       <InstancedPart name="land-fill" set={built.fill} geometry={geo.box()} material={materials.fill} receiveShadow={quality !== 'lite'} />
@@ -163,11 +191,17 @@ export function LandGround({ fit, openHouseId, quality, labels = true, pieces, c
       <InstancedPart name="land-part-fill" set={bands.fill} geometry={geo.box()} material={materials.fill} />
       <InstancedPart name="land-part-marks" set={bands.marks} geometry={geo.box()} material={materials.marks} />
       {pieces && uses ? <LandUses pieces={pieces} quality={quality} /> : null}
-      {spots.map(({ id, at, words }) => (
-        <GroundLabel key={id} position={at}>
-          {words}
-        </GroundLabel>
-      ))}
+      <InstancedPart name="land-undecided" set={undecided} geometry={geo.box()} material={materials.marks} />
+      {named.length > 0 ? (
+        // Many names on small ground: placed together so that none lies on another, the largest piece's first.
+        <SpreadLabels labels={[...named, ...ground].map(({ id, at, words }) => ({ id, at, node: <GroundWords>{words}</GroundWords> }))} zIndexRange={[12, 0]} />
+      ) : (
+        ground.map(({ id, at, words }) => (
+          <GroundLabel key={id} position={at}>
+            {words}
+          </GroundLabel>
+        ))
+      )}
     </group>
   );
 }

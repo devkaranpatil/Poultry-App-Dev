@@ -2,7 +2,7 @@ import { useId, useState, type CSSProperties, type ReactNode } from 'react';
 import { useI18n } from '@/context/I18nContext';
 import { LABEL_GAP, groundOf, lineUp, mainRow, planTurned, plotParts, type Ground } from '@/components/farm/scene/birdSpace';
 import { formatNumber } from '@/lib/format';
-import { pieceGround, type LandPieces, type Piece } from '@/lib/landPieces';
+import { pieceGround, pieceName, type LandPieces, type Piece } from '@/lib/landPieces';
 import { cn } from '@/lib/utils';
 import { optionKey, type BirdType } from '@/types/farm';
 import type { LandFit } from '@/types/land';
@@ -411,7 +411,7 @@ export function LandPlan({
   className?: string;
   /** What the kept ground is for and which ground is leased or bought (piecesOf). */
   pieces?: LandPieces;
-  /** A crop's name for its id; "Crop" without it. */
+  /** Another name for a crop than its own (`land.crop.<id>`). */
   cropName?: (id: string) => string;
 }) {
   const { t } = useI18n();
@@ -460,7 +460,7 @@ export function LandPlan({
   const edge = { n: formatNumber(fit.edgeM) };
   const otherGround = uses.length > 0 || bands.length > 0;
   const area = (sqm: number) => t('land.uses.area', { area: formatNumber(Math.round(sqm)) });
-  const nameOf = (piece: Piece) => (piece.kind === 'crop' && piece.crop && cropName ? cropName(piece.crop) : t(`land.uses.${piece.kind}`));
+  const nameOf = (piece: Piece) => pieceName(piece, t, cropName);
   const row = (key: string, look: Drawn['look'], name: string, facts: string, letter?: string) => (
     <li key={key} className="flex min-h-8 items-center gap-3 leading-tight">
       <Swatch look={look} />

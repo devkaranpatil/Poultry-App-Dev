@@ -90,15 +90,24 @@ export const pieceGround = ({ x, z, widthM, lengthM }: Piece): Ground => ({ x0: 
 
 type Translate = (key: string, vars?: Record<string, string | number>) => string;
 
+/** The crops of shared/crop-norms.json; each has its name under `land.crop.<id>`. */
+export const CROP_IDS: readonly string[] = ['rice', 'sugarcane', 'groundnut', 'sorghum', 'maize', 'ragi', 'cotton', 'blackgram', 'soybean', 'sesame', 'sunflower'];
+
+/** What a piece is called: a crop by its name, anything else by its kind. */
+export function pieceName(piece: Piece, t: Translate, cropName?: (id: string) => string): string {
+  if (piece.kind === 'crop' && piece.crop) {
+    if (cropName) return cropName(piece.crop);
+    if (CROP_IDS.includes(piece.crop)) return t(`land.crop.${piece.crop}`);
+  }
+  return t(`land.uses.${piece.kind}`);
+}
+
 /** Its name and area in words, to lie on a picture. */
 export const pieceWords = (piece: Piece, t: Translate, cropName?: (id: string) => string): string =>
-  t('land.uses.named', {
-    name: piece.kind === 'crop' && piece.crop && cropName ? cropName(piece.crop) : t(`land.uses.${piece.kind}`),
-    area: formatNumber(Math.round(piece.areaSqm)),
-  });
+  t('land.uses.named', { name: pieceName(piece, t, cropName), area: formatNumber(Math.round(piece.areaSqm)) });
 
-/** The names of all the pieces, each at its place from the plot's middle. */
+/** The names of all the pieces, each at its place from the plot's middle, the largest first: it is placed first. */
 export function pieceSpots(pieces: LandPieces, t: Translate, cropName?: (id: string) => string): Array<{ id: string; at: [number, number, number]; words: string }> {
-  const all = [...pieces.parts, ...pieces.uses, ...(pieces.undecided && pieces.uses.length > 0 ? [pieces.undecided] : [])];
+  const all = [...pieces.parts, ...pieces.uses, ...(pieces.undecided && pieces.uses.length > 0 ? [pieces.undecided] : [])].sort((a, b) => b.areaSqm - a.areaSqm);
   return all.map((piece) => ({ id: `land-${piece.kind}-${piece.index}`, at: [piece.x, 0.2, piece.z], words: pieceWords(piece, t, cropName) }));
 }
