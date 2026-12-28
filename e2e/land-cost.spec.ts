@@ -66,6 +66,8 @@ for (const [name, width, height, language, scheme] of [
     await enter(page, "land-piece-2-loanSharePct", "80");
     await enter(page, "land-piece-2-interestPct", "10");
     await enter(page, "land-piece-2-tenureYears", "8");
+    // The recalculation ends; it does not go round for ever.
+    await expect(page.getByTestId("calc-status")).not.toHaveText(/…$/, { timeout: 15_000 });
     await at(page, "land-money", `${name}-land`);
     await at(page, "land-piece-2", `${name}-piece`);
     await at(page, "highest-rent", `${name}-highest`);
