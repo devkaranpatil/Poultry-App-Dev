@@ -171,7 +171,7 @@ export function SavedSetupsDialog({
         render: (row) => (row.result ? formatINR(farmTotals(row.result).capitalCost) : t('compare.failed')),
         isBest: (row) => costsDiffer && totalsOf(row)?.capitalCost === lowestCost,
       },
-      { label: t('compare.costPerBird'), render: (row) => (row.result && !row.result.farm ? formatINR(row.result.cost.costPerBird) : '—') },
+      { label: t('compare.costPerBird'), render: (row) => (row.result && !row.result.farm?.kinds.length ? formatINR(row.result.cost.costPerBird) : '—') },
       {
         label: t('compare.netInvestment'),
         render: (row) => (row.result ? formatINRCompact(farmTotals(row.result).returns.netInvestment) : '—'),

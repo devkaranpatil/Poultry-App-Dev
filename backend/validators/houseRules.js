@@ -81,8 +81,8 @@ const PERCENT = { min: 0, max: 100 };
 /** The limits of a loan, for the sheds and for land alike. */
 const LOAN_RULES = { loanSharePct: PERCENT, interestPct: { min: 0, max: 30 }, tenureYears: { min: 1, max: 15 }, moratoriumMonths: { min: 0, max: 36 } };
 const LOAN_FREQUENCIES = ["monthly", "quarterly", "half-yearly"];
-/** An id of shared/crop-norms.json, never free text. */
-const CROP_ID = /^[a-z][a-z0-9-]{0,39}$/;
+/** The crops a use of the kept ground may name: those of shared/crop-norms.json, never free text. */
+const CROP_IDS = new Set(require("../../shared/crop-norms.json").crops.map((crop) => crop.id));
 const USE_KINDS = new Set(["crop", "pond", "road", "home"]);
 const IRRIGATION = new Set(["surface", "drip", "sprinkler"]);
 /** Sq m that pieces may be over their ground by, from each being rounded on its own. */
@@ -128,7 +128,7 @@ function readUse(use) {
   if (hasOtherKeys(use, USE_KEYS)) return { problem: "A use of the kept ground has a detail that is not understood" };
   const { kind, areaSqm, crop, irrigation, profitInrPerYear } = use;
   if (!isArea(areaSqm)) return { problem: "Each use of the kept ground must have its area" };
-  if (!isAbsentOr(crop, (id) => typeof id === "string" && CROP_ID.test(id))) return { problem: "Choose a crop from the list" };
+  if (!isAbsentOr(crop, (id) => CROP_IDS.has(id))) return { problem: "Choose a crop from the list" };
   if (!isAbsentOr(irrigation, (way) => IRRIGATION.has(way))) return { problem: "Watering must be surface, drip or sprinkler" };
   if (!isAbsentOr(profitInrPerYear, isMoney)) return { problem: "A year's profit from a crop must be between Rs 0 and Rs 1,000 crore" };
   return { value: { kind, areaSqm, ...(kind === "crop" ? given({ crop, irrigation, profitInrPerYear }) : {}) } };
@@ -136,7 +136,17 @@ function readUse(use) {
 
 const areaTotal = (items) => items.reduce((sum, item) => sum + item.areaSqm, 0);
 
-/** The pieces that fit this much ground: what is over is cut from the last one. */
+/** The money said for a whole piece; a loan's terms are no money of the ground. */
+const PIECE_MONEY = ["rentInrPerYear", "priceInr", "profitInrPerYear"];
+
+/** The piece on less ground: the rate for an acre stays, so its money shrinks with it, in whole rupees. */
+function cutTo(item, areaSqm) {
+  const cut = { ...item, areaSqm };
+  for (const field of PIECE_MONEY) if (cut[field] !== undefined) cut[field] = Math.round((cut[field] * areaSqm) / item.areaSqm);
+  return cut;
+}
+
+/** The pieces that fit this much ground: what is over is cut from the last one, and its money with it. */
 function fitAreas(items, total) {
   if (areaTotal(items) <= total + SLACK_SQM) return items;
   const fitted = [];
@@ -147,7 +157,7 @@ function fitAreas(items, total) {
       room -= item.areaSqm;
     } else {
       const left = Math.floor(room * 100 + 1e-6) / 100;
-      if (left > 0) fitted.push({ ...item, areaSqm: left });
+      if (left > 0) fitted.push(cutTo(item, left));
       break;
     }
   }
@@ -220,4 +230,4 @@ function normalizeFarmLand(land) {
   };
 }
 
-module.exports = { HOUSE_FIELDS, LAND_FIELDS, LAND_LIMITS, LOAN_FREQUENCIES, LOAN_RULES, keepLandExtras, PLACE_FIELDS, MAX_HOUSES, MAX_HOUSE_NAME, MAX_HOUSE_NO, cleanHouseName, compareHouseIds, fillHouseIds, houseIdProblem, isHouseId, isPlain, landProblem, normalizeFarmLand, pick };
+module.exports = { HOUSE_FIELDS, LAND_FIELDS, LAND_LIMITS, LAND_MONEY, LOAN_FREQUENCIES, LOAN_RULES, keepLandExtras, PLACE_FIELDS, MAX_HOUSES, MAX_HOUSE_NAME, MAX_HOUSE_NO, cleanHouseName, compareHouseIds, fillHouseIds, houseIdProblem, isHouseId, isPlain, landProblem, normalizeFarmLand, pick };

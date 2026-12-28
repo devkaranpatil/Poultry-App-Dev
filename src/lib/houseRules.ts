@@ -1,3 +1,4 @@
+import cropNorms from '../../shared/crop-norms.json';
 import limits from '../../shared/poultry-limits.json';
 import type { LoanTerms } from '@/lib/loan';
 import type { FarmLand, LandPart, LandUse } from '@/types/land';
@@ -83,7 +84,8 @@ export const areaOf = (lengthM: number, widthM: number) => Math.round(lengthM * 
 
 const LOAN_RANGES = { loanSharePct: LAND_RANGES.percent, interestPct: { min: 0, max: 30 }, tenureYears: { min: 1, max: 15 }, moratoriumMonths: { min: 0, max: 36 } };
 const LOAN_FREQUENCIES = ['monthly', 'quarterly', 'half-yearly'];
-const CROP_ID = /^[a-z][a-z0-9-]{0,39}$/;
+/** The crops a use may name; an id that is none of them is dropped and the ground is kept. */
+const CROP_IDS: ReadonlySet<unknown> = new Set(cropNorms.crops.map((crop) => crop.id));
 const USE_KINDS = new Set(['crop', 'pond', 'road', 'home']);
 const IRRIGATION = new Set(['surface', 'drip', 'sprinkler']);
 /** Sq m that pieces may be over their ground by, from each being rounded on its own. */
@@ -138,7 +140,7 @@ export function readUse(value: unknown, strict: boolean): LandUse | null {
   if (strict && hasOtherKeys(value, USE_KEYS)) return null;
   const rest = optional(
     [
-      ['crop', value.crop, (id) => typeof id === 'string' && CROP_ID.test(id)],
+      ['crop', value.crop, (id) => CROP_IDS.has(id)],
       ['irrigation', value.irrigation, (way) => IRRIGATION.has(way as string)],
       ['profitInrPerYear', value.profitInrPerYear, isMoney],
     ],
@@ -149,7 +151,17 @@ export function readUse(value: unknown, strict: boolean): LandUse | null {
 
 export const areaTotal = (items: ReadonlyArray<{ areaSqm: number }>) => items.reduce((sum, item) => sum + item.areaSqm, 0);
 
-/** The pieces that fit this much ground: what is over is cut from the last one. */
+/** The money said for a whole piece; a loan's terms are no money of the ground. */
+const PIECE_MONEY = ['rentInrPerYear', 'priceInr', 'profitInrPerYear'];
+
+/** The piece on less ground: the rate for an acre stays, so its money shrinks with it, in whole rupees. */
+function cutTo<T extends { areaSqm: number }>(item: T, areaSqm: number): T {
+  const cut = { ...item, areaSqm } as T & Record<string, unknown>;
+  for (const field of PIECE_MONEY) if (typeof cut[field] === 'number') (cut as Record<string, unknown>)[field] = Math.round(((cut[field] as number) * areaSqm) / item.areaSqm);
+  return cut;
+}
+
+/** The pieces that fit this much ground: what is over is cut from the last one, and its money with it. */
 export function fitAreas<T extends { areaSqm: number }>(items: T[], total: number): T[] {
   if (areaTotal(items) <= total + SLACK_SQM) return items;
   const fitted: T[] = [];
@@ -160,7 +172,7 @@ export function fitAreas<T extends { areaSqm: number }>(items: T[], total: numbe
       room -= item.areaSqm;
     } else {
       const left = Math.floor(room * 100 + 1e-6) / 100;
-      if (left > 0) fitted.push({ ...item, areaSqm: left });
+      if (left > 0) fitted.push(cutTo(item, left));
       break;
     }
   }
