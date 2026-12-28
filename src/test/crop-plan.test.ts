@@ -32,16 +32,22 @@ describe('the crops and their sources', () => {
       expect(sources[c.source].url).toMatch(/^https:/);
       if (c.dose) expect(sources[c.doseSource as string].url).toMatch(/^https:/);
     }
-    for (const id of [norms.manure.source, norms.dripHelp.source]) expect(sources[id].url).toMatch(/^https:/);
+    const ids = [norms.manure.source, norms.manure.openLoss.source, norms.dripHelp.source, norms.dripHelp.confirmedBy];
+    for (const id of ids) expect(sources[id].url).toMatch(/^https:/);
   });
 
   it('give a dose only for maize, as read on the TNAU page', () => {
     expect(browser.CROPS.filter((c) => c.dose).map((c) => [c.id, c.dose])).toEqual([['maize', { n: 135, p2o5: 62.5, k2o: 50 }]]);
   });
 
-  it('mark the manure and the drip help "verify"', () => {
+  it('mark the manure and the 7 year lease "verify"', () => {
     expect(norms.manure.verify).toBe(true);
-    expect(norms.dripHelp.verify).toBe(true);
+    expect(norms.dripHelp.minLeaseYearsVerify).toBe(true);
+    expect('verify' in norms.dripHelp).toBe(false);
+  });
+
+  it('keep the loss of nitrogen from manure left open, for advice', () => {
+    expect(norms.manure.openLoss).toMatchObject({ nitrogenPct: 50, days: 30 });
   });
 });
 
@@ -81,30 +87,27 @@ describe('pumpHours', () => {
 });
 
 describe('manureNutrients', () => {
-  it('uses the TNAU shares for litter and cages, unconverted', () => {
-    expect(browser.manureNutrients(1000, 'litter')).toEqual({ n: expect.closeTo(21.3, 9), p2o5: expect.closeTo(24, 9), k2o: expect.closeTo(20.3, 9) });
-    expect(browser.manureNutrients(1000, 'cage')).toEqual({ n: expect.closeTo(20.8, 9), p2o5: expect.closeTo(26.1, 9), k2o: expect.closeTo(29.4, 9) });
+  it('uses the TNAU shares of raw poultry manure, with no nitrogen taken off', () => {
+    expect(browser.manureNutrients(1000)).toEqual({ n: expect.closeTo(30.3, 9), p2o5: expect.closeTo(26.3, 9), k2o: expect.closeTo(14, 9) });
   });
 
-  it('is nothing for a figure or a housing it cannot use', () => {
+  it('is nothing for a figure it cannot use', () => {
     const none = { n: 0, p2o5: 0, k2o: 0 };
-    for (const bad of BAD) expect(browser.manureNutrients(bad, 'litter')).toEqual(none);
-    for (const housing of ['', 'toString', undefined] as unknown as 'cage'[]) {
-      expect(browser.manureNutrients(1000, housing)).toEqual(none);
-      expect(server.manureNutrients(1000, housing)).toEqual(none);
+    for (const bad of BAD) {
+      expect(browser.manureNutrients(bad)).toEqual(none);
+      expect(server.manureNutrients(bad)).toEqual(none);
     }
   });
 });
 
 describe('acresFed', () => {
-  it('stops at the nutrient whose dose is reached first, and names it', () => {
-    // 1 t of litter on maize: N 0.158 ha, P 0.384 ha, K 0.406 ha. K is full first as manure is added.
-    const fed = browser.acresFed(browser.manureNutrients(1000, 'litter'), 'maize')!;
-    expect(fed.limitedBy).toBe('k2o');
-    expect(fed.acres).toBeCloseTo(0.406 * HECTARE_ACRES, 9);
-    const byP = browser.acresFed({ n: 135, p2o5: 125, k2o: 50 }, 'maize')!;
-    expect(byP).toEqual({ acres: expect.closeTo(2 * HECTARE_ACRES, 9), limitedBy: 'p2o5' });
-    expect(browser.acresFed({ n: 270, p2o5: 62.5, k2o: 50 }, 'maize')!.limitedBy).toBe('n');
+  it('stops at the nutrient whose dose is reached first, and names those left short', () => {
+    // 1 t on maize: N 0.224 ha, P 0.421 ha, K 0.280 ha. P is full first as manure is added.
+    const fed = browser.acresFed(browser.manureNutrients(1000), 'maize')!;
+    expect(fed).toEqual({ acres: expect.closeTo((26.3 / 62.5) * HECTARE_ACRES, 9), limitedBy: 'p2o5', short: ['n', 'k2o'] });
+    expect(browser.acresFed({ n: 270, p2o5: 62.5, k2o: 50 }, 'maize')).toMatchObject({ limitedBy: 'n', short: ['p2o5', 'k2o'] });
+    // Doses reached together leave nothing short.
+    expect(browser.acresFed({ n: 405, p2o5: 187.5, k2o: 150 }, 'maize')!.short).toEqual([]);
   });
 
   it('is null without a dose, a crop or real nutrients', () => {
@@ -159,15 +162,14 @@ describe('the browser and the server', () => {
       const u = use({ kind: pick(['crop', 'crop', 'crop', 'road']), areaSqm: number(), crop: pick(ids), irrigation: pick(['surface', 'drip', 'sprinkler', undefined]) });
       const nutrients = { n: number(), p2o5: number(), k2o: number() };
       const [a, b] = [number(), number()];
-      const housing = pick(['litter', 'cage']) as 'litter' | 'cage';
       const help = { small: next() < 0.5, areaSqm: number(), leaseYears: pick([undefined, 3, 7, 30, NaN, -2]) };
       const crop = pick(ids);
       const pairs: Array<[unknown, unknown]> = [
         [browser.cropWater(u), server.cropWater(u)],
         [browser.pumpHours(a, b), server.pumpHours(a, b)],
-        [browser.manureNutrients(a, housing), server.manureNutrients(a, housing)],
+        [browser.manureNutrients(a), server.manureNutrients(a)],
         [browser.acresFed(nutrients, crop), server.acresFed(nutrients, crop)],
-        [browser.acresFed(browser.manureNutrients(a, housing), 'maize'), server.acresFed(server.manureNutrients(a, housing), 'maize')],
+        [browser.acresFed(browser.manureNutrients(a), 'maize'), server.acresFed(server.manureNutrients(a), 'maize')],
         [browser.dripHelp(help), server.dripHelp(help)],
       ];
       for (const [mine, theirs] of pairs) {

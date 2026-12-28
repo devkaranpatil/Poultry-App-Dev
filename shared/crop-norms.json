@@ -13,10 +13,16 @@
       "year": null,
       "verified": true
     },
-    "tnau-poultry-compost": {
-      "document": "TNAU agritech, Composting of poultry wastes: nutrient contents of composts of poultry litter from caged and deep litter systems",
-      "url": "https://agritech.tnau.ac.in/org_farm/orgfarm_poultry.html",
+    "tnau-poultry-manure": {
+      "document": "TNAU agritech, Organic farming, manures: Poultry Manure",
+      "url": "https://agritech.tnau.ac.in/org_farm/orgfarm_manure.html",
       "year": null,
+      "verified": true
+    },
+    "pib-pdmc-2026": {
+      "document": "PIB note on Per Drop More Crop, 29 August 2026: 55% and 45%, up to five hectares",
+      "url": "https://static.pib.gov.in/WriteReadData/specificdocs/documents/2026/aug/doc_9732_20260829_12330401.pdf",
+      "year": 2026,
       "verified": true
     },
     "pdmc-2023": {
@@ -40,19 +46,22 @@
     { "id": "sunflower", "days": 110, "waterMm": 450, "source": "tnau-water" }
   ],
   "manure": {
-    "litter": { "nitrogenPct": 2.13, "phosphorousPct": 2.4, "potassiumPct": 2.03 },
-    "cage": { "nitrogenPct": 2.08, "phosphorousPct": 2.61, "potassiumPct": 2.94 },
-    "source": "tnau-poultry-compost",
+    "nitrogenPct": 3.03,
+    "p2o5Pct": 2.63,
+    "k2oPct": 1.4,
+    "source": "tnau-poultry-manure",
     "verify": true,
-    "note": "The page's figures are for compost of the litter made with coir pith, not for raw manure, and it gives no moisture or dry weight basis. It says Phosphorous and Potassium and not whether these are the elements or P2O5 and K2O, so they are not converted; the calculation sets them against the P2O5 and K2O of a dose as they stand."
+    "note": "Average of poultry manure, for litter and cages alike. The page gives no moisture basis, and litter mixed with bedding holds less.",
+    "openLoss": { "nitrogenPct": 50, "days": 30, "source": "tnau-poultry-manure" }
   },
   "dripHelp": {
     "smallPct": 55,
     "otherPct": 45,
     "maxSqm": 50000,
     "minLeaseYears": 7,
+    "minLeaseYearsVerify": true,
     "source": "pdmc-2023",
-    "verify": true,
-    "note": "Of the official unit cost, not of the farmer's bill. That the 2023 terms still hold today is to be checked."
+    "confirmedBy": "pib-pdmc-2026",
+    "note": "Of the official unit cost, not of the farmer's bill. The 2026 note repeats the shares and the 5 hectares, not the 7 year lease."
   }
 }

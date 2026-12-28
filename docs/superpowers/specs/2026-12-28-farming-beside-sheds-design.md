@@ -31,11 +31,11 @@ farm with kept ground and no uses shows it as "not decided". **No database migra
 
 | Question | How | Source |
 |---|---|---|
-| Water for a crop | depth for the season x area (1 mm on 1 sq m is 1 litre); rain not taken off | TNAU, 12 crops, such as maize 500 mm in 100 days, sugarcane 2,200 mm in 360 |
+| Water for a crop | depth for the season x area (1 mm on 1 sq m is 1 litre); rain not taken off | TNAU, 11 crops, such as maize 500 mm in 100 days, sugarcane 2,200 mm in 360 |
 | Birds and crops together | the birds' litres a day beside the crop's average a day | farm's own figure and the above |
 | Is my water enough? | the farmer types litres an hour of the pump or well: hours a day it must run | farmer |
-| Manure | the farm's tonnes a year, and the N, P and K in it | norms in the app; TNAU: deep litter 2.13 / 2.40 / 2.03 %, cages 2.08 / 2.61 / 2.94 % |
-| Acres the manure feeds | by the nutrient that is reached first, never by nitrogen alone, against the crop's recommended dose | dose for hybrid maize 150:75:75 kg a hectare (TNAU, search extract: read the page before use); other crops only when read |
+| Manure | the farm's tonnes a year, and the N, P and K in it | norms in the app; TNAU raw poultry manure: 3.03 % N, 2.63 % P2O5, 1.4 % K2O ([page](https://agritech.tnau.ac.in/org_farm/orgfarm_manure.html); no moisture basis: **verify**) |
+| Acres the manure feeds | by the nutrient that is reached first, never by nitrogen alone, against the crop's recommended dose | dose for irrigated maize, without a soil test, 135:62.5:50 kg a hectare ([TNAU](https://agritech.tnau.ac.in/agriculture/millets_maize_irrigated_maize_fertilizer.html), read); other crops only when read |
 | Drip and sprinkler help | 55% for small and marginal farmers, 45% for others, of the official unit cost, up to 5 hectares; on leased land a lease of 7 years | PDMC operational guidelines 2023, read. Is it still so in 2026: **verify** |
 
 - **Money from crops:** the farmer types the profit of a year; empty means not counted, and the screen says so. No crop

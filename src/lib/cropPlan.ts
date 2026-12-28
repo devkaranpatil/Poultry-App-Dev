@@ -58,19 +58,20 @@ export function pumpHours(litresPerDay: number, litresPerHour: number): number |
   return Number.isFinite(hours) ? hours : null;
 }
 
-/** Kg of nutrients in the manure. P and K are the page's own figures, not converted (see the note in the data). */
-export function manureNutrients(kgPerYear: number, housing: 'litter' | 'cage'): Nutrients {
-  const shares = housing === 'litter' || housing === 'cage' ? norms.manure[housing] : null;
-  if (!shares || !positive(kgPerYear)) return { n: 0, p2o5: 0, k2o: 0 };
+/** Kg of nutrients in the manure as it comes out; nitrogen lost in storage is not taken off (see the data). */
+export function manureNutrients(kgPerYear: number): Nutrients {
+  if (!positive(kgPerYear)) return { n: 0, p2o5: 0, k2o: 0 };
   const kg = (pct: number) => (kgPerYear / 100) * pct;
-  return { n: kg(shares.nitrogenPct), p2o5: kg(shares.phosphorousPct), k2o: kg(shares.potassiumPct) };
+  const { nitrogenPct, p2o5Pct, k2oPct } = norms.manure;
+  return { n: kg(nitrogenPct), p2o5: kg(p2o5Pct), k2o: kg(k2oPct) };
 }
 
 /**
  * Acres the manure can go on: as more is put on a field, stop at the nutrient whose dose is reached first, so none is
- * given above its dose. That nutrient gives the most acres; the others are short there. Null without a dose.
+ * given above its dose. That nutrient gives the most acres; `short` names those still under their dose there. Null
+ * without a dose.
  */
-export function acresFed(nutrients: Nutrients, cropId: string): { acres: number; limitedBy: Nutrient } | null {
+export function acresFed(nutrients: Nutrients, cropId: string): { acres: number; limitedBy: Nutrient; short: Nutrient[] } | null {
   const crop = cropById(cropId);
   if (!crop || !crop.dose || !nutrients) return null;
   let hectares = 0;
@@ -84,7 +85,10 @@ export function acresFed(nutrients: Nutrients, cropId: string): { acres: number;
     }
   }
   const acres = (hectares * 10000) / SQM_PER_ACRE;
-  return limitedBy && Number.isFinite(acres) ? { acres, limitedBy } : null;
+  if (!limitedBy || !Number.isFinite(acres)) return null;
+  // The margin keeps rounding from calling a nutrient short when its dose is reached at the same area.
+  const short = (['n', 'p2o5', 'k2o'] as const).filter((key) => nutrients[key] / crop.dose![key] < hectares * (1 - 1e-9));
+  return { acres, limitedBy, short };
 }
 
 /** The share of the official unit cost that drip or sprinkler help pays. `leaseYears` is given only for leased land. */

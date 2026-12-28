@@ -30,17 +30,18 @@ function pumpHours(litresPerDay, litresPerHour) {
   return Number.isFinite(hours) ? hours : null;
 }
 
-/** Kg of nutrients in the manure. P and K are the page's own figures, not converted (see the note in the data). */
-function manureNutrients(kgPerYear, housing) {
-  const shares = housing === "litter" || housing === "cage" ? NORMS.manure[housing] : null;
-  if (!shares || !positive(kgPerYear)) return { n: 0, p2o5: 0, k2o: 0 };
+/** Kg of nutrients in the manure as it comes out; nitrogen lost in storage is not taken off (see the data). */
+function manureNutrients(kgPerYear) {
+  if (!positive(kgPerYear)) return { n: 0, p2o5: 0, k2o: 0 };
   const kg = (pct) => (kgPerYear / 100) * pct;
-  return { n: kg(shares.nitrogenPct), p2o5: kg(shares.phosphorousPct), k2o: kg(shares.potassiumPct) };
+  const { nitrogenPct, p2o5Pct, k2oPct } = NORMS.manure;
+  return { n: kg(nitrogenPct), p2o5: kg(p2o5Pct), k2o: kg(k2oPct) };
 }
 
 /**
  * Acres the manure can go on: as more is put on a field, stop at the nutrient whose dose is reached first, so none is
- * given above its dose. That nutrient gives the most acres; the others are short there. Null without a dose.
+ * given above its dose. That nutrient gives the most acres; `short` names those still under their dose there. Null
+ * without a dose.
  */
 function acresFed(nutrients, cropId) {
   const crop = cropById(cropId);
@@ -56,7 +57,10 @@ function acresFed(nutrients, cropId) {
     }
   }
   const acres = (hectares * 10000) / SQM_PER_ACRE;
-  return limitedBy && Number.isFinite(acres) ? { acres, limitedBy } : null;
+  if (!limitedBy || !Number.isFinite(acres)) return null;
+  // The margin keeps rounding from calling a nutrient short when its dose is reached at the same area.
+  const short = ["n", "p2o5", "k2o"].filter((key) => nutrients[key] / crop.dose[key] < hectares * (1 - 1e-9));
+  return { acres, limitedBy, short };
 }
 
 /** The share of the official unit cost that drip or sprinkler help pays. `leaseYears` is given only for leased land. */
