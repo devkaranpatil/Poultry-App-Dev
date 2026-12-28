@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HISTORY_LIMIT, MERGE_WINDOW_MS, cancel, change, redo, startHistory, undo } from '@/lib/farmHistory';
 import { withConfig, type FarmState } from '@/lib/farmState';
+import { addHouse, houses } from '@/lib/shedGroups';
 import { poultryLoanTerms } from '@/lib/loan';
 import { defaultPoultryAssumptions, type PoultryAssumptions } from '@/lib/poultryFinance';
 import { DEFAULT_CONFIG, normalizeFarmConfig, type FarmConfig } from '@/types/farm';
@@ -34,6 +35,20 @@ describe('undo and redo', () => {
     expect(undo(h)).toBe(h);
     expect(redo(h)).toBe(h);
     expect(change(h, { ...farm, config: { ...farm.config } }, 0)).toBe(h);
+  });
+
+  it('never gives a new house the id of one whose adding was undone, whose birds may already be there', () => {
+    const ids = (from: FarmState) => houses(from.config).map((each) => each.id);
+    const two = change(startHistory(farm), addHouse(farm, 'broiler')!, 0);
+    expect(ids(two.now)).toEqual(['h1', 'h2']);
+    // Undone by the button, or as a step still going on.
+    expect(ids(addHouse(undo(two).now, 'broiler')!)).toEqual(['h1', 'h3']);
+    expect(ids(addHouse(cancel(change(startHistory(farm), two.now, 0, 'drag'), 'drag').now, 'broiler')!)).toEqual(['h1', 'h3']);
+    // Also after more steps back, and the farm saved and read again.
+    const back = undo(undo(change(change(startHistory(farm), set(farm, { roofType: 'monitor' }), 0), addHouse(set(farm, { roofType: 'monitor' }), 'broiler')!, 10_000)));
+    expect(ids(addHouse({ ...back.now, config: normalizeFarmConfig(JSON.parse(JSON.stringify(back.now.config))) }, 'broiler')!)).toEqual(['h1', 'h3']);
+    // Done again it is the same house, with its birds.
+    expect(redo(undo(two)).now).toEqual(two.now);
   });
 
   it('clears redo after a new change and caps the list', () => {

@@ -38,7 +38,7 @@ describe('different birds in different sheds', () => {
     const looked = change(history, back, 5000);
     expect(looked.past).toHaveLength(1);
     expect(looked.now).toBe(back);
-    expect(undo(looked).now).toBe(farm);
+    expect(undo(looked).now).toEqual({ ...farm, config: { ...farm.config, lastHouseNo: 2 } });
     // A real change after looking is a step again.
     expect(change(looked, act(back, { action: 'length', to: 20 }), 9000).past).toHaveLength(2);
   });

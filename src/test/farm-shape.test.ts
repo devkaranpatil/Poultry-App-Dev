@@ -251,7 +251,7 @@ describe('undo', () => {
     expect(history.past.map((each) => each.fields)).toEqual([['config.land'], ['config.name'], expect.arrayContaining(['config.id', 'config.others']), ['config.others']]);
     const last = history.now;
     for (let i = 0; i < 4; i += 1) history = undo(history);
-    expect(history.now).toBe(farm);
+    expect(history.now).toEqual({ ...farm, config: { ...farm.config, lastHouseNo: 2 } });
     for (let i = 0; i < 4; i += 1) history = redo(history);
     expect(history.now).toBe(last);
   });

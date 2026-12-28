@@ -105,15 +105,20 @@ export function addHouse(farm: FarmState, bird: BirdType): FarmState | null {
   return open(farm, { ...shed, prices: same?.prices ?? {} }, [...others, asGroup(farm)]);
 }
 
+/** A farm that takes the place of another one, still knowing the highest house number there has been: a flock may be running in a house it does not have. */
+export function keepLastHouseNo(next: FarmState, before: FarmState): FarmState {
+  const highest = ({ config }: FarmState) => highestHouseNo(everyHouse(config).map((each) => each.id));
+  const last = Math.max(before.config.lastHouseNo ?? 0, highest(before));
+  return last > Math.max(next.config.lastHouseNo ?? 0, highest(next)) ? { ...next, config: { ...next.config, lastHouseNo: last } } : next;
+}
+
 /** The farm without this house; null when it has no such house or no other. */
 export function removeHouse(farm: FarmState, id: string): FarmState | null {
   const { others = [] } = farm.config;
   const gone = everyHouse(farm.config).find((each) => each.id === id);
   if (others.length === 0 || !gone) return null;
   const left = gone === farm.config ? open(farm, others[0], others.slice(1)) : { ...farm, config: withOthers(farm.config, others.filter((each) => each !== gone)) };
-  // Its flock may still be running: a house added later must not take its id.
-  const last = Math.max(farm.config.lastHouseNo ?? 0, highestHouseNo([id]));
-  const next = last > highestHouseNo(everyHouse(left.config).map((each) => each.id)) ? { ...left, config: { ...left.config, lastHouseNo: last } } : left;
+  const next = keepLastHouseNo(left, farm);
   // One house again, whose usual loan is another one: only a loan the farmer never touched follows it.
   const usual = JSON.stringify(poultryLoanTerms(gone.birdType)) === JSON.stringify(farm.loanTerms);
   return usual && !isMixed(next.config) ? { ...next, loanTerms: poultryLoanTerms(next.config.birdType) } : next;
