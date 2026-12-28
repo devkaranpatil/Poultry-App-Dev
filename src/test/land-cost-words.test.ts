@@ -320,10 +320,8 @@ const CLOSED: Array<[string, object]> = [
   ['mere paas 1 acre lease pe hai', hasLease(on(ONE))],
   ['I have maize on 2 acres', hasCrop('maize', TWO)],
   ['मेरे पास 2 एकड़ में मक्का है', hasCrop('maize', TWO)],
-  ['माझ्याकडे 1 एकर कापूस आहे', hasCrop('cotton', ONE)],
+  ['माझ्याकडे 1 एकरात कापूस आहे', hasCrop('cotton', ONE)],
   ['mere paas 2 acre mein ganna hai', hasCrop('sugarcane', TWO)],
-  // The bare English form of a lease.
-  ['2 acres on lease for 5 years at 40000 a year', lease({ ...on(TWO), ...rent(40000), leaseYears: 5 })],
   // Patterns that were missed.
   ['1 ekar 40 hajar varshala bhadyane ghyaychi', lease({ ...on(ONE), ...rent(40000) })],
   ['1 ekar var maka lavaycha aahe', crop('maize', ONE)],
@@ -393,6 +391,67 @@ it('reads 500 characters and no more', () => {
   expect(readLandCostWish(`lease 1 acre${' '.repeat(488)}`)).toEqual(lease(on(ONE)));
   expect(readLandCostWish(`lease 1 acre${' '.repeat(489)}`)).toBeNull();
 });
+
+/* ------------------------------ fix round 3 ------------------------------ */
+
+const FIVE = (areaSqm: number) => lease({ areaSqm, ...rent(40000, 'acre'), leaseYears: 5 });
+const ROUND_THREE: Array<[string, object]> = [
+  // "Per acre" and "per year" before the years are no "every N years": the length and the rent are both kept.
+  ['lease 2 acres at 40000 per acre 5 years', FIVE(TWO)],
+  ['lease 2 acres at 40000 per acre per year 5 years', FIVE(TWO)],
+  ['2 एकड़ जमीन लीज पर लेनी है 40000 प्रति एकड़ 5 साल', FIVE(TWO)],
+  ['2 एकर जमीन भाड्याने घ्यायची आहे 40000 प्रति एकर 5 वर्षांसाठी', FIVE(TWO)],
+  ['2 acre zameen lease pe leni hai 40000 per acre 5 saal ke liye', FIVE(TWO)],
+  ['lease 1 acre at 40000 a year for 5 years', lease({ ...on(ONE), ...rent(40000), leaseYears: 5 })],
+  ['1 acre zameen lease pe lo 40000 har saal 5 saal', lease({ ...on(ONE), ...rent(40000), leaseYears: 5 })],
+  // Ground held, in romanised Marathi, and for so many years.
+  ['majhyakade 2 ekar bhadyane aahe', hasLease(on(TWO))],
+  ['majhya kade 2 ekar bhadyane aahe', hasLease(on(TWO))],
+  ['majhyakade 1 ekar var maka aahe', hasCrop('maize', ONE)],
+  ['I have 2 acres on lease for 5 years', hasLease({ ...on(TWO), leaseYears: 5 })],
+  ['मेरे पास 2 एकड़ जमीन 5 साल के लिए किराये पर है', hasLease({ ...on(TWO), leaseYears: 5 })],
+  ['mere paas 2 acre zameen 5 saal ke liye lease pe hai', hasLease({ ...on(TWO), leaseYears: 5 })],
+  ['माझ्याकडे 2 एकर जमीन 5 वर्षांसाठी भाड्याने आहे', hasLease({ ...on(TWO), leaseYears: 5 })],
+  // A crop standing on land.
+  ['I have maize on my 2 acres', hasCrop('maize', TWO)],
+  // An order has its verb.
+  ['lease 2 acres for 5 years at 40000 a year', lease({ ...on(TWO), ...rent(40000), leaseYears: 5 })],
+];
+it.each(ROUND_THREE)('"%s"', (text, wish) => expect(readLandCostWish(text)).toEqual(wish));
+
+const ROUND_THREE_NOT: Record<string, string[]> = {
+  'rent the farmer wants to receive': [
+    'I want 40000 a year rent for 2 acres', 'we want 3000 a month rent for 1 acre', 'we need 2 acres rent of 40000', 'I want 40000 lease for 2 acres',
+    '2 एकड़ जमीन का किराया 40 हजार चाहिए', 'मुझे 2 एकड़ का 40000 किराया चाहिए', '2 एकड़ का किराया 40000 लेना है',
+    '2 एकर जमिनीचे भाडे 40 हजार पाहिजे', 'मला 2 एकर साठी 40000 भाडे पाहिजे',
+    '2 acre ka kiraya 40000 lena hai', 'mujhe 2 acre ka kiraya 40000 chahiye', '2 ekar che bhade 40000 pahije',
+  ],
+  'own land for sale': ['meri 2 acre zameen kharido', 'मेरी 2 एकड़ जमीन खरीदो', 'माझी 2 एकर जमीन विकत घ्या', 'buy my 2 acres', 'please buy our land', '2 एकड़ जमीन मेरी खरीद लो', 'amchi 2 ekar jamin vikat ghya', 'should I buy my land'],
+  'held as something else': [
+    'I have 2 acres of lease papers', 'I have 2 acres and a rent of 40000', 'मेरे पास 2 एकड़ का किराया है', 'माझ्याकडे 2 एकर आणि भाडे 40000 आहे', 'mere paas 2 acre aur kiraya 40000 hai',
+    'I have 2 acres and maize', 'I have maize of 2 acres', 'मेरे पास 2 एकड़ और मक्का है', 'मेरे पास 2 एकड़ खेत का मक्का है', 'माझ्याकडे 2 एकर आणि मका आहे', 'mere paas 2 acre khet ka makka hai', 'mere paas 2 acre aur makka hai',
+  ],
+  'no verb, or on the floor': ['2 acres on lease for 5 years at 40000 a year', '1 acre on rent', '2 acres on lease at 40000 per acre', 'put maize on the ground', 'put rice on the floor', 'जमीन पर मक्का रख दो'],
+};
+describe.each(Object.entries(ROUND_THREE_NOT))('%s', (_, texts) => {
+  it.each(texts)('"%s"', (text) => expect(readLandCostWish(text)).toBeNull());
+});
+
+/* ------------------------------ a sum no land costs ------------------------------ */
+
+/** 1,000 crore, the server's limit for land money. */
+const LIMIT = 10_000_000_000;
+const HELD = lease({ ...on(ONE), ...UNCLEAR });
+it.each([
+  ['309 nines', `lease 1 acre at ${'9'.repeat(309)} a year`, HELD],
+  ['12 nines', `lease 1 acre at ${'9'.repeat(12)} a year`, HELD],
+  ['exactly 1,000 crore', `lease 1 acre at ${LIMIT} a year`, lease({ ...on(ONE), ...rent(LIMIT) })],
+  ['1,000 crore spoken', 'buy 1 acre for 1000 crore', buy({ ...on(ONE), ...price(LIMIT, 'whole') })],
+  ['a rupee over', `buy 1 acre for ${LIMIT + 1}`, buy({ ...on(ONE), ...UNCLEAR })],
+  ['over only after twelve months', 'lease 1 acre at 100 crore a month', HELD],
+  ['over only for an acre', 'lease land at 30 crore per guntha per year', lease(UNCLEAR)],
+  ['held already', `I have 1 acre on lease at ${'9'.repeat(309)} a year`, { kind: 'has-lease', ...on(ONE), ...UNCLEAR }],
+])('%s', (_, text, wish) => expect(readLandCostWish(text)).toEqual(wish));
 
 describe.each(Object.entries(UNDERSTOOD))('%s', (_, rows) => {
   it('has at least 25 sentences', () => expect(rows.length).toBeGreaterThanOrEqual(25));

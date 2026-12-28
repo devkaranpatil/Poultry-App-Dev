@@ -56,7 +56,7 @@ means("more", "more extra aur zyada jyada jast adhik ankhi", "और ज्य�
 means("need", "need needs needed require chahiye chaiye pahije havi hava lagel lagega lagegi lagta lagti", "चाहिए चाहिये पाहिजे हवी हवा हवे लागेल लागेल लागते लगेगा लगेगी लगता लगती पड़ेगा पडेल");
 means("short", "pad pada padti padta padat", "पड़ पड पड़ती पड़ता पडत पडते पडतेय");
 means("have", "have has is are hai hain he ahe ahet aahe hota", "है हैं आहे आहेत हो");
-means("mine", "my our mera meri mere amchyakade hamara hamari apna apni apne majha majhi majhe mazya majhya amchi amcha paas kade kadey", "मेरा मेरी मेरे हमारा हमारी अपना अपनी अपने माझा माझी माझे माझ्या आमची आमचा आमचे माझ्याकडे आमच्याकडे पास कडे");
+means("mine", "my our mera meri mere amchyakade hamara hamari apna apni apne majha majhi majhe mazya majhya amchi amcha amchya paas kade kadey majhyakade mazyakade amchyakade", "मेरा मेरी मेरे हमारा हमारी अपना अपनी अपने माझा माझी माझे माझ्या आमची आमचा आमचे माझ्याकडे आमच्याकडे पास कडे");
 
 means("grow", "grow growing plant planting sow put uga laga lagao laga lagana lagani lagau lagaun lagane lagaye lagaen ugao ugana ugau ugaun boo bona boye lava lavu lavaycha lavayche lavaychi lavaychay lavaychaya pera peru", "लगाओ लगा लगाना लगानी लगाऊं लगाऊँ लगाएं लगाए उगा उगाओ उगाना उगाऊं उगाऊँ उगाएं बोना बोओ बोएं बोऊं लगाने पेरायचे पेरायची पेरावे लावा लावू लावायची लावायचा लावायचे पेरा पेरू घेता");
 means("irrigate", "irrigate irrigating");
@@ -301,7 +301,7 @@ function moneyIn(said, used) {
     if (each.tag !== "number" || used.has(i)) continue;
     const [before, after] = [said[i - 1], said[i + 1]];
     // "Every 2 years" is how often it is paid, never how long the lease runs.
-    if ((after?.tag === "year" || after?.tag === "month") && (before?.tag === "per" || said[i - 2]?.tag === "per")) {
+    if ((after?.tag === "year" || after?.tag === "month") && before?.tag === "per") {
       isEveryFew = true;
       taken.add(i + 1);
       continue;
@@ -336,6 +336,12 @@ function isForAll(said, area, sumAt) {
   return (isLinked || said[sumAt + 1]?.word === "में" || said[sumAt + 1]?.word === "mein") && (!area.isOneAcre || between.some((each) => each.word === "for"));
 }
 
+/**
+ * The most a yearly rent or a price may be: 1,000 crore. It is the server's LAND_MONEY, which is being added on another
+ * branch and cannot be imported yet; the two are to be joined when the branches are merged.
+ */
+const MAX_LAND_MONEY = 10_000_000_000;
+
 /** "Lease 1 acre at 40,000 a year" or "buy 2 acres at 15 lakh an acre", with only what was said. */
 function orderFor(kind, said) {
   const area = areaIn(said);
@@ -346,14 +352,19 @@ function orderFor(kind, said) {
   if (kind === "buy" && (years !== null || isYearly || isMonthly)) return null;
   const wish = { kind, ...(area.areaSqm === undefined ? {} : { areaSqm: area.areaSqm }) };
   // With years and no "a year", a sum may be for all of them: it is asked.
-  const isTotalPerhaps = years !== null && !isYearly && !isMonthly;
+  const isTotalPerhaps = years !== null && !isYearly && !isMonthly && !area.per;
   const forAcre = area.per ? ACRE_PRICE[area.per] : 1;
   if (sum && (!forAcre || isTotalPerhaps || isEveryFew)) wish.moneyUnclear = true;
   else if (sum) {
     const per = area.per ? "acre" : isForAll(said, area, sum.at) ? "whole" : null;
     const [amount, perKey] = kind === "lease" ? ["rentInrPerYear", "rentPer"] : ["priceInr", "pricePer"];
-    wish[amount] = Math.round(sum.value * (isMonthly ? 12 : 1) * forAcre);
-    if (per) wish[perKey] = per;
+    // The total is what is limited: 12 months and an acre's price can carry a small number over it.
+    const total = Math.round(sum.value * (isMonthly ? 12 : 1) * forAcre);
+    if (!Number.isFinite(total) || total > MAX_LAND_MONEY) wish.moneyUnclear = true;
+    else {
+      wish[amount] = total;
+      if (per) wish[perKey] = per;
+    }
   }
   if (years >= 1) wish.leaseYears = years;
   return wish;
@@ -390,12 +401,12 @@ const VERBS = [
 
 /** How one says one has it: "I have", "मेरे पास ... है". */
 const HAVE_ENGLISH = /^(?:i|we) have(?: got)? /;
-const HAVE_OTHER = new RegExp(fold("(?:^| )(?:(?:mere|hamare) (?:paas|pas)|मेरे पास|हमारे पास|majhyakade|majhya kade|amchyakade|माझ्याकडे|आमच्याकडे) (?:.* )?(?:hai|hain|है|हैं|aahe|ahe|आहे)$"));
+const HAVE_OTHER = new RegExp(fold("(?:^| )(?:(?:mere|hamare) (?:paas|pas)|मेरे पास|हमारे पास|majhyakade|majhya kade|mazyakade|mazya kade|amchyakade|माझ्याकडे|आमच्याकडे) (?:.* )?(?:hai|hain|है|हैं|aahe|ahe|आहे)$"));
 
 /** Small words that turn nothing round. No "to", "if", "do", "is", "give", "get", "from" or "with". */
 const SMALL_WORDS = new Set(
   fold(
-    "a an the this of on in at for pe par var mein me madhe madhye ka ke ki ko la cha chi che ne se liye sathi bhi and aur ani please kindly ji pramane i main mai hum mi amhi mujhe mujhko hume humko mala amhala my our mera meri mere hamara hamari apna apni apne majha majhi majhe amcha amchi पर पे वर में मध्ये मधे का के की को ला चा ची चे ने से लिए लिये साठी भी ही च और आणि व कृपया जी प्रमाणे मैं हम मी आम्ही मुझे मुझको हमें हमको मला आम्हाला मेरा मेरी मेरे हमारा हमारी अपना अपनी अपने माझा माझी माझे आमची आमचा आमचे वाले वाला"
+    "a an the this of on in at for majhya mazya amchya माझ्या pe par var mein me madhe madhye ka ke ki ko la cha chi che ne se liye sathi bhi and aur ani please kindly ji pramane i main mai hum mi amhi mujhe mujhko hume humko mala amhala my our mera meri mere hamara hamari apna apni apne majha majhi majhe amcha amchi पर पे वर में मध्ये मधे का के की को ला चा ची चे ने से लिए लिये साठी भी ही च और आणि व कृपया जी प्रमाणे मैं हम मी आम्ही मुझे मुझको हमें हमको मला आम्हाला मेरा मेरी मेरे हमारा हमारी अपना अपनी अपने माझा माझी माझे आमची आमचा आमचे वाले वाला"
   ).split(" ")
 );
 /** "I" and "we" in English only come before a verb, as BEFORE_VERB has them. */
@@ -406,19 +417,48 @@ const KIND_TAGS = { lease: ["lease"], buy: ["buy"], crop: ["cropword", "farming"
 
 const isSlot = (each, kind) => SLOT_TAGS.includes(each.tag) || KIND_TAGS[kind].includes(each.tag) || (kind === "crop" && /^(?:crop|other):/.test(each.tag)) || (SMALL_WORDS.has(each.word) && !ENGLISH_SUBJECT.test(each.word));
 
+/** Ground held "on rent" or "किराये पर": the way it is held, not the rent. */
+const BY_RENT = new RegExp(fold("(?<![^ ])(?:on (?:rent|lease)|(?:rent|lease|kiraye|kiraaye|bhade|theke|theka) (?:pe|par)|(?:लीज|रेंट|किराये|किराए|पट्टे|ठेके) (?:पर|पे)|भाड्याने|भाड्यानी|भाड्यावर|bhadyane|bhadyani|bhadyavar)(?![^ ])"), "g");
+/** The rent as a thing: "मुझे किराया चाहिए" is the landlord speaking. */
+const RENT_ITSELF = new RegExp(fold("(?<![^ ])(?:rent|rental|kiraya|kiraaya|bhada|bhaada|bhade|किराया|भाड़ा|भाडे|भाडं)(?![^ ])"));
+const lineOf = (said) => said.map((each) => each.word).join(" ");
+/** Whether rent is spoken of as the way of holding ground, and nowhere as a thing wanted or had. */
+const isHeldByRent = (said) => {
+  const line = lineOf(said);
+  const rest = line.replace(BY_RENT, " ");
+  return rest !== line && !RENT_ITSELF.test(rest);
+};
+
+/** "में", "on": what stands after the ground, or before it in English, and puts something on it. */
+const AFTER_GROUND = new RegExp(fold("^(?:mein|me|par|pe|var|madhe|madhye|में|पर|वर|मध्ये|मधे)$"));
+const ON_GROUND = new RegExp(fold("(?:एकरात|एकरावर|एकरवर|एकरामध्ये|एकरमध्ये|गुंठ्यात|गुंठ्यावर|हेक्टरात|हेक्टरवर|शेतात|शेतावर|जमिनीत|जमिनीवर)$"));
+/** "Of" and "and": the crop stands beside the ground, or belongs to it, and is not said to grow there. */
+const BESIDE_GROUND = new RegExp(fold("^(?:of|and|aur|ani|ka|ke|ki|cha|chi|che|और|आणि|व|का|के|की|चा|ची|चे)$"));
+/** "Maize on 2 acres", "2 एकड़ में मक्का". */
+const isOnGround = (said) =>
+  !said.some((each) => BESIDE_GROUND.test(each.word)) &&
+  said.some((each, i) => {
+    if (ON_GROUND.test(each.word) || (isGround(each) && AFTER_GROUND.test(said[i + 1]?.word ?? ""))) return true;
+    if (each.word !== "on" && each.word !== "in") return false;
+    let at = i + 1;
+    while (said[at]?.tag === "article" || said[at]?.tag === "mine" || said[at]?.tag === "number") at += 1;
+    return Boolean(said[at]) && isGround(said[at]);
+  });
+
 /** "I have 2 acres on lease", never "for lease": that is ground to let. */
 function isHad(said, kind) {
-  const line = said.map((each) => each.word).join(" ");
+  const line = lineOf(said);
   const english = HAVE_ENGLISH.exec(line);
   if (!english && !HAVE_OTHER.test(line)) return false;
+  if (kind === "lease" ? !isHeldByRent(said) : !isOnGround(said)) return false;
   const skip = english ? english[0].trim().split(" ").length : 0;
-  const rest = said.slice(skip).filter((each) => english || !/^(?:paas|pas|पास|majhyakade|amchyakade|माझ्याकडे|आमच्याकडे|kade|hai|hain|है|हैं|aahe|ahe|आहे)$/.test(each.word));
-  return rest.every((each) => isSlot(each, kind) && !/^(?:for|liye|sathi|लिए|लिये|साठी)$/.test(each.word));
+  /** "For 5 years", "5 साल के लिए": how long, and no purpose. */
+  const isForYears = (i) => (said[i + 1]?.tag === "number" && said[i + 2]?.tag === "year") || said[i - 1]?.tag === "year" || said[i - 2]?.tag === "year";
+  return said.every(
+    (each, i) => i < skip || (!english && HELD_WORDS.test(each.word)) || (isSlot(each, kind) && (!/^(?:for|liye|sathi|लिए|लिये|साठी)$/.test(each.word) || isForYears(i)))
+  );
 }
-
-/** "2 acres on lease for 5 years at 40000 a year": English, with no verb at all. */
-const isBareLease = (said) =>
-  said.some((each, i) => each.word === "on" && /^(?:lease|rent)$/.test(said[i + 1]?.word ?? "")) && said.some((each) => each.tag.startsWith("u:")) && said.every((each) => (each.tag === "number" || /^[a-z]+$/.test(each.word)) && isSlot(each, "lease"));
+const HELD_WORDS = new RegExp(fold("^(?:paas|pas|पास|kade|majhyakade|mazyakade|amchyakade|माझ्याकडे|आमच्याकडे|hai|hain|है|हैं|aahe|ahe|आहे)$"));
 
 /** Whether the sentence orders a `kind` and nothing else. */
 function isOrder(said, kind) {
@@ -429,17 +469,17 @@ function isOrder(said, kind) {
     if (verb) found.push({ ...verb, at, end: at + verb.words.length });
     at += verb ? verb.words.length : 1;
   }
-  if (found.length === 0) return kind === "lease" && isBareLease(said);
+  // An order always has its verb: an owner advertises "2 acres on lease" in the same words.
   if (found.length !== 1) return false;
   const [verb] = found;
   const has = (tag) => said.some((each) => each.tag === tag);
   const fits = { lease: ["lease", "take"], buy: ["buy", "take", "do"], crop: ["crop", "do"] }[kind];
   if (!fits.includes(verb.kind)) return false;
   if (verb.kind === "do" && !has(kind === "buy" ? "buy" : "farming") && !(kind === "crop" && has("cropword"))) return false;
-  // "Kiraya chahiye", "I want rent": the landlord's words.
-  if (kind === "lease" && verb.kind === "take" && [said[verb.at - 1], said[verb.end]].some((each) => RENT_ITSELF.test(each?.word ?? ""))) return false;
-  // "Put maize" with no ground may be put anywhere.
-  if (kind === "crop" && said[verb.at].word === "put" && !said.some((each) => each.tag.startsWith("u:") || each.tag === "land" || each.tag === "field")) return false;
+  // With a want or a take, rent must be how the ground is held: "I want 40,000 rent" is the landlord.
+  if (kind === "lease" && verb.kind === "take" && !isHeldByRent(said)) return false;
+  // "Put maize", "put maize on the ground": put down anywhere, and no sowing.
+  if (kind === "crop" && said[verb.at].word === "put" && !said.some((each) => each.tag.startsWith("u:") || each.tag === "field")) return false;
   // An English verb opens the sentence and its object follows: "rent is 40000" and "rent 40000 a year" are no orders.
   if (verb.english) {
     const next = said[verb.end];
@@ -458,8 +498,7 @@ const LET_OUT = new RegExp(fold("^(?:give|given|get|from|out|de|dena|deni|dene|d
 const NOT_OURS_WORDS = new RegExp(fold("^(?:this|yeh|ye|यह|ये|ही|हे|ti|ती)$"));
 /** "Paas": near, or in one's keeping. */
 const NEAR = new RegExp(fold("^(?:paas|pas|पास|kade|कडे|majhyakade|amchyakade|माझ्याकडे|आमच्याकडे)$"));
-/** The rent as a thing, and not ground taken "on rent" (किराये पर, भाड्याने). */
-const RENT_ITSELF = new RegExp(fold("^(?:rent|rental|kiraya|kiraaya|bhada|bhaada|किराया|भाड़ा|भाडे|भाडं)$"));
+const isGround = (each) => each.tag === "land" || each.tag === "field" || each.tag.startsWith("u:");
 const ON_IT = new RegExp(fold("^(?:on|par|pe|पर|पे|वर)$|(?:जमिनीवर|शेतावर)$"));
 const SPEAKER = new RegExp(fold("^(?:i|main|mai|mi|मैं|मी)$"));
 const COMES_IN = new RegExp(fold("^(?:get|milega|milegi|milel|मिलेगा|मिलेगी|मिळेल)$"));
@@ -496,7 +535,7 @@ function readLandCostWish(text) {
   const asked = isUnsure || isAsked(whole, said);
 
   // "Rent my land", "मेरी जमीन पट्टे पर": the farmer's own ground let out, or its rent coming in.
-  const isOwnGround = said.some((each, i) => each.tag === "mine" && !NEAR.test(each.word) && !NEAR.test(said[i + 1]?.word ?? "") && said.slice(i + 1, i + 4).some((next) => ["land", "field"].includes(next.tag) || next.tag.startsWith("u:")));
+  const isOwnGround = said.some((each, i) => each.tag === "mine" && !NEAR.test(each.word) && !NEAR.test(said[i + 1]?.word ?? "") && (said.slice(i + 1, i + 4).some(isGround) || (i > 0 && isGround(said[i - 1]))));
   const isLetOut = said.some((each) => LET_OUT.test(each.word));
   /** Crops among the birds, or in the shed, are feed or bedding and not farming. */
   const isShedOnly = has("shed") && !has("beside") && !said.some((each) => NEAR.test(each.word));
@@ -546,7 +585,8 @@ function readLandCostWish(text) {
   if (!asked && HYPOTHETICAL.test(whole)) return null;
   if (has("lease", "buy")) {
     const kind = has("lease") ? "lease" : "buy";
-    if (isLetOut || (has("lease") && isOwnGround)) return null;
+    // Ground of one's own is let or sold by these words, whoever would take it.
+    if (isLetOut || isOwnGround) return null;
     if (kind === "lease" && !has("buy") && !asked && isHad(said, "lease")) {
       // The figures are read as an order's are.
       const wish = orderFor("lease", said);
