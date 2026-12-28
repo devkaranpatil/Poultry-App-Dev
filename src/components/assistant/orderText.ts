@@ -1,12 +1,13 @@
 import type { useI18n } from '@/context/I18nContext';
-import { birdsKept, birdsOnFarm, houses, openHouse } from '@/lib/shedGroups';
+import { birdsKept, birdsOnFarm, houseFootprints, houses, openHouse } from '@/lib/shedGroups';
+import { fitOnLand } from '@/lib/landFit';
 import { FARM_ACTIONS, type FarmAction, type Refusal } from '@/lib/farmActions';
 import { changedFields, type FarmState } from '@/lib/farmState';
 import { flockSize } from '@/lib/flock';
 import { formatINR, formatNumber } from '@/lib/format';
 import type { ServerQuestion } from '@/services/calculation.service';
 import { optionKey, type FarmConfig } from '@/types/farm';
-import { areaText, houseLabel, houseSpoken } from './landText';
+import { areaText, houseLabel, houseSpoken, type LandUnit } from './landText';
 import { compareHouseIds } from '@/lib/houseRules';
 import { rupees } from './words';
 
@@ -71,22 +72,22 @@ const partOf = (spec: ActionSpec) => (spec.group === 'price' ? 'assumptions' : s
 const read = (farm: FarmState, spec: ActionSpec) => (farm[partOf(spec)] as unknown as Record<string, unknown>)[spec.field];
 
 /** What is said of the land when it changed. */
-function landText({ config: { land: had } }: FarmState, { config: { land } }: FarmState, t: TranslateFn): string {
+function landText({ config: { land: had } }: FarmState, { config: { land } }: FarmState, t: TranslateFn, unit?: LandUnit): string {
   if (JSON.stringify(had) === JSON.stringify(land)) return '';
   if (!land) return t('land.said.noLand');
   const kept = land.reservedSqm ?? 0;
   const size = land.lengthM && land.widthM
     ? t('land.said.sides', { length: formatNumber(land.lengthM), width: formatNumber(land.widthM) })
-    : t('land.said.area', { area: areaText(land.areaSqm, t) });
-  return [size, kept !== (had?.reservedSqm ?? 0) ? t('land.said.reserved', { area: areaText(kept, t) }) : ''].filter(Boolean).join(' ');
+    : t('land.said.area', { area: areaText(land.areaSqm, t, unit) });
+  return [size, kept !== (had?.reservedSqm ?? 0) ? t('land.said.reserved', { area: areaText(kept, t, unit) }) : ''].filter(Boolean).join(' ');
 }
 
 /** What is different about the farm now, also what followed by itself (another bird brings its own feeding). */
-export function changeText(farm: FarmState, after: FarmState, t: TranslateFn, aloud = false): string {
+export function changeText(farm: FarmState, after: FarmState, t: TranslateFn, aloud = false, unit?: LandUnit): string {
   const [had, has] = [birdsKept(farm.config), birdsKept(after.config)];
   const [count, next] = [houses(farm.config).length, houses(after.config).length];
   const bird = (value: string) => t(optionKey('bird', value));
-  const land = landText(farm, after, t);
+  const land = landText(farm, after, t, unit);
   const with_ = (...said: string[]) => [land, ...said].filter(Boolean).join(' ');
   // Houses added or taken away; with as many houses as before, another bird is a change in the open house, told below.
   if (next !== count) {
@@ -116,10 +117,26 @@ export function changeText(farm: FarmState, after: FarmState, t: TranslateFn, al
     const named = aloud ? t('land.said.namedQuiet') : t('land.said.named', { name: after.config.name ?? '' });
     said.push(after.config.name ? named : t('land.said.unnamed'));
   }
-  const birds = flockOf(after.config);
-  if (birds !== flockOf(before.config)) said.push(t('order.holds', { n: formatNumber(birds) }));
+  // With several houses another bird is a change in one of them: which one is said.
+  if (!opened && next > 1 && before.config.birdType !== after.config.birdType) said.push(t('land.said.changedHouse', { house: (aloud ? houseSpoken : houseLabel)(after.config, after.config.id, t) }));
+  // "The farm" holds the birds of all its houses.
+  const total = birdsOnFarm(after.config);
+  if (total !== birdsOnFarm(farm.config) || flockOf(after.config) !== flockOf(before.config)) said.push(t('order.holds', { n: formatNumber(total) }));
   if (newPrices) said.push(t('order.newPrices'));
   return with_(...said);
+}
+
+/**
+ * Said after an order that leaves the sheds not fitting the farm's land, when the sheds or the land changed. `said` is
+ * the rest of the reply, which may say it already.
+ */
+export function misfitText(before: FarmState, after: FarmState, t: TranslateFn, said = ''): string {
+  const { land } = after.config;
+  if (!land) return '';
+  const ground = (farm: FarmState) => JSON.stringify([farm.config.land, houseFootprints(farm.config).map((each) => [each.length, each.width, each.shedCount])]);
+  if (ground(before) === ground(after) || fitOnLand(land, houseFootprints(after.config)).fits) return '';
+  const misfit = t('land.fact.now-misfit');
+  return said.includes(misfit) || said.includes(t('land.fact.house-misfit')) ? '' : misfit;
 }
 
 /** What a change did to the money. */

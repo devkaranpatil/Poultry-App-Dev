@@ -15,8 +15,8 @@ import { AiRequestError, readOrderWithAi } from '@/services/ai.service';
 import { bargainFarm, sayToFarm, type BargainNote, type BargainProposal, type FarmFact, type FarmTalk, type SayAnswer } from '@/services/calculation.service';
 import { normalizeFarmConfig, type FarmConfig } from '@/types/farm';
 import type { FarmFigures, PlanLand, SectionId } from '@/types/plan';
-import { areaText, factsSaid } from './landText';
-import { changeText, moneyText, questionText, type Money } from './orderText';
+import { areaText, factsSaid, unitOf, type LandUnit } from './landText';
+import { changeText, misfitText, moneyText, questionText, type Money } from './orderText';
 import { choiceSaid, isQuestion, readMove, readOwnAnswer, tryOrder, type FarmHands, type GuideCommand, type OpenQuestion } from './orders';
 import { leadText, proposalText } from './words';
 
@@ -155,7 +155,7 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
   const show = (next: Offer, first: boolean) => {
     setQuestion(null);
     setOffered(next);
-    const farmText = proposalText(next.farms[next.at], next.now, t, (sqm) => areaText(sqm, t));
+    const farmText = proposalText(next.farms[next.at], next.now, t, (sqm) => areaText(sqm, t, unitOf(next.facts)));
     const how = first ? t(next.farms.length > 1 ? 'voice.choose' : 'voice.chooseOne') : '';
     // Beside an offer only two lines are in sight, so the warning takes the place of the usual opening.
     const loses = next.moreLoses ? t('assist.moreLoses') : '';
@@ -179,17 +179,18 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
     tell(t('voice.kept'));
   };
   /** Carries out an order at once, or asks what has to be known first. `found` is said after what was done. */
-  const carryOut = (actions: FarmAction[], found = { text: '', aloud: '' }) => {
+  const carryOut = (actions: FarmAction[], found: { text: string; aloud: string; unit?: LandUnit } = { text: '', aloud: '' }) => {
     if (!farm || !hands) return;
     setQuestion(null);
     setOffered(null);
     if (actions.length === 0) return tell(t('voice.kept'));
     const tried = tryOrder(hands.farm, actions, t);
     if ('question' in tried) return ask(tried.question);
-    const changed = changeText(hands.farm, tried.farm, t);
+    const changed = changeText(hands.farm, tried.farm, t, false, found.unit);
     if (!changed) return tell(found.text || t('order.already'), found.aloud || t('order.already'));
-    const text = [changed, found.text].filter(Boolean).join(' ');
-    const spoken = [changeText(hands.farm, tried.farm, t, true), found.aloud].filter(Boolean).join(' ');
+    const misfit = misfitText(hands.farm, tried.farm, t, found.text);
+    const text = [changed, misfit, found.text].filter(Boolean).join(' ');
+    const spoken = [changeText(hands.farm, tried.farm, t, true, found.unit), misfit, found.aloud].filter(Boolean).join(' ');
     hands.act(actions);
     setBefore(farm);
     const next = baseOf({ key: farm.key, config: tried.farm.config, assumptions: tried.farm.assumptions });
@@ -375,6 +376,8 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
       if (actions) {
         if (isCurrent()) latest.current.carryOut(actions);
       } else if (canAskAdvisor) askAdvisor(wish);
+      // Words that are no answer do not lose what was offered: it is asked again.
+      else if (open?.id === 'land-offer') ask({ ...open, text: t('land.offer.again'), aloud: undefined });
       else tell(t(!farm ? 'guide.noAdvisor' : isAuthenticated ? 'assist.unclearSignedIn' : 'assist.unclear'));
     } catch (err) {
       if (signal.aborted) return;

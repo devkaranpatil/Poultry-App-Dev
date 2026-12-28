@@ -6,7 +6,7 @@ const LIMITS = require("../../shared/poultry-limits.json");
 const { NORMS, BIRD_TYPES, isSupported, sqftPerBird } = require("../data/poultry/norms");
 const { footprintsOf, landFor, onLand } = require("./bargain");
 const { fitsOn, search } = require("./placings");
-const { readLandWish, readSides } = require("./landWords");
+const { landUnitSaid, readLandWish, readSides } = require("./landWords");
 const { CHOICES, UNITS, words } = require("./orderWords");
 const { numbersAsDigits, tidy } = require("./spokenNumbers");
 const { readLand: spokenLand, withoutGoal } = require("./talk");
@@ -39,6 +39,7 @@ function spaceFact(birdType, housing, stockingDensity) {
 }
 
 const totalBirds = (config) => footprintsOf(config).reduce((sum, house) => sum + house.birds, 0);
+const otherBirds = (config) => totalBirds(config) - footprintsOf(config)[0].birds;
 
 /* ------------------------------ the most that fit ------------------------------ */
 
@@ -239,6 +240,7 @@ function offerFarms(about, land, proposals, facts, goal = "fill") {
   if (proposals.length === 0) return tell([...facts, fact("no-choice")]);
   const { budgetInr } = talk ?? {};
   const so = { goal, without: talk?.without ?? [], skipped: goal === "fill" ? ["budget", "land"] : (talk?.skipped ?? []), ...(budgetInr === undefined ? {} : { budgetInr }), land };
+  if ((about.config.others?.length ?? 0) > 0) facts = [...facts, fact("whole-farm")];
   return { kind: "offer", note: null, now, proposals, facts: facts.filter(Boolean), talk: so, ...(proposals.some((each) => isWorse(now, each.figures)) ? { moreLoses: true } : {}) };
 }
 
@@ -289,7 +291,8 @@ function mostFacts(about, land, birdType, shape) {
   const farm = farmOf(about, land, "land-fits", { birdType, housingSystem, shape });
   return [
     farm && loses(about, farm) && fact("more-loses"),
-    fact("land-most", { birds: shape.birds, bird: birdType, sheds: shape.shedCount, lengthM: shape.length, widthM: shape.width, areaSqm: land.areaSqm, ...(farm ? { costInr: farm.figures.financedCostInr, yearInr: farm.figures.annualProfitInr } : {}) }),
+    // The money is the whole farm's, so with other houses its birds are said too.
+    fact("land-most", { birds: shape.birds, ...(others ? { totalBirds: shape.birds + otherBirds(config) } : {}), bird: birdType, sheds: shape.shedCount, lengthM: shape.length, widthM: shape.width, areaSqm: land.areaSqm, ...(farm ? { costInr: farm.figures.financedCostInr, yearInr: farm.figures.annualProfitInr } : {}) }),
     keepsFewer(about, [farm]),
     shape.stoppedBy !== "land" && fact(shape.stoppedBy, { max: shape.stoppedBy === "shed-limit" ? LIMITS.shedCount.max : LIMITS.plannerMaxBirds }),
     others && fact("with-others"),
@@ -346,6 +349,8 @@ function fitLand(about, wish, land) {
       [
         farm && loses(about, farm) && fact("more-loses"),
         fact("asked-fit", { asked, fits: true, bird: birdType, sheds: shape.shedCount, lengthM: shape.length, widthM: shape.width, areaSqm: land.areaSqm }),
+        // The number asked about is the open house's; with other houses the farm after a yes is said too.
+        farm && (config.others?.length ?? 0) > 0 && fact("farm-after", { birds: farm.figures.birds, costInr: farm.figures.financedCostInr, yearInr: farm.figures.annualProfitInr }),
         keepsFewer(about, [farm]),
         spaceFact(birdType, housingSystem, own), fact("not-counted"), !(land.lengthM && land.widthM) && fact("assumed-square"),
       ],
@@ -353,11 +358,13 @@ function fitLand(about, wish, land) {
     );
   }
   const same = birdType === config.birdType;
-  const found = same ? choices(about, land, { asked }) : { proposals: most ? [farmOf(about, land, "land-fits", { birdType, housingSystem, shape: most })].filter(Boolean) : [] };
-  const holds = !over && found.proposals.some((each) => each.figures.birds >= asked);
+  // Choices count the whole farm's birds, so what was asked for the open house is put beside the other houses'.
+  const inAll = asked + otherBirds(config);
+  const found = same ? choices(about, land, { asked: inAll }) : { proposals: most ? [farmOf(about, land, "land-fits", { birdType, housingSystem, shape: most })].filter(Boolean) : [] };
+  const holds = !over && found.proposals.some((each) => each.figures.birds >= inAll);
   // Where a choice holds them after all: longer sheds of this kind, or else another kind of shed or bird.
-  const longer = holds && found.proposals.some((each) => each.kind === "longer" && each.figures.birds >= asked);
-  const facts = [fact("asked-fit", { asked, fits: false, bird: birdType, areaSqm: land.areaSqm, ...(longer ? { usual: true } : holds ? { asNow: true } : {}) }), over];
+  const longer = holds && found.proposals.some((each) => each.kind === "longer" && each.figures.birds >= inAll);
+  const facts = [fact("asked-fit", { asked, fits: false, bird: birdType, areaSqm: land.areaSqm, ...(longer ? { usual: true } : holds ? { asNow: true } : {}) }), (config.others?.length ?? 0) > 0 && fact("asked-open", { asked }), over];
   if (!over) {
     const open = { ...land, reservedSqm: undefined };
     const kept = land.reservedSqm > 0 && (isPlaced(open) || mostBeside(open, config, { birdType, housingSystem })?.birds >= asked);
@@ -504,8 +511,19 @@ function landNeed(about, { birds: asked, ...wish }) {
 
 /* ------------------------------ the answer ------------------------------ */
 
+/** Land given in guntha, square feet or acres is told back in that unit. */
+function inUnit(answered, unit) {
+  if (!unit || !answered?.facts) return answered;
+  const hasArea = (each) => ["areaSqm", "haveSqm", "needSqm", "sqm"].some((key) => each[key] !== undefined);
+  return { ...answered, facts: answered.facts.map((each) => (hasArea(each) ? { ...each, unit } : each)) };
+}
+
 /** The answer to a wish read by landWords. `words` are what was said, kept by a question about them. */
 function answer(about, wish, words) {
+  return inUnit(answerWish(about, wish, words), wish.unit ?? (wish.land ? landUnitSaid(words) : null));
+}
+
+function answerWish(about, wish, words) {
   const { config } = about;
   if (wish.kind === "ask-unit") return ask("land-unit", words, ["m", "ft"]);
   if (["fit-shed", "fit-land", "add-house", "land-need"].includes(wish.kind) && birdOf(wish, config) === null) return ask("land-layer", words, ["layer-floor", "layer-cage"]);
@@ -524,8 +542,12 @@ function answer(about, wish, words) {
   return fill(about, land, wish.kind === "land-short");
 }
 
+/** "Remove my land", said as the whole sentence: the land the farm keeps is taken away; the order can be undone. */
+const REMOVE_LAND = /^(?:(?:please )?(?:remove|delete) (?:my |the )?land(?: please)?|(?:meri |majhi |mazi )?(?:zameen|zamin|jameen|jamin) (?:hata(?: ?d[oe]|o)|kadh(?:a|un taka))|(?:मेरी )?(?:ज़मीन|जमीन) (?:हटाओ|हटा दो|हटा दीजिए)|(?:माझी )?जमीन (?:काढा|काढून टाका|काढून टाक))$/;
+
 /** What the words ask about land, space and houses; null when they ask something else. */
 function answerLandWish(about) {
+  if (about.config.land && REMOVE_LAND.test(tidy(about.text).replace(/[.!।]+$/, "").trim())) return { kind: "do", actions: [{ action: "landArea", to: null }] };
   const wish = readLandWish(about.text);
   return wish && answer(about, wish, about.text);
 }
@@ -566,6 +588,12 @@ function answerSides(about) {
   return wish.land ? again : { ...again, talk: { ...(talk ?? withoutGoal(null)), land: said } };
 }
 
+/** Land given to a question stays in the talk, so that the next question does not ask for it again. */
+function keeping(about, land, answered) {
+  if (!answered || answered.talk || answered.kind === "do" || !landFor(land, about.config) || landLimit(landFor(land, about.config))) return answered;
+  return { ...answered, talk: { ...(about.talk ?? withoutGoal(null)), land } };
+}
+
 /** The answer to a question this file asked, which holds the words it was about; null when this is no answer to it. */
 function answerLandAsked(about) {
   const { text, question } = about;
@@ -576,7 +604,7 @@ function answerLandAsked(about) {
   if (question.id === "land-size") {
     const reply = readLandWish(text);
     const land = spokenLand(text) ?? (reply && ["set-land", "fit-land"].includes(reply.kind) ? reply.land : null);
-    return land ? answer(about, { ...wish, land }, question.words) : null;
+    return land ? keeping(about, land, answer(about, { ...wish, land, unit: landUnitSaid(text) }, question.words)) : null;
   }
   if (question.id === "land-unit") {
     const unit = unitSaid(text);
