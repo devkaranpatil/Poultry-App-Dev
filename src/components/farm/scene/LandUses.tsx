@@ -16,7 +16,7 @@ import { useDisposal } from './structureHelpers';
  */
 
 /** The most instances drawn for all the pieces together. */
-const CAP: Record<RenderQuality, number> = { high: 4000, balanced: 2400, lite: 1000 };
+const CAP: Record<RenderQuality, number> = { high: 4000, balanced: 2400, lite: 600 };
 /** The most drip lines and sprinklers of one piece. */
 const LINES: Record<RenderQuality, number> = { high: 60, balanced: 36, lite: 16 };
 
@@ -193,23 +193,28 @@ function planted(pieces: LandPieces, quality: RenderQuality): Sets {
 
 export function LandUses({ pieces, quality }: { pieces: LandPieces; quality: RenderQuality }) {
   const sets = useMemo(() => planted(pieces, quality), [pieces, quality]);
+  // Lite is for the weakest phones: the cheaper shading, nothing seen through, and fewer plants in each piece of a row.
+  const lite = quality === 'lite';
 
   const kit = useMemo(() => {
     // Pulled towards the camera, so far away the ground does not flicker through the soil. Water and plants are pulled
     // further, or on very large land the soil would be drawn over them.
-    const pulled = (step: number) => ({ roughness: 1, polygonOffset: true, polygonOffsetFactor: -step, polygonOffsetUnits: -2 * step });
+    const pulled = (step: number) => ({ polygonOffset: true, polygonOffsetFactor: -step, polygonOffsetUnits: -2 * step });
+    const Material = lite ? THREE.MeshLambertMaterial : THREE.MeshStandardMaterial;
+    const rough = (roughness: number) => (lite ? {} : { roughness });
+    const seen = (opacity: number) => (lite ? {} : { transparent: true, opacity, depthWrite: false });
     return {
-      soil: new THREE.MeshStandardMaterial(pulled(2)),
-      water: new THREE.MeshStandardMaterial({ ...pulled(4), roughness: 0.15, metalness: 0.2, transparent: true, opacity: 0.8, depthWrite: false }),
-      solid: new THREE.MeshStandardMaterial(pulled(5)),
-      plants: new THREE.MeshStandardMaterial({ ...pulled(5), flatShading: true, side: THREE.DoubleSide }),
-      spray: new THREE.MeshStandardMaterial({ roughness: 0.4, transparent: true, opacity: 0.28, depthWrite: false }),
-      low: rowOfPlants(5, clump),
-      tall: rowOfPlants(6, stalk),
-      rice: rowOfPlants(8, stalk),
+      soil: new Material({ ...rough(1), ...pulled(2) }),
+      water: new Material({ ...pulled(4), ...(lite ? {} : { roughness: 0.15, metalness: 0.2 }), ...seen(0.8) }),
+      solid: new Material({ ...rough(1), ...pulled(5) }),
+      plants: new Material({ ...rough(1), ...pulled(5), flatShading: true, side: THREE.DoubleSide }),
+      spray: new Material({ ...rough(0.4), transparent: true, opacity: 0.28, depthWrite: false }),
+      low: rowOfPlants(lite ? 3 : 5, clump),
+      tall: rowOfPlants(lite ? 3 : 6, stalk),
+      rice: rowOfPlants(lite ? 4 : 8, stalk),
       roof: new THREE.ConeGeometry(1, 1, 4).rotateY(Math.PI / 4),
     };
-  }, []);
+  }, [lite]);
   const items = useMemo(() => Object.values(kit), [kit]);
   useDisposal(items);
 
