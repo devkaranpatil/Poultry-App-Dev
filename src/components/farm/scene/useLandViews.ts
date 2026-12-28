@@ -70,10 +70,10 @@ export function useLandViews(config: FarmConfig, look: (request: LookRequest) =>
   const footprints = houseFootprints(config);
   const landKey = config.land ? JSON.stringify([config.land, footprints]) : null;
   // The places of the sheds, and what the ground is for and whose it is.
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- the key holds everything both read
   const { fit, pieces } = useMemo(() => {
     const fit = config.land ? fitOnLand(config.land, footprints) : null;
     return { fit, pieces: fit ? piecesOf(fit, config.land!) : null };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the key holds everything both read
   }, [landKey]);
   const open = { length: config.length, width: config.width };
   // eslint-disable-next-line react-hooks/exhaustive-deps -- its two sizes say when it changes
