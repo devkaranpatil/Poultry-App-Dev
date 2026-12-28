@@ -2483,6 +2483,10 @@ export const messages: Record<Locale, Record<string, string>> = {
     "land.talk.said.addedUse": "Added {what} on {area}.",
     "land.talk.said.parts": "Leased and bought ground is now {area}.",
     "land.talk.said.uses": "The crops and other uses now take {area}.",
+    "land.talk.noRent": "The rent of 1 lease is not given, so it is not counted.",
+    "land.talk.noRents": "The rent of {n} leases is not given, so it is not counted.",
+    "land.talk.noPrice": "The price of 1 bought piece is not given, so it is not counted.",
+    "land.talk.noPrices": "The price of {n} bought pieces is not given, so it is not counted.",
     // landcost: talk (end)
     "start.result.lengthDefault": "Sheds are kept to {max} m long, so a big flock is split into more sheds. This is a planner default, not an official norm.",
     "start.result.invalid": "Some of your answers need checking.",

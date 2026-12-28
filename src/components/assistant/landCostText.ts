@@ -1,7 +1,9 @@
 import type { useI18n } from '@/context/I18nContext';
 import { formatINR, formatNumber } from '@/lib/format';
+import { landMissing } from '@/lib/landMissing';
 import type { FarmFact } from '@/services/calculation.service';
 import { optionKey } from '@/types/farm';
+import type { FarmLand } from '@/types/land';
 
 /** The guide's words about paying for land and farming beside the sheds (backend/services/landCostTalk.js). */
 
@@ -10,6 +12,18 @@ type TranslateFn = ReturnType<typeof useI18n>['t'];
 /** Crops with water figures have their names with the drawing of the land; the others only here. */
 const WITH_FIGURES = new Set(['rice', 'sugarcane', 'groundnut', 'sorghum', 'maize', 'ragi', 'cotton', 'blackgram', 'soybean', 'sesame', 'sunflower']);
 export const cropName = (id: unknown, t: TranslateFn) => t(WITH_FIGURES.has(String(id)) ? `land.crop.${String(id)}` : `land.talk.crop.${String(id)}`);
+
+/** That rents and prices not given are not counted; '' when none is missing. */
+function uncountedText(rents: number, prices: number, t: TranslateFn): string {
+  const said = (count: number, one: string, many: string) => (count > 0 ? t(`land.talk.${count === 1 ? one : many}`, { n: formatNumber(count) }) : '');
+  return [said(rents, 'noRent', 'noRents'), said(prices, 'noPrice', 'noPrices')].filter(Boolean).join(' ');
+}
+
+/** Said beside every year's profit of a farm with such land. */
+export function missingText(land: FarmLand | null | undefined, t: TranslateFn): string {
+  const { rents, prices } = landMissing(land);
+  return uncountedText(rents, prices, t);
+}
 
 export function costFactText(fact: FarmFact, t: TranslateFn, area: (sqm: number) => string): string {
   const say = (key: string, vars?: Record<string, string | number>) => t(`land.talk.${key}`, vars);
@@ -22,6 +36,8 @@ export function costFactText(fact: FarmFact, t: TranslateFn, area: (sqm: number)
   const list = (group: string, ids: unknown) => (ids as string[]).map((id) => say(`${group}.${id}`)).join(', ');
 
   switch (fact.id) {
+    case 'cost-uncounted':
+      return uncountedText(Number(fact.rents), Number(fact.prices), t);
     case 'cost-add-part':
     case 'cost-had-part': {
       const kind = fact.kind === 'buy' ? 'Buy' : 'Lease';

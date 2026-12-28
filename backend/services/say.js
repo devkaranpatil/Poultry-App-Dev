@@ -124,4 +124,21 @@ function say(input, isGuarded = false) {
   return order.question ? { kind: "ask", question: order.question } : carryOut(order.actions);
 }
 
-module.exports = { say: withPlacings(say) };
+/** Facts that put ways to more land beside each other, with or without their figures. */
+const COMPARES = /^cost-(?:need-(?:rent|price)|compare-|way)/;
+
+/**
+ * A lease without a rent and a bought piece without a price are counted in no figure, and that is said with every
+ * answer whose facts tell a year's money or compare farms or ways. The browser says it beside what it words by itself.
+ */
+function saidWithWhatIsMissing(input) {
+  const answer = say(input);
+  const parts = input.config?.land?.parts;
+  const tellsMoney = answer.facts && (answer.proposals?.length > 0 || answer.facts.some((each) => each.yearInr !== undefined || each.perYearInr !== undefined || COMPARES.test(each.id)));
+  if (!tellsMoney || !Array.isArray(parts)) return answer;
+  const rents = parts.filter((part) => part?.kind === "lease" && (part.rentInrPerYear ?? null) === null).length;
+  const prices = parts.filter((part) => part?.kind === "buy" && (part.priceInr ?? null) === null).length;
+  return rents + prices > 0 ? { ...answer, facts: [...answer.facts, { id: "cost-uncounted", rents, prices }] } : answer;
+}
+
+module.exports = { say: withPlacings(saidWithWhatIsMissing) };

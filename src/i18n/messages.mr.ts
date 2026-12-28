@@ -2464,5 +2464,9 @@ export const mr: Record<string, string> = {
   "land.talk.said.addedUse": "{area} वर {what} जोडले.",
   "land.talk.said.parts": "भाड्याची आणि विकतची जमीन आता {area} आहे.",
   "land.talk.said.uses": "पिके आणि इतर उपयोग आता {area} घेतात.",
+  "land.talk.noRent": "1 भाडेकराराचे भाडे दिलेले नाही, म्हणून ते धरलेले नाही.",
+  "land.talk.noRents": "{n} भाडेकरारांचे भाडे दिलेले नाही, म्हणून ते धरलेले नाही.",
+  "land.talk.noPrice": "1 विकत घेतलेल्या तुकड्याची किंमत दिलेली नाही, म्हणून ती धरलेली नाही.",
+  "land.talk.noPrices": "{n} विकत घेतलेल्या तुकड्यांची किंमत दिलेली नाही, म्हणून ती धरलेली नाही.",
   // landcost: talk (end)
 };

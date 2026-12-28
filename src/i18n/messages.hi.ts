@@ -2477,5 +2477,9 @@ export const hi: Record<string, string> = {
   "land.talk.said.addedUse": "{area} पर {what} जोड़ा।",
   "land.talk.said.parts": "किराये और खरीदी की ज़मीन अब {area} है।",
   "land.talk.said.uses": "फसल और दूसरे उपयोग अब {area} लेते हैं।",
+  "land.talk.noRent": "1 पट्टे का किराया नहीं बताया गया है, इसलिए वह गिना नहीं गया।",
+  "land.talk.noRents": "{n} पट्टों का किराया नहीं बताया गया है, इसलिए वह गिना नहीं गया।",
+  "land.talk.noPrice": "1 खरीदे टुकड़े की कीमत नहीं बताई गई है, इसलिए वह गिनी नहीं गई।",
+  "land.talk.noPrices": "{n} खरीदे टुकड़ों की कीमत नहीं बताई गई है, इसलिए वह गिनी नहीं गई।",
   // landcost: talk (end)
 };

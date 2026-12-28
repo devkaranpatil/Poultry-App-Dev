@@ -3,6 +3,7 @@ import { createRequire } from 'module';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { changeText, questionText, refusalQuestion } from '@/components/assistant/orderText';
+import { missingText } from '@/components/assistant/landCostText';
 import { factsText } from '@/components/assistant/landText';
 import { applyActions, type FarmAction } from '@/lib/farmActions';
 import type { FarmState } from '@/lib/farmState';
@@ -279,6 +280,39 @@ it('never prints an object for a list that is refused', () => {
   const asked = refusalQuestion({ action, reason: 'outside-limits', limits: { min: 0, max: 1 } }, [action], oneAcre, t);
   expect(asked.text).not.toContain('[object');
   expect(asked.choices).toEqual([]);
+});
+
+describe('a rent or price that was not given', () => {
+  const bare = farmOf({ areaSqm: 8094, parts: [{ kind: 'lease', areaSqm: 4047 }, { kind: 'buy', areaSqm: 1000 }] });
+  const half = farmOf({ areaSqm: 8094, parts: [{ kind: 'lease', areaSqm: 4047 }, { kind: 'lease', areaSqm: 1000, rentInrPerYear: 5000 }] });
+  const sentence = 'The rent of 1 lease is not given, so it is not counted.';
+
+  it.each(['what is the highest rent I can pay', 'lease 1 acre at 40,000 a year', 'how many birds can I keep on 2 acres'])('is said beside the money of "%s"', (text) => {
+    const answer = hear(text, half);
+    expect(factOf(answer, 'cost-uncounted'), text).toMatchObject({ rents: 1, prices: 0 });
+    expect(factsText(answer.facts, t)).toContain(sentence);
+  });
+
+  it('is said of rents and of prices, in four ways of speaking', () => {
+    for (const text of ['should I lease or buy?', 'जमीन किराये पर लूं या खरीदूं', 'जमीन भाड्याने घेऊ की विकत घेऊ', 'zameen kiraye pe lu ya kharidu', 'what is the highest rent I can pay']) {
+      const answer = hear(text, bare);
+      expect(factOf(answer, 'cost-uncounted'), text).toMatchObject({ rents: 1, prices: 1 });
+    }
+    expect(factsText(hear('what is the highest rent I can pay', bare).facts, t)).toContain('price of 1 bought piece is not given');
+  });
+
+  it('is what the browser says beside a profit it words itself', () => {
+    expect(missingText(half.config.land, t)).toBe(sentence);
+    expect(missingText(bare.config.land, t)).toBe(`${sentence} The price of 1 bought piece is not given, so it is not counted.`);
+    expect(missingText(oneAcre.config.land, t)).toBe('');
+    expect(missingText(undefined, t)).toBe('');
+  });
+
+  it('is not said when every figure is there, nor beside an answer without money', () => {
+    const full = farmOf({ areaSqm: 8094, parts: [{ kind: 'lease', areaSqm: 4047, rentInrPerYear: 30000 }] });
+    expect(factOf(hear('what is the highest rent I can pay', full), 'cost-uncounted')).toBeUndefined();
+    expect(factOf(hear('drip subsidy', bare), 'cost-uncounted')).toBeUndefined();
+  });
 });
 
 it('has the same words in three languages', async () => {

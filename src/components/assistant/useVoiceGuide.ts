@@ -15,6 +15,7 @@ import { AiRequestError, readOrderWithAi } from '@/services/ai.service';
 import { bargainFarm, sayToFarm, type BargainNote, type BargainProposal, type FarmFact, type FarmTalk, type SayAnswer } from '@/services/calculation.service';
 import { normalizeFarmConfig, type FarmConfig } from '@/types/farm';
 import type { FarmFigures, PlanLand, SectionId } from '@/types/plan';
+import { missingText } from './landCostText';
 import { areaText, factsSaid, landSaidIn, unitFor, unitOf, type LandSaid, type LandUnit } from './landText';
 import { changeText, misfitText, moneyText, questionText, tightText, type Money } from './orderText';
 import { choiceSaid, isQuestion, readMove, readOwnAnswer, tryOrder, type FarmHands, type GuideCommand, type OpenQuestion } from './orders';
@@ -96,7 +97,7 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
   /** The goal and its limits, for as long as it is about this farm. In memory only, so a reload clears it. */
   const [talk, setTalk] = useState<{ key?: string; so: FarmTalk } | null>(null);
   /** A change just made, whose new figures are still being worked out. */
-  const [awaited, setAwaited] = useState<{ base: string; text: string; aloud: string; before: Money | null } | null>(null);
+  const [awaited, setAwaited] = useState<{ base: string; text: string; aloud: string; before: Money | null; missing: string } | null>(null);
   const [before, setBefore] = useState<GuideFarm | null>(null);
   /** Where the advisor's answer to the last question is in its list. */
   const [answerAt, setAnswerAt] = useState<number | null>(null);
@@ -151,7 +152,9 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
     if (awaited.base !== base) return setAwaited(null);
     if (!money && !failed) return;
     setAwaited(null);
-    const after = money ? moneyText(awaited.before, money, t) : t('order.noFigures');
+    // Where the facts said it already, it is not said again.
+    const missing = awaited.text.includes(awaited.missing) ? '' : awaited.missing;
+    const after = money ? [moneyText(awaited.before, money, t), missing].filter(Boolean).join(' ') : t('order.noFigures');
     tell(`${awaited.text} ${after}`, `${awaited.aloud} ${after}`);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the figures are there
   }, [awaited, base, money, failed]);
@@ -172,7 +175,9 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
     const loses = next.moreLoses ? t('assist.moreLoses') : '';
     const found = next.facts ? factsIn(next.facts) : null;
     const lead = found ? [loses, found.aloud].filter(Boolean).join(' ') : next.moreLoses && !next.note ? loses : leadText(next.note, next.farms.length, t);
-    const spoken = [first ? lead : '', farmText, how].filter(Boolean).join(' ');
+    // Beside each farm's profit, what is not counted in it; the first farm's facts may have said it.
+    const missing = first && next.facts?.some((each) => each.id === 'cost-uncounted') ? '' : missingText(farm?.config.land, t);
+    const spoken = [first ? lead : '', farmText, missing, how].filter(Boolean).join(' ');
     const shownOnly = first && found ? found.text.slice(found.aloud.length).trim() : '';
     tell([spoken, shownOnly].filter(Boolean).join(' '), spoken);
   };
@@ -213,7 +218,7 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
     stop();
     setSaid(text);
     setAloud(spoken);
-    setAwaited({ base: next, text, aloud: spoken, before: hands.money });
+    setAwaited({ base: next, text, aloud: spoken, before: hands.money, missing: missingText(tried.farm.config.land, t) });
   };
   const undo = () => {
     if (!canUndo) return;
