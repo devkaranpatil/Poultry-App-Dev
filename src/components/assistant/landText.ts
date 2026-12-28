@@ -71,6 +71,8 @@ function factText(fact: FarmFact, t: TranslateFn): string {
       // A long thin plot can be larger than the square one and still not take the sheds.
       return `${plot} ${need > have ? t('land.fact.shortBy', { short: areaText(need - have, t) }) : t('land.fact.shape')}`;
     }
+    case 'no-more':
+      return t('land.fact.no-more', { birds: n('birds') });
     case 'land-enough':
       return t('land.fact.enough', { birds: n('birds'), area: areaText(Number(fact.areaSqm), t) });
     case 'no-room':

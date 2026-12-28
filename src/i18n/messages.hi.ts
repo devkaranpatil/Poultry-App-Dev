@@ -2207,6 +2207,7 @@ export const hi: Record<string, string> = {
   "land.fact.land-too-small": "एक शेड के लिए यह ज़मीन बहुत कम है।",
   "land.fact.size-too-big": "एक शेड के लिए यह बहुत बड़ा है।",
   "land.fact.no-choice": "इसमें आने वाला कोई फार्म नहीं मिला।",
+  "land.fact.no-more": "इस ज़मीन पर आपके {birds} पक्षियों से ज़्यादा का कोई सुझाव मेरे पास नहीं है।",
   "land.source.nabard-broiler-model": "नाबार्ड",
   "land.source.nabard-layer-model": "नाबार्ड",
   "land.source.nabard-indigenous-model": "नाबार्ड",

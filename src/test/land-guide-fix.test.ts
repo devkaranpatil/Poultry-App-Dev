@@ -15,6 +15,7 @@ const { say } = require('../../backend/services/say');
 const { runPoultryCalculation } = require('../../backend/services/poultry/calculator');
 const { fitOnLand } = require('../../backend/services/poultry/landFit');
 const { flockSize } = require('../../backend/services/flock');
+const { footprintsOf } = require('../../backend/services/bargain');
 
 const ACRE = 4046.86;
 
@@ -876,5 +877,71 @@ describe('a number in other words does not keep the land question', () => {
 
   it.each(['height 12 feet', 'make it 4 metres high', 'ऊंचाई 12 फुट करो', 'उंची 12 फूट करा', 'height 12 feet karo'])('"%s" asks which height', (text) => {
     for (const start of asked()) expect(tell(text, farm, start), `${start.question.id} ${text}`).toMatchObject({ kind: 'ask', question: { id: 'which-height' } });
+  });
+});
+
+/* ------------------------------ the review of the whole feature ------------------------------ */
+
+describe('a farm that fits its land is never offered fewer birds', () => {
+  const ASK = ['how to fit more chickens in the same land', 'i do not have enough land', 'इसी ज़मीन में ज़्यादा मुर्गियां कैसे रखें', 'याच जमिनीत जास्त कोंबड्या कशा ठेवायच्या'];
+  const fits = (farm: FarmState) => fitOnLand(farm.config.land, footprintsOf(farm.config)).fits;
+  /** The farm on the smallest plot that holds its sheds, or one `spare` times as wide, with ground kept as said. */
+  const onLandOfItsOwn = (patch: Partial<FarmConfig>, spare = 1, reservedSqm = 0) => {
+    const on = (lengthM: number, widthM: number) => {
+      const kept = reservedSqm ? { reservedSqm } : {};
+      return farmOf({ ...patch, land: { areaSqm: lengthM * widthM, lengthM, widthM, ...kept } });
+    };
+    let best: [number, number] | null = null;
+    for (let lengthM = 20; lengthM <= 160; lengthM += 5) {
+      for (let widthM = 10; widthM <= 300 && (!best || lengthM * widthM < best[0] * best[1]); widthM += 2) {
+        if (fits(on(lengthM, widthM))) best = [lengthM, widthM];
+      }
+    }
+    if (!best) throw new Error('no land holds it');
+    return on(best[0], Math.round(best[1] * spare));
+  };
+  const second = () => group({ id: 'h2', length: 60, width: 9 }) as never;
+  const FARMS: [string, () => FarmState][] = [
+    ['100 m of sheds that fill the plot', () => onLandOfItsOwn({ length: 100, width: 9, shedCount: 2 })],
+    ['tighter than the official space', () => onLandOfItsOwn({ length: 40, width: 9, stockingDensity: 0.6 })],
+    ['several houses', () => onLandOfItsOwn({ id: 'h1', length: 100, width: 9, others: [second()] })],
+    ['kept ground', () => onLandOfItsOwn({ length: 100, width: 9, stockingDensity: 0.7 }, 1, 500)],
+    ['room to spare', () => onLandOfItsOwn({}, 3)],
+    ['hens on the floor', () => onLandOfItsOwn({ birdType: 'layer-floor', length: 100, width: 9 }, 1.2)],
+  ];
+
+  it.each(FARMS)('%s', (_name, make) => {
+    const farm = make();
+    expect(fits(farm)).toBe(true);
+    const now = birdsOf(farm) as number;
+    const total = runPoultryCalculation(farm.config).result.farm?.birds ?? now;
+    for (const text of ASK) {
+      const answer = tell(text, farm);
+      expect(['offer', 'tell'], `${text}: ${answer.kind}`).toContain(answer.kind);
+      if (answer.kind === 'offer') {
+        expect(answer.proposals.length, text).toBeGreaterThan(0);
+        for (const each of answer.proposals) expect(each.figures.birds, `${text} ${each.kind}`).toBeGreaterThan(total);
+      } else expect(factOf(answer, 'no-more'), text).toEqual({ id: 'no-more', birds: total });
+    }
+  });
+
+  it('says so when nothing keeps more', () => {
+    const farm = FARMS[1][1]();
+    const answer = tell(ASK[0], farm);
+    expect(answer.kind).toBe('tell');
+    expect(answer.facts.map((fact: any) => fact.id)).not.toContain('no-choice');
+  });
+
+  it('still offers a farm that does not fit what its land holds, though fewer', () => {
+    const farm = farmOf({ length: 100, width: 9, shedCount: 4, land: { areaSqm: 2000 } });
+    expect(fits(farm)).toBe(false);
+    const answer = tell(ASK[0], farm);
+    expect(answer.kind).toBe('offer');
+    expect(answer.proposals[0].figures.birds).toBeLessThan(birdsOf(farm));
+  });
+
+  it('still tells how many birds fit, though fewer than now', () => {
+    const answer = tell('how many birds fit on my land', FARMS[1][1]());
+    expect(factOf(answer, 'land-most').birds).toBeGreaterThan(0);
   });
 });

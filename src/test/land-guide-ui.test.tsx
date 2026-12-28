@@ -332,3 +332,42 @@ describe('fix round 2: what the voice and the talk are given', () => {
     expect(line()).toContain('For 3 acres:');
   });
 });
+
+describe('what is said of a change on a farm where two houses may keep the same bird', () => {
+  const TWO_BROILERS = after(farmOf(), [{ action: 'addHouse', to: 'broiler' }, { action: 'openHouse', to: 'h1' }]);
+  const BROILER_OPEN = after(farmOf(), [{ action: 'addHouse', to: 'desi' }, { action: 'openHouse', to: 'h1' }]);
+  const DESI_OPEN = after(BROILER_OPEN, [{ action: 'openHouse', to: 'h2' }]);
+  const HOUSES = ['land.said.addedHouse', 'land.said.removedHouse', 'land.said.removedToOne'];
+  type Said = { added?: string; removed?: string; house?: string };
+  const CASES: [string, FarmState, FarmAction, Said][] = [
+    ['a house of the same bird added', TWO_BROILERS, { action: 'addHouse', to: 'broiler' }, { house: 'land.said.addedHouse' }],
+    ['a house of another bird added', TWO_BROILERS, { action: 'addHouse', to: 'desi' }, { added: 'desi' }],
+    ['one of two houses of a bird removed', TWO_BROILERS, { action: 'removeHouse', to: 'h2' }, { house: 'land.said.removedToOne' }],
+    ['the only house of a bird removed', BROILER_OPEN, { action: 'removeHouse', to: 'h2' }, { removed: 'desi' }],
+    ['to another bird, beside the same', TWO_BROILERS, { action: 'bird', to: 'desi' }, {}],
+    ['to the bird of the other house', BROILER_OPEN, { action: 'bird', to: 'desi' }, {}],
+    ['from a bird no other house keeps to the other one\'s', DESI_OPEN, { action: 'bird', to: 'broiler' }, {}],
+    ['to a bird no house keeps', BROILER_OPEN, { action: 'bird', to: 'layer-floor' }, {}],
+  ];
+
+  describe.each(CASES)('%s', (_name, farm, action, said) => {
+    it.each(LANGUAGES)('in %s, shown and aloud', (language) => {
+      const now = after(farm, [action]);
+      const say_ = t(language);
+      for (const aloud of [false, true]) {
+        const text = changeText(farm, now, say_, aloud);
+        const bird = (value: string) => say_(optionKey('bird', value));
+        for (const each of ['broiler', 'desi', 'layer-floor']) {
+          expect(text.includes(say_('order.addedBirds', { bird: bird(each) })), text).toBe(said.added === each);
+          expect(text.includes(say_('order.removedBirds', { bird: bird(each) })), text).toBe(said.removed === each);
+        }
+        if (!said.house) for (const key of HOUSES) expect(text).not.toContain(say_(key, { n: String(1 + (now.config.others?.length ?? 0)) }));
+        if (said.house) expect(text).toContain(say_(said.house, { n: String(1 + (now.config.others?.length ?? 0)) }));
+        if (action.action === 'bird') {
+          expect(text).toContain(say_('order.newPrices'));
+          expect(text).toContain(bird(String(action.to)));
+        }
+      }
+    });
+  });
+});

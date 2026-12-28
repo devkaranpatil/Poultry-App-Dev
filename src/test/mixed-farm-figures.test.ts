@@ -75,6 +75,19 @@ describe('the figures of a farm with different birds', () => {
     expect('wholeFarm' in buildProjectFacts(config, layers)).toBe(false);
   });
 
+  it('tells the assistant which house each figure is of, and which one is open', () => {
+    const [group] = mixed.config.others!;
+    const two = normalizeFarmConfig({ ...config, id: 'h1', name: 'Zebra', length: 20, others: [{ ...group, id: 'h2', name: 'Quokka', birdType: 'broiler', length: 60, width: 9, prices: {} }] });
+    const facts = buildProjectFacts(two, figures(two)).wholeFarm;
+    expect(facts.kinds).toMatchObject([{ house: 1, open: true, birdType: 'broiler' }, { house: 2, open: false, birdType: 'broiler' }]);
+    expect(facts.note).toContain('the open house only');
+    expect(facts.note).not.toContain('birdType');
+    expect(JSON.stringify(facts)).not.toMatch(/Zebra|Quokka/);
+    const second = applyActions({ ...farm, config: two }, [{ action: 'openHouse', to: 'h2' }]);
+    if (!second.ok) throw new Error('refused');
+    expect(buildProjectFacts(second.farm.config, figures(second.farm.config)).wholeFarm.kinds).toMatchObject([{ house: 2, open: true }, { house: 1, open: false }]);
+  });
+
   it('is saved with its other sheds, and nothing else of them', () => {
     const others = [{ ...mixed.config.others![0], secret: 'x', prices: { feedInrPerKg: 41, nonsense: 1 } }];
     const saved = saveConfigurationBody.parse({ name: 'Farm', config: { ...mixed.config, others } });
