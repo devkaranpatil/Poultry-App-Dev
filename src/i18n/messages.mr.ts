@@ -2154,6 +2154,26 @@ export const mr: Record<string, string> = {
   "land.view.live.more": "तपशील",
   "land.view.live.less": "लपवा",
   // land: view (end)
+  // landcost: view (start)
+  // Waits for a native reader.
+  "land.uses.crop": "पीक",
+  "land.uses.pond": "तळे",
+  "land.uses.road": "रस्ता",
+  "land.uses.home": "घर",
+  "land.uses.undecided": "अजून ठरलेले नाही",
+  "land.uses.lease": "भाड्याची जमीन",
+  "land.uses.buy": "विकत घेतलेली जमीन",
+  "land.uses.own": "तुमची स्वतःची जमीन",
+  "land.uses.area": "{area} चौ. मी",
+  "land.uses.named": "{name}: {area} चौ. मी",
+  "land.uses.list": "शेडजवळची जमीन",
+  "land.uses.tenure": "जमीन कोणाची आहे",
+  "land.uses.surface": "पाटाने पाणी",
+  "land.uses.drip": "ठिबक सिंचन",
+  "land.uses.sprinkler": "तुषार सिंचन",
+  "land.uses.where": "भाड्याची आणि विकत घेतलेली जमीन नेमकी कुठे आहे, हे फक्त एक उदाहरण आहे.",
+  "land.uses.edgeLine": "तुटक रेषा: कडेला आणि इतर जमिनीजवळ {n} मी मोकळे ठेवले आहे.",
+  // landcost: view (end)
   // land: guide (start)
   // Waits for a native reader.
   "land.area.acre": "1 एकर",

@@ -2,11 +2,13 @@ import { useMemo } from 'react';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { useI18n } from '@/context/I18nContext';
+import { pieceGround, pieceSpots, type LandPieces, type Piece } from '@/lib/landPieces';
 import type { LandFit } from '@/types/land';
 import { plotInScene, plotParts, type Ground } from './birdSpace';
 import { groundSpots } from './groundSpots';
 import { InstanceSet } from './instanceSet';
 import { InstancedPart } from './instancing';
+import { LandUses } from './LandUses';
 import { geo } from './sceneGeometry';
 import type { RenderQuality } from './shedLayout';
 import { useDisposal } from './structureHelpers';
@@ -15,6 +17,8 @@ const EDGE = '#fff6dc';
 const STRIP = '#e8dcb4';
 const RESERVED = '#7d9a5b';
 const FURROW = '#4d6b35';
+/** Leased ground is striped and bought ground dotted, so they are known apart by more than their colours. */
+const PART_LOOK = { lease: { tint: '#e3a82b', mark: '#8a5a00' }, buy: { tint: '#3f7fc4', mark: '#12477f' } };
 /** The most dashes along one side and the most furrows, so a plot of 500 acres costs no more than a small one. */
 const MARKS: Record<RenderQuality, number> = { high: 60, balanced: 40, lite: 16 };
 
@@ -34,11 +38,54 @@ export const GroundWords = ({ children }: { children: string }) => (
   </span>
 );
 
-/** The plot under the farm: its edge, the strip kept free inside it, and the ground kept for other uses. */
-export function LandGround({ fit, openHouseId, quality, labels = true }: { fit: LandFit; openHouseId: string; quality: RenderQuality; labels?: boolean }) {
+/** The tint, outline and pattern of the leased and bought bands. Leased: short slanting strokes, a broken outline. Bought: dots, a whole outline. */
+function marked(parts: Piece[], line: number, most: number) {
+  const fill = new InstanceSet();
+  const marks = new InstanceSet();
+  for (const piece of parts) {
+    const { tint, mark } = PART_LOOK[piece.kind === 'buy' ? 'buy' : 'lease'];
+    const lease = piece.kind !== 'buy';
+    const g = pieceGround(piece);
+    fill.add([piece.x, -0.005, piece.z], [piece.widthM, 0.01, piece.lengthM], tint);
+    const wide = Math.min(line, piece.widthM / 4, piece.lengthM / 4);
+    const edge = (x: number, z: number, long: number, alongX: boolean) => {
+      const count = lease ? Math.max(1, Math.min(most, Math.round(long / (wide * 6)))) : 1;
+      for (let i = 0; i < count; i += 1) {
+        const at = (long * (i + 0.5)) / count - long / 2;
+        const drawn = (long / count) * (lease ? 0.6 : 1);
+        marks.add([alongX ? x + at : x, 0.03, alongX ? z : z + at], alongX ? [drawn, 0.06, wide] : [wide, 0.06, drawn], mark);
+      }
+    };
+    for (const z of [g.z0 + wide / 2, g.z1 - wide / 2]) edge(piece.x, z, piece.widthM, true);
+    for (const x of [g.x0 + wide / 2, g.x1 - wide / 2]) edge(x, piece.z, piece.lengthM, false);
+    const apart = Math.max(3, Math.sqrt(piece.areaSqm / most));
+    const across = Math.max(1, Math.floor(piece.widthM / apart));
+    const down = Math.max(1, Math.min(Math.ceil(most / across), Math.floor(piece.lengthM / apart)));
+    const [dx, dz] = [piece.widthM / across, piece.lengthM / down];
+    const size = Math.min(dx, dz);
+    for (let i = 0; i < across; i += 1) {
+      for (let j = 0; j < down; j += 1) {
+        const at: [number, number, number] = [g.x0 + dx * (i + 0.5), 0.01, g.z0 + dz * (j + 0.5)];
+        if (lease) marks.add(at, [size * 0.12, 0.02, size * 0.6], mark, Math.PI / 4);
+        else marks.add(at, [size * 0.25, 0.02, size * 0.25], mark);
+      }
+    }
+  }
+  return { fill, marks };
+}
+
+/**
+ * The plot under the farm: its edge, the strip kept free inside it, and the ground kept for other uses. With `pieces`
+ * also what that ground is used for, and which ground is leased or bought.
+ */
+export function LandGround({ fit, openHouseId, quality, labels = true, pieces, cropName }: { fit: LandFit; openHouseId: string; quality: RenderQuality; labels?: boolean; pieces?: LandPieces; cropName?: (id: string) => string }) {
   const { t } = useI18n();
   const parts = useMemo(() => plotParts(fit), [fit]);
   const place = useMemo(() => plotInScene(fit, openHouseId), [fit, openHouseId]);
+
+  const uses = pieces && pieces.uses.length > 0 ? pieces.uses : null;
+  // With uses given, only the ground still undecided keeps the look of kept ground.
+  const furrowed = useMemo(() => (uses ? (pieces!.undecided ? pieceGround(pieces!.undecided) : null) : (parts?.reserved ?? null)), [uses, pieces, parts]);
 
   const built = useMemo(() => {
     const fill = new InstanceSet();
@@ -72,10 +119,10 @@ export function LandGround({ fit, openHouseId, quality, labels = true }: { fit: 
       for (const x of [inner.x0, inner.x1]) dashes(inner.z0, inner.z1, (z0, z1) => ({ x0: x - thin / 2, x1: x + thin / 2, z0, z1 }));
       for (const z of [inner.z0, inner.z1]) dashes(inner.x0, inner.x1, (x0, x1) => ({ x0, x1, z0: z - thin / 2, z1: z + thin / 2 }));
     }
-    if (reserved) {
+    if (furrowed) {
       // Furrows, so the ground kept for other uses is known by more than its colour.
-      const [x0, x1] = [reserved.x0 + line, reserved.x1 - line];
-      const [z0, z1] = [reserved.z0 + line, reserved.z1 - line];
+      const [x0, x1] = [furrowed.x0 + line, furrowed.x1 - line];
+      const [z0, z1] = [furrowed.z0 + line, furrowed.z1 - line];
       const across = x1 - x0 > z1 - z0;
       const deep = across ? z1 - z0 : x1 - x0;
       if (x1 > x0 && z1 > z0) {
@@ -88,7 +135,12 @@ export function LandGround({ fit, openHouseId, quality, labels = true }: { fit: 
       }
     }
     return { fill, marks };
-  }, [parts, fit.edgeM, quality]);
+  }, [parts, furrowed, fit.edgeM, quality]);
+
+  const bands = useMemo(() => {
+    const side = Math.max(fit.plot.lengthM, fit.plot.widthM);
+    return marked(pieces?.parts ?? [], Math.max(0.3, side / (side > 600 ? 160 : 300)), MARKS[quality] * 3);
+  }, [pieces, fit.plot, quality]);
 
   const materials = useMemo(
     () => ({
@@ -102,17 +154,20 @@ export function LandGround({ fit, openHouseId, quality, labels = true }: { fit: 
   useDisposal(items);
 
   if (!parts) return null;
+  // The pieces say what their ground is, so the one name for all the kept ground would only lie on theirs.
+  const spots = labels ? [...groundSpots(fit, t).filter((spot) => !uses || spot.id !== 'land-reserved'), ...(pieces ? pieceSpots(pieces, t, cropName) : [])] : [];
   return (
     <group name="land-ground" position={[place.x, 0, place.z]}>
       <InstancedPart name="land-fill" set={built.fill} geometry={geo.box()} material={materials.fill} receiveShadow={quality !== 'lite'} />
       <InstancedPart name="land-marks" set={built.marks} geometry={geo.box()} material={materials.marks} receiveShadow={quality !== 'lite'} />
-      {labels
-        ? groundSpots(fit, t).map(({ id, at, words }) => (
-            <GroundLabel key={id} position={at}>
-              {words}
-            </GroundLabel>
-          ))
-        : null}
+      <InstancedPart name="land-part-fill" set={bands.fill} geometry={geo.box()} material={materials.fill} />
+      <InstancedPart name="land-part-marks" set={bands.marks} geometry={geo.box()} material={materials.marks} />
+      {pieces && uses ? <LandUses pieces={pieces} quality={quality} /> : null}
+      {spots.map(({ id, at, words }) => (
+        <GroundLabel key={id} position={at}>
+          {words}
+        </GroundLabel>
+      ))}
     </group>
   );
 }

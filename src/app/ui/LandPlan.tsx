@@ -1,11 +1,71 @@
-import { useId, useState } from 'react';
+import { useId, useState, type CSSProperties, type ReactNode } from 'react';
 import { useI18n } from '@/context/I18nContext';
 import { LABEL_GAP, groundOf, lineUp, mainRow, planTurned, plotParts, type Ground } from '@/components/farm/scene/birdSpace';
 import { formatNumber } from '@/lib/format';
+import { pieceGround, type LandPieces, type Piece } from '@/lib/landPieces';
 import { cn } from '@/lib/utils';
 import { optionKey, type BirdType } from '@/types/farm';
 import type { LandFit } from '@/types/land';
 import { Notice } from './States';
+
+/** A piece of other ground on the picture, on the screen's axes. */
+interface Drawn {
+  id: string;
+  /** Which pattern fills it. */
+  look: Piece['kind'] | 'own';
+  box: Box;
+  /** For a use: A, B and so on, on the picture and in the list. */
+  letter?: string;
+}
+
+/**
+ * The fill of each kind of ground, told apart by its pattern and not only its colour. `u` is the size of one tile in the
+ * picture's units.
+ */
+function Patterns({ id, u }: { id: string; u: number }) {
+  const tile = (look: string, size: number, children: ReactNode, turn?: number) => (
+    <pattern id={`${id}-${look}`} width={size} height={size} patternUnits="userSpaceOnUse" patternTransform={turn ? `rotate(${turn})` : undefined}>
+      {children}
+    </pattern>
+  );
+  const wash = (className: string, size = u) => <rect width={size} height={size} className={className} />;
+  return (
+    <defs>
+      {/* Crop: rows. */}
+      {tile('crop', u, <>{wash('fill-success/20')}<rect width={u * 0.45} height={u} className="fill-success" /></>)}
+      {/* Pond: waves. */}
+      {tile('pond', u * 2, <>{wash('fill-info/30', u * 2)}<path d={`M0 ${u} q ${u / 2} ${-u * 0.7} ${u} 0 t ${u} 0`} fill="none" className="stroke-info" strokeWidth={u * 0.22} /></>)}
+      {/* Road: bricks of gravel, level. */}
+      {tile('road', u * 1.6, <>{wash('fill-muted-foreground/40', u * 1.6)}<rect y={u * 0.7} width={u} height={u * 0.22} className="fill-card" /></>)}
+      {/* Home: little houses. */}
+      {tile('home', u * 2, <>{wash('fill-straw/25', u * 2)}<path d={`M${u * 0.5} ${u * 1.6}v${-u * 0.7}l${u * 0.5} ${-u * 0.5}l${u * 0.5} ${u * 0.5}v${u * 0.7}z`} className="fill-straw-ink" /></>)}
+      {/* Not decided: slanting stripes, as the kept ground has always had. */}
+      {tile('undecided', u, <>{wash('fill-secondary')}<rect width={u * 0.4} height={u} className="fill-muted-foreground/50" /></>, 45)}
+      {/* Your own ground: plain. */}
+      {tile('own', u, wash('fill-secondary'))}
+      {/* Leased: thin stripes the other way. Bought: dots. Both let what lies under them show. */}
+      {tile('lease', u, <>{wash('fill-straw/20')}<rect width={u * 0.18} height={u} className="fill-straw-ink" /></>, -45)}
+      {tile('buy', u, <>{wash('fill-info/15')}<circle cx={u / 2} cy={u / 2} r={u * 0.2} className="fill-foreground" /></>)}
+    </defs>
+  );
+}
+
+/** The sample of a pattern beside its words. */
+function Swatch({ look }: { look: Drawn['look'] }) {
+  const id = useId();
+  return (
+    <svg aria-hidden="true" viewBox="0 0 32 24" className="h-6 w-8 shrink-0 rounded border border-foreground bg-card">
+      <Patterns id={id} u={7} />
+      <rect width={32} height={24} fill={`url(#${id}-${look})`} />
+    </svg>
+  );
+}
+
+const Letter = ({ children, ...at }: { children: string; className?: string; style?: CSSProperties; 'data-testid'?: string }) => (
+  <span {...at} aria-hidden="true" className={cn('flex h-5 w-5 items-center justify-center rounded border border-foreground bg-card text-label-12 font-bold leading-none text-foreground', at.className)}>
+    {children}
+  </span>
+);
 
 /** A round length for the scale bar: the largest of 1, 2 or 5 and their tens that is at most `most` metres. */
 function roundLength(most: number): number {
@@ -181,17 +241,38 @@ interface PictureProps {
   pointed: string | null;
   onPoint?: (id: string | null) => void;
   onOpenHouse?: (id: string) => void;
+  uses: Drawn[];
+  bands: Drawn[];
+  /** The whole plot, drawn at full size although a part of it is marked. */
+  large?: boolean;
 }
 
-function Picture({ view, badges = [], land, inner, reserved, houses, mark, label, pointed, onPoint, onOpenHouse }: PictureProps) {
+function Picture({ view, badges = [], land, inner, reserved, houses, mark, label, pointed, onPoint, onOpenHouse, uses, bands, large }: PictureProps) {
   const { t } = useI18n();
   const hatch = useId();
-  const bar = roundLength(mark ? view.width / 1.8 : view.width / 3);
+  const small = Boolean(mark) && !large;
+  const bar = roundLength(small ? view.width / 1.8 : view.width / 3);
   const phone = onPhone(view);
-  const stripe = view.width / (mark ? 20 : 45);
+  const stripe = view.width / (small ? 20 : 45);
+  // A letter where its piece has room for it on a phone and no house's number lies there.
+  const letters = small
+    ? []
+    : uses.flatMap(({ letter, box }) => {
+        const a = edges(box);
+        const b = edges(view);
+        const [x0, x1] = [Math.max(a.x0, b.x0), Math.min(a.x1, b.x1)];
+        const [y0, y1] = [Math.max(a.y0, b.y0), Math.min(a.y1, b.y1)];
+        if (!letter || (x1 - x0) * phone.scale < 18 || (y1 - y0) * phone.scale < 18) return [];
+        const x = ((x0 + x1) / 2 - view.x) * phone.scale;
+        const y = ((y0 + y1) / 2 - view.y) * phone.scale;
+        return badges.some((badge) => Math.abs(badge.x - x) < 24 && Math.abs(badge.y - y) < 24) ? [] : [{ letter, x, y }];
+      });
+  const other = ({ id, look, box }: Drawn) => (
+    <rect key={id} {...box} data-testid={small ? undefined : id} fill={`url(#${hatch}-${look})`} />
+  );
   return (
     // Never taller than a phone's screen leaves room for: a plot deeper than it is wide gets a narrower picture.
-    <div className={mark ? undefined : 'mx-auto'} style={{ width: `min(100%, ${(((mark ? 7 : 26) * view.width) / view.height).toFixed(2)}rem)` }}>
+    <div className={small ? undefined : 'mx-auto'} style={{ width: `min(100%, ${(((small ? 7 : 26) * view.width) / view.height).toFixed(2)}rem)` }}>
       <div className="relative" style={{ aspectRatio: `${view.width} / ${view.height}` }}>
         <svg role="img" aria-label={label} viewBox={`${view.x} ${view.y} ${view.width} ${view.height}`} className="absolute inset-0 h-full w-full">
           <defs>
@@ -200,6 +281,7 @@ function Picture({ view, badges = [], land, inner, reserved, houses, mark, label
               <rect width={stripe * 0.4} height={stripe} className="fill-muted-foreground/50" />
             </pattern>
           </defs>
+          {uses.length > 0 || bands.length > 0 ? <Patterns id={hatch} u={stripe} /> : null}
           <rect {...land} className="fill-secondary" />
           {reserved ? <rect {...reserved} fill={`url(#${hatch})`} data-testid={mark ? undefined : 'plan-reserved'} /> : null}
           {inner ? (
@@ -212,6 +294,18 @@ function Picture({ view, badges = [], land, inner, reserved, houses, mark, label
               vectorEffect="non-scaling-stroke"
             />
           ) : null}
+          {uses.map((use) => (
+            <g key={use.id} className="stroke-foreground" strokeWidth={1}>
+              <rect {...use.box} data-testid={small ? undefined : use.id} fill={`url(#${hatch}-${use.look})`} vectorEffect="non-scaling-stroke" />
+            </g>
+          ))}
+          {bands.map((band) => (
+            <g key={band.id}>
+              {other(band)}
+              {/* Leased ground has a broken outline, bought ground a whole one. */}
+              <rect {...band.box} fill="none" className="stroke-foreground" strokeWidth={2.5} strokeDasharray={band.look === 'lease' ? '9 5' : undefined} vectorEffect="non-scaling-stroke" />
+            </g>
+          ))}
           <rect {...land} fill="none" className="stroke-foreground" strokeWidth={2} vectorEffect="non-scaling-stroke" />
           {houses.map(({ id, sheds, open }) => (
             <g
@@ -241,6 +335,11 @@ function Picture({ view, badges = [], land, inner, reserved, houses, mark, label
             ) : null
           )}
         </svg>
+        {letters.map(({ letter, x, y }) => (
+          <Letter key={letter} data-testid={`plan-letter-${letter}`} className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2" style={{ left: `${(x / phone.width) * 100}%`, top: `${(y / phone.height) * 100}%` }}>
+            {letter}
+          </Letter>
+        ))}
         {/* Outside the SVG, so the letters keep their size however large the land is. */}
         {badges.map(({ house, x, y, room }) => (
           <span
@@ -301,6 +400,8 @@ export function LandPlan({
   openHouseId,
   onOpenHouse,
   className,
+  pieces,
+  cropName,
 }: {
   fit: LandFit;
   /** In the order of LandSheds': the number of a house is the same in both. */
@@ -308,6 +409,10 @@ export function LandPlan({
   openHouseId: string;
   onOpenHouse?: (id: string) => void;
   className?: string;
+  /** What the kept ground is for and which ground is leased or bought (piecesOf). */
+  pieces?: LandPieces;
+  /** A crop's name for its id; "Crop" without it. */
+  cropName?: (id: string) => string;
 }) {
   const { t } = useI18n();
   const [pointed, setPointed] = useState<string | null>(null);
@@ -334,25 +439,51 @@ export function LandPlan({
   // The farmer's own words for a plot: its long side is its length, whichever way the sheds run.
   const length = formatNumber(Math.max(fit.plot.lengthM, fit.plot.widthM));
   const width = formatNumber(Math.min(fit.plot.lengthM, fit.plot.widthM));
+  const listed = pieces && pieces.uses.length > 0 ? pieces.uses : [];
+  // The kept ground with no use given keeps its stripes; with no use at all it is all drawn as it always was.
+  const undecided = listed.length > 0 ? pieces!.undecided : null;
+  const uses: Drawn[] = listed.map((piece, i) => ({ id: `plan-use-${piece.index}`, look: piece.kind, box: box(pieceGround(piece)), letter: String.fromCharCode(65 + i) }));
+  const bands: Drawn[] = (pieces?.parts ?? []).map((piece) => ({ id: `plan-part-${piece.index}`, look: piece.kind, box: box(pieceGround(piece)) }));
+  const stripes = listed.length === 0 ? reserved : undecided && pieceGround(undecided);
   const whole = laidOut(view, rows);
   const near = closer(view, whole, rows, fit.edgeM * 1.3);
   const picture = {
     land,
     inner: inner && box(inner),
-    reserved: reserved && box(reserved),
+    reserved: stripes && box(stripes),
+    uses,
+    bands,
     houses: rows,
     pointed,
     label: t('land.view.planName', { length, width, sheds: shedWords(fit.placed.length) }),
   };
   const edge = { n: formatNumber(fit.edgeM) };
+  const otherGround = uses.length > 0 || bands.length > 0;
+  const area = (sqm: number) => t('land.uses.area', { area: formatNumber(Math.round(sqm)) });
+  const nameOf = (piece: Piece) => (piece.kind === 'crop' && piece.crop && cropName ? cropName(piece.crop) : t(`land.uses.${piece.kind}`));
+  const row = (key: string, look: Drawn['look'], name: string, facts: string, letter?: string) => (
+    <li key={key} className="flex min-h-8 items-center gap-3 leading-tight">
+      <Swatch look={look} />
+      {letter ? <Letter>{letter}</Letter> : null}
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-copy-16 font-semibold" title={name}>
+          {name}
+        </span>
+        <span className="block text-copy-14 text-muted-foreground">{facts}</span>
+      </span>
+    </li>
+  );
+  const banded = pieces?.parts ?? [];
+  const own = fit.plot.lengthM * fit.plot.widthM - banded.reduce((sum, piece) => sum + piece.areaSqm, 0);
 
   return (
     <figure data-testid="land-plan" className={cn('space-y-3', className)}>
       {near ? (
         <>
-          <div className="flex items-center gap-4">
-            <div className="w-28 shrink-0">
-              <Picture {...picture} view={view} mark={onLand(near.view, land)} />
+          {/* With other ground to see, the whole plot is drawn large: a thumbnail would hide what it is for. */}
+          <div className={otherGround ? 'space-y-2' : 'flex items-center gap-4'}>
+            <div className={otherGround ? undefined : 'w-28 shrink-0'}>
+              <Picture {...picture} view={view} mark={onLand(near.view, land)} large={otherGround} />
             </div>
             <p className="text-copy-14 leading-relaxed text-muted-foreground">{t('land.view.whole')}</p>
           </div>
@@ -365,12 +496,31 @@ export function LandPlan({
       <figcaption className="space-y-1 text-copy-14 leading-relaxed text-muted-foreground">
         <p>{t('land.view.size', { length, width })}</p>
         {fit.plot.assumedSquare ? <p>{t('land.view.square')}</p> : null}
-        {takenBy ? <p>{t(takenBy === 'reserved' ? 'land.view.reservedAll' : 'land.view.edgeAll', edge)}</p> : fit.edgeM > 0 ? <p>{t(reserved ? 'land.view.edgeLineBoth' : 'land.view.edgeLine', edge)}</p> : null}
-        {reserved ? <p>{t('land.view.reservedLine', { area: formatNumber(Math.round((reserved.x1 - reserved.x0) * (reserved.z1 - reserved.z0))) })}</p> : null}
+        {takenBy ? <p>{t(takenBy === 'reserved' ? 'land.view.reservedAll' : 'land.view.edgeAll', edge)}</p> : fit.edgeM > 0 ? <p>{t(reserved ? (uses.length > 0 ? 'land.uses.edgeLine' : 'land.view.edgeLineBoth') : 'land.view.edgeLine', edge)}</p> : null}
+        {reserved && uses.length === 0 ? <p>{t('land.view.reservedLine', { area: formatNumber(Math.round((reserved.x1 - reserved.x0) * (reserved.z1 - reserved.z0))) })}</p> : null}
         {fit.unplaced > 0 ? (
           <p className="font-semibold text-warning">{fit.unplaced === 1 ? t('land.view.unplacedOne') : t('land.view.unplaced', { count: formatNumber(fit.unplaced) })}</p>
         ) : null}
       </figcaption>
+
+      {listed.length > 0 ? (
+        <ul aria-label={t('land.uses.list')} className="space-y-2">
+          {listed.map((piece, i) =>
+            row(`use-${piece.index}`, piece.kind, nameOf(piece), [area(piece.areaSqm), ...(piece.kind === 'crop' && piece.irrigation ? [t(`land.uses.${piece.irrigation}`)] : [])].join(' · '), uses[i].letter)
+          )}
+          {undecided ? row('undecided', 'undecided', nameOf(undecided), area(undecided.areaSqm)) : null}
+        </ul>
+      ) : null}
+
+      {banded.length > 0 ? (
+        <div className="space-y-2">
+          <ul aria-label={t('land.uses.tenure')} className="space-y-2">
+            {own >= 1 ? row('own', 'own', t('land.uses.own'), area(own)) : null}
+            {banded.map((piece) => row(`part-${piece.index}`, piece.kind, nameOf(piece), area(piece.areaSqm)))}
+          </ul>
+          <p className="text-copy-14 leading-relaxed text-muted-foreground">{t('land.uses.where')}</p>
+        </div>
+      ) : null}
 
       <ul aria-label={t('land.view.houses')} className="space-y-2">
         {rows.map(({ placed: sheds, number, open, ...house }) => {

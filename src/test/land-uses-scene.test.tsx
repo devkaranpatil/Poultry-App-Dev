@@ -1,0 +1,129 @@
+import type { ReactNode } from 'react';
+import { act, createRoot, extend, type ReconcilerRoot } from '@react-three/fiber';
+import * as THREE from 'three';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { LandGround } from '@/components/farm/scene/LandGround';
+import { LandUses } from '@/components/farm/scene/LandUses';
+import { I18nProvider } from '@/context/I18nContext';
+import { piecesOf } from '@/lib/landPieces';
+import type { FarmLand, LandUse } from '@/types/land';
+import { landFit } from './fixtures/landFits';
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+extend(THREE);
+let root: ReconcilerRoot<HTMLCanvasElement>;
+let holder: HTMLDivElement;
+
+beforeEach(() => {
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+  holder = document.createElement('div');
+  const canvas = document.createElement('canvas');
+  holder.append(canvas);
+  document.body.append(holder);
+  const gl = { domElement: canvas, render() {}, setSize() {}, setPixelRatio() {}, shadowMap: {}, xr: { addEventListener() {}, removeEventListener() {} } };
+  root = createRoot(canvas).configure({ gl: gl as unknown as THREE.WebGLRenderer, frameloop: 'never', size: { width: 360, height: 640, top: 0, left: 0 } });
+});
+afterEach(async () => {
+  await act(async () => root.unmount());
+  holder.remove();
+  vi.restoreAllMocks();
+});
+
+async function draw(node: ReactNode) {
+  let scene!: THREE.Scene;
+  await act(async () => {
+    scene = root.render(<I18nProvider>{node}</I18nProvider>).getState().scene;
+  });
+  scene.updateMatrixWorld(true);
+  return scene;
+}
+const meshes = (scene: THREE.Scene) => {
+  const found: THREE.InstancedMesh[] = [];
+  scene.traverse((each) => (each as THREE.InstancedMesh).isInstancedMesh && found.push(each as THREE.InstancedMesh));
+  return found;
+};
+const count = (scene: THREE.Scene, name: string) => (scene.getObjectByName(name) as THREE.InstancedMesh | undefined)?.count ?? 0;
+const all = (scene: THREE.Scene) => meshes(scene).reduce((sum, mesh) => sum + mesh.count, 0);
+
+const fitOf = (side: number, keptShare: number) => landFit({ placed: [], plot: { lengthM: side, widthM: side, assumedSquare: false }, reserved: { side: 'z', depthM: side * keptShare } });
+const fit = fitOf(100, 0.5);
+const piecesFor = (uses: LandUse[], of = fit, parts?: FarmLand['parts']) => piecesOf(of, { areaSqm: of.plot.lengthM * of.plot.widthM, uses, parts });
+const crop = (areaSqm: number, id?: string, irrigation?: LandUse['irrigation']): LandUse => ({ kind: 'crop', areaSqm, crop: id, irrigation });
+
+describe('the ground beside the sheds in 3D', () => {
+  it('draws rows of low, tall and rice crops in their own looks, rice in water', async () => {
+    const scene = await draw(<LandUses pieces={piecesFor([crop(1500, 'groundnut'), crop(1500, 'sugarcane'), crop(1500, 'rice')])} quality="high" />);
+    for (const name of ['land-crop-low', 'land-crop-tall', 'land-crop-rice']) expect(count(scene, name), name).toBeGreaterThan(20);
+    expect(count(scene, 'land-use-water')).toBe(1);
+    expect(count(scene, 'land-use-lines')).toBe(0);
+    for (const name of ['maize', 'sorghum']) expect(count(await draw(<LandUses pieces={piecesFor([crop(900, name)])} quality="high" />), 'land-crop-tall')).toBeGreaterThan(0);
+  });
+
+  it('adds drip lines or sprinklers only when chosen', async () => {
+    const drip = await draw(<LandUses pieces={piecesFor([crop(2000, 'groundnut', 'drip')])} quality="high" />);
+    expect(count(drip, 'land-use-lines')).toBeGreaterThan(5);
+    expect(count(drip, 'land-use-spray')).toBe(0);
+    const spray = await draw(<LandUses pieces={piecesFor([crop(2000, 'groundnut', 'sprinkler')])} quality="high" />);
+    expect(count(spray, 'land-use-spray')).toBeGreaterThan(0);
+    expect(count(spray, 'land-use-lines')).toBe(count(spray, 'land-use-spray'));
+  });
+
+  it('draws a pond, a road and a home', async () => {
+    const scene = await draw(<LandUses pieces={piecesFor([{ kind: 'pond', areaSqm: 1000 }, { kind: 'road', areaSqm: 800 }, { kind: 'home', areaSqm: 600 }])} quality="high" />);
+    expect(count(scene, 'land-use-water')).toBe(1);
+    expect(count(scene, 'land-use-roof')).toBe(1);
+    expect(count(scene, 'land-use-lines')).toBeGreaterThanOrEqual(8);
+  });
+
+  it.each(['high', 'balanced', 'lite'] as const)('stays within 4,000 instances on 500 acres at %s', async (quality) => {
+    const big = fitOf(1422.4, 0.9);
+    const uses = [crop(300000, 'maize', 'drip'), crop(300000, 'groundnut', 'sprinkler'), crop(300000, 'rice', 'drip'), crop(300000, 'sugarcane', 'sprinkler'), crop(300000, 'onion', 'drip'), crop(200000, 'cotton', 'sprinkler')];
+    const scene = await draw(<LandUses pieces={piecesFor(uses, big)} quality={quality} />);
+    expect(all(scene)).toBeLessThanOrEqual(4000);
+    expect(all(scene)).toBeGreaterThan(500);
+  });
+
+  it('keeps the rows inside their piece, on a strip eight times as long as deep', async () => {
+    const thin = landFit({ placed: [], plot: { lengthM: 100, widthM: 400, assumedSquare: false }, reserved: { side: 'x', depthM: 12.5 } });
+    const pieces = piecesFor([crop(1250, 'maize')], thin);
+    const scene = await draw(<LandUses pieces={pieces} quality="high" />);
+    const box = new THREE.Box3().setFromObject(scene.getObjectByName('land-crop-tall')!);
+    const [piece] = pieces.uses;
+    expect(box.min.x).toBeGreaterThanOrEqual(piece.x - piece.widthM / 2 - 1e-6);
+    expect(box.max.x).toBeLessThanOrEqual(piece.x + piece.widthM / 2 + 1e-6);
+    expect(box.min.z).toBeGreaterThanOrEqual(piece.z - piece.lengthM / 2 - 1e-6);
+    expect(box.max.z).toBeLessThanOrEqual(piece.z + piece.lengthM / 2 + 1e-6);
+  });
+
+  it('frees its shapes and materials', async () => {
+    const scene = await draw(<LandUses pieces={piecesFor([crop(2000, 'maize')])} quality="high" />);
+    const mesh = scene.getObjectByName('land-crop-tall') as THREE.InstancedMesh;
+    const freed = vi.fn();
+    mesh.geometry.addEventListener('dispose', freed);
+    (mesh.material as THREE.Material).addEventListener('dispose', freed);
+    await draw(null);
+    expect(freed).toHaveBeenCalledTimes(2);
+  });
+
+  it('is drawn by the ground, with leased and bought bands and their names', async () => {
+    const pieces = piecesFor([crop(1000, 'maize')], fit, [{ kind: 'lease', areaSqm: 2000 }, { kind: 'buy', areaSqm: 1000 }]);
+    const scene = await draw(<LandGround fit={fit} openHouseId="h1" quality="high" pieces={pieces} />);
+    expect(count(scene, 'land-crop-tall')).toBeGreaterThan(0);
+    expect(count(scene, 'land-part-fill')).toBe(2);
+    expect(count(scene, 'land-part-marks')).toBeGreaterThan(20);
+    expect(holder).toHaveTextContent('Leased ground: 2,000 sq m');
+    expect(holder).toHaveTextContent('Bought ground: 1,000 sq m');
+    expect(holder).toHaveTextContent('Crop: 1,000 sq m');
+    expect(holder).toHaveTextContent('Not decided yet: 4,000 sq m');
+    expect(holder).not.toHaveTextContent('Kept for other uses');
+  });
+
+  it('leaves the ground as it was without parts and uses', async () => {
+    const plain = await draw(<LandGround fit={fit} openHouseId="h1" quality="high" />);
+    const before = meshes(plain).map((mesh) => [mesh.name, mesh.count]);
+    const words = holder.textContent;
+    const same = await draw(<LandGround fit={fit} openHouseId="h1" quality="high" pieces={piecesFor([])} />);
+    expect(meshes(same).map((mesh) => [mesh.name, mesh.count])).toEqual(before);
+    expect(holder.textContent).toBe(words);
+  });
+});

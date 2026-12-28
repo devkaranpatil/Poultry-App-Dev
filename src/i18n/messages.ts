@@ -2175,6 +2175,25 @@ export const messages: Record<Locale, Record<string, string>> = {
     "land.view.live.more": "Details",
     "land.view.live.less": "Hide",
     // land: view (end)
+    // landcost: view (start)
+    "land.uses.crop": "Crop",
+    "land.uses.pond": "Pond",
+    "land.uses.road": "Road",
+    "land.uses.home": "Home",
+    "land.uses.undecided": "Not decided yet",
+    "land.uses.lease": "Leased ground",
+    "land.uses.buy": "Bought ground",
+    "land.uses.own": "Your own ground",
+    "land.uses.area": "{area} sq m",
+    "land.uses.named": "{name}: {area} sq m",
+    "land.uses.list": "Ground beside the sheds",
+    "land.uses.tenure": "Whose ground it is",
+    "land.uses.surface": "flood watering",
+    "land.uses.drip": "drip lines",
+    "land.uses.sprinkler": "sprinklers",
+    "land.uses.where": "Where the leased and bought ground lies is only an example.",
+    "land.uses.edgeLine": "Dashed line: {n} m is kept free along the edge and beside the other ground.",
+    // landcost: view (end)
     // land: guide (start)
     "land.area.acre": "1 acre",
     "land.area.acres": "{n} acres",
