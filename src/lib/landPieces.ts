@@ -1,5 +1,6 @@
 import { plotParts, type Ground } from '@/components/farm/scene/birdSpace';
 import { formatNumber } from '@/lib/format';
+import { CROP_IDS } from '@/lib/houseRules';
 import type { FarmLand, Irrigation, LandFit, LandPart, LandUseKind } from '@/types/land';
 
 /**
@@ -105,12 +106,9 @@ export function clearOfUses(band: Piece, { uses, kept }: LandPieces): Ground | n
   return left.x1 - left.x0 > 1e-6 && left.z1 - left.z0 > 1e-6 ? left : null;
 }
 
-/** The crops of shared/crop-norms.json; each has its name under `land.crop.<id>`. */
-export const CROP_IDS: readonly string[] = ['rice', 'sugarcane', 'groundnut', 'sorghum', 'maize', 'ragi', 'cotton', 'blackgram', 'soybean', 'sesame', 'sunflower'];
-
-/** What a piece is called: a crop by its name, anything else by its kind. */
+/** What a piece is called: a crop by its name (`land.crop.<id>`), anything else by its kind. */
 export function pieceName(piece: Piece, t: Translate): string {
-  const named = piece.kind === 'crop' && piece.crop !== undefined && CROP_IDS.includes(piece.crop);
+  const named = piece.kind === 'crop' && CROP_IDS.has(piece.crop);
   return t(named ? `land.crop.${piece.crop}` : `land.uses.${piece.kind}`);
 }
 

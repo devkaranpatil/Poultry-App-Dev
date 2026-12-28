@@ -85,7 +85,7 @@ export const areaOf = (lengthM: number, widthM: number) => Math.round(lengthM * 
 const LOAN_RANGES = { loanSharePct: LAND_RANGES.percent, interestPct: { min: 0, max: 30 }, tenureYears: { min: 1, max: 15 }, moratoriumMonths: { min: 0, max: 36 } };
 const LOAN_FREQUENCIES = ['monthly', 'quarterly', 'half-yearly'];
 /** The crops a use may name; an id that is none of them is dropped and the ground is kept. */
-const CROP_IDS: ReadonlySet<unknown> = new Set(cropNorms.crops.map((crop) => crop.id));
+export const CROP_IDS: ReadonlySet<unknown> = new Set(cropNorms.crops.map((crop) => crop.id));
 const USE_KINDS = new Set(['crop', 'pond', 'road', 'home']);
 const IRRIGATION = new Set(['surface', 'drip', 'sprinkler']);
 /** Sq m that pieces may be over their ground by, from each being rounded on its own. */

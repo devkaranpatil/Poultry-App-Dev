@@ -7,7 +7,7 @@
 // A list of known words is not enough for what changes the farm (lease, buy, a crop): one known word can turn a sentence
 // round. Those are read only in a closed form, further down.
 
-const { LAND_LIMITS } = require("../validators/houseRules");
+const { LAND_LIMITS, LAND_MONEY } = require("../validators/houseRules");
 const { MAX_CHARS, readLandWish } = require("./landWords");
 const { HYPOTHETICAL } = require("./orderWords");
 const { landAreaSqm, SQM_PER_ACRE } = require("./poultry/shedLayout");
@@ -351,10 +351,9 @@ function isForAll(said, area, sumAt) {
 }
 
 /**
- * The most a yearly rent or a price may be: 1,000 crore. It is the server's LAND_MONEY, which is being added on another
- * branch and cannot be imported yet; the two are to be joined when the branches are merged.
+ * The most a yearly rent or a price may be: 1,000 crore. It is what a saved farm may hold.
  */
-const MAX_LAND_MONEY = 10_000_000_000;
+const MAX_LAND_MONEY = LAND_MONEY.max;
 
 /** "Lease 1 acre at 40,000 a year" or "buy 2 acres at 15 lakh an acre", with only what was said. */
 function orderFor(kind, said) {
