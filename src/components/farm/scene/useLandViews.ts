@@ -66,7 +66,8 @@ export function useLandViews(config: FarmConfig, look: (request: LookRequest) =>
   const boxes = useMemo(() => (fit ? groundBoxes(fit, config.id, open) : null), [fit, config.id, open.length, open.width]);
 
   // Without land there is no whole of it to look at.
-  const scope: ViewScope = asked === 'land' && !fit ? 'shed' : asked;
+  const landGone = asked === 'land' && !fit;
+  const scope: ViewScope = landGone ? 'shed' : asked;
 
   // The camera is sent again when the view is opened or what it looks at moves or changes size, never for a redraw.
   const opened = scope === 'shed' ? null : `${scope}|${config.id}|${showAll}`;
@@ -107,7 +108,7 @@ export function useLandViews(config: FarmConfig, look: (request: LookRequest) =>
     };
   }, [config, age, quality]);
 
-  return { phone, insets, photo, openId: config.id, scope, setScope, showAll, setShowAll, far: boxes?.far ?? false, age, setAge, houses, fit, space };
+  return { phone, insets, landGone, photo, openId: config.id, scope, setScope, showAll, setShowAll, far: boxes?.far ?? false, age, setAge, houses, fit, space };
 }
 
 export type LandViews = ReturnType<typeof useLandViews>;

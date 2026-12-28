@@ -197,6 +197,12 @@ export function useSceneController({
     [requestCamera, setScope]
   );
 
+  // The land was removed while all of it was on screen: the view closes as its own button closes it, so the camera comes
+  // back to the shed and an undo does not jump into the land again.
+  useEffect(() => {
+    if (land.landGone) goToView('auto');
+  }, [land.landGone, goToView]);
+
   /** To all the land or the floor; the shed view is the usual overview. */
   const lookAt = useCallback(
     (next: ViewScope) => {
