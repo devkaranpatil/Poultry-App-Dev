@@ -633,7 +633,10 @@ describe('nothing the guide reads today is taken', () => {
   const isTaken = (text: string) => {
     const wish = readLandCostWish(text);
     if (!wish || (wish.kind === 'not-enough' && readLandWish(text)?.kind === 'land-short')) return false;
-    const today = say({ text, ...farm, runCalculation: runPoultryCalculation }).kind;
+    const found = say({ text, ...farm, runCalculation: runPoultryCalculation });
+    // say() now asks this reader itself (services/landCostTalk.js): its own answer is nobody else's.
+    if (found.question?.id.startsWith('land-cost-') || found.facts?.some((fact: { id: string }) => fact.id.startsWith('cost-'))) return false;
+    const today = found.kind;
     return today !== 'unclear' && !(today === 'offer' && wish.priceInr >= 1e5);
   };
 

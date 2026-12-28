@@ -4,6 +4,7 @@ import { houses } from '@/lib/shedGroups';
 import { SQM_PER_GUNTHA, SQM_PER_SQFT } from '@/lib/startAnswers';
 import type { FarmFact } from '@/services/calculation.service';
 import { optionKey, type FarmConfig } from '@/types/farm';
+import { costFactText } from './landCostText';
 import { rupees } from './words';
 
 /** The guide's words about land, space and houses: the server sends what it found (backend/services/landTalk.js). */
@@ -77,6 +78,7 @@ function factText(fact: FarmFact, t: TranslateFn, unit?: LandUnit): string {
   const n = (key: string) => formatNumber(Number(fact[key]));
   const bird = () => t(optionKey('bird', String(fact.bird)));
   const sizes = () => ({ sheds: n('sheds'), length: n('lengthM'), width: n('widthM') });
+  if (fact.id.startsWith('cost-')) return costFactText(fact, t, area);
   switch (fact.id) {
     case 'space': {
       const source = t(`land.source.${String(fact.source)}`);

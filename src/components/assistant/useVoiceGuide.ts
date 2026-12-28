@@ -53,6 +53,10 @@ const TALK_QUESTIONS = new Set(['budget', 'land', 'what-wrong']);
 /** An answer without what only the eye needs: source numbers and Markdown. */
 export const forVoice = (text: string) => text.replace(/\[\d+(?:,\s*\d+)*\]/g, '').replace(/[*_#`>|]+/g, ' ').replace(/^\s*-\s+/gm, '').replace(/[ \t]{2,}/g, ' ').trim();
 
+/** What of the land is in the farm's year. */
+const groundMoney = ({ config: { land } }: { config: FarmConfig }) =>
+  JSON.stringify([land?.manureToCropsPct ?? 0, land?.parts?.map((part) => (part.kind === 'lease' ? (part.rentInrPerYear ?? 0) : 0)).filter(Boolean) ?? [], land?.uses?.map((use) => use.profitInrPerYear ?? 0).filter(Boolean) ?? []]);
+
 const baseOf = (farm: Omit<GuideFarm, 'figures' | 'loanTerms'> | null) => (farm ? JSON.stringify([farm.key, farm.config, farm.assumptions]) : '');
 
 /**
@@ -203,8 +207,9 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
     hands.act(actions);
     setBefore(farm);
     const next = baseOf({ key: farm.key, config: tried.farm.config, assumptions: tried.farm.assumptions });
-    // Loan terms and the land do not change what the farm costs or makes.
-    if (next === base || actions.every((each) => each.action.startsWith('land'))) return tell(text, spoken);
+    // Loan terms do not change what the farm costs or makes, nor does the land unless its rent, its crops' profit or
+    // its manure does.
+    if (next === base || (actions.every((each) => each.action.startsWith('land') || each.action === 'manureToCrops') && groundMoney(hands.farm) === groundMoney(tried.farm))) return tell(text, spoken);
     stop();
     setSaid(text);
     setAloud(spoken);

@@ -5,6 +5,7 @@
 const ACTIONS = require("../../shared/farm-actions.json");
 const QUESTION_WORDS = require("../../shared/question-words.json");
 const { bargain, isGoal, namesMoney, namesProfit } = require("./bargain");
+const { answerLandCost, answerLandCostAsked } = require("./landCostTalk");
 const { answerLandAsked, answerLandWish, landBeyondLimit, refillLand } = require("./landTalk");
 const { withPlacings } = require("./placings");
 const { isForAdvisor, readAnswer, readHouse, readHouseOrder, readOrder, withoutNumbers } = require("./orders");
@@ -52,13 +53,18 @@ function say(input, isGuarded = false) {
     return { kind: "do", actions, ...(allowed ? { talk: allowed } : {}) };
   };
 
-  const about = { text, config: now.config, assumptions: now.assumptions, land, talk, question, result: base.result, runCalculation, resume: (ground) => bargaining(false, ground) };
+  const about = { text, config: now.config, assumptions: now.assumptions, land, talk, question, result: base.result, kinds: base.kinds, loanTerms, runCalculation, resume: (ground) => bargaining(false, ground) };
 
   const bargaining = (isGoal, ground) => converse({ ground, text, talk, question, isGoal, config: now.config, assumptions: now.assumptions, land, runCalculation, refill: (so, allowed) => refillLand(about, so, allowed) });
 
   // More land than the planner takes is said before a talk can keep it.
   const beyond = landBeyondLimit(about);
   if (beyond) return beyond;
+  // The answer to a question about paying for land or about a crop (services/landCostTalk.js).
+  if (question?.id?.startsWith("land-cost-") || question?.id === "land-size") {
+    const answered = answerLandCostAsked(about);
+    if (answered) return answered;
+  }
   if (question?.words || question?.id === "land") {
     const answered = answerLandAsked(about);
     if (answered) return answered;
@@ -92,6 +98,10 @@ function say(input, isGuarded = false) {
   if (housed?.actions) return carryOut(housed.actions);
   if (housed?.question) return { kind: "ask", question: housed.question };
   if (housed?.oneHouse) return { kind: "tell", facts: [{ id: "one-house" }] };
+
+  // Paying for land and farming beside the sheds: "buy 2 acres for 15 lakh" is land, not a farm for 15 lakh.
+  const paid = answerLandCost(about);
+  if (paid) return paid;
 
   const step = bargaining(false);
   if (step) return step;
