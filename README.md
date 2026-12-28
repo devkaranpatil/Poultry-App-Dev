@@ -136,6 +136,10 @@ A farm has five places: **Farm**, **Today**, **Will it pay?**, **Loan** and **Re
   asks about money and land, then offers up to three farms, and takes "too costly" or "no cages" into account. She reads
   sentences by fixed rules; harder ones go to the hosted model for signed-in farmers, and its answer is checked against
   the farmer's own words. When she is not sure, she changes nothing.
+- **Your land:** give its size or its two sides and see on a plan and in 3D whether the sheds fit, with the gaps between
+  them, how many birds the land holds, and ways to fit more. Less space per bird than the official figure is never
+  suggested, and shows a warning if you choose it.
+- **Several houses:** up to 10 on one farm, each with its own name, size and birds.
 - **Different birds in different sheds:** broilers, layers in cages or on litter, and improved desi on one farm, each
   with its own prices, and the whole farm's cost and profit added up.
 - **Today, the farm manager** (for a farm saved in an account): start a flock, write each day's deaths, feed and eggs,

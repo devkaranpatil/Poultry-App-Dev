@@ -21,7 +21,7 @@ const tidy = (text) =>
     .replace(/(\d),(?=\d)/g, "$1")
     .replace(/(\d)([a-z\u0904-\u0939])/g, "$1 $2")
     .replace(/\s+/g, " ")
-    .replace(/([\p{L}\p{N}]+) and a half(?![a-z])/gu, "sadhe $1")
+    .replace(/(?<![\p{L}\p{N}])([\p{L}\p{N}]+) and a half(?![a-z])/gu, "sadhe $1")
     .trim();
 
 const table = (...lists) => new Map(lists.flatMap(Object.entries).flatMap(([value, words]) => fold(words).split(" ").map((word) => [word, Number(value)])));

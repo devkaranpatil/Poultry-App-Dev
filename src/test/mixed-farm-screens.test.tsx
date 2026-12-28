@@ -54,11 +54,12 @@ describe('another bird on the farm screen', () => {
     expect(birdsKept(middle.config!)).toEqual(['layer-cage', bird]);
     await waitFor(() => expect(cost()).not.toBe(alone));
     const both = cost();
-    const sheds = within(screen.getByTestId('shed-switch')).getAllByRole('button');
-    expect(sheds.map((each) => each.getAttribute('aria-pressed'))).toEqual(['true', 'false']);
+    const sheds = within(screen.getByTestId('shed-switch')).getAllByRole('button').filter((each) => each.hasAttribute('aria-pressed'));
+    expect(sheds.map((each) => each.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
 
     // Looking at the other sheds changes no money and is no step to undo.
-    fireEvent.click(sheds[1]);
+    // Houses stand in the order they were added, whichever is open.
+    fireEvent.click(sheds[0]);
     expect(middle.config!.birdType).toBe(bird);
     await waitFor(() => expect(cost()).toBe(both));
     fireEvent.click(screen.getByTestId('viewport-undo'));
@@ -66,24 +67,24 @@ describe('another bird on the farm screen', () => {
     await waitFor(() => expect(cost()).toBe(alone));
 
     fireEvent.click(screen.getByRole('button', { name: /^\+ Layers? .*cage/i }));
-    // The bird can't be chosen for these sheds too, and the reason is the true one.
-    expect(screen.getByText('Has its own shed on this farm')).toBeInTheDocument();
-    await act(async () => void fireEvent.click(screen.getByRole('button', { name: /^Remove the sheds for .*cage/i })));
+    // A bird of another house can be chosen for these sheds too.
+    expect(screen.queryByText('Has its own shed on this farm')).toBeNull();
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: /^Remove .*cage/i })));
     expect(birdsKept(middle.config!)).toEqual([bird]);
   });
 });
 
 describe('the money pages of a farm with different birds', () => {
-  const page = (step: ResultStepId, onOpenBirds = vi.fn()) => {
+  const page = (step: ResultStepId, onOpenHouse = vi.fn()) => {
     const nothing = vi.fn();
     render(
       <MemoryRouter>
         <I18nProvider>
-          <StepViews step={step} onNavigate={nothing} config={mixed.config} result={result} isLoading={false} calculationError={null} onRetry={nothing} ready missingItems={[]} assumptions={result.assumptions} onAssumptionsChange={nothing} financials={result.returns} sitingTicks={{}} onSitingTicksChange={nothing} loanTerms={loanTerms} onLoanTermsChange={nothing} onShare={nothing} includeAiSummary onIncludeAiSummaryChange={nothing} onOpenBirds={onOpenBirds} />
+          <StepViews step={step} onNavigate={nothing} config={mixed.config} result={result} isLoading={false} calculationError={null} onRetry={nothing} ready missingItems={[]} assumptions={result.assumptions} onAssumptionsChange={nothing} financials={result.returns} sitingTicks={{}} onSitingTicksChange={nothing} loanTerms={loanTerms} onLoanTermsChange={nothing} onShare={nothing} includeAiSummary onIncludeAiSummaryChange={nothing} onOpenHouse={onOpenHouse} />
         </I18nProvider>
       </MemoryRouter>
     );
-    return onOpenBirds;
+    return onOpenHouse;
   };
 
   it.each(['cost', 'earnings'] as const)('%s shows the whole farm first, and which sheds the rest is about', (step) => {
@@ -93,7 +94,7 @@ describe('the money pages of a farm with different birds', () => {
     expect(table.getByText(formatINRCompact(totals.projectCost))).toBeInTheDocument();
     expect(screen.getByText(/The figures below are for these sheds only/)).toBeInTheDocument();
     fireEvent.click(within(screen.getByTestId('shed-switch')).getByRole('button', { pressed: false }));
-    expect(open).toHaveBeenCalledWith('broiler');
+    expect(open).toHaveBeenCalledWith('h1');
   });
 
   it('the loan is for all the sheds', () => {
@@ -147,14 +148,17 @@ describe('what leaves the app', () => {
 });
 
 describe('the sheds on the ground', () => {
-  it('stand the official distance apart, by turns left and right', () => {
-    const [group] = mixed.config.others!;
-    const { placed, width, length } = farmYard({ length: 10, width: 8, others: [group, { ...group, length: 40 }, group] });
-    expect(placed[0].x).toBeCloseTo(-(4 + OTHER_BIRDS_GAP_M + group.width / 2));
-    expect(placed[1].x).toBeCloseTo(-placed[0].x);
-    expect(placed[0].x - placed[2].x).toBeCloseTo(group.width + OTHER_BIRDS_GAP_M);
-    expect(width).toBeCloseTo(2 * (Math.abs(placed[2].x) + group.width / 2));
+  it('stand the official distance from another bird’s, and the planner’s gap from their own, by turns left and right', () => {
+    const [layers] = mixed.config.others!.map((group) => ({ ...group, birdType: 'layer-cage' as const }));
+    const own = { ...layers, id: 'h3', birdType: 'broiler' as const };
+    const { placed, width, length } = farmYard({ birdType: 'broiler', length: 10, width: 8, others: [layers, own, { ...layers, id: 'h4', length: 40 }, { ...own, id: 'h5' }] });
+    expect(placed[0].x).toBeCloseTo(-(4 + OTHER_BIRDS_GAP_M + layers.width / 2));
+    // The open shed's own bird: 10 m is enough.
+    expect(placed[1].x).toBeCloseTo(4 + 10 + own.width / 2);
+    expect(placed[0].x - placed[2].x).toBeCloseTo(layers.width + 10);
+    expect(placed[3].x - placed[1].x).toBeCloseTo(own.width + 10);
+    expect(width).toBeCloseTo(2 * Math.max(Math.abs(placed[2].x) + layers.width / 2, placed[3].x + own.width / 2));
     expect(length).toBe(40);
-    expect(farmYard({ length: 10, width: 8 })).toEqual({ placed: [], length: 10, width: 8 });
+    expect(farmYard({ birdType: 'broiler', length: 10, width: 8 })).toEqual({ placed: [], length: 10, width: 8 });
   });
 });

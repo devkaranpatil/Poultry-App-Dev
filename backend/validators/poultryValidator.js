@@ -9,6 +9,7 @@
 const LIMITS = require("../../shared/poultry-limits.json");
 const INDIA_LOCATIONS = require("../../shared/india-locations.json");
 const { NORMS, isSupported } = require("../data/poultry/norms");
+const { landProblem } = require("./houseRules");
 
 const BIRD_TYPES = Object.keys(NORMS.birdTypes);
 const HOUSING_SYSTEMS = Object.keys(NORMS.housingSystems);
@@ -98,6 +99,11 @@ function validatePoultryConfig(config) {
   if (!errors.farmingModel && !errors.birdType && farmingModel === "contract" && NORMS.birdTypes[birdType].product === "eggs") {
     errors.farmingModel = "Contract farming is for meat birds; layer farms sell their own eggs";
   }
+
+  /* ---------- NAME AND LAND ---------- */
+  if (config.name !== undefined && typeof config.name !== "string") errors.name = "The name of a house must be text";
+  const land = config.land === undefined ? null : landProblem(config.land);
+  if (land) errors.land = land;
 
   /* ---------- LOCATION ---------- */
   const { stateName, district } = config;

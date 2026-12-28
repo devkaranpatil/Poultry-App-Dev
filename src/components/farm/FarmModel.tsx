@@ -37,6 +37,8 @@ interface FarmModelProps {
    * clutter the view when nothing is being edited.
    */
   guides?: readonly GuideKey[];
+  /** For looking at the floor: no roof or frame over it, and nothing on it (cages stay, hens in them are not on the floor). */
+  floorOnly?: boolean;
 }
 
 type GuideKey = 'length' | 'width' | 'eavesHeight' | 'ridgeHeight';
@@ -110,7 +112,7 @@ function DimensionLine({
   );
 }
 
-export function FarmModel({ config, buildStage = 6, quality = 'high', focusHighlight = null, guides = NO_GUIDES, clock, environment = DEFAULT_ENVIRONMENT }: FarmModelProps) {
+export function FarmModel({ config, buildStage = 6, quality = 'high', focusHighlight = null, guides = NO_GUIDES, clock, environment = DEFAULT_ENVIRONMENT, floorOnly = false }: FarmModelProps) {
   const {
     length, width, eavesHeight, ridgeHeight, roofType, housingSystem, frameMaterial, roofSheet, sideWalls, entry,
     birdType, cageTiers, feedingSystem, stockingDensity,
@@ -136,11 +138,12 @@ export function FarmModel({ config, buildStage = 6, quality = 'high', focusHighl
   const closed = sideWalls === 'closed-tunnel';
 
   const showFloor = buildStage >= 1;
-  const showFrame = buildStage >= 2;
-  const showRoof = buildStage >= 3;
+  const bare = floorOnly && interior.mode !== 'cage';
+  const showFrame = buildStage >= 2 && !floorOnly;
+  const showRoof = buildStage >= 3 && !floorOnly;
   const showWalls = buildStage >= 4;
-  const showSystems = buildStage >= 5;
-  const showBirds = buildStage >= 6;
+  const showSystems = buildStage >= 5 && !bare;
+  const showBirds = buildStage >= 6 && !bare;
   const entryZ = halfLength + entryDepth(entry);
 
   return (

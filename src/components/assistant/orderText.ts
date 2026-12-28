@@ -1,11 +1,15 @@
 import type { useI18n } from '@/context/I18nContext';
-import { birdsKept, openBirds } from '@/lib/shedGroups';
+import { birdsKept, birdsOnFarm, houseFootprints, houses, openHouse } from '@/lib/shedGroups';
+import { tightHouses } from '@/lib/farmLand';
+import { fitOnLand } from '@/lib/landFit';
 import { FARM_ACTIONS, type FarmAction, type Refusal } from '@/lib/farmActions';
 import { changedFields, type FarmState } from '@/lib/farmState';
 import { flockSize } from '@/lib/flock';
 import { formatINR, formatNumber } from '@/lib/format';
 import type { ServerQuestion } from '@/services/calculation.service';
 import { optionKey, type FarmConfig } from '@/types/farm';
+import { areaText, houseLabel, houseSpoken, type LandUnit } from './landText';
+import { compareHouseIds } from '@/lib/houseRules';
 import { rupees } from './words';
 
 type TranslateFn = ReturnType<typeof useI18n>['t'];
@@ -20,6 +24,8 @@ export interface Money {
 /** One question of the guide, with the answers that can also be tapped. */
 export interface Asked extends ServerQuestion {
   text: string;
+  /** What is read aloud, where that is less than what is written. */
+  aloud?: string;
   choices: Array<{ id: string; label: string; actions: FarmAction[] }>;
 }
 
@@ -28,6 +34,8 @@ const NAME: Record<string, string> = {
   sideWalls: 'design.tab.sideWalls', entry: 'design.tab.entry', feeding: 'design.tab.feeding', cageTiers: 'design.cageTiers', state: 'left.state', district: 'left.district', category: 'design.category',
   length: 'left.length', width: 'left.width', eavesHeight: 'left.eaves', ridgeHeight: 'left.ridge', sheds: 'start.result.shedCount', floorSpace: 'design.stockingDensity', birds: 'assist.row.birds',
   addBirds: 'groups.add', openBirds: 'groups.openName', removeBirds: 'groups.openName',
+  addHouse: 'land.name.addHouse', openHouse: 'land.name.openHouse', removeHouse: 'land.name.removeHouse', houseName: 'land.name.houseName',
+  landArea: 'land.name.landArea', landLength: 'land.name.landLength', landWidth: 'land.name.landWidth', landReserved: 'land.name.landReserved',
   loanSharePct: 'loan.share', interestPct: 'loan.interest', tenureYears: 'loan.tenure', moratoriumMonths: 'loan.moratorium', loanFrequency: 'loan.frequency',
 };
 /** The options.* group a choice's values are named under. */
@@ -48,6 +56,7 @@ export function valueOf(id: string, value: unknown, t: TranslateFn): string {
   if (value === null || value === undefined || value === '') return t('order.usual');
   if (VALUES[id]) return t(optionKey(VALUES[id], String(value)));
   if (id === 'loanFrequency') return t(`loan.freq.${String(value)}`);
+  if ((id === 'landArea' || id === 'landReserved') && typeof value === 'number') return areaText(value, t);
   if (typeof value !== 'number') return String(value);
   if (id === 'cageTiers') return t('options.cageTiers.n', { n: value });
   const unit = specOf(id)?.unit;
@@ -63,17 +72,36 @@ const flockOf = ({ length, width, birdType, housingSystem, stockingDensity, shed
 const partOf = (spec: ActionSpec) => (spec.group === 'price' ? 'assumptions' : spec.group === 'loan' ? 'loanTerms' : 'config');
 const read = (farm: FarmState, spec: ActionSpec) => (farm[partOf(spec)] as unknown as Record<string, unknown>)[spec.field];
 
+/** What is said of the land when it changed. */
+function landText({ config: { land: had } }: FarmState, { config: { land } }: FarmState, t: TranslateFn, unit?: LandUnit): string {
+  if (JSON.stringify(had) === JSON.stringify(land)) return '';
+  if (!land) return t('land.said.noLand');
+  const kept = land.reservedSqm ?? 0;
+  const size = land.lengthM && land.widthM
+    ? t('land.said.sides', { length: formatNumber(land.lengthM), width: formatNumber(land.widthM) })
+    : t('land.said.area', { area: areaText(land.areaSqm, t, unit) });
+  return [size, kept !== (had?.reservedSqm ?? 0) ? t('land.said.reserved', { area: areaText(kept, t, unit) }) : ''].filter(Boolean).join(' ');
+}
+
 /** What is different about the farm now, also what followed by itself (another bird brings its own feeding). */
-export function changeText(farm: FarmState, after: FarmState, t: TranslateFn): string {
+export function changeText(farm: FarmState, after: FarmState, t: TranslateFn, aloud = false, unit?: LandUnit): string {
   const [had, has] = [birdsKept(farm.config), birdsKept(after.config)];
+  const [count, next] = [houses(farm.config).length, houses(after.config).length];
   const bird = (value: string) => t(optionKey('bird', value));
-  // Sheds of another bird: what else changed is told about the sheds that are open now.
-  if (has.length > had.length) {
-    const added = has.filter((each) => !had.includes(each));
-    return [...added.map((each) => t('order.addedBirds', { bird: bird(each) })), t('order.holds', { n: formatNumber(flockOf(after.config)) })].join(' ');
+  const land = landText(farm, after, t, unit);
+  const with_ = (...said: string[]) => [land, ...said].filter(Boolean).join(' ');
+  // Houses added or taken away; with as many houses as before, another bird is a change in the open house, told below.
+  if (next !== count) {
+    // Sheds of another bird: what else changed is told about the sheds that are open now.
+    const added = next > count ? has.filter((each) => !had.includes(each)) : [];
+    if (added.length > 0) return with_(...added.map((each) => t('order.addedBirds', { bird: bird(each) })), t('order.holds', { n: formatNumber(birdsOnFarm(after.config)) }));
+    const removed = next < count ? had.filter((each) => !has.includes(each)) : [];
+    if (removed.length > 0) return with_(...removed.map((each) => t('order.removedBirds', { bird: bird(each) })));
+    // Another house of a bird the farm keeps already.
+    const said = next > count ? 'land.said.addedHouse' : 'land.said.removedHouse';
+    return with_(t(next === 1 ? 'land.said.removedToOne' : said, { n: formatNumber(next) }), t('order.holds', { n: formatNumber(birdsOnFarm(after.config)) }));
   }
-  if (has.length < had.length) return had.filter((each) => !has.includes(each)).map((each) => t('order.removedBirds', { bird: bird(each) })).join(' ');
-  const opened = farm.config.birdType === after.config.birdType ? null : openBirds(farm, after.config.birdType);
+  const opened = farm.config.id === after.config.id ? null : openHouse(farm, after.config.id);
   const before = opened ?? farm;
   const fields = new Set(changedFields(before, after));
   // Another bird or way of selling brings a whole set of usual prices: said in one sentence, not one by one.
@@ -81,11 +109,42 @@ export function changeText(farm: FarmState, after: FarmState, t: TranslateFn): s
   const said = FARM_ACTIONS.filter((spec) => spec.kind !== 'birds' && spec.group !== 'groups' && fields.has(`${partOf(spec)}.${spec.field}`) && (spec.group === 'settings' || !newPrices))
     .slice(0, MAX_NAMED)
     .map((spec) => t('order.changed', { what: nameOf(spec.id, t), to: valueOf(spec.id, read(after, spec), t), from: valueOf(spec.id, read(before, spec), t) }));
-  if (opened) said.unshift(t('order.openedBirds', { bird: bird(after.config.birdType) }));
-  const birds = flockOf(after.config);
-  if (birds !== flockOf(before.config)) said.push(t('order.holds', { n: formatNumber(birds) }));
+  if (opened) {
+    const other = farm.config.birdType !== after.config.birdType;
+    said.unshift(other ? t('order.openedBirds', { bird: bird(after.config.birdType) }) : t('land.said.openedHouse', { house: (aloud ? houseSpoken : houseLabel)(after.config, after.config.id, t) }));
+  }
+  if (before.config.name !== after.config.name) {
+    // A hosted voice is given what is read aloud, and is never given the name.
+    const named = aloud ? t('land.said.namedQuiet') : t('land.said.named', { name: after.config.name ?? '' });
+    said.push(after.config.name ? named : t('land.said.unnamed'));
+  }
+  // With several houses another bird is a change in one of them: which one is said.
+  if (!opened && next > 1 && before.config.birdType !== after.config.birdType) said.push(t('land.said.changedHouse', { house: (aloud ? houseSpoken : houseLabel)(after.config, after.config.id, t) }));
+  // "The farm" holds the birds of all its houses.
+  const total = birdsOnFarm(after.config);
+  if (total !== birdsOnFarm(farm.config) || flockOf(after.config) !== flockOf(before.config)) said.push(t('order.holds', { n: formatNumber(total) }));
   if (newPrices) said.push(t('order.newPrices'));
-  return said.join(' ');
+  return with_(...said);
+}
+
+/** Said after an order that leaves the sheds not fitting the farm's land. `said` is the rest of the reply, which may say it already. */
+export function misfitText(before: FarmState, after: FarmState, t: TranslateFn, said = ''): string {
+  const { land } = after.config;
+  if (!land) return '';
+  const ground = (farm: FarmState) => JSON.stringify([farm.config.land, houseFootprints(farm.config).map((each) => [each.length, each.width, each.shedCount])]);
+  if (fitOnLand(land, houseFootprints(after.config)).fits) return '';
+  // Sheds that fitted and do not now are told whatever changed: another bird, or more birds, may need a wider gap. On
+  // land that was too small already, only a change of the sheds or the land is.
+  const fitted = !before.config.land || fitOnLand(before.config.land, houseFootprints(before.config)).fits;
+  if (!fitted && ground(before) === ground(after)) return '';
+  const misfit = t('land.fact.now-misfit');
+  return said.includes(misfit) || said.includes(t('land.fact.house-misfit')) ? '' : misfit;
+}
+
+/** Said after an order that gives a house's birds less than the usual space, or less than before: what it brings. */
+export function tightText(before: FarmState, after: FarmState, t: TranslateFn): string {
+  const had = new Map(tightHouses(before.config).map((house) => [house.id, house.sqftPerBird]));
+  return tightHouses(after.config).some((house) => house.sqftPerBird < (had.get(house.id) ?? Infinity)) ? t('land.screen.tightMore') : '';
 }
 
 /** What a change did to the money. */
@@ -105,7 +164,7 @@ export function refusalQuestion({ action, reason, limits, suits }: Refusal, acti
   const id = action.action;
   const what = nameOf(id, t);
   /** The whole order with this one part put right, so nothing else that was said is lost. */
-  const instead = (to: string | number) => actions.map((each) => (each === action ? { action: id, to } : each));
+  const instead = (to: string | number) => (actions.includes(action) ? actions.map((each) => (each === action ? { action: id, to } : each)) : [...actions, { action: id, to }]);
   const spec = specOf(id);
   if (reason === 'outside-limits' && limits && spec) {
     const now = id === 'birds' ? flockOf(farm.config) : Number(read(farm, spec));
@@ -122,6 +181,13 @@ export function refusalQuestion({ action, reason, limits, suits }: Refusal, acti
     };
   }
   if (reason === 'whole-number') return { id: 'refused', text: t('order.wholeNumber', { what }), choices: [] };
+  // Several houses keep the bird named: which one is asked, and the order goes to that house.
+  const ids = new Set(houses(farm.config).map((each) => each.id));
+  if (suits?.length && suits.every((value) => ids.has(String(value)))) {
+    const one = id.startsWith('remove') ? 'removeHouse' : 'openHouse';
+    const choose = (to: string) => actions.map((each) => (each === action ? { action: one, to } : each));
+    return { id: 'which-house', text: t('order.ask.which-house'), choices: suits.map(String).sort(compareHouseIds).map((value) => ({ id: value, label: houseLabel(farm.config, value, t), actions: choose(value) })) };
+  }
   const now = spec ? read(farm, spec) : undefined;
   const others = (suits ?? []).filter((value) => value !== now).slice(0, MAX_NAMED);
   const label = (value: string | number) => valueOf(id, value, t);
@@ -136,10 +202,11 @@ export function refusalQuestion({ action, reason, limits, suits }: Refusal, acti
 const ACTION_CHOICES = new Set(['length', 'width', 'eavesHeight', 'ridgeHeight', 'birds']);
 
 /** The server's question in words. */
-export function questionText(question: ServerQuestion, t: TranslateFn): Asked {
+export function questionText(question: ServerQuestion, t: TranslateFn, config?: FarmConfig): Asked {
   const label = (id: string) => {
     if (question.id === 'which-state') return id;
-    if (question.id === 'cage-or-floor') return t(optionKey('bird', id));
+    if (question.id === 'which-house' && config) return houseLabel(config, id, t);
+    if (question.id === 'cage-or-floor' || question.id === 'land-layer') return t(optionKey('bird', id));
     return ACTION_CHOICES.has(id) ? nameOf(id, t) : t(`order.choice.${id}`);
   };
   return {

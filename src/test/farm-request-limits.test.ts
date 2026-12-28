@@ -52,7 +52,7 @@ describe('only the fields of a farm get through', () => {
 
   it.each([
     ['a config', []], ['a config', 'x'],
-    ['another shed', { ...config, others: ['a'] }], ['another shed', { ...config, others: [null] }], ['another shed', { ...config, others: {} }], ['too many sheds', { ...config, others: Array(4).fill(other) }],
+    ['another shed', { ...config, others: ['a'] }], ['another shed', { ...config, others: [null] }], ['another shed', { ...config, others: {} }], ['too many sheds', { ...config, others: Array(10).fill(other) }],
     ['prices', { ...config, others: [{ ...other, prices: 'x' }] }], ['prices', { ...config, others: [{ ...other, prices: [1] }] }],
     ['a size', { ...config, length: [30] }], ['a size', { ...config, others: [{ ...other, width: { a: 1 } }] }],
     ['a choice', { ...config, birdType: ['broiler'] }], ['a choice', { ...config, state: 'x'.repeat(81) }],

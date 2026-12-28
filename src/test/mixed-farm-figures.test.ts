@@ -63,9 +63,9 @@ describe('the figures of a farm with different birds', () => {
     expect(big.siting.length).toBeGreaterThan(alone.siting.length);
   });
 
-  it('refuses the same bird twice and sheds that cannot be', () => {
+  it('takes the same bird twice, and refuses sheds that cannot be', () => {
     const [group] = mixed.config.others!;
-    expect(run({ ...mixed.config, others: [{ ...group, birdType: 'layer-cage' }] }, {}).errors.others).toMatch(/only once/);
+    expect(run({ ...mixed.config, others: [group, { ...group, id: 'h3' }] }, {}).result.farm.kinds.map((kind: { birdType: string }) => kind.birdType)).toEqual(['layer-cage', 'broiler', 'broiler']);
     expect(run({ ...mixed.config, others: [{ ...group, length: 5000 }] }, {}).errors.others).toMatch(/Length/);
   });
 
@@ -73,6 +73,19 @@ describe('the figures of a farm with different birds', () => {
     const { config: used, result } = run(mixed.config, mixed.assumptions);
     expect(buildProjectFacts(used, result).wholeFarm).toMatchObject({ birds: whole.farm!.birds, kinds: [{ birdType: 'layer-cage' }, { birdType: 'broiler' }] });
     expect('wholeFarm' in buildProjectFacts(config, layers)).toBe(false);
+  });
+
+  it('tells the assistant which house each figure is of, and which one is open', () => {
+    const [group] = mixed.config.others!;
+    const two = normalizeFarmConfig({ ...config, id: 'h1', name: 'Zebra', length: 20, others: [{ ...group, id: 'h2', name: 'Quokka', birdType: 'broiler', length: 60, width: 9, prices: {} }] });
+    const facts = buildProjectFacts(two, figures(two)).wholeFarm;
+    expect(facts.kinds).toMatchObject([{ house: 1, open: true, birdType: 'broiler' }, { house: 2, open: false, birdType: 'broiler' }]);
+    expect(facts.note).toContain('the open house only');
+    expect(facts.note).not.toContain('birdType');
+    expect(JSON.stringify(facts)).not.toMatch(/Zebra|Quokka/);
+    const second = applyActions({ ...farm, config: two }, [{ action: 'openHouse', to: 'h2' }]);
+    if (!second.ok) throw new Error('refused');
+    expect(buildProjectFacts(second.farm.config, figures(second.farm.config)).wholeFarm.kinds).toMatchObject([{ house: 2, open: true }, { house: 1, open: false }]);
   });
 
   it('is saved with its other sheds, and nothing else of them', () => {

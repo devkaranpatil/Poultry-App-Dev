@@ -17,6 +17,7 @@ import type { DragState } from './EditHandles';
 import type { ModalProjector } from './canvasHelpers';
 import type { LiveView } from './LiveViewRegistrar';
 import type { BuildStage, RenderQuality } from './ShedScene';
+import { useLandViews, type LookRequest, type ViewScope } from './useLandViews';
 
 export interface SceneControllerProps {
   config: FarmConfig;
@@ -172,23 +173,48 @@ export function useSceneController({
   const targetBuildStage: BuildStage = !hasSize ? 1 : !hasShed ? 3 : !hasBirds ? 5 : 6;
   const focusLabel = focusHighlight ? t(`middle.focus.${focusHighlight}`) : null;
 
-  const canEdit = isReady && !preview && (Boolean(onConfigChange) || showcase);
-  const editing = canEdit && editMode && buildStage >= 2;
-  const showPartSheet = editing && isMobile && partSheet;
-
   const requestCamera = useCallback((input: CameraRequestInput) => {
     requestId.current += 1;
     setCameraRequest({ ...input, id: requestId.current } as CameraRequest);
   }, []);
 
+  const look = useCallback((request: LookRequest) => requestCamera({ kind: 'look', ...request }), [requestCamera]);
+  const land = useLandViews(config, look, quality, isMobile);
+  const { scope, setScope } = land;
+  const canEdit = isReady && !preview && (Boolean(onConfigChange) || showcase);
+  // Looking at all the land or at the floor changes nothing: grips and picking are for the shed view.
+  const editing = canEdit && editMode && buildStage >= 2 && scope === 'shed';
+  const showPartSheet = editing && isMobile && partSheet;
+
   const goToView = useCallback(
     (view: ViewName) => {
+      setScope('shed');
       const preset = VIEW_PRESET[view];
       setLastView(view);
       requestCamera({ kind: 'preset', preset });
       setFocusHighlight(FOCUS_OF[preset] ?? null);
     },
-    [requestCamera]
+    [requestCamera, setScope]
+  );
+
+  // The land was removed while all of it was on screen: the view closes as its own button closes it, so the camera comes
+  // back to the shed and an undo does not jump into the land again.
+  useEffect(() => {
+    if (land.landGone) goToView('auto');
+  }, [land.landGone, goToView]);
+
+  /** To all the land or the floor; the shed view is the usual overview. */
+  const lookAt = useCallback(
+    (next: ViewScope) => {
+      if (next === 'shed') {
+        goToView('auto');
+        return;
+      }
+      // The open part stays open: its panel may be what asked for this view. Nothing can be picked in it (see `editing`).
+      setFocusHighlight(null);
+      setScope(next);
+    },
+    [goToView, setScope]
   );
 
   // A farm section points the camera at its part of the model: once per change, so the farmer can still look around.
@@ -541,6 +567,8 @@ export function useSceneController({
     partName,
     statusText,
     frameLabel,
+    land,
+    lookAt,
   };
 }
 

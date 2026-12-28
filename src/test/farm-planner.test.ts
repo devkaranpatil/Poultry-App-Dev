@@ -277,10 +277,11 @@ describe('planner.planFarm final review fixes', () => {
     expect(r.goal.reached).toBe(true);
   });
 
-  it('land-short landNeededSqm is the unconstrained footprint of the planned size', () => {
+  it('land-short landNeededSqm is land that holds the planned size', () => {
     const r = planner.planFarm({ ...BROILERS, birds: 5000, land: { lengthM: 30, widthM: 30 } });
-    const free = planner.evaluate({ ...BROILERS, land: null }, 5000);
-    expect(limitOf(r, 'land-short').landNeededSqm).toBe(free.layout.footprint.areaSqm);
+    const again = planner.planFarm({ ...BROILERS, birds: 5000, land: { areaSqm: limitOf(r, 'land-short').landNeededSqm } });
+    expect(again.plan.birds).toBeGreaterThanOrEqual(5000);
+    expect(again.plan.land.fits).toBe(true);
   });
 
   it('birds below the minimum are flagged', () => {

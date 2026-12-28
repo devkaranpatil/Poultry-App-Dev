@@ -200,7 +200,7 @@ export function BirdFlock({ layout, interior, quality, day }: { layout: ShedLayo
     const patchMaterial = new THREE.MeshBasicMaterial({ color: '#1a120a', alphaMap: softSpot(), transparent: true, opacity: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 });
     const shade = make('birds-shade', patch, patchMaterial, white);
     shade.visible = walk === 1 && quality !== 'lite';
-    return { shade, count, flock, world, heights, matrices, motion, pose, bodies, parts, disposables: [body, details, patch, patchMaterial, ...[materials.body, materials.details, materials.shadow].filter((m): m is NonNullable<typeof m> => m !== undefined)] };
+    return { shade, count, flock, world, heights, matrices, motion, pose, bodies, parts, disposables: [bodies, parts, shade, body, details, patch, patchMaterial, ...[materials.body, materials.details, materials.shadow].filter((m): m is NonNullable<typeof m> => m !== undefined)] };
   }, [interior, layout, quality, still, walk, bird]);
   useDisposal(built.disposables);
 

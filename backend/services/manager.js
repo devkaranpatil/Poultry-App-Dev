@@ -3,6 +3,7 @@
 // the day is given, so every rule can be tested for any day.
 const NORMS = require("../../shared/poultry-norms.json");
 const { defaultAssumptions } = require("./poultry/production");
+const { compareHouseIds, fillHouseIds } = require("../validators/houseRules");
 
 /** How far back a day can still be written or corrected. */
 const DAYS_BACK = 7;
@@ -13,6 +14,8 @@ const LATE_DAYS = 14;
 /** Feed for fewer days than this is a warning. */
 const FEED_DAYS = 3;
 const DAY_MS = 86_400_000;
+/** The highest shed number a flock can be written under (farm_flocks.shed_no). */
+const MAX_SHED_NO = 100;
 
 /** Today in India, whatever clock the server keeps. */
 const today = (now = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(now);
@@ -21,18 +24,40 @@ const daysBetween = (from, to) => Math.round((Date.parse(to) - Date.parse(from))
 const layer = (birdType) => birdType.startsWith("layer");
 const laysEggs = (birdType) => NORMS.birdTypes[birdType]?.product === "eggs";
 
-/** The birds a saved farm keeps, each with its sheds and its own planning figures. Prices stay out of it. */
+/** The plan of one house: the share of its birds expected to die and the days they stay. */
+function planOf({ birdType, shedCount, farmingModel, prices }, state) {
+  const plan = { ...defaultAssumptions(birdType, farmingModel, state), ...prices };
+  // A layer's planned deaths are the chicks bought above the hens housed, then the deaths while laying.
+  const deathShare = laysEggs(birdType) ? 1 - (1 - plan.layingMortalityPct / 100) / plan.chicksPerLayerHoused : plan.mortalityPct / 100;
+  const lifeDays = laysEggs(birdType) ? (plan.growerWeeks + plan.layingWeeks) * 7 : plan.rearingDays;
+  return { sheds: Math.max(1, Math.floor(Number(shedCount) || 1)), deathShare, lifeDays };
+}
+
+/**
+ * The birds a saved farm keeps, each with its sheds and the planning figures of its houses; prices stay out of it.
+ * The sheds of one bird are numbered through its houses in the order of their ids, so opening another house never
+ * renames a shed.
+ */
 function kindsOf(config) {
-  const kinds = [{ ...config, prices: config.assumptions }, ...(config.others ?? [])];
-  return kinds
-    .filter((kind) => NORMS.birdTypes[kind.birdType])
-    .map(({ birdType, shedCount, farmingModel, prices }) => {
-      const plan = { ...defaultAssumptions(birdType, farmingModel, config.state), ...prices };
-      // A layer's planned deaths are the chicks bought above the hens housed, then the deaths while laying.
-      const deathShare = laysEggs(birdType) ? 1 - (1 - plan.layingMortalityPct / 100) / plan.chicksPerLayerHoused : plan.mortalityPct / 100;
-      const lifeDays = laysEggs(birdType) ? (plan.growerWeeks + plan.layingWeeks) * 7 : plan.rearingDays;
-      return { birdType, sheds: Math.max(1, Math.floor(Number(shedCount) || 1)), eggs: laysEggs(birdType), deathShare, lifeDays };
-    });
+  const saved = [{ ...config, prices: config.assumptions }, ...(config.others ?? [])];
+  const ids = fillHouseIds(saved.map((house) => house.id)).map(String);
+  const kept = saved.map((house, index) => ({ ...house, id: ids[index] })).filter((house) => NORMS.birdTypes[house.birdType]);
+  return [...new Set(kept.map((house) => house.birdType))].map((birdType) => {
+    const houses = kept
+      .filter((house) => house.birdType === birdType)
+      .sort((a, b) => compareHouseIds(a.id, b.id))
+      .map((house) => planOf(house, config.state));
+    return { birdType, sheds: Math.min(MAX_SHED_NO, sum(houses, "sheds")), eggs: laysEggs(birdType), houses };
+  });
+}
+
+/** The figures a flock is held against: those of the house its shed belongs to, or of the last one when that shed is gone. */
+function kindFor(kinds, { birdType, shedNo }) {
+  const kind = kinds.find((each) => each.birdType === birdType);
+  if (!kind) return undefined;
+  let last = 0;
+  const house = kind.houses.find((each) => shedNo <= (last += each.sheds)) ?? kind.houses[kind.houses.length - 1];
+  return { eggs: kind.eggs, deathShare: house.deathShare, lifeDays: house.lifeDays };
 }
 
 /** A flock's vaccinations as days, from the official schedule; null for a bird without one. */
@@ -80,7 +105,7 @@ function flockView(flock, kind, day) {
 function alertsFor({ flocks, stock, kinds, day }) {
   const alerts = [];
   for (const flock of flocks.filter((each) => !each.closedOn)) {
-    const kind = kinds.find((each) => each.birdType === flock.birdType);
+    const kind = kindFor(kinds, flock);
     const about = { flockId: flock.id, birdType: flock.birdType, shedNo: flock.shedNo };
     const add = (id, level, vars = {}) => alerts.push({ id, level, ...about, vars });
     const age = daysBetween(flock.placedOn, day);
@@ -127,7 +152,7 @@ function farmerView({ farm, flocks, stock, workers, day }) {
   return {
     today: day,
     kinds: kinds.map(({ birdType, sheds, eggs }) => ({ birdType, sheds, eggs })),
-    flocks: flocks.map((flock) => flockView(flock, kinds.find((kind) => kind.birdType === flock.birdType), day)),
+    flocks: flocks.map((flock) => flockView(flock, kindFor(kinds, flock), day)),
     stock,
     alerts: alertsFor({ flocks, stock, kinds, day }),
     workers,

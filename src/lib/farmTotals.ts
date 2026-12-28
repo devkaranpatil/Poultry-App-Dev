@@ -7,7 +7,7 @@ export interface FarmTotals {
   projectCost: number;
   financedCost: number;
   returns: MoneyYear;
-  /** Each kind of bird on its own, the open sheds first; empty on a farm with one kind. */
+  /** Each house on its own, the open one first; empty on a farm with one house. */
   kinds: KindFigures[];
 }
 

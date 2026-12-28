@@ -6,6 +6,7 @@ import type { AiAssistant } from '@/hooks/useAiAssistant';
 import type { CalculationResult, FarmConfig } from '@/types/farm';
 import type { PoultryAssumptions, PoultryReturns } from '@/lib/poultryFinance';
 import { computeLoanPlan, type LoanTerms } from '@/lib/loan';
+import { houseTitle } from '@/lib/farmLand';
 import { farmTotals } from '@/lib/farmTotals';
 import { formatINR, formatINRCompact, formatNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -59,7 +60,7 @@ export interface StepViewsProps {
   /** Takes another design from the comparison into the farm (item 13); the comparison offers no button without it. */
   onUseDesign?: (patch: Partial<FarmConfig>) => void;
   /** Opens the sheds of another bird, on a farm that has some. */
-  onOpenBirds: (bird: BirdType) => void;
+  onOpenHouse: (id: string) => void;
   /** The signed-in farmer's token, for the batches they log after building (item 19). */
   authToken?: string | null;
 }
@@ -107,15 +108,15 @@ function LoadingBlocks() {
 }
 
 /** On a farm with different birds: the whole farm first, then which sheds the figures below are for. */
-function FarmFirst({ config, result, onOpenBirds }: Pick<ReadyProps, 'config' | 'result' | 'onOpenBirds'>) {
+function FarmFirst({ config, result, onOpenHouse }: Pick<ReadyProps, 'config' | 'result' | 'onOpenHouse'>) {
   const { t } = useI18n();
   const totals = farmTotals(result);
   if (totals.kinds.length === 0) return null;
   return (
     <div className="space-y-4">
       <WholeFarmTable totals={totals} className="rounded-card border border-border bg-card p-4" />
-      <ShedSwitch config={config} onOpen={onOpenBirds} />
-      <p className="text-copy-15 font-semibold">{t('groups.only', { bird: t(optionKey('bird', config.birdType)) })}</p>
+      <ShedSwitch config={config} onOpen={onOpenHouse} />
+      <p className="text-copy-15 font-semibold">{t('groups.only', { bird: houseTitle(config, config.id, t) })}</p>
     </div>
   );
 }
@@ -177,7 +178,7 @@ function SitePage({ step, onNavigate, config, result, isLoading, sitingTicks, on
   );
 }
 
-function CostPage({ step, onNavigate, config, onOpenBirds, result, financials, isLoading }: ReadyProps) {
+function CostPage({ step, onNavigate, config, onOpenHouse, result, financials, isLoading }: ReadyProps) {
   const { t } = useI18n();
   const cost = result.cost;
   const breakdown = [
@@ -221,7 +222,7 @@ function CostPage({ step, onNavigate, config, onOpenBirds, result, financials, i
 
   return (
     <StepPage step={step} onNavigate={onNavigate} inShort={inShort} refreshing={isLoading}>
-      <FarmFirst config={config} result={result} onOpenBirds={onOpenBirds} />
+      <FarmFirst config={config} result={result} onOpenHouse={onOpenHouse} />
       <Figures
         items={[
           { key: 'capital', label: t('cost.kpiCapital'), value: formatINRCompact(cost.capitalCost), tone: 'primary' },
@@ -286,7 +287,7 @@ function CostPage({ step, onNavigate, config, onOpenBirds, result, financials, i
   );
 }
 
-function EarningsPage({ onOpenBirds, step, onNavigate, config, result, financials, assumptions, onAssumptionsChange, loanTerms, onUseDesign, authToken, isLoading }: ReadyProps) {
+function EarningsPage({ onOpenHouse, step, onNavigate, config, result, financials, assumptions, onAssumptionsChange, loanTerms, onUseDesign, authToken, isLoading }: ReadyProps) {
   const { t } = useI18n();
   const birdLabel = t(optionKey('bird', config.birdType));
   const profitable = financials.annualProfit > 0;
@@ -316,7 +317,7 @@ function EarningsPage({ onOpenBirds, step, onNavigate, config, result, financial
 
   return (
     <StepPage step={step} onNavigate={onNavigate} inShort={inShort} refreshing={isLoading}>
-      <FarmFirst config={config} result={result} onOpenBirds={onOpenBirds} />
+      <FarmFirst config={config} result={result} onOpenHouse={onOpenHouse} />
       <Figures
         items={[
           { key: 'net', label: <Labelled term="netInvestment" label={t('ws.youPay')} />, value: formatINRCompact(financials.netInvestment) },

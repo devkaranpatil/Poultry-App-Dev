@@ -86,7 +86,8 @@ export function VoiceBar({ guide, story, storyKey, leads = false, where, example
   }, [story, storyKey, quiet]);
 
   const said = guide.said || story || '';
-  const blocked = useFirstTap(() => !listening && said && voice.speak(GUIDE, said));
+  const aloud = guide.said ? guide.aloud : said;
+  const blocked = useFirstTap(() => !listening && said && voice.speak(GUIDE, aloud));
 
   // The small button stands by itself; its window opens on pointing at it, stays on a tap, and comes by itself when
   // there is something to look at.
@@ -173,7 +174,7 @@ export function VoiceBar({ guide, story, storyKey, leads = false, where, example
                 onClick={() => {
                   unlockSound();
                   setSound(!sound);
-                  if (!sound && said) voice.speak(GUIDE, said);
+                  if (!sound && said) voice.speak(GUIDE, aloud);
                 }}
               >
                 {sound ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}

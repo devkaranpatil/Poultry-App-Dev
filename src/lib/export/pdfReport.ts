@@ -3,6 +3,8 @@ import { formatINRPlain, formatNumber } from '@/lib/format';
 import { PROJECTION_YEARS } from '@/lib/poultryFinance';
 import { downloadBlob, reportFileName, type ReportData } from './reportData';
 import { APP_NAME } from '@/config/app';
+import { translate } from '@/context/I18nContext';
+import { buildLandReport, houseLines, landHeading, shedsText } from './landReport';
 
 type Rgb = [number, number, number];
 
@@ -35,6 +37,7 @@ export function toPdfText(value: string): { text: string; printable: boolean } {
 }
 
 const pdfText = (value: string) => toPdfText(value).text;
+const en = (key: string, vars?: Record<string, string | number>) => translate('en', key, vars);
 
 interface AutoTableDoc extends JsPdf {
   lastAutoTable?: { finalY: number };
@@ -140,6 +143,11 @@ export async function buildPdfReport(data: ReportData): Promise<JsPdf> {
   const layer = financials.product === 'eggs';
   const contract = config.farmingModel === 'contract';
   const money = (value: number) => formatINRPlain(value);
+  // A name in letters jsPDF cannot draw (Hindi, Marathi) is shown by the house's number, and the page says so.
+  const report = buildLandReport(config, result, en, (name) => toPdfText(name).printable);
+  const unshown = report.houses.some((house) => house.unshown);
+  // "These sheds only" names the open house the same way, so two houses of one bird are not mixed up.
+  const open = report.houses.find((house) => house.open);
 
   /* ------------------------------- cover ------------------------------- */
   doc.setFillColor(...BRAND);
@@ -202,27 +210,68 @@ export async function buildPdfReport(data: ReportData): Promise<JsPdf> {
     }
   }
   const openRules = data.siting.filter((rule) => !rule.ticked).length;
+  // With several houses the figures above are the whole farm's, so it is described whole and then house by house.
+  if (whole) {
+    paragraph(`The whole farm: ${formatNumber(totals.birds)} birds.`, 9.5);
+    for (const line of houseLines(config, report, en, ', ')) paragraph(line, 9.5);
+  }
+  const one = whole
+    ? ''
+    : `${labels.bird}, ${formatNumber(result.flock.birds)} birds in a ${config.length} m x ${config.width} m ${labels.housing.toLowerCase()} (${formatNumber(result.areaSqft)} sq ft), ${labels.farmingModel.toLowerCase()}. `;
   paragraph(
-    `${labels.bird}, ${formatNumber(result.flock.birds)} birds in a ${config.length} m x ${config.width} m ${labels.housing.toLowerCase()} (${formatNumber(result.areaSqft)} sq ft), ` +
-      `${labels.farmingModel.toLowerCase()}. ${result.schemes.noneApplies ? 'No government scheme applies; the bank loan carries the project.' : ''} ` +
-      `${openRules > 0 ? `${openRules} siting or registration item(s) still to confirm (see Compliance).` : 'All siting and registration items confirmed.'}`,
+    (`${one}${result.schemes.noneApplies ? 'No government scheme applies; the bank loan carries the project.' : ''} ` +
+      `${openRules > 0 ? `${openRules} siting or registration item(s) still to confirm (see Compliance).` : 'All siting and registration items confirmed.'}`).trim(),
     9.5
   );
+  if (report.warnings.length > 0) {
+    sectionHeading(en('report.tight.title'));
+    bullets(report.warnings, WARN);
+    paragraph(en('report.tight.effect'), 9.5, WARN);
+  }
 
   /* ============================== TECHNICAL ============================== */
   partHeading('Part 1 - Technical');
-  if (whole) {
-    sectionHeading('The whole farm', `The loan and the risk are worked out on all the sheds together. The other figures in this report are for these sheds only: ${labels.bird}.`);
+  if (report.houses.length > 0) {
+    // Room for the heading and the first rows together.
+    ensureSpace(40);
+    sectionHeading(landHeading(report, Boolean(whole), en), whole ? `The loan and the risk are worked out on all the sheds together. The other figures in this report are for these sheds only: ${open ? pdfText(`${open.title}, ${open.bird}`) : labels.bird}.` : undefined);
+    if (report.land.length > 0) {
+      autoTable(doc, {
+        ...tableStyles,
+        startY: y,
+        body: report.land.map((row) => row.map(pdfText)),
+        columnStyles: { 0: { textColor: MUTED, cellWidth: 52 } },
+      });
+      y = lastTableY();
+    }
+    const figure = (value: number | null) => (value === null ? '-' : money(value));
     autoTable(doc, {
       ...tableStyles,
       startY: y,
-      head: [['Birds', 'Sheds', 'Housed', 'Cost to start', 'Revenue a year', 'Profit a year']],
-      body: whole.kinds.map((kind, index) => [pdfText(whole.names[index]), `${kind.shedCount} of ${kind.lengthM} m x ${kind.widthM} m`, formatNumber(kind.birds), money(kind.projectCost), money(kind.annualRevenue), money(kind.annualProfit)]),
-      foot: [['The whole farm', '', formatNumber(whole.birds), money(whole.projectCost), money(whole.returns.annualRevenue), money(whole.returns.annualProfit)]],
+      styles: { ...tableStyles.styles, fontSize: 8, cellPadding: 1.6 },
+      rowPageBreak: 'avoid',
+      head: [['No.', 'House', 'Bird', 'Sheds and size', 'Birds', 'Cost to start', 'Revenue a year', 'Profit a year']],
+      body: report.houses.map((house) => [
+        String(house.number),
+        pdfText(house.label),
+        pdfText(house.bird),
+        pdfText(shedsText(house, en)),
+        formatNumber(house.birds),
+        figure(house.projectCost),
+        figure(house.annualRevenue),
+        figure(house.annualProfit),
+      ]),
+      ...(whole
+        ? {
+            foot: [['', 'The whole farm', '', '', formatNumber(whole.birds), money(whole.projectCost), money(whole.returns.annualRevenue), money(whole.returns.annualProfit)]],
+            showFoot: 'lastPage' as const,
+          }
+        : {}),
       footStyles: { fillColor: BRAND_SOFT, textColor: INK, fontStyle: 'bold' as const },
-      columnStyles: { 2: { halign: 'right' }, 3: { halign: 'right' }, 4: { halign: 'right' }, 5: { halign: 'right' } },
+      columnStyles: { 0: { cellWidth: 9 }, 1: { cellWidth: 26 }, 2: { cellWidth: 17 }, 3: { cellWidth: 29 }, 4: { cellWidth: 21, halign: 'right' }, 5: { halign: 'right' }, 6: { halign: 'right' }, 7: { halign: 'right' } },
     });
     y = lastTableY();
+    if (unshown) paragraph(en('report.land.unprintable'), 8, MUTED);
   }
   sectionHeading('The shed');
   autoTable(doc, {

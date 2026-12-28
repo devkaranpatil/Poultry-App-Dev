@@ -86,17 +86,17 @@ describe('birds and length under the shed', () => {
 });
 
 describe('one part at a time', () => {
-  it('opens the twelve parts one after the other, and closes on a second tap or Escape', async () => {
+  it('opens the fourteen parts one after the other, and closes on a second tap or Escape', async () => {
     const parts = await open();
     const buttons = within(parts).getAllByRole('button');
-    expect(buttons).toHaveLength(12);
+    expect(buttons).toHaveLength(14);
     for (const button of buttons) {
       fireEvent.click(button);
       expect(screen.getAllByTestId('part-editor')).toHaveLength(1);
       expect(within(screen.getByTestId('part-editor')).getAllByRole('heading', { level: 2 })[0]).toHaveTextContent(button.textContent!);
       expect(button).toHaveAttribute('aria-pressed', 'true');
     }
-    fireEvent.click(buttons[11]);
+    fireEvent.click(buttons[13]);
     expect(screen.queryByTestId('part-editor')).toBeNull();
     expect(currentPath()).toBe('/farm');
     fireEvent.click(buttons[2]);

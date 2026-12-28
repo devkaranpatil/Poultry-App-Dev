@@ -1,0 +1,572 @@
+{
+ "broiler 1000": {
+  "input": {
+   "state": "Maharashtra",
+   "district": "Pune",
+   "birdType": "broiler",
+   "birds": 1000
+  },
+  "answer": {
+   "kind": "plan",
+   "plan": [
+    1000,
+    1,
+    16.6,
+    5.6,
+    414.96000000000004,
+    null,
+    558381,
+    558381,
+    -15333,
+    "planner-default"
+   ],
+   "limits": [
+    "loss-making"
+   ],
+   "options": [
+    [
+     "asked",
+     1000,
+     1,
+     16.6,
+     5.6,
+     414.96000000000004,
+     null,
+     558381,
+     558381,
+     -15333,
+     "planner-default"
+    ],
+    [
+     "contract",
+     1000,
+     1,
+     16.6,
+     5.6,
+     414.96000000000004,
+     null,
+     376861,
+     558381,
+     4644,
+     "planner-default"
+    ],
+    [
+     "bird",
+     1000,
+     1,
+     15.2,
+     5.2,
+     383.03999999999996,
+     null,
+     603693,
+     603693,
+     26346,
+     "planner-default"
+    ]
+   ]
+  }
+ },
+ "broiler 6000": {
+  "input": {
+   "state": "Maharashtra",
+   "district": "Pune",
+   "birdType": "broiler",
+   "birds": 6000
+  },
+  "answer": {
+   "kind": "plan",
+   "plan": [
+    6004,
+    2,
+    36.7,
+    7.6,
+    1643.8400000000001,
+    null,
+    3339192,
+    3339192,
+    -92061,
+    "planner-default"
+   ],
+   "limits": [
+    "loss-making"
+   ],
+   "options": [
+    [
+     "asked",
+     6004,
+     2,
+     36.7,
+     7.6,
+     1643.8400000000001,
+     null,
+     3339192,
+     3339192,
+     -92061,
+     "planner-default"
+    ],
+    [
+     "contract",
+     6004,
+     2,
+     36.7,
+     7.6,
+     1643.8400000000001,
+     null,
+     2249270,
+     3339192,
+     27882,
+     "planner-default"
+    ],
+    [
+     "bird",
+     6004,
+     2,
+     31.2,
+     7.6,
+     1450.2400000000002,
+     null,
+     3611302,
+     3611302,
+     158184,
+     "planner-default"
+    ]
+   ]
+  }
+ },
+ "cage 5001": {
+  "input": {
+   "state": "Maharashtra",
+   "district": "Pune",
+   "birdType": "layer-cage",
+   "birds": 5001
+  },
+  "answer": {
+   "kind": "plan",
+   "plan": [
+    5004,
+    1,
+    52,
+    7.6,
+    1091.2,
+    null,
+    3007574,
+    3007574,
+    131837,
+    "planner-default"
+   ],
+   "limits": [],
+   "options": [
+    [
+     "asked",
+     5004,
+     1,
+     52,
+     7.6,
+     1091.2,
+     null,
+     3007574,
+     3007574,
+     131837,
+     "planner-default"
+    ],
+    [
+     "smaller",
+     2502,
+     1,
+     26,
+     7.6,
+     633.6,
+     null,
+     1505350,
+     1505350,
+     65919,
+     "planner-default"
+    ],
+    [
+     "bigger",
+     7506,
+     2,
+     39,
+     7.6,
+     1724.8000000000002,
+     null,
+     4512886,
+     4512886,
+     197756,
+     "planner-default"
+    ]
+   ]
+  }
+ },
+ "floor 100": {
+  "input": {
+   "state": "Maharashtra",
+   "district": "Pune",
+   "birdType": "layer-floor",
+   "birds": 100
+  },
+  "answer": {
+   "kind": "plan",
+   "plan": [
+    100,
+    1,
+    7.5,
+    2.5,
+    218.75,
+    null,
+    83719,
+    83719,
+    2635,
+    "planner-default"
+   ],
+   "limits": [],
+   "options": [
+    [
+     "asked",
+     100,
+     1,
+     7.5,
+     2.5,
+     218.75,
+     null,
+     83719,
+     83719,
+     2635,
+     "planner-default"
+    ],
+    [
+     "smaller",
+     50,
+     1,
+     4.7,
+     2,
+     176.39999999999998,
+     null,
+     43499,
+     43499,
+     1317,
+     "planner-default"
+    ],
+    [
+     "bigger",
+     150,
+     1,
+     9,
+     3.1,
+     248.9,
+     null,
+     123365,
+     123365,
+     3952,
+     "planner-default"
+    ]
+   ]
+  }
+ },
+ "desi 200": {
+  "input": {
+   "state": "Maharashtra",
+   "district": "Pune",
+   "birdType": "desi",
+   "birds": 200
+  },
+  "answer": {
+   "kind": "plan",
+   "plan": [
+    201,
+    1,
+    7.5,
+    2.5,
+    218.75,
+    null,
+    56142,
+    56142,
+    2511,
+    "planner-default"
+   ],
+   "limits": [],
+   "options": [
+    [
+     "asked",
+     201,
+     1,
+     7.5,
+     2.5,
+     218.75,
+     null,
+     56142,
+     56142,
+     2511,
+     "planner-default"
+    ],
+    [
+     "smaller",
+     101,
+     1,
+     4.7,
+     2,
+     176.39999999999998,
+     null,
+     31198,
+     31198,
+     1262,
+     "planner-default"
+    ],
+    [
+     "bigger",
+     303,
+     1,
+     9.1,
+     3.1,
+     250.21,
+     null,
+     79721,
+     79721,
+     3786,
+     "planner-default"
+    ]
+   ]
+  }
+ },
+ "broiler 50000": {
+  "input": {
+   "state": "Maharashtra",
+   "district": "Pune",
+   "birdType": "broiler",
+   "birds": 50000
+  },
+  "answer": {
+   "kind": "plan",
+   "plan": [
+    50028,
+    11,
+    55.6,
+    7.6,
+    12700.159999999998,
+    null,
+    27805734,
+    27805734,
+    -767092,
+    "planner-default"
+   ],
+   "limits": [
+    "loss-making"
+   ],
+   "options": [
+    [
+     "asked",
+     50028,
+     11,
+     55.6,
+     7.6,
+     12700.159999999998,
+     null,
+     27805734,
+     27805734,
+     -767092,
+     "planner-default"
+    ],
+    [
+     "smaller",
+     25032,
+     6,
+     51,
+     7.6,
+     6441.599999999999,
+     null,
+     13913826,
+     13913826,
+     -383822,
+     "planner-default"
+    ]
+   ]
+  }
+ },
+ "layer money": {
+  "input": {
+   "state": "Maharashtra",
+   "district": "Pune",
+   "birdType": "layer-floor",
+   "budgetInr": 800000,
+   "loan": "yes"
+  },
+  "answer": {
+   "kind": "plan",
+   "plan": [
+    3982,
+    2,
+    48.7,
+    7.6,
+    2066.2400000000002,
+    null,
+    799343,
+    3197370,
+    104911,
+    "planner-default"
+   ],
+   "limits": [],
+   "options": [
+    [
+     "asked",
+     3982,
+     2,
+     48.7,
+     7.6,
+     2066.2400000000002,
+     null,
+     799343,
+     3197370,
+     104911,
+     "planner-default"
+    ],
+    [
+     "smaller",
+     1991,
+     1,
+     48.7,
+     7.6,
+     1033.1200000000001,
+     null,
+     399671,
+     1598685,
+     52456,
+     "planner-default"
+    ]
+   ]
+  }
+ },
+ "layer income": {
+  "input": {
+   "state": "Maharashtra",
+   "district": "Pune",
+   "birdType": "layer-cage",
+   "incomeMonthlyInr": 50000
+  },
+  "answer": {
+   "kind": "plan",
+   "plan": [
+    1906,
+    1,
+    21.2,
+    7.1,
+    533.52,
+    null,
+    1147468,
+    1147468,
+    50216,
+    "planner-default"
+   ],
+   "limits": [],
+   "options": [
+    [
+     "asked",
+     1906,
+     1,
+     21.2,
+     7.1,
+     533.52,
+     null,
+     1147468,
+     1147468,
+     50216,
+     "planner-default"
+    ],
+    [
+     "smaller",
+     955,
+     1,
+     14.8,
+     5.1,
+     374.48,
+     null,
+     576665,
+     576665,
+     25161,
+     "planner-default"
+    ],
+    [
+     "bigger",
+     2868,
+     1,
+     29.8,
+     7.6,
+     700.48,
+     null,
+     1725011,
+     1725011,
+     75561,
+     "planner-default"
+    ]
+   ]
+  }
+ },
+ "broiler examples": {
+  "input": {
+   "state": "Maharashtra",
+   "district": "Pune",
+   "birdType": "broiler"
+  },
+  "answer": {
+   "kind": "examples",
+   "examples": [
+    [
+     1000,
+     1,
+     16.6,
+     5.6,
+     414.96000000000004,
+     null,
+     558381,
+     558381,
+     -15333,
+     "planner-default"
+    ],
+    [
+     5006,
+     2,
+     30.6,
+     7.6,
+     1429.1200000000001,
+     null,
+     2785200,
+     2785200,
+     -76758,
+     "planner-default"
+    ],
+    [
+     10011,
+     3,
+     40.8,
+     7.6,
+     2682.24,
+     null,
+     5566959,
+     5566959,
+     -153501,
+     "planner-default"
+    ]
+   ]
+  }
+ },
+ "broiler money": {
+  "input": {
+   "state": "Maharashtra",
+   "district": "Pune",
+   "birdType": "broiler",
+   "budgetInr": 2000000,
+   "loan": "no"
+  },
+  "answer": {
+   "kind": "none",
+   "limits": [
+    {
+     "code": "loss-making",
+     "breakEvenPrice": 111.50877192982455,
+     "product": "meat",
+     "monthlyProfitInr": -55062,
+     "affordableBirds": 3591
+    }
+   ]
+  }
+ }
+}

@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { useFarm } from '@/context/FarmWorkspaceContext';
 import { useI18n } from '@/context/I18nContext';
 import { ShedSwitch } from '../../ui/ShedKinds';
@@ -51,11 +52,26 @@ function BirdsAndLength() {
 export function FarmControls({ open, onOpen }: { open: FarmPart | null; onOpen: (part: FarmPart | null) => void }) {
   const { t } = useI18n();
   const farm = useFarm();
+  // "Add a house" opens the birds part, where the houses are, and the keyboard goes there.
+  const [adding, setAdding] = useState(false);
+  useEffect(() => {
+    if (!adding || open !== 'birds') return;
+    setAdding(false);
+    document.getElementById('add-house')?.focus();
+  }, [adding, open]);
   return (
     <div className="shrink-0 border-t border-border bg-card">
       {farm.isVisualizerReady ? (
         <div className={cn(open && 'max-lg:hidden')}>
-          <ShedSwitch className="px-3 pt-2.5 sm:px-5" config={farm.config} onOpen={(bird) => farm.act([{ action: 'openBirds', to: bird }])} />
+          <ShedSwitch
+            className="px-3 pt-2.5 sm:px-5"
+            config={farm.config}
+            onOpen={(id) => farm.act([{ action: 'openHouse', to: id }])}
+            onAdd={() => {
+              setAdding(true);
+              onOpen('birds');
+            }}
+          />
           <BirdsAndLength />
         </div>
       ) : null}

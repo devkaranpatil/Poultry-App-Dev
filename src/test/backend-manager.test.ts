@@ -234,7 +234,7 @@ describe('what needs attention', () => {
   });
 
   it('compares deaths with the farm’s own plan', () => {
-    const share = kinds[0].deathShare;
+    const share = kinds[0].houses[0].deathShare;
     expect(share).toBeGreaterThan(0);
     const allowed = Math.floor(1000 * share);
     expect(ids({ days: [day('2026-12-02', allowed), day('2026-12-04')] }, '2026-12-05')).toEqual([]);
@@ -249,7 +249,7 @@ describe('what needs attention', () => {
     expect(ids({ days }, '2026-12-05', feed(300))).toEqual([]);
     expect(ids({ days }, '2026-12-05', feed(299))).toEqual(['feed-ends']);
     expect(ids({ days }, '2026-12-05', feed(400, 400))).toEqual(['stock-low']);
-    const life = kinds[0].lifeDays;
+    const life = kinds[0].houses[0].lifeDays;
     const done = [5, 14, 21, 28].map((fromDay) => ({ fromDay, doneOn: '2026-12-05' }));
     const on = rules.addDays('2026-12-01', life);
     expect(ids({ vaccinated: done, days: [day(rules.addDays(on, -1))] }, on)).toEqual(['ready']);

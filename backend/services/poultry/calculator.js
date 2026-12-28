@@ -8,6 +8,8 @@ const { sitingRulesFor } = require("../../data/poultry/siting");
 const { NORMS, sqftPerBird } = require("../../data/poultry/norms");
 const { flockSize, spaceFor } = require("../flock");
 const { validatePoultryConfig } = require("../../validators/poultryValidator");
+const { HOUSE_FIELDS, MAX_HOUSES, PLACE_FIELDS, cleanHouseName, fillHouseIds, houseIdProblem, landProblem, normalizeFarmLand, pick } = require("../../validators/houseRules");
+const { POULTRY_ASSUMPTION_FIELDS } = require("../../validators/requestSchemas");
 const { calculateShedCost, nabardComparison, shedVolume, productOf, defaultPrices } = require("./costModel");
 const { assessHeatStress } = require("./heatStress");
 const { defaultAssumptions, computePoultryReturns, batchCalendar } = require("./production");
@@ -19,13 +21,34 @@ const LIMITS = require("../../../shared/poultry-limits.json");
 const NOT_PRICED_INPUTS = ["frameMaterial", "cageTiers", "district"];
 const HEAVY_RAIN_MM = 2000;
 
+const SIZES = ["length", "width", "eavesHeight", "ridgeHeight"];
 const numberOrNull = (value) => (value === null || value === undefined || value === "" ? null : Number(value));
 
 /**
  * Accepts the browser's field names (state) as well as the server's (stateName), and makes the choices a shed type
- * forces: a controlled shed has closed tunnel walls, a backyard shed a bamboo or wood frame.
+ * forces: a controlled shed has closed tunnel walls, a backyard shed a bamboo or wood frame. Houses without an id get
+ * h1, h2, ... in their order; a bad id, name or land is left for the checks to refuse.
  */
 function normalizePoultryConfig(input = {}) {
+  const config = normalizeShed(pick(input, [...HOUSE_FIELDS, ...PLACE_FIELDS]));
+  // One more than allowed is enough to refuse the farm; the rest of a longer list is not looked at.
+  const others = Array.isArray(input.others) ? input.others.slice(0, MAX_HOUSES).map((group) => ({ ...normalizeShed(pick(group, HOUSE_FIELDS)), prices: pricesOf(group) })) : [];
+  const [id, ...otherIds] = fillHouseIds([config.id, ...others.map((each) => each.id)]);
+  config.id = id;
+  // The other houses stand at the same place; the farm's own fields are not repeated in them.
+  if (others.length > 0) {
+    config.others = others.map(({ stateName, district, beneficiaryCategory, ...shed }, index) => ({ ...shed, id: otherIds[index] }));
+  }
+  const { land } = input;
+  if (land !== undefined && land !== null) config.land = landProblem(land) ? land : normalizeFarmLand(land);
+  return config;
+}
+
+/** The prices the farmer changed for a house: only the numbers among them. */
+const pricesOf = (group) => Object.fromEntries(Object.entries(pick(group?.prices, POULTRY_ASSUMPTION_FIELDS)).filter(([, price]) => Number.isFinite(price)));
+
+/** One house, whichever it is, from its known fields. */
+function normalizeShed(input) {
   const config = {
     ...input,
     stateName: input.stateName || input.state || "",
@@ -36,27 +59,29 @@ function normalizePoultryConfig(input = {}) {
     beneficiaryCategory: input.beneficiaryCategory || "general",
     shedCount: Math.min(LIMITS.shedCount.max, Math.max(LIMITS.shedCount.min, Math.floor(Number(input.shedCount) || 1))),
   };
+  // Text such as "30" becomes a number here, once. What is no number stays as it came, for the checks to refuse.
+  for (const field of SIZES) {
+    const size = numberOrNull(config[field]);
+    if (size !== null && Number.isFinite(size)) config[field] = size;
+  }
   if (config.housingSystem === "environment-controlled") config.sideWalls = "closed-tunnel";
   if (config.housingSystem === "backyard") config.frameMaterial = "bamboo-wood";
-  // The sheds of other birds stand at the same place; the farm's own fields are not repeated in them.
-  if (Array.isArray(input.others) && input.others.length > 0) {
-    config.others = input.others.map((group) => {
-      const { stateName, state, district, beneficiaryCategory, others, ...shed } = normalizePoultryConfig(group ?? {});
-      return shed;
-    });
-  } else delete config.others;
+  const name = cleanHouseName(config.name);
+  if (name) config.name = name;
+  else if (typeof config.name === "string" || config.name === null) delete config.name;
   return config;
 }
 
 /** A group's sheds as a farm of their own, at the farm's place. */
 const groupConfig = ({ prices, ...shed }, { stateName, district, beneficiaryCategory }) => ({ ...shed, stateName, district, beneficiaryCategory });
 
-/** The first thing wrong with the sheds of other birds, or null. */
-function groupProblem(config) {
-  const kept = new Set([config.birdType]);
-  for (const group of config.others ?? []) {
-    if (kept.has(group.birdType)) return "Each kind of bird can be on the farm only once";
-    kept.add(group.birdType);
+/** The first thing wrong with the farm's houses together or with one that is not open, or null. */
+function houseProblem(config) {
+  const others = config.others ?? [];
+  if (others.length + 1 > MAX_HOUSES) return `A farm can have at most ${MAX_HOUSES} houses`;
+  const ids = houseIdProblem([config.id, ...others.map((each) => each.id)]);
+  if (ids) return ids;
+  for (const group of others) {
     const [problem] = Object.values(validatePoultryConfig(groupConfig(group, config)));
     if (problem) return problem;
   }
@@ -101,6 +126,16 @@ function scaleCost(one, n, { birds, areaSqft }) {
   return cost;
 }
 
+/** Schemes support capital cost only: no working capital or land. */
+const schemesFor = (config, birds, capitalCostInr) =>
+  computeSchemes({ birdType: config.birdType, state: config.stateName, category: config.beneficiaryCategory, capitalCostInr, flockSize: birds });
+
+/** The farmer's own floor space when it is below the official figure. No other figure counts what it does to the birds. */
+function crowdingOf({ birdType, housingSystem, stockingDensity }) {
+  const space = { sqftPerBird: spaceFor(birdType, housingSystem, stockingDensity), normSqftPerBird: sqftPerBird(birdType, housingSystem) };
+  return space.sqftPerBird < space.normSqftPerBird ? space : null;
+}
+
 /**
  * Every figure for one setup.
  * @param {object} config        a normalised, valid setup
@@ -123,15 +158,6 @@ function buildPoultryResult(config, assumptions = {}, { bankFinanced = true } = 
   const climateData = getClimateData(config.stateName, config.district);
   const heatStress = assessHeatStress({ stateName: config.stateName, district: config.district, product, housingSystem: config.housingSystem });
 
-  const schemes = computeSchemes({
-    birdType: config.birdType,
-    state: config.stateName,
-    category: config.beneficiaryCategory,
-    // Schemes support capital cost only: no working capital or land.
-    capitalCostInr: cost.capitalCost,
-    flockSize: birds,
-  });
-
   return {
     shedCount,
     area: Number(config.length) * Number(config.width) * shedCount,
@@ -143,6 +169,7 @@ function buildPoultryResult(config, assumptions = {}, { bankFinanced = true } = 
       product,
       sqftPerBird: spaceFor(config.birdType, config.housingSystem, config.stockingDensity),
       normSqftPerBird: sqftPerBird(config.birdType, config.housingSystem),
+      crowding: crowdingOf(config),
     },
     cost,
     financedCost,
@@ -155,7 +182,7 @@ function buildPoultryResult(config, assumptions = {}, { bankFinanced = true } = 
       projectCost: cost.projectCost,
       capitalCost: cost.capitalCost,
     }),
-    schemes,
+    schemes: schemesFor(config, birds, cost.capitalCost),
     siting: sitingRulesFor(birds, { bankFinanced }),
     climate: {
       climateZone: climateData.zone,
@@ -177,8 +204,10 @@ function buildPoultryResult(config, assumptions = {}, { bankFinanced = true } = 
 
 const sum = (kinds, field) => kinds.reduce((total, kind) => total + kind[field], 0);
 
-/** One kind of bird on the farm, as the whole farm's table shows it. */
+/** One house of the farm, as the whole farm's table shows it. */
 const kindOf = (config, result) => ({
+  id: config.id,
+  ...(config.name ? { name: config.name } : {}),
   birdType: config.birdType,
   farmingModel: config.farmingModel,
   shedCount: result.shedCount,
@@ -194,7 +223,7 @@ const kindOf = (config, result) => ({
   annualProfit: result.returns.annualProfit,
 });
 
-/** Every kind of bird on the farm with its own result, the open sheds first. */
+/** Every house of the farm with its own result, the open one first. */
 function kindResults(config, result, options) {
   const others = (config.others ?? []).map((group) => {
     const own = groupConfig(group, config);
@@ -237,7 +266,7 @@ function wholeFarm(kindsWithResults) {
 
 /**
  * Validates raw input and runs the full calculation. Returns { errors } on invalid input, otherwise { config, result }.
- * `result` is that of the open sheds; with sheds of other birds it has the totals in `farm`, and `kinds` holds each kind's own.
+ * `result` is that of the open house; on a farm of several it has the totals in `farm`, and `kinds` holds each house's own.
  * @param {object} input
  * @param {object} [assumptions]
  * @param {{ bankFinanced?: boolean }} [options]
@@ -245,7 +274,7 @@ function wholeFarm(kindsWithResults) {
 function runPoultryCalculation(input, assumptions, options) {
   const config = normalizePoultryConfig(input);
   const errors = validatePoultryConfig(config);
-  const others = Object.keys(errors).length === 0 ? groupProblem(config) : null;
+  const others = Object.keys(errors).length === 0 ? houseProblem(config) : null;
   if (others) errors.others = others;
   if (Object.keys(errors).length > 0) return { errors };
   const result = buildPoultryResult(config, assumptions, options);
@@ -254,6 +283,12 @@ function runPoultryCalculation(input, assumptions, options) {
     result.farm = wholeFarm(kinds);
     // The distances depend on all the birds of a farm, not on those of one shed.
     result.siting = sitingRulesFor(result.farm.birds, { bankFinanced: options?.bankFinanced ?? true });
+    // An order's unit is a flock and not a building: the houses of one bird are one project.
+    const alike = kinds.filter((each) => each.config.birdType === config.birdType);
+    if (alike.length > 1) {
+      const total = (figure) => alike.reduce((all, each) => all + figure(each.result), 0);
+      result.schemes = schemesFor(config, total((own) => own.flock.birds), total((own) => own.cost.capitalCost));
+    }
     return { config, result, kinds };
   }
   return { config, result };
