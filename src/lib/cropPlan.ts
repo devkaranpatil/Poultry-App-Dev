@@ -3,7 +3,7 @@ import type { LandUse } from '@/types/land';
 
 /*
  * Water, manure and drip help for crops beside the sheds (shared/crop-norms.json). The same arithmetic as
- * backend/services/poultry/cropPlan.js (a test keeps the two equal). Anything missing or unusable gives null or 0,
+ * backend/services/poultry/cropPlan.js (a test keeps the two equal). Anything missing or unusable gives null,
  * never NaN.
  */
 
@@ -31,7 +31,7 @@ export interface CropWater {
 export interface DripHelp {
   percent: number;
   coveredSqm: number;
-  blockedBy: 'lease' | null;
+  blockedBy: 'lease' | 'lease-unknown' | null;
 }
 
 const SQM_PER_ACRE = 4046.86;
@@ -59,8 +59,8 @@ export function pumpHours(litresPerDay: number, litresPerHour: number): number |
 }
 
 /** Kg of nutrients in the manure as it comes out; nitrogen lost in storage is not taken off (see the data). */
-export function manureNutrients(kgPerYear: number): Nutrients {
-  if (!positive(kgPerYear)) return { n: 0, p2o5: 0, k2o: 0 };
+export function manureNutrients(kgPerYear: number): Nutrients | null {
+  if (!amount(kgPerYear)) return null;
   const kg = (pct: number) => (kgPerYear / 100) * pct;
   const { nitrogenPct, p2o5Pct, k2oPct } = norms.manure;
   return { n: kg(nitrogenPct), p2o5: kg(p2o5Pct), k2o: kg(k2oPct) };
@@ -71,7 +71,7 @@ export function manureNutrients(kgPerYear: number): Nutrients {
  * given above its dose. That nutrient gives the most acres; `short` names those still under their dose there. Null
  * without a dose.
  */
-export function acresFed(nutrients: Nutrients, cropId: string): { acres: number; limitedBy: Nutrient; short: Nutrient[] } | null {
+export function acresFed(nutrients: Nutrients | null, cropId: string): { acres: number; limitedBy: Nutrient; short: Nutrient[] } | null {
   const crop = cropById(cropId);
   if (!crop || !crop.dose || !nutrients) return null;
   let hectares = 0;
@@ -91,15 +91,17 @@ export function acresFed(nutrients: Nutrients, cropId: string): { acres: number;
   return { acres, limitedBy, short };
 }
 
-/** The share of the official unit cost that drip or sprinkler help pays. `leaseYears` is given only for leased land. */
-export function dripHelp(farm: { small: boolean; areaSqm: number; leaseYears?: number }): DripHelp {
-  const { small, areaSqm, leaseYears } = farm || ({} as Partial<typeof farm>);
-  if (typeof small !== 'boolean' || !positive(areaSqm)) return { percent: 0, coveredSqm: 0, blockedBy: null };
+/**
+ * The share of the official unit cost that drip or sprinkler help pays. `lease` is absent for own land; for leased
+ * land it is `{ years }`, and years not given are told apart from too few.
+ */
+export function dripHelp(farm: { small: boolean; areaSqm: number; lease?: { years?: number | null } }): DripHelp | null {
+  const { small, areaSqm, lease } = farm || ({} as Partial<typeof farm>);
+  const leased = lease !== undefined && lease !== null;
+  if (typeof small !== 'boolean' || !positive(areaSqm) || (leased && typeof lease !== 'object')) return null;
   const help = norms.dripHelp;
-  const shortLease = leaseYears !== undefined && leaseYears !== null && !(amount(leaseYears) && leaseYears >= help.minLeaseYears);
-  return {
-    percent: small ? help.smallPct : help.otherPct,
-    coveredSqm: Math.min(areaSqm, help.maxSqm),
-    blockedBy: shortLease ? 'lease' : null,
-  };
+  let blockedBy: DripHelp['blockedBy'] = null;
+  if (leased && !amount(lease.years)) blockedBy = 'lease-unknown';
+  else if (leased && (lease.years as number) < help.minLeaseYears) blockedBy = 'lease';
+  return { percent: small ? help.smallPct : help.otherPct, coveredSqm: Math.min(areaSqm, help.maxSqm), blockedBy };
 }

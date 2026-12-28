@@ -1,5 +1,5 @@
 // Water, manure and drip help for crops beside the sheds (shared/crop-norms.json). The same arithmetic as
-// src/lib/cropPlan.ts (a test keeps the two equal). Anything missing or unusable gives null or 0, never NaN.
+// src/lib/cropPlan.ts (a test keeps the two equal). Anything missing or unusable gives null, never NaN.
 
 const NORMS = require("../../../shared/crop-norms.json");
 
@@ -32,7 +32,7 @@ function pumpHours(litresPerDay, litresPerHour) {
 
 /** Kg of nutrients in the manure as it comes out; nitrogen lost in storage is not taken off (see the data). */
 function manureNutrients(kgPerYear) {
-  if (!positive(kgPerYear)) return { n: 0, p2o5: 0, k2o: 0 };
+  if (!amount(kgPerYear)) return null;
   const kg = (pct) => (kgPerYear / 100) * pct;
   const { nitrogenPct, p2o5Pct, k2oPct } = NORMS.manure;
   return { n: kg(nitrogenPct), p2o5: kg(p2o5Pct), k2o: kg(k2oPct) };
@@ -63,17 +63,19 @@ function acresFed(nutrients, cropId) {
   return { acres, limitedBy, short };
 }
 
-/** The share of the official unit cost that drip or sprinkler help pays. `leaseYears` is given only for leased land. */
+/**
+ * The share of the official unit cost that drip or sprinkler help pays. `lease` is absent for own land; for leased
+ * land it is `{ years }`, and years not given are told apart from too few.
+ */
 function dripHelp(farm) {
-  const { small, areaSqm, leaseYears } = farm || {};
-  if (typeof small !== "boolean" || !positive(areaSqm)) return { percent: 0, coveredSqm: 0, blockedBy: null };
+  const { small, areaSqm, lease } = farm || {};
+  const leased = lease !== undefined && lease !== null;
+  if (typeof small !== "boolean" || !positive(areaSqm) || (leased && typeof lease !== "object")) return null;
   const help = NORMS.dripHelp;
-  const shortLease = leaseYears !== undefined && leaseYears !== null && !(amount(leaseYears) && leaseYears >= help.minLeaseYears);
-  return {
-    percent: small ? help.smallPct : help.otherPct,
-    coveredSqm: Math.min(areaSqm, help.maxSqm),
-    blockedBy: shortLease ? "lease" : null,
-  };
+  let blockedBy = null;
+  if (leased && !amount(lease.years)) blockedBy = "lease-unknown";
+  else if (leased && lease.years < help.minLeaseYears) blockedBy = "lease";
+  return { percent: small ? help.smallPct : help.otherPct, coveredSqm: Math.min(areaSqm, help.maxSqm), blockedBy };
 }
 
 module.exports = { CROPS, cropWater, pumpHours, manureNutrients, acresFed, dripHelp };

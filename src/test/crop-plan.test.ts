@@ -46,6 +46,11 @@ describe('the crops and their sources', () => {
     expect('verify' in norms.dripHelp).toBe(false);
   });
 
+  it('say that help for the same land is not given again for 7 years, with its source', () => {
+    expect(norms.dripHelp.notAgainForYears).toBe(7);
+    expect(norms.sources[norms.dripHelp.notAgainSource as 'pdmc-2023'].url).toMatch(/^https:/);
+  });
+
   it('keep the loss of nitrogen from manure left open, for advice', () => {
     expect(norms.manure.openLoss).toMatchObject({ nitrogenPct: 50, days: 30 });
   });
@@ -91,19 +96,19 @@ describe('manureNutrients', () => {
     expect(browser.manureNutrients(1000)).toEqual({ n: expect.closeTo(30.3, 9), p2o5: expect.closeTo(26.3, 9), k2o: expect.closeTo(14, 9) });
   });
 
-  it('is nothing for a figure it cannot use', () => {
-    const none = { n: 0, p2o5: 0, k2o: 0 };
-    for (const bad of BAD) {
-      expect(browser.manureNutrients(bad)).toEqual(none);
-      expect(server.manureNutrients(bad)).toEqual(none);
+  it('is null for a figure it cannot use, and zeros for no manure', () => {
+    for (const bad of BAD.filter((b) => b !== 0)) {
+      expect(browser.manureNutrients(bad)).toBeNull();
+      expect(server.manureNutrients(bad)).toBeNull();
     }
+    for (const mine of [browser, server]) expect(mine.manureNutrients(0)).toEqual({ n: 0, p2o5: 0, k2o: 0 });
   });
 });
 
 describe('acresFed', () => {
   it('stops at the nutrient whose dose is reached first, and names those left short', () => {
     // 1 t on maize: N 0.224 ha, P 0.421 ha, K 0.280 ha. P is full first as manure is added.
-    const fed = browser.acresFed(browser.manureNutrients(1000), 'maize')!;
+    const fed = browser.acresFed(browser.manureNutrients(1000)!, 'maize')!;
     expect(fed).toEqual({ acres: expect.closeTo((26.3 / 62.5) * HECTARE_ACRES, 9), limitedBy: 'p2o5', short: ['n', 'k2o'] });
     expect(browser.acresFed({ n: 270, p2o5: 62.5, k2o: 50 }, 'maize')).toMatchObject({ limitedBy: 'n', short: ['p2o5', 'k2o'] });
     // Doses reached together leave nothing short.
@@ -124,24 +129,36 @@ describe('acresFed', () => {
 });
 
 describe('dripHelp', () => {
+  const both = (farm: unknown) => {
+    const mine = browser.dripHelp(farm as never);
+    expect(server.dripHelp(farm)).toEqual(mine);
+    return mine;
+  };
+  const acre = { small: true, areaSqm: 4000 };
+
   it('is 55 in a hundred for small and marginal farmers, 45 for others, to 5 hectares', () => {
-    expect(browser.dripHelp({ small: true, areaSqm: 4000 })).toEqual({ percent: 55, coveredSqm: 4000, blockedBy: null });
-    expect(browser.dripHelp({ small: false, areaSqm: 80000 })).toEqual({ percent: 45, coveredSqm: 50000, blockedBy: null });
+    expect(both(acre)).toEqual({ percent: 55, coveredSqm: 4000, blockedBy: null });
+    expect(both({ small: false, areaSqm: 80000 })).toEqual({ percent: 45, coveredSqm: 50000, blockedBy: null });
   });
 
   it('asks a lease of 7 years on leased land', () => {
-    expect(browser.dripHelp({ small: true, areaSqm: 4000, leaseYears: 7 }).blockedBy).toBeNull();
-    for (const leaseYears of [6, 1, 0, -1, NaN, Infinity]) {
-      expect(browser.dripHelp({ small: true, areaSqm: 4000, leaseYears }).blockedBy).toBe('lease');
-    }
+    for (const years of [7, 30]) expect(both({ ...acre, lease: { years } })!.blockedBy).toBeNull();
+    for (const years of [6, 6.9, 1, 0]) expect(both({ ...acre, lease: { years } })!.blockedBy).toBe('lease');
   });
 
-  it('is zeros without a real area or a yes or no on the farmer', () => {
-    const none = { percent: 0, coveredSqm: 0, blockedBy: null };
-    for (const areaSqm of BAD) expect(browser.dripHelp({ small: true, areaSqm })).toEqual(none);
-    expect(browser.dripHelp({ small: undefined as never, areaSqm: 100 })).toEqual(none);
-    expect(browser.dripHelp(null as never)).toEqual(none);
-    expect(server.dripHelp(undefined)).toEqual(none);
+  it('never shows leased land without its years as own land', () => {
+    for (const lease of [{}, { years: null }, { years: undefined }, { years: NaN }, { years: -1 }, { years: Infinity }, { years: '10' }]) {
+      expect(both({ ...acre, lease })).toEqual({ percent: 55, coveredSqm: 4000, blockedBy: 'lease-unknown' });
+    }
+    expect(both({ ...acre, lease: undefined })!.blockedBy).toBeNull();
+    expect(both({ ...acre, lease: null })!.blockedBy).toBeNull();
+  });
+
+  it('is null without a real area or a yes or no on the farmer', () => {
+    for (const areaSqm of BAD) expect(both({ small: true, areaSqm })).toBeNull();
+    for (const small of [undefined, null, 0, 'yes']) expect(both({ small, areaSqm: 100 })).toBeNull();
+    for (const farm of [undefined, null, {}]) expect(both(farm)).toBeNull();
+    for (const lease of [true, 10, 'lease']) expect(both({ ...acre, lease })).toBeNull();
   });
 });
 
@@ -162,7 +179,8 @@ describe('the browser and the server', () => {
       const u = use({ kind: pick(['crop', 'crop', 'crop', 'road']), areaSqm: number(), crop: pick(ids), irrigation: pick(['surface', 'drip', 'sprinkler', undefined]) });
       const nutrients = { n: number(), p2o5: number(), k2o: number() };
       const [a, b] = [number(), number()];
-      const help = { small: next() < 0.5, areaSqm: number(), leaseYears: pick([undefined, 3, 7, 30, NaN, -2]) };
+      const lease = pick([undefined, null, {}, { years: null }, { years: 3 }, { years: 7 }, { years: 30 }, { years: NaN }, { years: -2 }]);
+      const help = { small: next() < 0.5, areaSqm: number(), lease: lease as { years?: number | null } | undefined };
       const crop = pick(ids);
       const pairs: Array<[unknown, unknown]> = [
         [browser.cropWater(u), server.cropWater(u)],

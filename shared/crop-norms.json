@@ -62,6 +62,8 @@
     "minLeaseYearsVerify": true,
     "source": "pdmc-2023",
     "confirmedBy": "pib-pdmc-2026",
-    "note": "Of the official unit cost, not of the farmer's bill. The 2026 note repeats the shares and the 5 hectares, not the 7 year lease."
+    "notAgainForYears": 7,
+    "notAgainSource": "pdmc-2023",
+    "note": "Of the official unit cost, not of the farmer's bill. Help is not given again for the same land for 7 years. The 2026 note repeats the shares, the 5 hectares and that, not the 7 year lease."
   }
 }
