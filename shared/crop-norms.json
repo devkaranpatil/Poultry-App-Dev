@@ -1,0 +1,69 @@
+{
+  "description": "Water, manure and help for crops beside the sheds, shared by the frontend and backend. Every figure names its source; verify=true marks a figure to check before a farmer relies on it.",
+  "sources": {
+    "tnau-water": {
+      "document": "TNAU agritech, Water requirements of agricultural crops in surface irrigation methods (5 cm depth at each irrigation). The page gives Duration without a unit; read as days",
+      "url": "https://agritech.tnau.ac.in/agriculture/agri_irrigationmgt_waterrequirements.html",
+      "year": null,
+      "verified": true
+    },
+    "tnau-maize-fertilizer": {
+      "document": "TNAU agritech, Irrigated maize, application of fertilizer: blanket recommendation of 135:62.5:50 NPK kg/ha when there is no soil test",
+      "url": "https://agritech.tnau.ac.in/agriculture/millets_maize_irrigated_maize_fertilizer.html",
+      "year": null,
+      "verified": true
+    },
+    "tnau-poultry-manure": {
+      "document": "TNAU agritech, Organic farming, manures: Poultry Manure",
+      "url": "https://agritech.tnau.ac.in/org_farm/orgfarm_manure.html",
+      "year": null,
+      "verified": true
+    },
+    "pib-pdmc-2026": {
+      "document": "PIB note on Per Drop More Crop, 29 August 2026: 55% and 45%, up to five hectares",
+      "url": "https://static.pib.gov.in/WriteReadData/specificdocs/documents/2026/aug/doc_9732_20260829_12330401.pdf",
+      "year": 2026,
+      "verified": true
+    },
+    "pdmc-2023": {
+      "document": "Revised Per Drop More Crop (PDMC) operational guidelines, 2023: points ix, x and 7.14",
+      "url": "https://horticulture.bihar.gov.in/HORTMIS/PMKSY/Documents/Revised_PDMC_Operational_Guidelines2023.pdf",
+      "year": 2023,
+      "verified": true
+    }
+  },
+  "crops": [
+    { "id": "rice", "days": 110, "waterMm": 1250, "source": "tnau-water" },
+    { "id": "sugarcane", "days": 360, "waterMm": 2200, "source": "tnau-water" },
+    { "id": "groundnut", "days": 105, "waterMm": 510, "source": "tnau-water" },
+    { "id": "sorghum", "days": 105, "waterMm": 500, "source": "tnau-water" },
+    { "id": "maize", "days": 100, "waterMm": 500, "source": "tnau-water", "dose": { "n": 135, "p2o5": 62.5, "k2o": 50 }, "doseSource": "tnau-maize-fertilizer" },
+    { "id": "ragi", "days": 95, "waterMm": 310, "source": "tnau-water" },
+    { "id": "cotton", "days": 165, "waterMm": 600, "source": "tnau-water" },
+    { "id": "blackgram", "days": 65, "waterMm": 280, "source": "tnau-water" },
+    { "id": "soybean", "days": 85, "waterMm": 320, "source": "tnau-water" },
+    { "id": "sesame", "days": 85, "waterMm": 150, "source": "tnau-water" },
+    { "id": "sunflower", "days": 110, "waterMm": 450, "source": "tnau-water" }
+  ],
+  "manure": {
+    "nitrogenPct": 3.03,
+    "p2o5Pct": 2.63,
+    "k2oPct": 1.4,
+    "source": "tnau-poultry-manure",
+    "verify": true,
+    "note": "Average of poultry manure, for litter and cages alike. The page gives no moisture basis, and litter mixed with bedding holds less.",
+    "openLoss": { "nitrogenPct": 50, "days": 30, "source": "tnau-poultry-manure" }
+  },
+  "dripHelp": {
+    "smallPct": 55,
+    "otherPct": 45,
+    "maxSqm": 50000,
+    "minLeaseYears": 7,
+    "minLeaseYearsVerify": true,
+    "source": "pdmc-2023",
+    "confirmedBy": "pib-pdmc-2026",
+    "notAgainForYears": 7,
+    "notAgainSource": "pdmc-2023",
+    "note": "Of the official unit cost, not of the farmer's bill. Help is not given again for the same land for 7 years. The 2026 note repeats the shares, the 5 hectares and that, not the 7 year lease."
+  }
+}
