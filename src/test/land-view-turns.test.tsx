@@ -8,6 +8,7 @@ import { CameraController } from '@/components/farm/CameraController';
 import { mainRow, pinLabels, plotInScene } from '@/components/farm/scene/birdSpace';
 import { SceneNames, type NamedHouse } from '@/components/farm/scene/SceneNames';
 import { useLandViews } from '@/components/farm/scene/useLandViews';
+import { useSceneController } from '@/components/farm/scene/useSceneController';
 import { I18nProvider } from '@/context/I18nContext';
 import { houseLabel } from '@/lib/farmLand';
 import { farmYard } from '@/lib/farmYard';
@@ -227,6 +228,18 @@ describe("the farmer's own turn and zoom", () => {
     expect(around().radius).toBeCloseTo(fitted, 3);
   });
 
+  it('goes to a named view from a turned camera, and leaves the land alone after', async () => {
+    await draw(look(1));
+    await drag(200);
+    const turned = camera.position.toArray();
+    const preset = { id: 2, kind: 'preset' as const, preset: 'auto' as const };
+    await draw(preset);
+    const home = camera.position.toArray();
+    expect(home).not.toEqual(turned);
+    await resize(preset, 260);
+    expect(camera.position.toArray()).toEqual(home);
+  });
+
   it('takes the default angle when the view is opened again', async () => {
     await draw(look(1));
     const first = around().theta;
@@ -378,3 +391,40 @@ describe("the guide's bar on a laptop", () => {
   });
 });
 
+
+describe('the land taken away while a view is open', () => {
+  const land = farm({ land: { areaSqm: 100 * 4046.86 } });
+  const bare = farm();
+  const open = (scope: 'land' | 'space') => {
+    const view = renderHook(({ config }) => useSceneController({ config, isReady: true }), { wrapper: wrap, initialProps: { config: land } });
+    act(() => view.result.current.lookAt(scope));
+    return view;
+  };
+
+  it('closes the whole land view and sends the camera back to the shed; the undo stays there', () => {
+    const view = open('land');
+    expect(view.result.current.cameraRequest).toMatchObject({ kind: 'look' });
+    view.rerender({ config: bare });
+    const request = view.result.current.cameraRequest;
+    expect(request).toMatchObject({ kind: 'preset', preset: 'auto' });
+    expect(view.result.current.land.scope).toBe('shed');
+    view.rerender({ config: land });
+    expect(view.result.current.land.scope).toBe('shed');
+    expect(view.result.current.cameraRequest).toBe(request);
+  });
+
+  it('moves nothing in the space view, which needs no land', () => {
+    const view = open('space');
+    const request = view.result.current.cameraRequest;
+    view.rerender({ config: bare });
+    expect(view.result.current.land.scope).toBe('space');
+    expect(view.result.current.cameraRequest).toBe(request);
+  });
+
+  it('moves nothing when no view of the land is open', () => {
+    const view = renderHook(({ config }) => useSceneController({ config, isReady: true }), { wrapper: wrap, initialProps: { config: land } });
+    const request = view.result.current.cameraRequest;
+    view.rerender({ config: bare });
+    expect(view.result.current.cameraRequest).toBe(request);
+  });
+});
