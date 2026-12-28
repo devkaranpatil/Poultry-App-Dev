@@ -2,7 +2,7 @@ import type { Locale } from '@/i18n/messages';
 import { formatINR } from '@/lib/format';
 import { PROJECTION_YEARS } from '@/lib/poultryFinance';
 import { priceFieldOf, type PriceField } from '@/lib/priceSensitivity';
-import { landHeading, placedText, sizeText } from './landReport';
+import { houseLines, landHeading, placedText, sizeText } from './landReport';
 import type { ReportData, ReportTranslate } from './reportData';
 
 /**
@@ -273,6 +273,10 @@ export function renderBankSummaryHtml(data: ReportData, { t, locale }: { t: Repo
   risks.push(heat.length ? t('bank.heat', { months: heat.join(', ') }) : t('bank.noHeat'));
 
   const review = locale === 'en' ? '' : `<p class="note">${esc(t('report.print.reviewPending'))}</p>`;
+  // What the cost below is for: one house as it is, or the whole farm's birds and then each house.
+  const about = data.whole
+    ? [`<strong>${esc(`${t('groups.whole')}: ${t('land.screen.birds', { n: num(totals.birds, 0) })}`)}</strong>`, ...houseLines(config, data.landReport, t).map(esc)].join('<br>')
+    : esc(`${labels.bird}: ${num(result.flock.birds, 0)} · ${labels.housing} · ${num(config.length)} m × ${num(config.width)} m · ${labels.farmingModel}`);
 
   return `<!doctype html>
 <html lang="${esc(locale)}">
@@ -284,7 +288,7 @@ export function renderBankSummaryHtml(data: ReportData, { t, locale }: { t: Repo
 <body>
 <h1>${esc(t('bank.title'))}</h1>
 <p class="meta">${esc(data.title)} · ${esc(data.location || t('report.print.noLocation'))} · ${esc(date)}</p>
-<p class="meta">${esc(`${labels.bird}: ${num(result.flock.birds, 0)} · ${labels.housing} · ${num(config.length)} m × ${num(config.width)} m · ${labels.farmingModel}`)}</p>
+<p class="meta">${about}</p>
 ${review}
 <div class="keys">${keys}</div>
 ${tightHtml(data, t)}
