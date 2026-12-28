@@ -2503,10 +2503,11 @@ export const hi: Record<string, string> = {
   "land.cost.months.one": "1 महीना",
   "land.cost.months.many": "{n} महीने",
   "land.cost.refused": "यह सहेजा नहीं जा सका। आँकड़ा जाँचें।",
-    "land.cost.anotherSize": "आपके पक्षी यहाँ दूसरे नाप के शेड में आ जाते हैं",
-    "land.cost.loanWholeYears": "पूरे साल लिखें, जैसे 7 या 8.",
-    "land.cost.loanWholeMonths": "पूरे महीने लिखें.",
-    "land.cost.loanHolidayStep": "इन किस्तों के साथ 0, {n}, {twice} या {n} महीनों का कोई और गुणज लिखें.",
-    "land.cost.loanHolidayLong": "{years} में चुकाना है, तो किस्तें {months} महीनों के अंदर शुरू होनी चाहिए.",
+  "land.cost.anotherSize": "आपके पक्षी यहाँ दूसरे नाप के शेड में आ जाते हैं",
+  "land.cost.anotherSizeFew": "यहाँ दूसरे नाप के शेड में {birds} पक्षी आते हैं, अभी से कुछ कम।",
+  "land.cost.loanWholeYears": "पूरे साल लिखें, जैसे 7 या 8।",
+  "land.cost.loanWholeMonths": "पूरे महीने लिखें।",
+  "land.cost.loanHolidayStep": "इन किस्तों के साथ 0, {n}, {twice} या {n} महीनों का कोई और गुणज लिखें।",
+  "land.cost.loanHolidayLong": "{years} में चुकाना है, तो किस्तें {months} महीनों के अंदर शुरू होनी चाहिए।",
   // landcost: cost screen (end)
 };

@@ -24,14 +24,14 @@ export function YearPlan({ calendar, returns, birdType, land, note }: YearPlanPr
   const { t, language } = useI18n();
   const [startMonth, setStartMonth] = useState(() => new Date().getMonth());
   const rent = land?.rentInrPerYear ?? 0;
-  // When crop money is paid is not known, so each month takes its share. The manure kept for the crops is not sold, so
-  // it comes off the sales, each month's in its share of them, and no month's money in goes below nothing.
+  // When crop money is paid is not known, so each month takes its share. The manure kept for the crops is not sold: it
+  // is a share of a year's sales (the year's revenue has it taken off already), and each month loses that share.
   const crops = land?.cropProfitInrPerYear ?? 0;
   const kept = land?.manureKeptInrPerYear ?? 0;
   const months = useMemo(() => {
     const plan = buildYearPlan(calendar, returns, birdType);
-    const sales = plan.reduce((sum, month) => sum + month.cashIn, 0);
-    const left = sales > 0 ? Math.max(0, 1 - kept / sales) : 0;
+    const yearly = returns.annualRevenue - crops + kept;
+    const left = yearly > 0 ? Math.max(0, 1 - kept / yearly) : 0;
     return plan.map((month) => ({ ...month, cashIn: month.cashIn * left + crops / 12, cashOut: month.cashOut + rent / 12 }));
   }, [calendar, returns, birdType, rent, crops, kept]);
   const schedule = vaccinationScheduleFor(birdType);

@@ -163,14 +163,11 @@ export interface FarmWorkspace {
   flushSave: () => void;
 }
 
-/** Whether the farm has money of its land, or prices or loan terms of its own. */
+/** Whether the link holds, or the farm has, anything of the farmer's own: land, house names, prices or loan terms. */
 function holdsOwnFigures({ config, assumptions, loanTerms }: FarmState): boolean {
-  const { parts = [], uses = [] } = config.land ?? {};
-  const landMoney =
-    parts.some((part) => (part.kind === 'lease' ? part.rentInrPerYear !== undefined : part.priceInr !== undefined || Boolean(part.loan))) ||
-    uses.some((use) => use.kind === 'crop' && use.profitInrPerYear !== undefined);
+  const named = [config, ...(config.others ?? [])].some((shed) => Boolean(shed.name));
   const prices = Object.keys(ownPrices(config, assumptions)).length > 0 || (config.others ?? []).some((shed) => Object.keys(shed.prices).length > 0);
-  return landMoney || prices || ownLoan(config, loanTerms) !== null;
+  return config.land !== undefined || named || prices || ownLoan(config, loanTerms) !== null;
 }
 
 /**
@@ -375,13 +372,21 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentConfigKey, isVisualizerReady, hasFreshResult, calculate]);
 
+  // The figures shown and the farm they are of, read when a link is made: a tap may come after the farm has changed.
+  const figures = useRef({ result: activeResult, of: currentConfigKey });
+  figures.current = { result: activeResult, of: currentConfigKey };
   const share = useCallback(async () => {
-    const url = buildShareUrl(config);
-    // The key figures travel with the link, so the message makes sense in a WhatsApp chat on its own.
-    const message = buildShareMessage({ t, config, result: activeResult, url });
-    const sendOnWhatsApp = { label: t('share.whatsapp'), onClick: () => window.open(whatsappUrl(message), '_blank', 'noopener') };
-    // On a phone, hand it to the phone's own share sheet (WhatsApp, SMS, email); elsewhere copy the link.
+    /** The link and its message, from the farm as it is at this moment. Nothing is awaited here. */
+    const made = () => {
+      const { config: now, assumptions: prices } = current();
+      const url = buildShareUrl(now);
+      const result = calculationKey(now, prices) === figures.current.of ? figures.current.result : null;
+      // The key figures travel with the link, so the message makes sense in a WhatsApp chat on its own.
+      return { url, message: buildShareMessage({ t, config: now, result, url }) };
+    };
     const copy = async () => {
+      const { url, message } = made();
+      const sendOnWhatsApp = { label: t('share.whatsapp'), onClick: () => window.open(whatsappUrl(message), '_blank', 'noopener') };
       try {
         await navigator.clipboard.writeText(url);
         toast.success(t('app.linkCopied'), { description: t('app.shareHint'), action: sendOnWhatsApp });
@@ -389,23 +394,26 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
         toast.error(t('app.linkCopyFailed'), { description: url, action: sendOnWhatsApp });
       }
     };
+    // On a phone, hand it to the phone's own share sheet (WhatsApp, SMS, email); elsewhere copy the link.
     if (!isMobile || typeof navigator.share !== 'function') return copy();
     // The browser opens the sheet only from a tap: nothing may be awaited before this call.
     const openSheet = async () => {
+      const { url, message } = made();
       try {
         await navigator.share({ title: t('app.shareTitle'), text: message.slice(0, message.lastIndexOf(url)).trim(), url });
       } catch (error) {
         if ((error as Error)?.name !== 'AbortError') await copy();
       }
     };
-    // The phone's sheet does not say what the link holds, so a farm with figures of its own is told first.
+    // The phone's sheet does not say what the link holds, so a farm with anything of its own is told first.
     if (!holdsOwnFigures(current())) return openSheet();
     toast(t('app.shareHint'), {
+      id: 'share-hint',
       duration: 30_000,
       action: { label: t('app.share'), onClick: () => void openSheet() },
       actionButtonStyle: { minHeight: 44, minWidth: 44 },
     });
-  }, [config, t, isMobile, activeResult, current]);
+  }, [t, isMobile, current]);
 
   const patchConfig = useCallback(
     (patch: Partial<FarmConfig>) => {

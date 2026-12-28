@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 // First: it mocks the calculation service before anything else loads it.
-import { calc, renderFarm } from './helpers/renderFarm';
+import { calc, middle, renderFarm } from './helpers/renderFarm';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LandCompare } from '@/components/farm/LandCompare';
@@ -9,13 +9,14 @@ import { PriceSensitivity } from '@/components/farm/PriceSensitivity';
 import { SavedSetupsDialog } from '@/components/farm/SavedSetupsDialog';
 import { YearPlan } from '@/components/farm/YearPlan';
 import { I18nProvider, translate } from '@/context/I18nContext';
-import { saveDraft, loadDraft } from '@/lib/configPersistence';
+import { SHARE_PARAM, decodeShareParam, saveDraft, loadDraft } from '@/lib/configPersistence';
 import { farmFinancials, farmTotals } from '@/lib/farmTotals';
 import { formatINR, formatINRCompact, formatNumber } from '@/lib/format';
 import { clearGuestFarm } from '@/lib/guestFarm';
 import { poultryLoanTerms } from '@/lib/loan';
 import { defaultPoultryAssumptions } from '@/lib/poultryFinance';
 import { birdsOnFarm } from '@/lib/shedGroups';
+import { buildYearPlan } from '@/lib/yearPlan';
 import { listConfigurations, type SavedConfiguration } from '@/services/configuration.service';
 import { normalizeFarmConfig, type FarmConfig } from '@/types/farm';
 import type { LandPart } from '@/types/land';
@@ -67,6 +68,14 @@ describe('the weakest year of both loans', () => {
     expect(screen.getByTestId('both-loans')).toHaveTextContent(en('land.cost.loan.bothShort'));
   });
 
+  it('works out no loan whose terms are not whole, and says why', () => {
+    const { returns } = sampleResult(SAMPLE_CONFIG);
+    alone(<LandLoan parts={[{ ...BUY, loan: { ...LOAN, tenureYears: 7.5 } }]} returns={returns} shedTerms={poultryLoanTerms('broiler')} />);
+    expect(screen.getByTestId('land-loan')).toHaveTextContent(en('land.cost.loanWholeYears'));
+    expect(screen.getByTestId('land-loan')).not.toHaveTextContent(en('land.cost.loan.instalment'));
+    expect(screen.queryByTestId('both-loans')).toBeNull();
+  });
+
   it('takes a price of 0 as a price', () => {
     const { returns } = sampleResult(SAMPLE_CONFIG);
     alone(<LandLoan parts={[{ ...BUY, priceInr: 0, loan: LOAN }]} returns={returns} shedTerms={poultryLoanTerms('broiler')} />);
@@ -107,7 +116,7 @@ describe('sheds that do not fit', () => {
     const have = birdsOnFarm(config);
     await open('cost', config);
     const way = await screen.findByTestId('way-fewer');
-    expect(way).toHaveTextContent(en('land.cost.anotherSize'));
+    expect(way).toHaveTextContent(/\d birds fit here in a shed of another size, a few fewer than now\./);
     expect(way).not.toHaveTextContent(en('land.cost.wayFewer'));
     fireEvent.click(within(way).getByRole('button', { name: en('land.cost.work') }));
     fireEvent.click(await within(way).findByRole('button', { name: en('land.cost.takeFewer') }));
@@ -166,6 +175,19 @@ describe('the pieces', () => {
     expect(stored().frequency).toBe('monthly');
   });
 
+  it('lets two bad old terms be put right one after the other, and works nothing out till then', async () => {
+    const bad = { ...LOAN, tenureYears: 7.5, moratoriumMonths: 3 };
+    await open('cost', farm({ areaSqm: 5 * ACRE, parts: [{ ...BUY, loan: bad }] }));
+    const stored = () => (loadDraft()!.land!.parts![0] as Extract<LandPart, { kind: 'buy' }>).loan!;
+    expect(piece(1)).toHaveTextContent(en('land.cost.loanWholeYears'));
+    enter(byId('land-piece-1-tenureYears'), '8');
+    await waitFor(() => expect(stored().tenureYears).toBe(8));
+    expect(piece(1)).toHaveTextContent(en('land.cost.loanHolidayStep', { n: 6, twice: 12 }));
+    enter(byId('land-piece-1-moratoriumMonths'), '6');
+    await waitFor(() => expect(stored().moratoriumMonths).toBe(6));
+    expect(within(piece(1)).queryByRole('alert')).toBeNull();
+  });
+
   it('says once on Cost, with several houses, that a rent is not given', async () => {
     await open('cost', farm({ areaSqm: 5 * ACRE, parts: [LEASE] }, SECOND));
     await screen.findByTestId('land-money');
@@ -191,6 +213,14 @@ describe('money of the year elsewhere', () => {
     const result = sampleResult(SAMPLE_CONFIG);
     alone(<YearPlan calendar={result.calendar} returns={result.returns} birdType="broiler" land={{ rentInrPerYear: 0, cropProfitInrPerYear: 0, manureKeptInrPerYear: 90000, priceInr: 0, paybackYearsWithLand: null }} />);
     for (const month of screen.getAllByTestId('year-plan-month')) expect(month.lastElementChild!.textContent).not.toMatch(/-₹|₹-/);
+  });
+
+  it('takes the kept manure as a share of a year of sales', () => {
+    const result = sampleResult(SAMPLE_CONFIG);
+    const kept = result.returns.annualRevenue / 2;
+    alone(<YearPlan calendar={result.calendar} returns={{ ...result.returns, annualRevenue: result.returns.annualRevenue - kept }} birdType="broiler" land={{ rentInrPerYear: 0, cropProfitInrPerYear: 0, manureKeptInrPerYear: kept, priceInr: 0, paybackYearsWithLand: null }} />);
+    const sold = buildYearPlan(result.calendar, result.returns, 'broiler').find((month) => month.cashIn > 0)!;
+    expect(screen.getAllByTestId('year-plan-month')[sold.index]).toHaveTextContent(en('yearPlan.inOut', { cashIn: formatINRCompact(sold.cashIn / 2), cashOut: formatINRCompact(sold.cashOut) }));
   });
 
   it('says on each saved farm what is not counted', async () => {
@@ -234,6 +264,24 @@ describe('sharing from a phone', () => {
     // Called at once, inside the tap: nothing is awaited first.
     expect(sheet).toHaveBeenCalledTimes(1);
     expect(sheet.mock.calls[0][0].url).toContain('/farm?');
+  });
+
+  it.each([
+    ['a land area', farm({ areaSqm: 3 * ACRE })],
+    ['a named house', farm(undefined, { name: 'Ramu' })],
+  ])('tells first when the farm has %s', async (_, config) => {
+    const sheet = await press(config);
+    expect(sheet).not.toHaveBeenCalled();
+    expect(toast).toHaveBeenCalledWith(en('app.shareHint'), expect.objectContaining({ id: 'share-hint' }));
+  });
+
+  it('makes the link at the tap, from the farm as it is then', async () => {
+    const sheet = await press(farm({ areaSqm: 3 * ACRE }));
+    const [, options] = toast.mock.calls.find(([message]) => message === en('app.shareHint'))!;
+    await act(async () => middle.edit!({ length: 44 }));
+    options.action.onClick();
+    const url = new URL(sheet.mock.calls[0][0].url);
+    expect(decodeShareParam(url.searchParams.get(SHARE_PARAM))?.length).toBe(44);
   });
 
   it('opens the sheet straight away for a farm with nothing of its own', async () => {

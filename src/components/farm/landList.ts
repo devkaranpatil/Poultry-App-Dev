@@ -14,6 +14,9 @@ export function stillThere(now: LandPart[], shown: LandPart[], index: number): b
   return now.length >= shown.length || shown.filter((each) => samePiece(each, piece)).length === 1;
 }
 
+/** Whether two lists hold the same pieces in the same order. */
+export const sameList = (a: LandPart[], b: LandPart[]) => a.length === b.length && a.every((piece, i) => samePiece(piece, b[i]));
+
 /** Whether pieces were only edited in place or added at the end, so that each row still shows the piece it showed. */
 export const rowsHold = (before: LandPart[], now: LandPart[]) =>
   before.length === now.length || (now.length > before.length && before.every((piece, i) => samePiece(piece, now[i])));

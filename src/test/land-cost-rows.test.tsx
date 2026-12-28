@@ -107,6 +107,21 @@ describe('a row never applies what was typed to another farm than the one it sho
     expect(screen.queryByRole('radio', { name: en('land.cost.withLoan') })).toBeNull();
   });
 
+  it('drops a half-filled loan when the list is replaced by another of the same length, not on an edit', async () => {
+    const bought: LandPart = { kind: 'buy', areaSqm: ACRE, priceInr: 500000 };
+    await open(farm({ areaSqm: 5 * ACRE, parts: [bought] }));
+    const share = () => document.getElementById('land-piece-1-loanSharePct') as HTMLInputElement | null;
+    fireEvent.click(within(piece(1)).getByRole('radio', { name: en('land.cost.withLoan') }));
+    halfType(share()!, '80');
+    fireEvent.blur(share()!);
+    const price = box(en('land.cost.price'), piece(1));
+    halfType(price, '600000');
+    fireEvent.blur(price);
+    expect(share()).toHaveValue('80');
+    act(() => void held.act([{ action: 'landParts', to: [{ kind: 'buy', areaSqm: ACRE / 2, priceInr: 900000 }] }]));
+    expect(share()).toBeNull();
+  });
+
   it('takes a refused area once it has become valid', async () => {
     await open(farm({ areaSqm: 2 * ACRE, parts: [A] }));
     const area = () => box(/Area of this piece/, piece(1));

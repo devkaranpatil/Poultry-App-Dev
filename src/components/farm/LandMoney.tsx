@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFarm } from '@/context/FarmWorkspaceContext';
 import { useI18n } from '@/context/I18nContext';
 import { Button } from '@/app/ui/Button';
@@ -18,7 +18,7 @@ import { LandCompare } from './LandCompare';
 import { LandPiece, type HeldLoan } from './LandPiece';
 import { LandWarnings } from './LandWarnings';
 import { LandWays } from './LandWays';
-import { areaMeant, carried, rowsHold, stillThere } from './landList';
+import { areaMeant, carried, rowsHold, sameList, samePiece, stillThere } from './landList';
 import { UNITS, areaRange, figureProblem, inUnit, typedFigure, type Unit } from './landFigures';
 
 export const MAX_PIECES = 3;
@@ -38,9 +38,13 @@ export function LandMoney({ result }: { result: CalculationResult }) {
   const [rows, setRows] = useState({ parts, epoch: 0 });
   // Half-filled loans stay here, by the place of their piece: a row drawn afresh takes its own back.
   const [loans, setLoans] = useState<Array<HeldLoan | undefined>>([]);
+  // What a row here last asked the list to be: that change is an edit in place, any other of a piece is a new piece.
+  const asked = useRef<LandPart[] | null>(null);
   if (rows.parts !== parts) {
     const inPlace = rowsHold(rows.parts, parts);
+    const own = asked.current !== null && sameList(asked.current, parts);
     if (!inPlace) setLoans(carried(loans, rows.parts, parts));
+    else if (!own) setLoans(loans.map((held, i) => (rows.parts[i] && samePiece(rows.parts[i], parts[i]) ? held : undefined)));
     setRows({ parts, epoch: rows.epoch + (inPlace ? 0 : 1) });
   }
   // A button that goes away hands the keyboard on to what took its place.
@@ -104,7 +108,9 @@ export function LandMoney({ result }: { result: CalculationResult }) {
     if (!stillThere(list, parts, index)) return null;
     const others = list.filter((_, i) => i !== index);
     const areaSqm = next.areaSqm === parts[index].areaSqm ? next.areaSqm : areaMeant(next.areaSqm, now().land!.areaSqm, others, unit);
-    return apply([{ action: 'landParts', to: list.map((each, i) => (i === index ? { ...next, areaSqm } : each)) }]);
+    const to = list.map((each, i) => (i === index ? { ...next, areaSqm } : each));
+    asked.current = to;
+    return apply([{ action: 'landParts', to }]);
   };
   const removePiece = (index: number): string | null => {
     const list = piecesNow();

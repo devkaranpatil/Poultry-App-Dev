@@ -6,6 +6,7 @@ import { LAND_LOAN_BANKS, bankFit, landLoan } from '@/lib/landCost';
 import { computeLoanPlan, type LoanPlan, type LoanTerms } from '@/lib/loan';
 import type { MoneyYear } from '@/types/farm';
 import type { LandPart } from '@/types/land';
+import { termsProblem } from './landFigures';
 
 /** The instalments of a year after the months before repaying starts. */
 const normalYear = (plan: LoanPlan) => plan.installment * Math.min(plan.periodsPerYear, plan.terms.tenureYears * plan.periodsPerYear - plan.moratoriumPeriods);
@@ -29,7 +30,10 @@ export function LandLoan({ parts, returns, shedTerms }: { parts: LandPart[]; ret
   const bought = parts.map((part, index) => ({ part, n: index + 1, plan: landLoan(part) })).filter((each) => each.part.kind === 'buy');
   if (bought.length === 0) return null;
   const shed = computeLoanPlan(returns.capitalCost, returns.subsidyAmount, returns, shedTerms);
-  const loans = bought.flatMap((each) => (each.plan && each.plan.loanAmount > 0 ? [{ ...each, plan: each.plan }] : []));
+  // Terms that do not go together give no plan: the sums would change them without saying.
+  const wrongOf = (part: LandPart) => (part.kind === 'buy' && part.loan ? termsProblem(part.loan, t) : null);
+  const anyWrong = bought.some((each) => wrongOf(each.part));
+  const loans = anyWrong ? [] : bought.flatMap((each) => (each.plan && each.plan.loanAmount > 0 ? [{ ...each, plan: each.plan }] : []));
   const landYear = loans.reduce((sum, each) => sum + normalYear(each.plan), 0);
   const sameOften = loans.every((each) => each.plan.terms.frequency === shed.terms.frequency);
   const landOnce = loans.reduce((sum, each) => sum + each.plan.installment, 0);
@@ -39,7 +43,9 @@ export function LandLoan({ parts, returns, shedTerms }: { parts: LandPart[]; ret
     <section data-testid="land-loan" aria-labelledby="land-loan-title" className="space-y-4">
       <h2 id="land-loan-title" className="text-base font-semibold">{t('land.cost.loan.title')}</h2>
       {bought.map(({ part, n, plan }) =>
-        !plan || plan.loanAmount === 0 ? (
+        wrongOf(part) ? (
+          <p key={n} className="text-copy-15 font-semibold text-destructive">{`${t('land.cost.pieceBuy', { n })}. ${wrongOf(part)}`}</p>
+        ) : !plan || plan.loanAmount === 0 ? (
           <p key={n} className="text-copy-15">
             {part.kind === 'buy' && part.priceInr !== undefined
               ? t('land.cost.loan.cash', { n, money: formatINR(part.priceInr) })

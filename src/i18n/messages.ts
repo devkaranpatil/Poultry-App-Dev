@@ -2510,6 +2510,7 @@ export const messages: Record<Locale, Record<string, string>> = {
     "land.cost.months.many": "{n} months",
     "land.cost.refused": "This could not be saved. Check the figure.",
     "land.cost.anotherSize": "Your birds fit here in a shed of another size",
+    "land.cost.anotherSizeFew": "{birds} birds fit here in a shed of another size, a few fewer than now.",
     "land.cost.loanWholeYears": "Type whole years, like 7 or 8.",
     "land.cost.loanWholeMonths": "Type whole months.",
     "land.cost.loanHolidayStep": "With these instalments, type 0, {n}, {twice} or another multiple of {n} months.",

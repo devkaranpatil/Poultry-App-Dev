@@ -146,7 +146,9 @@ function FewerBirds({ config, assumptions, apply }: { config: FarmConfig; assump
 
   return (
     <div data-testid="way-fewer" role="group" aria-labelledby="way-fewer-title" className={CARD}>
-      <h4 id="way-fewer-title" className="font-display text-lg font-bold">{t(enough && most ? 'land.cost.anotherSize' : 'land.cost.wayFewer')}</h4>
+      <h4 id="way-fewer-title" className="font-display text-lg font-bold">
+        {!enough || !most ? t('land.cost.wayFewer') : most.birds < have ? t('land.cost.anotherSizeFew', { birds: formatNumber(most.birds) }) : t('land.cost.anotherSize')}
+      </h4>
       {!single ? (
         <p className="text-copy-15">{t('land.cost.fewerMany')}</p>
       ) : !most ? (
