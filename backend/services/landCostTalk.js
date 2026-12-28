@@ -145,6 +145,8 @@ function offerPiece(about, wish, sentence, given) {
   // Pieces of this kind and size the farm has: "I have 1 acre on lease at 40000" fills one that has no figure.
   const held = isHeld ? parts.filter((each) => each.kind === kind && isSame(each.areaSqm, areaSqm)) : [];
   const lacksYears = years && held.find((each) => each.leaseYears === undefined && each[amountKey] !== undefined);
+  // The years, said again of a lease that has them and its rent: nothing to add, and nothing to ask.
+  if (amount === undefined && years && held.some((each) => each.leaseYears === years && each[amountKey] !== undefined)) return tell([fact("cost-part-already")]);
   if (amount === undefined && !lacksYears) return ask("land-cost-money", sentence, given);
   // Of one acre, the rate and the whole are the same; of any other ground, words that name neither are asked about.
   const per = given.per ?? (given[amountKey] !== undefined ? undefined : wish[perKey]);

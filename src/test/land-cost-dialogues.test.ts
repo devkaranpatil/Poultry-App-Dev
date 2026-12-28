@@ -122,39 +122,42 @@ const DIALOGUES: Array<[string, () => FarmState, Turn[]]> = [
   ['a new order is read as itself', one, [['I want to lease land', 'ask:land-cost-area'], ['2 acres', 'ask:land-cost-money'], ['buy 1 acre for 15 lakh', 'offer:cost-add-part'], ['YES', { parts: [buy(ACRE, 1500000)] }]]],
   ['a monthly rent', one, [['lease 1 acre', 'ask:land-cost-money'], ['4000 a month', 'offer:cost-add-part'], ['YES', { parts: [lease(ACRE, 48000)] }]]],
   ['the rent of a lease that is there', () => farmOf({ areaSqm: 8094, parts: [{ kind: 'lease', areaSqm: ACRE }] }), [['I have 1 acre on lease at 40000 a year', 'offer:cost-fill-part'], ['YES', { parts: [lease(ACRE, 40000)] }], ['I have 1 acre on lease at 40000 a year', 'tell:cost-part-already']]],
-  ['the years of a lease that is there', () => farmOf({ areaSqm: 8094, parts: [lease(ACRE, 40000)] }), [['I have 1 acre on lease for 8 years', 'offer:cost-fill-part'], ['YES', { parts: [lease(ACRE, 40000, { leaseYears: 8 })] }]]],
+  ['the years of a lease that is there', () => farmOf({ areaSqm: 8094, parts: [lease(ACRE, 40000)] }), [['I have 1 acre on lease for 8 years', 'offer:cost-fill-part'], ['YES', { parts: [lease(ACRE, 40000, { leaseYears: 8 })] }], ['I have 1 acre on lease for 8 years', 'tell:cost-part-already']]],
   ['compare, one figure at a time', big, [['should I lease or buy', 'ask:land-cost-rent'], ['40000', 'ask:land-cost-price'], ['15 lakh', 'ask:land-cost-years'], ['10 years', 'tell:cost-compare-buy']]],
-  ['compare, all at once', big, [['should I lease or buy?', 'ask:land-cost-rent'], ['40000 rent, 15 lakh price, 10 years', 'tell:cost-compare-lease']]],
-  ['drip with years to ask', () => farmOf({ areaSqm: ACRE, parts: [{ kind: 'lease', areaSqm: ACRE }] }), [['is there a subsidy for drip irrigation', 'ask:land-cost-years'], ['5 years', 'tell:cost-drip-lease']]],
-  ['ground beside, then the land', none, [['how do I farm beside the sheds', 'ask:land-cost-size'], ['2 acres', 'tell:cost-beside']]],
-  ['more land, then the land', none, [['I need more land', 'ask:land-cost-size'], ['1 guntha', 'tell:cost-ways']]],
+  ['compare, all at once', big, [['should I lease or buy?', 'ask:land-cost-rent'], ['40000 rent, 15 lakh price, 10 years', 'tell:cost-compare-lease'], ['lease 1 acre at 40000 a year', 'offer:cost-add-part']]],
+  ['drip with years to ask', () => farmOf({ areaSqm: ACRE, parts: [{ kind: 'lease', areaSqm: ACRE }] }), [['is there a subsidy for drip irrigation', 'ask:land-cost-years'], ['5 years', 'tell:cost-drip-lease'], ['drip subsidy', 'ask:land-cost-years']]],
+  ['ground beside, then the land', none, [['how do I farm beside the sheds', 'ask:land-cost-size'], ['2 acres', 'tell:cost-beside'], ['put maize on 10 guntha', 'offer:cost-add-crop']]],
+  ['more land, then the land', none, [['I need more land', 'ask:land-cost-size'], ['1 guntha', 'tell:cost-ways'], ['I want to lease land', 'ask:land-cost-area']]],
   // Hindi
   ['पट्टा', one, [['जमीन किराये पर चाहिए', 'ask:land-cost-area'], ['दो एकड़', 'ask:land-cost-money'], ['40 हजार प्रति एकड़', 'offer:cost-add-part'], ['YES', { parts: [lease(8094, 80000)] }]]],
   ['खरीद, पूरी जमीन का', one, [['जमीन खरीदनी है', 'ask:land-cost-area'], ['2 एकड़', 'ask:land-cost-money'], ['5 लाख रुपये', 'ask:land-cost-per'], ['पूरी जमीन का', 'offer:cost-add-part'], ['YES', { parts: [buy(8094, 500000)] }]]],
   ['हर एकड़ का', one, [['जमीन खरीदनी है', 'ask:land-cost-area'], ['2 एकड़', 'ask:land-cost-money'], ['5 लाख', 'ask:land-cost-per'], ['एक एकड़ का', 'offer:cost-add-part'], ['YES', { parts: [buy(8094, 1000000)] }]]],
   ['सब', one, [['जमीन खरीदनी है', 'ask:land-cost-area'], ['2 एकड़', 'ask:land-cost-money'], ['5 लाख', 'ask:land-cost-per'], ['सब', 'offer:cost-add-part']]],
   ['तुलना', big, [['जमीन किराये पर लूं या खरीदूं', 'ask:land-cost-rent'], ['40 हजार', 'ask:land-cost-price'], ['15 लाख', 'ask:land-cost-years'], ['10 साल', 'tell:cost-compare-buy']]],
-  ['खेती', none, [['शेड के बगल में खेती कैसे करें', 'ask:land-cost-size'], ['2 एकड़', 'tell:cost-beside']]],
-  ['और जमीन', none, [['मुझे और जमीन चाहिए', 'ask:land-cost-size'], ['1 गुंठा', 'tell:cost-ways']]],
-  ['मक्का', big, [['10 गुंठा में मक्का लगाओ', 'offer:cost-add-crop'], ['YES', { uses: [{ kind: 'crop', areaSqm: 1012, crop: 'maize' }] }]]],
+  ['खेती', none, [['शेड के बगल में खेती कैसे करें', 'ask:land-cost-size'], ['2 एकड़', 'tell:cost-beside'], ['10 गुंठा में मक्का लगाओ', 'offer:cost-add-crop']]],
+  ['और जमीन', none, [['मुझे और जमीन चाहिए', 'ask:land-cost-size'], ['1 गुंठा', 'tell:cost-ways'], ['जमीन किराये पर चाहिए', 'ask:land-cost-area']]],
+  ['मक्का', big, [['10 गुंठा में मक्का लगाओ', 'offer:cost-add-crop'], ['YES', { uses: [{ kind: 'crop', areaSqm: 1012, crop: 'maize' }] }], ['जमीन किराये पर चाहिए', 'ask:land-cost-area']]],
   // Marathi
   ['भाड्याने', one, [['मला जमीन भाड्याने घ्यायची आहे', 'ask:land-cost-area'], ['दोन एकर', 'ask:land-cost-money'], ['एकरी 40 हजार', 'offer:cost-add-part'], ['YES', { parts: [lease(8094, 80000)] }]]],
   ['विकत, सगळ्या जमिनीचे', one, [['मला जमीन विकत घ्यायची आहे', 'ask:land-cost-area'], ['20 गुंठे', 'ask:land-cost-money'], ['5 लाख', 'ask:land-cost-per'], ['सगळ्या जमिनीचे', 'offer:cost-add-part'], ['YES', { parts: [buy(2023, 500000)] }]]],
   ['एका एकराचे', one, [['मला जमीन विकत घ्यायची आहे', 'ask:land-cost-area'], ['2 एकर', 'ask:land-cost-money'], ['5 लाख रुपये', 'ask:land-cost-per'], ['एका एकराचे', 'offer:cost-add-part'], ['YES', { parts: [buy(8094, 1000000)] }]]],
-  ['तुलना मराठी', big, [['जमीन भाड्याने घेऊ की विकत घेऊ', 'ask:land-cost-rent'], ['40 हजार भाडे आणि 15 लाख किंमत आणि 10 वर्षे', 'tell:cost-compare-lease']]],
-  ['शेती', none, [['शेडच्या बाजूला शेती कशी करू', 'ask:land-cost-size'], ['2 एकर', 'tell:cost-beside']]],
-  ['मका', big, [['10 गुंठ्यात मका लावा', 'offer:cost-add-crop'], ['YES', { uses: [{ kind: 'crop', areaSqm: 1012, crop: 'maize' }] }]]],
+  ['तुलना मराठी', big, [['जमीन भाड्याने घेऊ की विकत घेऊ', 'ask:land-cost-rent'], ['40 हजार भाडे आणि 15 लाख किंमत आणि 10 वर्षे', 'tell:cost-compare-lease'], ['मला जमीन भाड्याने घ्यायची आहे', 'ask:land-cost-area']]],
+  ['शेती', none, [['शेडच्या बाजूला शेती कशी करू', 'ask:land-cost-size'], ['2 एकर', 'tell:cost-beside'], ['मला जमीन भाड्याने घ्यायची आहे', 'ask:land-cost-area']]],
+  ['मका', big, [['10 गुंठ्यात मका लावा', 'offer:cost-add-crop'], ['YES', { uses: [{ kind: 'crop', areaSqm: 1012, crop: 'maize' }] }], ['मला जमीन भाड्याने घ्यायची आहे', 'ask:land-cost-area']]],
   // Hinglish
   ['lease pe', one, [['zameen lease pe leni hai', 'ask:land-cost-area'], ['do acre', 'ask:land-cost-money'], ['40 hazar per acre', 'offer:cost-add-part'], ['YES', { parts: [lease(8094, 80000)] }]]],
   ['poore ka', one, [['zameen lease pe leni hai', 'ask:land-cost-area'], ['do acre', 'ask:land-cost-money'], ['40 hazar', 'ask:land-cost-per'], ['poore ka', 'offer:cost-add-part'], ['YES', { parts: [lease(8094, 40000)] }]]],
   ['ek acre ka', one, [['zameen lease pe leni hai', 'ask:land-cost-area'], ['do acre', 'ask:land-cost-money'], ['chalis hazar rupaye', 'ask:land-cost-per'], ['ek acre ka', 'offer:cost-add-part'], ['YES', { parts: [lease(8094, 80000)] }]]],
-  ['do guntha', none, [['mere paas zameen kam hai', 'ask:land-size'], ['do guntha', 'tell:cost-ways']]],
+  ['do guntha', none, [['mere paas zameen kam hai', 'ask:land-size'], ['do guntha', 'tell:cost-ways'], ['zameen lease pe leni hai', 'ask:land-cost-area']]],
   ['kiraya ya kharid', big, [['zameen kiraye pe lu ya kharidu', 'ask:land-cost-rent'], ['40000', 'ask:land-cost-price'], ['15 lakh', 'ask:land-cost-years'], ['10 saal', 'tell:cost-compare-lease']]],
-  ['makka do acre', big, [['makka lagana hai', 'ask:land-cost-area'], ['do acre', 'offer:cost-add-crop']]],
+  ['makka do acre', big, [['makka lagana hai', 'ask:land-cost-area'], ['do acre', 'offer:cost-add-crop'], ['YES', { uses: [{ kind: 'crop', areaSqm: 8094, crop: 'maize' }] }]]],
 ];
 
 describe('dialogues as a farmer speaks them', () => {
-  it('are forty', () => expect(DIALOGUES.length).toBeGreaterThanOrEqual(40));
+  it('are forty, of three turns or more', () => {
+    expect(DIALOGUES.length).toBeGreaterThanOrEqual(40);
+    for (const [name, , turns] of DIALOGUES) expect(turns.length, name).toBeGreaterThanOrEqual(3);
+  });
   it.each(DIALOGUES)('%s', (_, farm, turns) => {
     run(farm(), turns);
   });
