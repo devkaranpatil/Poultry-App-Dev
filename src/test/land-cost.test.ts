@@ -59,7 +59,9 @@ describe('landLoan', () => {
           expect(side.landLoan(buyPart(100, terms({ [key]: bad as number }))), `${key} ${String(bad)}`).toBeNull();
         }
       }
-      expect(side.landLoan(buyPart(100, terms({ frequency: 'toString' as RepaymentFrequency })))).toBeNull();
+      for (const frequency of ['toString', ['monthly']]) {
+        expect(side.landLoan(buyPart(100, terms({ frequency: frequency as unknown as RepaymentFrequency })))).toBeNull();
+      }
     }
   });
 });
@@ -99,40 +101,71 @@ describe('highestRent', () => {
 });
 
 describe('bankFit', () => {
-  const fits = { loanInr: 800_000, years: 8, moratoriumMonths: 12, marginPct: 20 };
+  const fits = { loanInr: 800_000, years: 8, moratoriumMonths: 12, marginPct: 20, frequency: 'half-yearly' };
+  const clean = (notChecked: string[] = ['land-after-buying']) => ({ problems: [], notChecked });
 
-  it("says nothing for a loan inside the bank's limits", () => {
+  it("finds nothing wrong inside the bank's limits, and says the land limit was not looked at", () => {
     for (const side of [browser, server]) {
-      expect(side.bankFit('canara', fits)).toEqual([]);
-      expect(side.bankFit('canara', { loanInr: 1_000_000, years: 10, moratoriumMonths: 24, marginPct: 20 })).toEqual([]);
-      expect(side.bankFit('canara', { ...fits, years: 7, moratoriumMonths: 0 })).toEqual([]);
+      expect(side.bankFit('canara', fits)).toEqual(clean());
+      expect(side.bankFit('canara', { ...fits, loanInr: 1_000_000, years: 10, moratoriumMonths: 24 })).toEqual(clean());
+      expect(side.bankFit('canara', { ...fits, years: 7, moratoriumMonths: 0, frequency: 'yearly' })).toEqual(clean());
+      // Baroda states no largest loan and no land limit.
+      expect(side.bankFit('bank-of-baroda', { ...fits, loanInr: 4_000_000, years: 12, marginPct: 10 })).toEqual(clean([]));
     }
   });
 
   it('names each limit a loan goes past', () => {
     for (const side of [browser, server]) {
-      expect(side.bankFit('canara', { loanInr: 4_000_000, years: 12, moratoriumMonths: 36, marginPct: 10 })).toEqual([
-        'over-max',
-        'margin-too-small',
-        'years-outside',
-        'holiday-too-long',
-      ]);
-      expect(side.bankFit('canara', { ...fits, years: 5 })).toEqual(['years-outside']);
-      // Baroda states no largest loan, and asks no margin up to Rs 50,000.
-      expect(side.bankFit('bank-of-baroda', { loanInr: 4_000_000, years: 12, moratoriumMonths: 24, marginPct: 10 })).toEqual([]);
-      expect(side.bankFit('bank-of-baroda', { ...fits, loanInr: 50_000, marginPct: 0 })).toEqual([]);
-      expect(side.bankFit('bank-of-baroda', { ...fits, loanInr: 50_001, marginPct: 5 })).toEqual(['margin-too-small']);
+      const over = { loanInr: 4_000_000, years: 12, moratoriumMonths: 36, marginPct: 10, frequency: 'monthly' };
+      expect(side.bankFit('canara', over).problems).toEqual(['over-max', 'margin-too-small', 'years-outside', 'holiday-too-long', 'instalments-not-offered']);
+      expect(side.bankFit('canara', { ...fits, years: 5 }).problems).toEqual(['years-outside']);
+      for (const bank of ['canara', 'bank-of-baroda']) {
+        expect(side.bankFit(bank, { ...fits, frequency: 'quarterly' }).problems).toEqual(['instalments-not-offered']);
+      }
+      // No margin is asked up to Rs 50,000.
+      expect(side.bankFit('bank-of-baroda', { ...fits, loanInr: 50_000, marginPct: 0 }).problems).toEqual([]);
+      expect(side.bankFit('bank-of-baroda', { ...fits, loanInr: 50_001, marginPct: 5 }).problems).toEqual(['margin-too-small']);
+      expect(side.bankFit('canara', { ...fits, marginPct: 19.98 }).problems).toEqual(['margin-too-small']);
     }
   });
 
-  it('is empty for an unknown bank or unusable input', () => {
-    const over = { loanInr: 4_000_000, years: 30, moratoriumMonths: 36, marginPct: 0 };
+  it('judges the figures it has and names the limits it could not', () => {
     for (const side of [browser, server]) {
-      expect(side.bankFit('sbi', over)).toEqual([]);
-      expect(side.bankFit('toString', over)).toEqual([]);
-      expect(side.bankFit('canara', undefined)).toEqual([]);
-      for (const key of Object.keys(over)) {
-        for (const bad of BAD) expect(side.bankFit('canara', { ...over, [key]: bad }), `${key} ${String(bad)}`).toEqual([]);
+      expect(side.bankFit('canara', {})).toEqual(clean(['max-loan', 'margin', 'years', 'holiday', 'instalments', 'land-after-buying']));
+      expect(side.bankFit('canara', undefined)).toEqual(side.bankFit('canara', {}));
+      expect(side.bankFit('canara', { loanInr: 4_000_000 })).toEqual({
+        problems: ['over-max'],
+        notChecked: ['margin', 'years', 'holiday', 'instalments', 'land-after-buying'],
+      });
+      // Without the loan, a small margin at Baroda cannot be judged; a large enough one passes anyway.
+      expect(side.bankFit('bank-of-baroda', { ...fits, loanInr: undefined, marginPct: 5 })).toEqual(clean(['margin']));
+      expect(side.bankFit('bank-of-baroda', { ...fits, loanInr: undefined })).toEqual(clean([]));
+      for (const bad of BAD) {
+        expect(side.bankFit('canara', { loanInr: bad, years: bad, moratoriumMonths: bad, marginPct: bad, frequency: bad })).toEqual(
+          side.bankFit('canara', {})
+        );
+      }
+      expect(side.bankFit('canara', { ...fits, frequency: ['monthly'] })).toEqual(clean(['instalments', 'land-after-buying']));
+    }
+  });
+
+  it('is null for an unknown bank', () => {
+    for (const side of [browser, server]) {
+      expect(side.bankFit('sbi', fits)).toBeNull();
+      expect(side.bankFit('toString', fits)).toBeNull();
+    }
+  });
+
+  it("passes a margin worked out from the loan at exactly the bank's limit", () => {
+    const r = random(5);
+    for (const side of [browser, server]) {
+      for (let n = 0; n < 500; n++) {
+        const price = r(1000, 1e9);
+        for (const [bank, share] of [['canara', 80], ['bank-of-baroda', 90]] as const) {
+          const loan = side.landLoan(buyPart(price, terms({ loanSharePct: share })))!;
+          const marginPct = (loan.margin / price) * 100;
+          expect(side.bankFit(bank, { ...fits, loanInr: loan.loanAmount, marginPct }).problems, `${bank} ${price}`).not.toContain('margin-too-small');
+        }
       }
     }
   });
@@ -177,6 +210,15 @@ describe('leaseOrBuy', () => {
     }
   });
 
+  it('matches a loan worked by hand: 25 lakh, 75%, 10.5%, 7 years with 24 months of grace, quarterly', () => {
+    const loan = terms({ loanSharePct: 75, interestPct: 10.5, tenureYears: 7, moratoriumMonths: 24, frequency: 'quarterly' });
+    for (const side of [browser, server]) {
+      const { years, buy } = side.leaseOrBuy({ ...input, priceInr: 2_500_000, loan });
+      expect(years).toBe(7);
+      expect([buy.atStart, Math.round(buy.perYear), Math.round(buy.inAll)]).toEqual([625_000, 486_802, 3_452_762]);
+    }
+  });
+
   it('leaves out the side whose figure is missing', () => {
     for (const side of [browser, server]) {
       for (const bad of BAD) {
@@ -204,6 +246,7 @@ describe('landWarnings', () => {
         { id: 'lease-build-permission', vars: { rule: 'mh-lease-structures' } },
         { id: 'lease-mh-written-registered', vars: { rule: 'mh-lease-registered' } },
         { id: 'lease-mh-tribal-collector', vars: { rule: 'mh-lease-tribal' } },
+        { id: 'lease-mh-scheduled-area', vars: { rule: 'mh-lease-scheduled-area' } },
       ]);
     }
   });
@@ -218,6 +261,25 @@ describe('landWarnings', () => {
     }
   });
 
+  it('says nothing about years when the lease is exactly as long as asked', () => {
+    for (const side of [browser, server]) {
+      for (const [years, scheme] of [[5, 'mh-mgpuy-poultry'], [10, 'up-poultry-policy-2022']] as const) {
+        const list = side.landWarnings({ parts: [lease(years)], shedLoanYears: years, schemes: [scheme] });
+        expect(ids(list)).toEqual(['lease-build-permission', 'lease-other-state']);
+      }
+    }
+  });
+
+  it('asks for the years of a lease that has none', () => {
+    for (const side of [browser, server]) {
+      const list = side.landWarnings({ parts: [lease(3), lease()], shedLoanYears: 7 });
+      expect(list.slice(0, 2)).toEqual([
+        { id: 'lease-years-missing', vars: {} },
+        { id: 'lease-shorter-than-loan', vars: { leaseYears: 3, loanYears: 7 } },
+      ]);
+    }
+  });
+
   it('says nothing without leased ground, and nothing about years it does not know', () => {
     for (const side of [browser, server]) {
       expect(side.landWarnings(undefined)).toEqual([]);
@@ -225,7 +287,7 @@ describe('landWarnings', () => {
       for (const parts of [...BAD, [null], [3]]) expect(side.landWarnings({ parts })).toEqual([]);
       for (const bad of [...BAD, 0]) {
         const list = side.landWarnings({ parts: [lease(bad as number)], state: bad, shedLoanYears: 7, schemes: bad });
-        expect(ids(list)).toEqual(['lease-build-permission', 'lease-other-state']);
+        expect(ids(list)).toEqual(['lease-years-missing', 'lease-build-permission', 'lease-other-state']);
         expect(ids(side.landWarnings({ parts: [lease(2)], shedLoanYears: bad }))).not.toContain('lease-shorter-than-loan');
       }
     }
@@ -247,6 +309,17 @@ describe('the rules and where they come from', () => {
 
   it('does not call the Maharashtra Act in force', () => {
     for (const rule of rules.rules.filter((r) => r.id.startsWith('mh-'))) expect(rule.source.verified).toBe(false);
+  });
+
+  it('does not call verified what was not confirmed, and says what the waiver does not cover', () => {
+    const rule = (id: string) => rules.rules.find((r) => r.id === id)!;
+    expect(rule('rbi-collateral-free-2024').source.verified).toBe(false);
+    for (const id of ['rbi-collateral-free-2024', 'rbi-kcc-2027']) {
+      expect(rule(id).note).toContain('secondary collateral');
+      expect(rule(id).note).toContain('mortgage');
+      expect(rule(id).note).toContain('ask the branch');
+    }
+    for (const bank of rules.banks) expect(bank.instalments).toEqual(['half-yearly', 'yearly']);
   });
 
   it('gives the two banks whose pages were read, neither naming poultry', () => {
@@ -294,7 +367,13 @@ describe('backend and browser', () => {
       const rent = { annualProfitBeforeRent: odd(r(-1e6, 5e6)), shedInstalmentsPerYear: odd(r(0, 2e6)), areaSqm: areaSqm as number };
       expectSame(server.highestRent(rent), browser.highestRent(rent), `${n} highestRent`);
 
-      const asked = { loanInr: odd(r(1, 5e6)), years: odd(r(1, 15)), moratoriumMonths: odd(r(0, 36)), marginPct: odd(r(0, 40)) };
+      const asked = {
+        loanInr: odd(r(1, 5e6)),
+        years: odd(r(1, 15)),
+        moratoriumMonths: odd(r(0, 36)),
+        marginPct: odd(r(0, 40)),
+        frequency: odd(pick(['monthly', 'quarterly', 'half-yearly', 'yearly'])),
+      };
       const bank = pick(['canara', 'bank-of-baroda', 'sbi']);
       expect(server.bankFit(bank, asked), `${n} bankFit`).toEqual(browser.bankFit(bank, asked));
 

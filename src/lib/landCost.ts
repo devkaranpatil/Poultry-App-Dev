@@ -10,6 +10,8 @@ import type { LandPart } from '@/types/land';
 const SQM_PER_ACRE = 4046.86;
 // Above this a number is no longer money, and sums of it could stop being finite.
 const MAX_MONEY = Number.MAX_SAFE_INTEGER;
+// In percentage points: a margin worked out from a loan at exactly the limit is a hair under it.
+const MARGIN_TOLERANCE = 0.01;
 
 export interface LandSource {
   document: string;
@@ -35,6 +37,8 @@ export interface LandLoanBank {
   minYears: number;
   maxYears: number;
   maxHolidayMonths: number;
+  /** How often instalments are taken: half-yearly or yearly. */
+  instalments: string[];
   maxAcresAfter: { irrigated: number; dry: number } | null;
   namesPoultry: boolean;
   /** Ids of what the farmer should ask the branch. */
@@ -42,7 +46,13 @@ export interface LandLoanBank {
   source: LandSource;
 }
 
-export type BankMisfit = 'over-max' | 'margin-too-small' | 'years-outside' | 'holiday-too-long';
+export type BankMisfit = 'over-max' | 'margin-too-small' | 'years-outside' | 'holiday-too-long' | 'instalments-not-offered';
+export type BankLimit = 'max-loan' | 'margin' | 'years' | 'holiday' | 'instalments' | 'land-after-buying';
+
+export interface BankFit {
+  problems: BankMisfit[];
+  notChecked: BankLimit[];
+}
 
 export interface LandSide {
   atStart: number;
@@ -59,11 +69,13 @@ export interface LeaseOrBuy {
 
 export interface LandWarning {
   id:
+    | 'lease-years-missing'
     | 'lease-shorter-than-loan'
     | 'lease-shorter-than-scheme'
     | 'lease-build-permission'
     | 'lease-mh-written-registered'
     | 'lease-mh-tribal-collector'
+    | 'lease-mh-scheduled-area'
     | 'lease-other-state';
   /** `rule` is an id of LAND_RULES, `scheme` an id of the backend's schemes. */
   vars: Record<string, number | string>;
@@ -97,18 +109,38 @@ export function highestRent(input: { annualProfitBeforeRent: number; shedInstalm
   return rent > 0 ? rent : 0;
 }
 
-/** Which of a bank's own limits a land loan goes past; empty for an unknown bank or a figure that is missing. */
-export function bankFit(bankId: string, asked: { loanInr: number; years: number; moratoriumMonths: number; marginPct: number }): BankMisfit[] {
+/**
+ * A land loan against a bank's own limits; null for an unknown bank. Each limit whose figure is there is judged and
+ * the rest are named in notChecked, so an empty `problems` never means more than what was looked at.
+ */
+export function bankFit(
+  bankId: string,
+  asked: { loanInr?: number; years?: number; moratoriumMonths?: number; marginPct?: number; frequency?: string }
+): BankFit | null {
   const bank = LAND_LOAN_BANKS.find((each) => each.id === bankId);
-  const { loanInr, years, moratoriumMonths, marginPct } = asked || ({} as Partial<typeof asked>);
-  if (!bank || !amount(loanInr) || loanInr === 0 || !above0(years) || !amount(moratoriumMonths) || !amount(marginPct) || marginPct > 100) return [];
-  const past: BankMisfit[] = [];
-  if (bank.maxInr !== null && loanInr > bank.maxInr) past.push('over-max');
-  const noMargin = bank.noMarginUpToInr !== null && loanInr <= bank.noMarginUpToInr;
-  if (!noMargin && marginPct < bank.marginPct) past.push('margin-too-small');
-  if (years < bank.minYears || years > bank.maxYears) past.push('years-outside');
-  if (moratoriumMonths > bank.maxHolidayMonths) past.push('holiday-too-long');
-  return past;
+  if (!bank) return null;
+  const { loanInr, years, moratoriumMonths, marginPct, frequency } = asked || ({} as typeof asked);
+  const problems: BankMisfit[] = [];
+  const notChecked: BankLimit[] = [];
+  const judge = (limit: BankLimit, known: boolean, past: () => boolean, problem: BankMisfit) => {
+    if (!known) notChecked.push(limit);
+    else if (past()) problems.push(problem);
+  };
+  const loan = amount(loanInr) && loanInr > 0 ? loanInr : null;
+  const { maxInr, noMarginUpToInr: freeUpTo } = bank;
+  if (maxInr !== null) judge('max-loan', loan !== null, () => (loan as number) > maxInr, 'over-max');
+  const margin = amount(marginPct) && marginPct <= 100 ? marginPct : null;
+  const small = margin !== null && margin < bank.marginPct - MARGIN_TOLERANCE;
+  // Where a small loan needs no margin, a low margin cannot be judged without the loan.
+  const marginKnown = margin !== null && (!small || freeUpTo === null || loan !== null);
+  judge('margin', marginKnown, () => small && !(freeUpTo !== null && (loan as number) <= freeUpTo), 'margin-too-small');
+  judge('years', above0(years), () => (years as number) < bank.minYears || (years as number) > bank.maxYears, 'years-outside');
+  judge('holiday', amount(moratoriumMonths), () => (moratoriumMonths as number) > bank.maxHolidayMonths, 'holiday-too-long');
+  const often = typeof frequency === 'string' && (frequency === 'yearly' || Object.prototype.hasOwnProperty.call(PERIODS_PER_YEAR, frequency));
+  judge('instalments', often, () => !bank.instalments.includes(frequency as string), 'instalments-not-offered');
+  // The land held after buying is not asked for here, so it is never judged.
+  if (bank.maxAcresAfter !== null) notChecked.push('land-after-buying');
+  return { problems, notChecked };
 }
 
 /**
@@ -157,6 +189,7 @@ export function landWarnings(input: {
   const leaseYears = known.length ? Math.min(...known) : null;
   const maharashtra = typeof state === 'string' && state.trim() === 'Maharashtra';
   const warnings: LandWarning[] = [];
+  if (known.length < leases.length) warnings.push({ id: 'lease-years-missing', vars: {} });
   if (leaseYears !== null) {
     if (above0(shedLoanYears) && leaseYears < shedLoanYears) warnings.push({ id: 'lease-shorter-than-loan', vars: { leaseYears, loanYears: shedLoanYears } });
     for (const each of Array.isArray(schemes) ? schemes : []) {
@@ -170,6 +203,7 @@ export function landWarnings(input: {
   if (maharashtra) {
     warnings.push({ id: 'lease-mh-written-registered', vars: { rule: 'mh-lease-registered' } });
     warnings.push({ id: 'lease-mh-tribal-collector', vars: { rule: 'mh-lease-tribal' } });
+    warnings.push({ id: 'lease-mh-scheduled-area', vars: { rule: 'mh-lease-scheduled-area' } });
   } else warnings.push({ id: 'lease-other-state', vars: {} });
   return warnings;
 }

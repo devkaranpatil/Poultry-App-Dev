@@ -57,7 +57,7 @@ that loses money the first line says that more land will not mend that.
 | Lease shorter than the sheds' loan | the loan runs on after the land has gone back |
 | Lease under 5 or under 10 years | the scheme in the app that asks for it, by name |
 | Any lease with sheds on it | get the right to build, and what the shed is worth at the end, written in the lease |
-| Lease in Maharashtra | must be written and registered; land of a Scheduled Tribe owner needs the Collector's permission, given only if the person leasing is also of a Scheduled Tribe |
+| Lease in Maharashtra | must be written and registered; land of a Scheduled Tribe owner needs the Collector's permission, given only if the person leasing is also of a Scheduled Tribe; in the Scheduled Areas only a person of a Scheduled Tribe, or others the laws in force there permit, may lease in |
 | Lease in another state | the law differs by state; ask the Tahsildar before paying |
 
 ## 6. Sources

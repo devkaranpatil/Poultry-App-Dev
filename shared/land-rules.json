@@ -17,18 +17,23 @@
       "source": { "document": "Maharashtra Agricultural Land Leasing Act, 2017 (Mah. Act XXVIII of 2023), section 3(1) proviso, PRS copy", "url": "https://prsindia.org/files/bills_acts/acts_states/maharashtra/2023/Act28of2023MH.pdf", "readOn": "2026-12-28", "verified": false }
     },
     {
+      "id": "mh-lease-scheduled-area",
+      "note": "Section 3(3): in the Scheduled Areas land is leased in only by a person of a Scheduled Tribe or another person whom the laws in force there permit. Start of the Act not confirmed.",
+      "source": { "document": "Maharashtra Agricultural Land Leasing Act, 2017 (Mah. Act XXVIII of 2023), section 3(3), PRS copy", "url": "https://prsindia.org/files/bills_acts/acts_states/maharashtra/2023/Act28of2023MH.pdf", "readOn": "2026-12-28", "verified": false }
+    },
+    {
       "id": "mh-lease-structures",
       "note": "Section 5(i) and (j): no structures without the owner's express permission; compensation for what they are still worth only if the agreement provides it. Start of the Act not confirmed.",
       "source": { "document": "Maharashtra Agricultural Land Leasing Act, 2017 (Mah. Act XXVIII of 2023), section 5(i) and (j), PRS copy", "url": "https://prsindia.org/files/bills_acts/acts_states/maharashtra/2023/Act28of2023MH.pdf", "readOn": "2026-12-28", "verified": false }
     },
     {
       "id": "rbi-collateral-free-2024",
-      "note": "No collateral or margin on agricultural loans, allied activities included, up to Rs 2 lakh a borrower, from 1 January 2025 at the latest. Whether a later consolidation replaced this circular was not confirmed.",
-      "source": { "document": "RBI/2024-25/96, Collateral free agricultural loans, 6 December 2024", "url": "https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=12755", "readOn": "2026-12-28", "verified": true }
+      "note": "No collateral or margin on agricultural loans, allied activities included, up to Rs 2 lakh a borrower, from 1 January 2025 at the latest. Whether a later consolidation replaced this circular was not confirmed. Paragraph 23 of the 2026 Directions limits the waiver to secondary collateral, not to the asset the loan pays for; Canara Bank asks for a mortgage of the land whatever the amount. Bank of Baroda asks a margin above Rs 50,000: whether the waiver up to Rs 2 lakh changes that is not decided here, ask the branch.",
+      "source": { "document": "RBI/2024-25/96, Collateral free agricultural loans, 6 December 2024", "url": "https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=12755", "readOn": "2026-12-28", "verified": false }
     },
     {
       "id": "rbi-kcc-2027",
-      "note": "Paragraph 23 keeps the same waiver up to Rs 2 lakh. For Kisan Credit Card loans sanctioned from 1 January 2027 by commercial banks.",
+      "note": "Paragraph 23 keeps the same waiver up to Rs 2 lakh. For Kisan Credit Card loans sanctioned from 1 January 2027 by commercial banks. Paragraph 23 of the 2026 Directions limits the waiver to secondary collateral, not to the asset the loan pays for; Canara Bank asks for a mortgage of the land whatever the amount. Bank of Baroda asks a margin above Rs 50,000: whether the waiver up to Rs 2 lakh changes that is not decided here, ask the branch.",
       "source": { "document": "RBI (Commercial Banks - Kisan Credit Card Scheme) Directions, 2026, RBI/FIDD/2026-27/402, 19 June 2026", "url": "https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=13522&Mode=0", "readOn": "2026-12-28", "verified": true }
     }
   ],
@@ -48,6 +53,7 @@
       "minYears": 7,
       "maxYears": 10,
       "maxHolidayMonths": 24,
+      "instalments": ["half-yearly", "yearly"],
       "maxAcresAfter": { "irrigated": 2.5, "dry": 5 },
       "namesPoultry": false,
       "ask": ["finances-poultry-farm", "are-you-eligible", "land-valuation", "margin-and-security"],
@@ -63,6 +69,7 @@
       "minYears": 7,
       "maxYears": 12,
       "maxHolidayMonths": 24,
+      "instalments": ["half-yearly", "yearly"],
       "maxAcresAfter": null,
       "namesPoultry": false,
       "ask": ["finances-poultry-farm", "are-you-eligible", "land-valuation", "margin-and-security"],

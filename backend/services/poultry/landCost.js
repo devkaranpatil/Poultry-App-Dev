@@ -8,6 +8,8 @@ const SQM_PER_ACRE = 4046.86;
 const PERIODS_PER_YEAR = { monthly: 12, quarterly: 4, "half-yearly": 2 };
 // Above this a number is no longer money, and sums of it could stop being finite.
 const MAX_MONEY = Number.MAX_SAFE_INTEGER;
+// In percentage points: a margin worked out from a loan at exactly the limit is a hair under it.
+const MARGIN_TOLERANCE = 0.01;
 
 const LAND_RULES = RULES.rules;
 const LAND_LOAN_BANKS = RULES.banks;
@@ -21,7 +23,7 @@ function termsOf(loan) {
   if (!loan || typeof loan !== "object") return null;
   const { loanSharePct, interestPct, tenureYears, moratoriumMonths, frequency } = loan;
   const numbers = [loanSharePct, interestPct, tenureYears, moratoriumMonths];
-  if (!numbers.every((n) => Number.isFinite(n) && n >= 0) || !Object.prototype.hasOwnProperty.call(PERIODS_PER_YEAR, frequency)) return null;
+  if (!numbers.every((n) => Number.isFinite(n) && n >= 0) || typeof frequency !== "string" || !Object.prototype.hasOwnProperty.call(PERIODS_PER_YEAR, frequency)) return null;
   const tenure = Math.round(clamp(tenureYears, 1, 15));
   return {
     loanSharePct: clamp(loanSharePct, 0, 100),
@@ -73,18 +75,35 @@ function highestRent(input) {
   return rent > 0 ? rent : 0;
 }
 
-/** Which of a bank's own limits a land loan goes past; empty for an unknown bank or a figure that is missing. */
+/**
+ * A land loan against a bank's own limits; null for an unknown bank. Each limit whose figure is there is judged and
+ * the rest are named in notChecked, so an empty `problems` never means more than what was looked at.
+ */
 function bankFit(bankId, asked) {
   const bank = LAND_LOAN_BANKS.find((each) => each.id === bankId);
-  const { loanInr, years, moratoriumMonths, marginPct } = asked || {};
-  if (!bank || !amount(loanInr) || loanInr === 0 || !above0(years) || !amount(moratoriumMonths) || !amount(marginPct) || marginPct > 100) return [];
-  const past = [];
-  if (bank.maxInr !== null && loanInr > bank.maxInr) past.push("over-max");
-  const noMargin = bank.noMarginUpToInr !== null && loanInr <= bank.noMarginUpToInr;
-  if (!noMargin && marginPct < bank.marginPct) past.push("margin-too-small");
-  if (years < bank.minYears || years > bank.maxYears) past.push("years-outside");
-  if (moratoriumMonths > bank.maxHolidayMonths) past.push("holiday-too-long");
-  return past;
+  if (!bank) return null;
+  const { loanInr, years, moratoriumMonths, marginPct, frequency } = asked || {};
+  const problems = [];
+  const notChecked = [];
+  const judge = (limit, known, past, problem) => {
+    if (!known) notChecked.push(limit);
+    else if (past) problems.push(problem);
+  };
+  const loan = amount(loanInr) && loanInr > 0 ? loanInr : null;
+  if (bank.maxInr !== null) judge("max-loan", loan !== null, loan > bank.maxInr, "over-max");
+  const margin = amount(marginPct) && marginPct <= 100 ? marginPct : null;
+  const small = margin !== null && margin < bank.marginPct - MARGIN_TOLERANCE;
+  const freeUpTo = bank.noMarginUpToInr;
+  // Where a small loan needs no margin, a low margin cannot be judged without the loan.
+  const marginKnown = margin !== null && (!small || freeUpTo === null || loan !== null);
+  judge("margin", marginKnown, small && !(freeUpTo !== null && loan <= freeUpTo), "margin-too-small");
+  judge("years", above0(years), years < bank.minYears || years > bank.maxYears, "years-outside");
+  judge("holiday", amount(moratoriumMonths), moratoriumMonths > bank.maxHolidayMonths, "holiday-too-long");
+  const often = typeof frequency === "string" && (frequency === "yearly" || Object.prototype.hasOwnProperty.call(PERIODS_PER_YEAR, frequency));
+  judge("instalments", often, !bank.instalments.includes(frequency), "instalments-not-offered");
+  // The land held after buying is not asked for here, so it is never judged.
+  if (bank.maxAcresAfter !== null) notChecked.push("land-after-buying");
+  return { problems, notChecked };
 }
 
 /**
@@ -121,6 +140,7 @@ function landWarnings(input) {
   const leaseYears = known.length ? Math.min(...known) : null;
   const maharashtra = typeof state === "string" && state.trim() === "Maharashtra";
   const warnings = [];
+  if (known.length < leases.length) warnings.push({ id: "lease-years-missing", vars: {} });
   if (leaseYears !== null) {
     if (above0(shedLoanYears) && leaseYears < shedLoanYears) warnings.push({ id: "lease-shorter-than-loan", vars: { leaseYears, loanYears: shedLoanYears } });
     for (const each of Array.isArray(schemes) ? schemes : []) {
@@ -134,6 +154,7 @@ function landWarnings(input) {
   if (maharashtra) {
     warnings.push({ id: "lease-mh-written-registered", vars: { rule: "mh-lease-registered" } });
     warnings.push({ id: "lease-mh-tribal-collector", vars: { rule: "mh-lease-tribal" } });
+    warnings.push({ id: "lease-mh-scheduled-area", vars: { rule: "mh-lease-scheduled-area" } });
   } else warnings.push({ id: "lease-other-state", vars: {} });
   return warnings;
 }
