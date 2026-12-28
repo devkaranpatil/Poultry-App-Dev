@@ -12,12 +12,16 @@ export function buildShareMessage({ t, config, result, url }: { t: Translate; co
   const place = [config.district, config.state].filter(Boolean).join(', ');
   const lines = [place ? t('share.titleAt', { place }) : t('share.title')];
   if (result) {
-    const { birds, capitalCost, returns } = farmTotals(result);
+    const { birds, capitalCost, returns, land } = farmTotals(result);
     lines.push(t('share.birds', { birds: Math.round(birds).toLocaleString('en-IN') }));
     lines.push(t('share.capital', { amount: rupees(capitalCost) }));
     lines.push(t('share.profit', { amount: rupees(returns.annualProfit) }));
     if (returns.paybackYears !== null) {
       lines.push(t('share.payback', { years: returns.paybackYears.toLocaleString('en-IN', { maximumFractionDigits: 1 }) }));
+    }
+    // With bought land the payback is told twice: the line above is without the land.
+    if (land && land.priceInr > 0 && land.paybackYearsWithLand !== null) {
+      lines.push(t('land.report.sharePayback', { years: land.paybackYearsWithLand.toLocaleString('en-IN', { maximumFractionDigits: 1 }) }));
     }
   }
   lines.push('', t('share.open'), url);
