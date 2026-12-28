@@ -57,7 +57,7 @@ that loses money the first line says that more land will not mend that.
 | Lease shorter than the sheds' loan | the loan runs on after the land has gone back |
 | Lease under 5 or under 10 years | the scheme in the app that asks for it, by name |
 | Any lease with sheds on it | get the right to build, and what the shed is worth at the end, written in the lease |
-| Lease in Maharashtra | must be written and registered; land of a Scheduled Tribe owner needs the Collector's permission |
+| Lease in Maharashtra | must be written and registered; land of a Scheduled Tribe owner needs the Collector's permission, given only if the person leasing is also of a Scheduled Tribe; in the Scheduled Areas only a person of a Scheduled Tribe, or others the laws in force there permit, may lease in |
 | Lease in another state | the law differs by state; ask the Tahsildar before paying |
 
 ## 6. Sources
@@ -66,7 +66,7 @@ that loses money the first line says that more land will not mend that.
 |---|---|---|
 | Maharashtra allows leasing for "agriculture and allied activities", and names poultry farming; written, registered lease; no tenancy right arises | Maharashtra Act XXVIII of 2023, sections 2(c), 3 | Act read (PRS copy). Its start is reported as 8 May 2026 by one law blog: **verify** |
 | The lessee may build only with the owner's express permission, and is paid for what a shed is still worth only if the agreement says so | same Act, rights and duties of the lessee, (i) and (j) | Act read |
-| No security or margin on farm and allied loans up to Rs 2 lakh a borrower | RBI/2024-25/96 of 6 Dec 2024 | Circular read. New rules reported from 1 Jan 2027: read again before release |
+| No secondary security and no margin on farm and allied loans up to Rs 2 lakh a borrower. What the loan pays for, such as the land, can still be mortgaged, so this is not shown beside a land loan | RBI/2024-25/96 of 6 Dec 2024; for Kisan Credit Card loans from 1 Jan 2027, the KCC Directions 2026, paragraph 23 | Both read. Whether the 2024 circular was replaced: **verify** |
 | Canara Bank and Bank of Baroda loans for buying farm land | the banks' own pages, read 2026-12-27 | Page read. Neither names poultry: "ask the branch" |
 | Other states' leasing laws | 2016 report, ten years old | **Not shown** as law; only "ask" |
 | SBI land loan | page is gone | **Not shown** |
