@@ -3,7 +3,7 @@ import { Html } from '@react-three/drei';
 import { useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useI18n } from '@/context/I18nContext';
-import { pieceGround, pieceSpots, type LandPieces, type Piece } from '@/lib/landPieces';
+import { clearOfUses, pieceGround, pieceSpots, type LandPieces } from '@/lib/landPieces';
 import type { LandFit } from '@/types/land';
 import { plotInScene, plotParts, type Ground } from './birdSpace';
 import { groundSpots } from './groundSpots';
@@ -45,40 +45,37 @@ export const GroundWords = ({ children }: { children: string }) => (
   </span>
 );
 
-/** The tint, outline and pattern of the leased and bought bands. Leased: short slanting strokes, a broken outline. Bought: dots, a whole outline. */
-function marked(parts: Piece[], line: number, most: number) {
+/** The tint, pattern and outline of the leased and bought bands: short slanting strokes on leased ground, dots on bought. */
+function marked(pieces: LandPieces | undefined, line: number, most: number) {
   const fill = new InstanceSet();
   const marks = new InstanceSet();
-  for (const piece of parts) {
+  const lines = new InstanceSet();
+  for (const piece of pieces?.parts ?? []) {
     const { tint, mark } = PART_LOOK[piece.kind === 'buy' ? 'buy' : 'lease'];
     const lease = piece.kind !== 'buy';
     const g = pieceGround(piece);
-    fill.add([piece.x, -0.005, piece.z], [piece.widthM, 0.01, piece.lengthM], tint);
     const wide = Math.min(line, piece.widthM / 4, piece.lengthM / 4);
-    const edge = (x: number, z: number, long: number, alongX: boolean) => {
-      const count = lease ? Math.max(1, Math.min(most, Math.round(long / (wide * 6)))) : 1;
-      for (let i = 0; i < count; i += 1) {
-        const at = (long * (i + 0.5)) / count - long / 2;
-        const drawn = (long / count) * (lease ? 0.6 : 1);
-        marks.add([alongX ? x + at : x, 0.03, alongX ? z : z + at], alongX ? [drawn, 0.06, wide] : [wide, 0.06, drawn], mark);
-      }
-    };
-    for (const z of [g.z0 + wide / 2, g.z1 - wide / 2]) edge(piece.x, z, piece.widthM, true);
-    for (const x of [g.x0 + wide / 2, g.x1 - wide / 2]) edge(x, piece.z, piece.lengthM, false);
-    const apart = Math.max(3, Math.sqrt(piece.areaSqm / most));
-    const across = Math.max(1, Math.floor(piece.widthM / apart));
-    const down = Math.max(1, Math.min(Math.ceil(most / across), Math.floor(piece.lengthM / apart)));
-    const [dx, dz] = [piece.widthM / across, piece.lengthM / down];
+    // The outline goes round the whole band; the tint and the pattern keep off the used ground.
+    for (const z of [g.z0 + wide / 2, g.z1 - wide / 2]) lines.add([piece.x, 0.03, z], [piece.widthM, 0.06, wide], mark);
+    for (const x of [g.x0 + wide / 2, g.x1 - wide / 2]) lines.add([x, 0.03, piece.z], [wide, 0.06, piece.lengthM], mark);
+    const clear = clearOfUses(piece, pieces!);
+    if (!clear) continue;
+    const [width, length] = [clear.x1 - clear.x0, clear.z1 - clear.z0];
+    fill.add([(clear.x0 + clear.x1) / 2, -0.005, (clear.z0 + clear.z1) / 2], [width, 0.01, length], tint);
+    const apart = Math.max(3, Math.sqrt((width * length) / most));
+    const across = Math.max(1, Math.floor(width / apart));
+    const down = Math.max(1, Math.min(Math.ceil(most / across), Math.floor(length / apart)));
+    const [dx, dz] = [width / across, length / down];
     const size = Math.min(dx, dz);
     for (let i = 0; i < across; i += 1) {
       for (let j = 0; j < down; j += 1) {
-        const at: [number, number, number] = [g.x0 + dx * (i + 0.5), 0.01, g.z0 + dz * (j + 0.5)];
+        const at: [number, number, number] = [clear.x0 + dx * (i + 0.5), 0.01, clear.z0 + dz * (j + 0.5)];
         if (lease) marks.add(at, [size * 0.12, 0.02, size * 0.6], mark, Math.PI / 4);
         else marks.add(at, [size * 0.25, 0.02, size * 0.25], mark);
       }
     }
   }
-  return { fill, marks };
+  return { fill, marks, lines };
 }
 
 /** A bare slab with slanting stripes, each cut to stay inside it. */
@@ -103,7 +100,7 @@ function hatched(ground: Ground | null, most: number) {
  * The plot under the farm: its edge, the strip kept free inside it, and the ground kept for other uses. With `pieces`
  * also what that ground is used for, and which ground is leased or bought.
  */
-export function LandGround({ fit, openHouseId, quality, labels = true, pieces, cropName }: { fit: LandFit; openHouseId: string; quality: RenderQuality; labels?: boolean; pieces?: LandPieces; cropName?: (id: string) => string }) {
+export function LandGround({ fit, openHouseId, quality, labels = true, pieces }: { fit: LandFit; openHouseId: string; quality: RenderQuality; labels?: boolean; pieces?: LandPieces }) {
   const { t } = useI18n();
   // As house names are on a phone: all the land then has no room for the metres of its sides.
   const narrow = useThree((state) => state.size.width < NARROW);
@@ -166,7 +163,7 @@ export function LandGround({ fit, openHouseId, quality, labels = true, pieces, c
 
   const bands = useMemo(() => {
     const side = Math.max(fit.plot.lengthM, fit.plot.widthM);
-    return marked(pieces?.parts ?? [], Math.max(0.3, side / (side > 600 ? 160 : 300)), MARKS[quality] * 3);
+    return marked(pieces, Math.max(0.3, side / (side > 600 ? 160 : 300)), MARKS[quality] * 3);
   }, [pieces, fit.plot, quality]);
 
   const materials = useMemo(
@@ -182,7 +179,7 @@ export function LandGround({ fit, openHouseId, quality, labels = true, pieces, c
 
   if (!parts) return null;
   // The pieces say what their ground is, so the one name for all the kept ground would only lie on theirs.
-  const named = labels && pieces ? pieceSpots(pieces, t, cropName) : [];
+  const named = labels && pieces ? pieceSpots(pieces, t) : [];
   const ground = labels && !(narrow && named.length > 0) ? groundSpots(fit, t).filter((spot) => !uses || spot.id !== 'land-reserved') : [];
   return (
     <group name="land-ground" position={[place.x, 0, place.z]}>
@@ -190,6 +187,7 @@ export function LandGround({ fit, openHouseId, quality, labels = true, pieces, c
       <InstancedPart name="land-marks" set={built.marks} geometry={geo.box()} material={materials.marks} receiveShadow={quality !== 'lite'} />
       <InstancedPart name="land-part-fill" set={bands.fill} geometry={geo.box()} material={materials.fill} />
       <InstancedPart name="land-part-marks" set={bands.marks} geometry={geo.box()} material={materials.marks} />
+      <InstancedPart name="land-part-lines" set={bands.lines} geometry={geo.box()} material={materials.marks} />
       {pieces && uses ? <LandUses pieces={pieces} quality={quality} /> : null}
       <InstancedPart name="land-undecided" set={undecided} geometry={geo.box()} material={materials.marks} />
       {named.length > 0 ? (

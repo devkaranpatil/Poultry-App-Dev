@@ -2,7 +2,7 @@ import { useId, useState, type CSSProperties, type ReactNode } from 'react';
 import { useI18n } from '@/context/I18nContext';
 import { LABEL_GAP, groundOf, lineUp, mainRow, planTurned, plotParts, type Ground } from '@/components/farm/scene/birdSpace';
 import { formatNumber } from '@/lib/format';
-import { pieceGround, pieceName, type LandPieces, type Piece } from '@/lib/landPieces';
+import { clearOfUses, pieceGround, pieceName, type LandPieces, type Piece } from '@/lib/landPieces';
 import { cn } from '@/lib/utils';
 import { optionKey, type BirdType } from '@/types/farm';
 import type { LandFit } from '@/types/land';
@@ -14,6 +14,8 @@ interface Drawn {
   /** Which pattern fills it. */
   look: Piece['kind'] | 'own';
   box: Box;
+  /** For a leased or bought band: the part of it that carries the pattern; null when a use lies on all of it. */
+  tinted?: Box | null;
   /** For a use: A, B and so on, on the picture and in the list. */
   letter?: string;
 }
@@ -36,11 +38,11 @@ function Patterns({ id, u }: { id: string; u: number }) {
       {/* Pond: waves. */}
       {tile('pond', u * 2, <>{wash('fill-info/30', u * 2)}<path d={`M0 ${u} q ${u / 2} ${-u * 0.7} ${u} 0 t ${u} 0`} fill="none" className="stroke-info" strokeWidth={u * 0.22} /></>)}
       {/* Road: bricks of gravel, level. */}
-      {tile('road', u * 1.6, <>{wash('fill-muted-foreground/40', u * 1.6)}<rect y={u * 0.7} width={u} height={u * 0.22} className="fill-card" /></>)}
+      {tile('road', u * 1.6, <>{wash('fill-muted-foreground/40', u * 1.6)}<rect y={u * 0.7} width={u} height={u * 0.22} className="fill-foreground" /></>)}
       {/* Home: little houses. */}
-      {tile('home', u * 2, <>{wash('fill-straw/25', u * 2)}<path d={`M${u * 0.5} ${u * 1.6}v${-u * 0.7}l${u * 0.5} ${-u * 0.5}l${u * 0.5} ${u * 0.5}v${u * 0.7}z`} className="fill-straw-ink" /></>)}
-      {/* Not decided: slanting stripes, as the kept ground has always had. */}
-      {tile('undecided', u, <>{wash('fill-secondary')}<rect width={u * 0.4} height={u} className="fill-muted-foreground/50" /></>, 45)}
+      {tile('home', u * 2, <>{wash('fill-straw/10', u * 2)}<path d={`M${u * 0.5} ${u * 1.6}v${-u * 0.7}l${u * 0.5} ${-u * 0.5}l${u * 0.5} ${u * 0.5}v${u * 0.7}z`} className="fill-straw-ink" /></>)}
+      {/* Not decided: slanting stripes, as the kept ground has, but strong enough to tell beside the uses. */}
+      {tile('undecided', u, <>{wash('fill-secondary')}<rect width={u * 0.4} height={u} className="fill-muted-foreground" /></>, 45)}
       {/* Your own ground: plain. */}
       {tile('own', u, wash('fill-secondary'))}
       {/* Leased: thin stripes the other way. Bought: dots. Both let what lies under them show. */}
@@ -245,9 +247,11 @@ interface PictureProps {
   bands: Drawn[];
   /** The whole plot, drawn at full size although a part of it is marked. */
   large?: boolean;
+  /** Which of two pictures carries the test ids of the pieces, so that each is given once. */
+  named: boolean;
 }
 
-function Picture({ view, badges = [], land, inner, reserved, houses, mark, label, pointed, onPoint, onOpenHouse, uses, bands, large }: PictureProps) {
+function Picture({ view, badges = [], land, inner, reserved, houses, mark, label, pointed, onPoint, onOpenHouse, uses, bands, large, named }: PictureProps) {
   const { t } = useI18n();
   const hatch = useId();
   const small = Boolean(mark) && !large;
@@ -267,9 +271,6 @@ function Picture({ view, badges = [], land, inner, reserved, houses, mark, label
         const y = ((y0 + y1) / 2 - view.y) * phone.scale;
         return badges.some((badge) => Math.abs(badge.x - x) < 24 && Math.abs(badge.y - y) < 24) ? [] : [{ letter, x, y }];
       });
-  const other = ({ id, look, box }: Drawn) => (
-    <rect key={id} {...box} data-testid={small ? undefined : id} fill={`url(#${hatch}-${look})`} />
-  );
   return (
     // Never taller than a phone's screen leaves room for: a plot deeper than it is wide gets a narrower picture.
     <div className={small ? undefined : 'mx-auto'} style={{ width: `min(100%, ${(((small ? 7 : 26) * view.width) / view.height).toFixed(2)}rem)` }}>
@@ -283,7 +284,8 @@ function Picture({ view, badges = [], land, inner, reserved, houses, mark, label
           </defs>
           {uses.length > 0 || bands.length > 0 ? <Patterns id={hatch} u={stripe} /> : null}
           <rect {...land} className="fill-secondary" />
-          {reserved ? <rect {...reserved} fill={`url(#${hatch})`} data-testid={mark ? undefined : 'plan-reserved'} /> : null}
+          {/* With uses given, the rest of the kept ground has the stronger stripes of the list's swatch. */}
+          {reserved ? <rect {...reserved} fill={uses.length > 0 ? `url(#${hatch}-undecided)` : `url(#${hatch})`} data-testid={mark ? undefined : 'plan-reserved'} /> : null}
           {inner ? (
             <rect
               {...inner}
@@ -296,14 +298,14 @@ function Picture({ view, badges = [], land, inner, reserved, houses, mark, label
           ) : null}
           {uses.map((use) => (
             <g key={use.id} className="stroke-foreground" strokeWidth={1}>
-              <rect {...use.box} data-testid={small ? undefined : use.id} fill={`url(#${hatch}-${use.look})`} vectorEffect="non-scaling-stroke" />
+              <rect {...use.box} data-testid={named ? use.id : undefined} fill={`url(#${hatch}-${use.look})`} vectorEffect="non-scaling-stroke" />
             </g>
           ))}
           {bands.map((band) => (
             <g key={band.id}>
-              {other(band)}
-              {/* Leased ground has a broken outline, bought ground a whole one. */}
-              <rect {...band.box} fill="none" className="stroke-foreground" strokeWidth={2.5} strokeDasharray={band.look === 'lease' ? '9 5' : undefined} vectorEffect="non-scaling-stroke" />
+              {band.tinted ? <rect {...band.tinted} data-testid={named ? band.id : undefined} fill={`url(#${hatch}-${band.look})`} /> : null}
+              {/* A whole line: the one dashed line of the plan is the ground kept free, as the words under it say. */}
+              <rect {...band.box} data-testid={named ? `${band.id}-line` : undefined} fill="none" className="stroke-foreground" strokeWidth={2.5} vectorEffect="non-scaling-stroke" />
             </g>
           ))}
           <rect {...land} fill="none" className="stroke-foreground" strokeWidth={2} vectorEffect="non-scaling-stroke" />
@@ -336,7 +338,7 @@ function Picture({ view, badges = [], land, inner, reserved, houses, mark, label
           )}
         </svg>
         {letters.map(({ letter, x, y }) => (
-          <Letter key={letter} data-testid={`plan-letter-${letter}`} className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2" style={{ left: `${(x / phone.width) * 100}%`, top: `${(y / phone.height) * 100}%` }}>
+          <Letter key={letter} data-testid={named ? `plan-letter-${letter}` : undefined} className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2" style={{ left: `${(x / phone.width) * 100}%`, top: `${(y / phone.height) * 100}%` }}>
             {letter}
           </Letter>
         ))}
@@ -401,7 +403,6 @@ export function LandPlan({
   onOpenHouse,
   className,
   pieces,
-  cropName,
 }: {
   fit: LandFit;
   /** In the order of LandSheds': the number of a house is the same in both. */
@@ -411,8 +412,6 @@ export function LandPlan({
   className?: string;
   /** What the kept ground is for and which ground is leased or bought (piecesOf). */
   pieces?: LandPieces;
-  /** Another name for a crop than its own (`land.crop.<id>`). */
-  cropName?: (id: string) => string;
 }) {
   const { t } = useI18n();
   const [pointed, setPointed] = useState<string | null>(null);
@@ -443,7 +442,10 @@ export function LandPlan({
   // The kept ground with no use given keeps its stripes; with no use at all it is all drawn as it always was.
   const undecided = listed.length > 0 ? pieces!.undecided : null;
   const uses: Drawn[] = listed.map((piece, i) => ({ id: `plan-use-${piece.index}`, look: piece.kind, box: box(pieceGround(piece)), letter: String.fromCharCode(65 + i) }));
-  const bands: Drawn[] = (pieces?.parts ?? []).map((piece) => ({ id: `plan-part-${piece.index}`, look: piece.kind, box: box(pieceGround(piece)) }));
+  const bands: Drawn[] = (pieces?.parts ?? []).map((piece) => {
+    const tinted = clearOfUses(piece, pieces!);
+    return { id: `plan-part-${piece.index}`, look: piece.kind, box: box(pieceGround(piece)), tinted: tinted && box(tinted) };
+  });
   const stripes = listed.length === 0 ? reserved : undecided && pieceGround(undecided);
   const whole = laidOut(view, rows);
   const near = closer(view, whole, rows, fit.edgeM * 1.3);
@@ -460,7 +462,7 @@ export function LandPlan({
   const edge = { n: formatNumber(fit.edgeM) };
   const otherGround = uses.length > 0 || bands.length > 0;
   const area = (sqm: number) => t('land.uses.area', { area: formatNumber(Math.round(sqm)) });
-  const nameOf = (piece: Piece) => pieceName(piece, t, cropName);
+  const nameOf = (piece: Piece) => pieceName(piece, t);
   const row = (key: string, look: Drawn['look'], name: string, facts: string, letter?: string) => (
     <li key={key} className="flex min-h-8 items-center gap-3 leading-tight">
       <Swatch look={look} />
@@ -483,14 +485,14 @@ export function LandPlan({
           {/* With other ground to see, the whole plot is drawn large: a thumbnail would hide what it is for. */}
           <div className={otherGround ? 'space-y-2' : 'flex items-center gap-4'}>
             <div className={otherGround ? undefined : 'w-28 shrink-0'}>
-              <Picture {...picture} view={view} mark={onLand(near.view, land)} large={otherGround} />
+              <Picture {...picture} view={view} mark={onLand(near.view, land)} large={otherGround} named={otherGround} />
             </div>
             <p className="text-copy-14 leading-relaxed text-muted-foreground">{t('land.view.whole')}</p>
           </div>
-          <Picture {...picture} label={t('land.view.part')} {...near} onPoint={setPointed} onOpenHouse={onOpenHouse} />
+          <Picture {...picture} label={t('land.view.part')} {...near} onPoint={setPointed} onOpenHouse={onOpenHouse} named={!otherGround} />
         </>
       ) : (
-        <Picture {...picture} {...whole} onPoint={setPointed} onOpenHouse={onOpenHouse} />
+        <Picture {...picture} {...whole} onPoint={setPointed} onOpenHouse={onOpenHouse} named />
       )}
 
       <figcaption className="space-y-1 text-copy-14 leading-relaxed text-muted-foreground">

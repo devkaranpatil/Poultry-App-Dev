@@ -184,12 +184,37 @@ describe('the ground beside the sheds in 3D', () => {
     for (const id of ['groundnut', 'ragi', 'blackgram', 'soybean', 'sesame', 'ricebean', 'constructor']) expect(await look(id), id).toEqual(['land-crop-low', 0.6]);
   });
 
-  it('leaves the ground as it was without parts and uses', async () => {
-    const plain = await draw(<LandGround fit={fit} openHouseId="h1" quality="high" />);
-    const before = meshes(plain).map((mesh) => [mesh.name, mesh.count]);
-    const words = holder.textContent;
-    const same = await draw(<LandGround fit={fit} openHouseId="h1" quality="high" pieces={piecesFor([])} />);
-    expect(meshes(same).map((mesh) => [mesh.name, mesh.count])).toEqual(before);
-    expect(holder.textContent).toBe(words);
+  const boxes = (scene: THREE.Scene, name: string) => {
+    const mesh = scene.getObjectByName(name) as THREE.InstancedMesh | undefined;
+    const matrix = new THREE.Matrix4();
+    return Array.from({ length: mesh?.count ?? 0 }, (_, i) => {
+      mesh!.getMatrixAt(i, matrix);
+      return new THREE.Box3(new THREE.Vector3(-0.5, -0.5, -0.5), new THREE.Vector3(0.5, 0.5, 0.5)).applyMatrix4(matrix);
+    });
+  };
+  const uses: LandUse[] = [crop(1200, 'maize', 'drip'), crop(1000, 'groundnut'), { kind: 'pond', areaSqm: 500 }, { kind: 'road', areaSqm: 300 }, { kind: 'home', areaSqm: 400 }];
+
+  // The kept ground is the far half: z from 0 to 50.
+  it.each([['all the land leased', 10000], ['a band that ends inside the kept ground', 7000]])('puts no tint or strokes on used or undecided ground: %s', async (_name, areaSqm) => {
+    const scene = await draw(<LandGround fit={fit} openHouseId="h1" quality="high" pieces={piecesFor(uses, fit, [{ kind: 'lease', areaSqm }])} />);
+    const drawn = [...boxes(scene, 'land-part-fill'), ...boxes(scene, 'land-part-marks')];
+    expect(drawn.length).toBeGreaterThan(10);
+    for (const box of drawn) expect(box.max.z).toBeLessThanOrEqual(1e-6);
+    const outline = boxes(scene, 'land-part-lines').reduce((all, box) => all.union(box), new THREE.Box3());
+    expect(outline.min.z).toBeCloseTo(-50, 1);
+    expect(outline.max.z).toBeCloseTo(-50 + areaSqm / 100, 1);
+  });
+
+  it('lets a band cover the kept ground as before when no use is given', async () => {
+    const scene = await draw(<LandGround fit={fit} openHouseId="h1" quality="high" pieces={piecesFor([], fit, [{ kind: 'lease', areaSqm: 10000 }])} />);
+    expect(boxes(scene, 'land-part-fill')[0].max.z).toBeCloseTo(50, 3);
+  });
+
+  it('draws nothing of a band that lies wholly on used ground but its outline', async () => {
+    const all = landFit({ placed: [], plot: { lengthM: 100, widthM: 100, assumedSquare: false }, reserved: { side: 'z', depthM: 100 } });
+    const scene = await draw(<LandGround fit={all} openHouseId="h1" quality="high" pieces={piecesFor([crop(4000, 'maize')], all, [{ kind: 'buy', areaSqm: 10000 }])} />);
+    expect(count(scene, 'land-part-fill')).toBe(0);
+    expect(count(scene, 'land-part-marks')).toBe(0);
+    expect(count(scene, 'land-part-lines')).toBe(4);
   });
 });

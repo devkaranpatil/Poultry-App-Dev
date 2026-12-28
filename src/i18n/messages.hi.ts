@@ -2181,7 +2181,7 @@ export const hi: Record<string, string> = {
   "land.uses.named": "{name}: {area} वर्ग मीटर",
   "land.uses.list": "शेड के पास की ज़मीन",
   "land.uses.tenure": "ज़मीन किसकी है",
-  "land.uses.surface": "खुला पानी",
+  "land.uses.surface": "खेत में पानी भरकर",
   "land.uses.drip": "टपक सिंचाई",
   "land.uses.sprinkler": "फव्वारा सिंचाई",
   "land.uses.where": "पट्टे और खरीद की ज़मीन कहाँ है, यह सिर्फ़ एक उदाहरण है।",

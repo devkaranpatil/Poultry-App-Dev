@@ -59,11 +59,11 @@ describe('the other ground on the plan', () => {
     expect(items('Ground beside the sheds').slice(0, 6)).toEqual(names.map((name, i) => `${'ABCDEF'[i]}${name}500 sq m`));
   });
 
-  it('takes the crop’s name from the caller, and keeps a long one whole', () => {
-    show({ cropName: () => LONG });
-    const name = within(screen.getByRole('list', { name: 'Ground beside the sheds' })).getByText(LONG);
+  it('keeps a crop’s name whole for readers and cuts it only on screen', () => {
+    show();
+    const name = within(screen.getByRole('list', { name: 'Ground beside the sheds' })).getByText('Maize');
     expect(name).toHaveClass('truncate');
-    expect(name).toHaveAttribute('title', LONG);
+    expect(name).toHaveAttribute('title', 'Maize');
   });
 
   it('shows leased ground on land with nothing kept', () => {
@@ -73,13 +73,44 @@ describe('the other ground on the plan', () => {
     expect(items('Whose ground it is')).toHaveLength(3);
   });
 
-  it('looks as before without parts and uses', () => {
+  it('looks the same with empty pieces as with none (land-as-before pins what that is)', () => {
     const { container, unmount } = show({ pieces: undefined });
     const plain = container.innerHTML.replace(/:r\w+:/g, '');
     unmount();
     const same = show({ pieces: piecesOf(fit, { areaSqm: 10000 }) });
     expect(same.container.innerHTML.replace(/:r\w+:/g, '')).toBe(plain);
     expect(screen.getByText(/Striped ground/)).toBeInTheDocument();
+  });
+
+  it.each([['all the land leased', 10000], ['a band that ends inside the kept ground', 7000]])('tints no used ground: %s', (_name, areaSqm) => {
+    show({ pieces: piecesOf(fit, { ...LAND, parts: [{ kind: 'lease', areaSqm }] }) });
+    const box = (id: string) => {
+      const [x, y, width, height] = ['x', 'y', 'width', 'height'].map((each) => Number(screen.getByTestId(id).getAttribute(each)));
+      return { x0: x, x1: x + width, y0: y, y1: y + height };
+    };
+    const band = box('plan-part-0');
+    for (const id of ['plan-use-0', 'plan-use-1', 'plan-use-2', 'plan-use-3', 'plan-reserved']) {
+      const use = box(id);
+      expect(Math.min(band.x1, use.x1) - Math.max(band.x0, use.x0) > 1e-6 && Math.min(band.y1, use.y1) - Math.max(band.y0, use.y0) > 1e-6, id).toBe(false);
+    }
+    // The outline goes round the whole band.
+    const line = box('plan-part-0-line');
+    expect((line.x1 - line.x0) * (line.y1 - line.y0)).toBeCloseTo(areaSqm, 3);
+  });
+
+  it('has one dashed line only, the one the words speak of', () => {
+    const { container } = show();
+    const dashed = [...container.querySelectorAll('[stroke-dasharray]')];
+    expect(dashed).toEqual([screen.getByTestId('plan-inner')]);
+  });
+
+  it('gives each test id once, on very large land too', () => {
+    const big = landFit({ plot: { lengthM: 1000, widthM: 1000, assumedSquare: false }, reserved: { side: 'z', depthM: 400 }, placed: sheds('h1', [[-450, -450]], 45, 7.6) });
+    const { container } = show({ fit: big, pieces: piecesOf(big, { areaSqm: 1e6, uses: [{ kind: 'crop', crop: 'maize', areaSqm: 200000 }, { kind: 'pond', areaSqm: 100000 }], parts: [{ kind: 'lease', areaSqm: 700000 }, { kind: 'buy', areaSqm: 100000 }] }) });
+    expect(screen.getAllByRole('img')).toHaveLength(2);
+    const ids = [...container.querySelectorAll('[data-testid]')].map((each) => each.getAttribute('data-testid'));
+    expect(ids).toEqual([...new Set(ids)]);
+    for (const id of ['plan-use-0', 'plan-use-1', 'plan-part-0', 'plan-letter-A']) expect(ids).toContain(id);
   });
 
   it('speaks Hindi and Marathi with the same blanks', () => {
