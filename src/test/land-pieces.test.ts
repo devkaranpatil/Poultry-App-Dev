@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { plotParts } from '@/components/farm/scene/birdSpace';
-import { piecesOf, type Piece } from '@/lib/landPieces';
+import { fitOnLand } from '@/lib/landFit';
+import { clearOfUses, piecesOf, type Piece } from '@/lib/landPieces';
 import type { FarmLand, LandFit, LandUse } from '@/types/land';
 import { landFit } from './fixtures/landFits';
 
@@ -77,7 +78,7 @@ describe('piecesOf', () => {
   });
 
   it('has no uses without a kept strip, and skips an area that is not one', () => {
-    expect(piecesOf(fitWith(100, 100, 0), { areaSqm: 10000, uses: uses(500) })).toEqual({ uses: [], undecided: null, parts: [] });
+    expect(piecesOf(fitWith(100, 100, 0), { areaSqm: 10000, uses: uses(500) })).toEqual({ uses: [], undecided: null, parts: [], kept: null });
     const some = piecesOf(fitWith(100, 100, 3000), { areaSqm: 10000, uses: [{ kind: 'crop', areaSqm: Number.NaN }, { kind: 'pond', areaSqm: -4 }, { kind: 'crop', areaSqm: 100, crop: 'maize', irrigation: 'drip' }] });
     expect(some.uses).toHaveLength(1);
     expect(some.uses[0]).toMatchObject({ kind: 'crop', index: 2, crop: 'maize', irrigation: 'drip' });
@@ -114,6 +115,67 @@ describe('piecesOf', () => {
 
   it('draws nothing on land with no size', () => {
     const fit = landFit({ placed: [], plot: { lengthM: 0, widthM: 0, assumedSquare: true } });
-    expect(piecesOf(fit, { areaSqm: 0, uses: uses(10), parts: [{ kind: 'buy', areaSqm: 10 }] })).toEqual({ uses: [], undecided: null, parts: [] });
+    expect(piecesOf(fit, { areaSqm: 0, uses: uses(10), parts: [{ kind: 'buy', areaSqm: 10 }] })).toEqual({ uses: [], undecided: null, parts: [], kept: null });
+  });
+});
+
+/** The band's tinted ground is exactly the band less the kept ground: nothing else is lost, and no kept ground is tinted. */
+function cutsRight(fit: LandFit, land: FarmLand) {
+  const drawn = piecesOf(fit, land);
+  const kept = plotParts(fit)!.reserved!;
+  expect(drawn.uses.length).toBeGreaterThan(0);
+  for (const band of drawn.parts) {
+    const whole = edges(band);
+    const clear = clearOfUses(band, drawn);
+    const overlap = Math.max(0, Math.min(whole.x1, kept.x1) - Math.max(whole.x0, kept.x0)) * Math.max(0, Math.min(whole.z1, kept.z1) - Math.max(whole.z0, kept.z0));
+    const left = band.areaSqm - overlap;
+    expect(clear ? (clear.x1 - clear.x0) * (clear.z1 - clear.z0) : 0).toBeCloseTo(left < 1e-3 ? 0 : left, 3);
+    if (!clear) continue;
+    expect(Math.min(clear.x1, kept.x1) - Math.max(clear.x0, kept.x0) > 1e-6 && Math.min(clear.z1, kept.z1) - Math.max(clear.z0, kept.z0) > 1e-6).toBe(false);
+    expect(clear.x0).toBeGreaterThanOrEqual(whole.x0 - 1e-6);
+    expect(clear.x1).toBeLessThanOrEqual(whole.x1 + 1e-6);
+    expect(clear.z0).toBeGreaterThanOrEqual(whole.z0 - 1e-6);
+    expect(clear.z1).toBeLessThanOrEqual(whole.z1 + 1e-6);
+  }
+}
+
+describe('the tinted ground of a leased or bought band', () => {
+  it('is kept on a real farm whose kept ground is at high x and whose uses leave less than 1 sq m', () => {
+    const land: FarmLand = { areaSqm: 4056, lengthM: 78, widthM: 52, reservedSqm: 2023.5, uses: [{ kind: 'crop', areaSqm: 2023, crop: 'maize' }], parts: [{ kind: 'lease', areaSqm: 4047 }] };
+    const fit = fitOnLand(land, [{ id: 'h1', birdType: 'broiler', length: 30, width: 8, shedCount: 1, birds: 2160 }]);
+    expect(fit.reserved?.side).toBe('x');
+    const drawn = piecesOf(fit, land);
+    expect(drawn.undecided).toBeNull();
+    expect(clearOfUses(drawn.parts[0], drawn)).not.toBeNull();
+    cutsRight(fit, land);
+  });
+
+  it.each(['x', 'z'] as const)('is cut at the kept ground at high %s, whatever rest the uses leave', (side) => {
+    for (const rest of [0, 0.5, 5]) {
+      const fit = fitWith(78, 52, 2000, side);
+      cutsRight(fit, { areaSqm: 4056, uses: uses(1200, 800 - rest), parts: [{ kind: 'lease', areaSqm: 4056 }] });
+    }
+  });
+
+  it('loses no ground that is not kept and tints none that has uses, on many plots', () => {
+    for (const [lengthM, widthM] of [[63.6, 63.6], [320, 40], [40, 320], [12, 9], [1422.4, 1422.4]]) {
+      for (const side of ['x', 'z'] as const) {
+        for (const keptShare of [0.1, 0.5, 0.9, 1]) {
+          for (const bandShare of [0.05, 0.6, 1]) {
+            for (const rest of [0, 0.9, 30]) {
+              const area = lengthM * widthM;
+              const kept = area * keptShare;
+              if (kept <= rest * 2) continue;
+              cutsRight(fitWith(lengthM, widthM, kept, side), { areaSqm: area, uses: uses((kept - rest) / 2, (kept - rest) / 2), parts: [{ kind: 'buy', areaSqm: area * bandShare * 0.5 }, { kind: 'lease', areaSqm: area * bandShare * 0.5 }] });
+            }
+          }
+        }
+      }
+    }
+  });
+
+  it('is the whole band when no use is given', () => {
+    const drawn = piecesOf(fitWith(100, 100, 3000, 'x'), { areaSqm: 10000, parts: [{ kind: 'lease', areaSqm: 10000 }] });
+    expect(clearOfUses(drawn.parts[0], drawn)).toEqual({ x0: -50, x1: 50, z0: -50, z1: 50 });
   });
 });

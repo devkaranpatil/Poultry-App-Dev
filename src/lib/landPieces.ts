@@ -30,6 +30,8 @@ export interface LandPieces {
   /** The kept ground no use is given for; null when there is none. */
   undecided: Piece | null;
   parts: Piece[];
+  /** The ground kept for other uses, at the high end of x or of z; null when none is kept. */
+  kept: (Ground & { side: 'x' | 'z' }) | null;
 }
 
 const MOST_USES = 6;
@@ -60,11 +62,12 @@ function cut(ground: Ground, along: 'x' | 'z', areas: number[]): Array<Omit<Piec
 
 export function piecesOf(fit: LandFit, land: FarmLand): LandPieces {
   const ground = plotParts(fit);
-  const found: LandPieces = { uses: [], undecided: null, parts: [] };
+  const found: LandPieces = { uses: [], undecided: null, parts: [], kept: null };
   if (!ground) return found;
   const { plot, reserved } = ground;
 
   if (reserved) {
+    found.kept = { ...reserved, side: fit.reserved!.side };
     const along = reserved.x1 - reserved.x0 >= reserved.z1 - reserved.z0 ? 'x' : 'z';
     const uses = (land.uses ?? []).slice(0, MOST_USES);
     found.uses = cut(reserved, along, uses.map((use) => use.areaSqm)).map((piece) => {
@@ -94,15 +97,11 @@ type Translate = (key: string, vars?: Record<string, string | number>) => string
  * The ground of a leased or bought band that is tinted and patterned: with uses given, not where a use or the undecided
  * ground is drawn (only the band's outline runs there). Null when nothing of it is left. Without uses, the whole band.
  */
-export function clearOfUses(band: Piece, pieces: LandPieces): Ground | null {
+export function clearOfUses(band: Piece, { uses, kept }: LandPieces): Ground | null {
   const ground = pieceGround(band);
-  if (pieces.uses.length === 0) return ground;
-  // The uses and the undecided ground together are the kept ground, at the high end of x or of z.
-  const kept = [...pieces.uses, ...(pieces.undecided ? [pieces.undecided] : [])].map(pieceGround);
-  const [x0, x1, z0, z1] = [Math.min(...kept.map((g) => g.x0)), Math.max(...kept.map((g) => g.x1)), Math.min(...kept.map((g) => g.z0)), Math.max(...kept.map((g) => g.z1))];
-  if (Math.min(ground.x1, x1) - Math.max(ground.x0, x0) <= 1e-6 || Math.min(ground.z1, z1) - Math.max(ground.z0, z0) <= 1e-6) return ground;
-  const alongX = ground.z0 >= z0 - 1e-6 && ground.z1 <= z1 + 1e-6;
-  const left = alongX ? { ...ground, x1: x0 } : { ...ground, z1: z0 };
+  if (uses.length === 0 || !kept) return ground;
+  // The kept ground runs right across the plot at its high end, so only that end of the band can lie on it.
+  const left = kept.side === 'x' ? { ...ground, x1: Math.min(ground.x1, kept.x0) } : { ...ground, z1: Math.min(ground.z1, kept.z0) };
   return left.x1 - left.x0 > 1e-6 && left.z1 - left.z0 > 1e-6 ? left : null;
 }
 
