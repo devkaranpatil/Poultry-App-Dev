@@ -125,17 +125,22 @@ export function floorGrid(space: BirdSpace): SpaceGrid | null {
 }
 
 /** The figures of the picture in words, one for each block beside the shed. */
-export function spaceFigures(space: BirdSpace, t: Translate): Array<{ key: string; sqft: number; tight: boolean; words: string }> {
+export function spaceFigures(space: BirdSpace, t: Translate, short = false): Array<{ key: string; sqft: number; tight: boolean; words: string }> {
+  // `short`: a phone's names for the blocks, which must leave the blocks to be seen. The source stays named.
   const { sqftPerBird, normSqftPerBird, normSource, ages = [] } = space;
   const usual = () => {
     const n = feet(normSqftPerBird!);
+    if (short) {
+      if (!normSource?.verified) return t('land.view.live.blockUsual', { n, verify: t('mark.verify') });
+      return normSource.name ? t('land.view.live.blockBy', { n, by: normSource.name }) : t('land.view.live.blockOfficial', { n });
+    }
     if (!normSource?.verified) return t('land.view.space.usual', { n, verify: t('mark.verify') });
     return normSource.name ? t('land.view.space.officialBy', { n, by: normSource.name }) : t('land.view.space.official', { n });
   };
   return [
-    { key: 'now', sqft: sqftPerBird, tight: lessSpacePct(sqftPerBird, normSqftPerBird) > 0, words: t('land.view.space.now', { n: feet(sqftPerBird) }) },
+    { key: 'now', sqft: sqftPerBird, tight: lessSpacePct(sqftPerBird, normSqftPerBird) > 0, words: t(short ? 'land.view.live.blockNow' : 'land.view.space.now', { n: feet(sqftPerBird) }) },
     ...(normSqftPerBird === null ? [] : [{ key: 'usual', sqft: normSqftPerBird, tight: false, words: usual() }]),
-    ...ages.map((age) => ({ key: `day-${age.fromDay}`, sqft: age.sqftPerBird, tight: false, words: t('land.view.space.age', { by: age.by, from: age.fromDay, to: age.toDay, n: feet(age.sqftPerBird) }) })),
+    ...ages.map((age) => ({ key: `day-${age.fromDay}`, sqft: age.sqftPerBird, tight: false, words: t(short ? 'land.view.live.blockAge' : 'land.view.space.age', { by: age.by, from: age.fromDay, to: age.toDay, n: feet(age.sqftPerBird) }) })),
   ].filter((figure) => known(figure.sqft));
 }
 
@@ -161,6 +166,9 @@ export function spaceWords(space: BirdSpace, t: Translate): { warning: string | 
 }
 
 /* ------------------------------------------------------------------------------------------------ land */
+
+/** Sheds lie across the screen where the plot allows it, in the plan from above and in 3D alike. */
+export const planTurned = ({ lengthM, widthM }: { lengthM: number; widthM: number }) => lengthM * 1.3 >= widthM;
 
 /** A piece of ground in metres from the plot's middle; z runs along the sheds. */
 export interface Ground {
@@ -305,8 +313,8 @@ function linedUp(labels: Label[], picture: { width: number; height: number }): L
  * Moves names apart so that none lies on another and all are inside the picture; names with room keep their places. The
  * caller draws a line from a name that has moved to its place.
  */
-export function spreadLabels(labels: Label[], picture: { width: number; height: number }): Array<{ x: number; y: number }> {
-  const done: Label[] = [];
+export function spreadLabels(labels: Label[], picture: { width: number; height: number }, held: Label[] = []): Array<{ x: number; y: number }> {
+  const done: Label[] = [...held];
   const within = (at: number, size: number, all: number) => (size >= all ? all / 2 : Math.min(Math.max(at, size / 2), all - size / 2));
   // Lining up can put a name on one that was clear of it, so every place is checked once more.
   for (const label of linedUp(labels, picture)) {
@@ -327,5 +335,59 @@ export function spreadLabels(labels: Label[], picture: { width: number; height: 
     }
     done.push(best);
   }
-  return done.map(({ x, y }) => ({ x, y }));
+  return done.slice(held.length).map(({ x, y }) => ({ x, y }));
+}
+
+/** A number that stays on its house: the house's part of the picture, which its middle may not leave. */
+export interface Pinned {
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+}
+
+/** Between the middles of two numbers, so that the circles do not cover each other. */
+const APART = 30;
+/** How far from its house's middle a number is ever looked for: room for a ring of others round the middle. */
+const REACH = 60;
+
+/** Each number in the middle of its house; one that would lie on another moves, but only within its own house. */
+export function pinLabels(houses: Pinned[]): Array<{ x: number; y: number }> {
+  const done: Array<{ x: number; y: number }> = [];
+  /** The distance to the nearest number already placed, as far as it matters. */
+  const room = (x: number, y: number) => {
+    let least = APART;
+    for (let i = 0; i < done.length && least > 0; i += 1) {
+      const [dx, dy] = [done[i].x - x, done[i].y - y];
+      // Far off on either axis: no need to measure.
+      if (Math.abs(dx) < least && Math.abs(dy) < least) least = Math.min(least, Math.sqrt(dx * dx + dy * dy));
+    }
+    return least;
+  };
+  // This runs on every frame of a drag: the middle first, and a search, making nothing new, only where it is taken.
+  for (const { x0, x1, y0, y1 } of houses) {
+    const [midX, midY] = [(x0 + x1) / 2, (y0 + y1) / 2];
+    let most = room(midX, midY);
+    let [x, y, away] = [midX, midY, 0];
+    if (most < APART) {
+      // Every 3 px of a small house; a house that fills the screen needs no finer search than one number's width.
+      const [left, right] = [Math.max(x0, midX - REACH), Math.min(x1, midX + REACH)];
+      const [top, bottom] = [Math.max(y0, midY - REACH), Math.min(y1, midY + REACH)];
+      const [across, down] = [Math.ceil((right - left) / 3), Math.ceil((bottom - top) / 3)];
+      for (let i = 0; i <= across; i += 1) {
+        const atX = Math.min(left + i * 3, right);
+        for (let j = 0; j <= down; j += 1) {
+          const atY = Math.min(top + j * 3, bottom);
+          const [dx, dy] = [atX - midX, atY - midY];
+          const far = Math.sqrt(dx * dx + dy * dy);
+          // A place with room, nearer the middle, is already known.
+          if (most >= APART && far >= away) continue;
+          const here = room(atX, atY);
+          if (here > most || (here === most && far < away)) [most, x, y, away] = [here, atX, atY, far];
+        }
+      }
+    }
+    done.push({ x, y });
+  }
+  return done;
 }

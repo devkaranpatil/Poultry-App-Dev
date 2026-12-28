@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { useI18n } from '@/context/I18nContext';
-import { LABEL_GAP, groundOf, lineUp, mainRow, plotParts, type Ground } from '@/components/farm/scene/birdSpace';
+import { LABEL_GAP, groundOf, lineUp, mainRow, planTurned, plotParts, type Ground } from '@/components/farm/scene/birdSpace';
 import { formatNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { optionKey, type BirdType } from '@/types/farm';
@@ -315,8 +315,8 @@ export function LandPlan({
   if (!parts) return <Notice>{t('land.view.noLand')}</Notice>;
 
   const { plot, inner, reserved, takenBy } = parts;
-  // Sheds lie across the screen where the plot allows it: their names then have the most room.
-  const turned = fit.plot.lengthM * 1.3 >= fit.plot.widthM;
+  // Turned, the sheds lie across the screen and their names have the most room.
+  const turned = planTurned(fit.plot);
   const box = (g: Ground): Box =>
     turned
       ? { x: g.z0, y: -g.x1, width: g.z1 - g.z0, height: g.x1 - g.x0 }

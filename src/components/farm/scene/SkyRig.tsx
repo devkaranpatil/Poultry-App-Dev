@@ -89,10 +89,12 @@ interface SkyRigProps {
   environment: EnvironmentId;
   quality: RenderQuality;
   reach: SceneReach;
+  /** Looking at all the land: the haze stands back behind it. */
+  clear?: boolean;
 }
 
 /** The sky and every light, moved each frame by the day clock without re-rendering React. */
-export function SkyRig({ clock, environment, quality, reach }: SkyRigProps) {
+export function SkyRig({ clock, environment, quality, reach, clear = false }: SkyRigProps) {
   const land = LANDSCAPE_LOOKS[environment];
   const still = usePrefersReducedMotion();
   const scene = useThree((state) => state.scene);
@@ -102,6 +104,7 @@ export function SkyRig({ clock, environment, quality, reach }: SkyRigProps) {
   const hemi = useRef<THREE.HemisphereLight>(null);
   const ambient = useRef<THREE.AmbientLight>(null);
   const last = useRef('');
+  const haze = useRef({ near: 50, far: 300 });
   const strike = useRef({ wait: 3, age: 9 });
 
   const dome = useMemo(() => {
@@ -159,7 +162,7 @@ export function SkyRig({ clock, environment, quality, reach }: SkyRigProps) {
   }, [environment, quality, reach, dome]);
 
   const sunDistance = reach.shadowHalf + 60;
-  useFrame((_, delta) => {
+  useFrame(({ camera }, delta) => {
     clock.tick(delta);
     const now = clock.get();
     const signature = `${now.hour.toFixed(3)}|${now.storm.toFixed(3)}|${now.veil}`;
@@ -185,8 +188,7 @@ export function SkyRig({ clock, environment, quality, reach }: SkyRigProps) {
       const fog = scene.fog as THREE.Fog | null;
       if (fog) {
         fog.color.copy(sky.fog);
-        fog.near = reach.fogNear * land.fogScale * sky.fogNear * (lite ? 0.77 : 1);
-        fog.far = reach.fogFar * land.fogScale * sky.fogFar * (lite ? 0.72 : 1);
+        haze.current = { near: reach.fogNear * land.fogScale * sky.fogNear * (lite ? 0.77 : 1), far: reach.fogFar * land.fogScale * sky.fogFar * (lite ? 0.72 : 1) };
       }
       liveSky.uSkyLow.value.copy(sky.fog);
       liveSky.uSkyHigh.value.copy(sky.zenith);
@@ -208,6 +210,13 @@ export function SkyRig({ clock, environment, quality, reach }: SkyRigProps) {
       strike.current.wait = Math.min(strike.current.wait, 3);
       strike.current.age = sky.thunder > 0 ? strike.current.age : 9;
       key.current.userData.thunder = sky.thunder;
+    }
+
+    const fog = scene.fog as THREE.Fog | null;
+    if (fog) {
+      const behind = clear ? camera.position.length() + reach.extent : 0;
+      fog.near = Math.max(haze.current.near, behind);
+      fog.far = Math.max(haze.current.far, behind * 2);
     }
 
     // Lightning: one soft pulse with a weaker second beat, never under reduced motion.

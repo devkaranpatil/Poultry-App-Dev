@@ -4,10 +4,11 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { useI18n } from '@/context/I18nContext';
-import { cn } from '@/lib/utils';
 import type { ShedGroup } from '@/types/farm';
 import type { LandFit, PlacedOnLand } from '@/types/land';
-import { mainRow, plotInScene, spreadLabels } from './birdSpace';
+import { pinLabels, plotInScene, spreadLabels, type Ground, type Pinned } from './birdSpace';
+import { houseSpots } from './houseSpots';
+import { insetsAt, type Insets } from './landView';
 import { InstanceSet } from './instanceSet';
 import { InstancedPart } from './instancing';
 import { LOW_WALL, PLINTH, PLINTH_APRON, buildShedLayout, type RenderQuality, type ShedLayout } from './shedLayout';
@@ -15,7 +16,8 @@ import { SHEET_LOOK } from './shedMaterials';
 import { useDisposal } from './structureHelpers';
 
 /** What the picture needs of a house; the size of its sheds comes with their places. */
-export type LandHouse = Pick<ShedGroup, 'eavesHeight' | 'ridgeHeight' | 'roofType' | 'roofSheet' | 'housingSystem'> & { id: string; name: string };
+/** `named: false`: the name is only "House 2", which the number beside it would say a second time. */
+export type LandHouse = Pick<ShedGroup, 'eavesHeight' | 'ridgeHeight' | 'roofType' | 'roofSheet' | 'housingSystem'> & { id: string; name: string; named?: boolean };
 
 const PLASTER = '#e4ddcf';
 const OPEN_SIDE = '#8b9084';
@@ -70,12 +72,19 @@ export interface SceneLabel {
   node: ReactNode;
   /** Takes taps; the rest let them through to the scene. */
   tappable?: boolean;
+  /** How far above its place the name stands, in pixels. */
+  lift?: number;
+  /** A number that stays on this ground, its house's, in the same metres as `at`. */
+  pin?: Ground;
 }
 
 interface Size {
   width: number;
   height: number;
 }
+/** A number on a house is drawn about this wide; what takes its tap is larger. */
+const NUMBER = 28;
+
 /** Until the browser has measured a name, it counts as the smallest thing a finger can tap. */
 const UNMEASURED: Size = { width: 44, height: 44 };
 
@@ -108,7 +117,7 @@ function LabelBox({ id, sizes, lines, onSize, children }: { id: string; sizes: M
  * Names over the scene that never lie on each other and stay inside the view. From far off, houses that stand side by side
  * are a few pixels apart: their names then move apart, each with a line to its own place.
  */
-export function SpreadLabels({ labels, zIndexRange }: { labels: SceneLabel[]; zIndexRange: [number, number] }) {
+export function SpreadLabels({ labels, zIndexRange, clear }: { labels: SceneLabel[]; zIndexRange: [number, number]; clear?: Insets }) {
   const group = useRef<THREE.Group>(null);
   const invalidate = useThree((state) => state.invalidate);
   const [sizes] = useState(() => new Map<string, Size>());
@@ -122,26 +131,47 @@ export function SpreadLabels({ labels, zIndexRange }: { labels: SceneLabel[]; zI
     group.current?.updateWorldMatrix(true, false);
     const forward = camera.getWorldDirection(new THREE.Vector3());
     const point = new THREE.Vector3();
-    const wanted = labels.map(({ id, at }) => {
+    const wanted = labels.map(({ id, at, lift = 0, pin }) => {
+      // The house's ground at the height of its roof, as seen: the box round its four corners, made on every frame.
+      let area: Pinned | null = null;
+      if (pin) {
+        area = { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity };
+        for (let i = 0; i < 4; i += 1) {
+          point.set(i < 2 ? pin.x0 : pin.x1, at[1], i % 2 ? pin.z1 : pin.z0);
+          group.current?.localToWorld(point).project(camera);
+          const [x, y] = [((point.x + 1) / 2) * view.width, ((1 - point.y) / 2) * view.height];
+          [area.x0, area.x1, area.y0, area.y1] = [Math.min(area.x0, x), Math.max(area.x1, x), Math.min(area.y0, y), Math.max(area.y1, y)];
+        }
+      }
       point.set(...at);
       group.current?.localToWorld(point);
       const ahead = (point.x - camera.position.x) * forward.x + (point.y - camera.position.y) * forward.y + (point.z - camera.position.z) * forward.z > 0;
       point.project(camera);
-      return { id, ahead, x: ((point.x + 1) / 2) * view.width, y: ((1 - point.y) / 2) * view.height, ...(sizes.get(id) ?? UNMEASURED) };
+      const [x, y] = [((point.x + 1) / 2) * view.width, ((1 - point.y) / 2) * view.height];
+      // A lifted name stands above its place, with its line down to it.
+      return { id, ahead, area, anchor: [x, y], x, y: y - lift, ...(sizes.get(id) ?? UNMEASURED) };
     });
-    const key = `${view.width}|${view.height}|${lines.size}|${wanted.map((w) => `${w.id},${w.ahead},${w.x.toFixed(1)},${w.y.toFixed(1)},${w.width},${w.height}`).join('|')}`;
+    const covered = insetsAt(clear, view.height, view.width);
+    const [top, bottom, left] = [(covered?.top ?? 0) * view.height, (covered?.bottom ?? 0) * view.height, (covered?.left ?? 0) * view.width];
+    const key = `${view.width}|${view.height}|${top}|${bottom}|${left}|${lines.size}|${wanted.map((w) => `${w.id},${w.ahead},${w.x.toFixed(1)},${w.y.toFixed(1)},${w.width},${w.height},${w.area ? `${w.area.x0.toFixed(1)},${w.area.y0.toFixed(1)},${w.area.x1.toFixed(1)},${w.area.y1.toFixed(1)}` : ''}`).join('|')}`;
     if (key === placed.current.key) return;
     // A name that would be wholly out of sight stays there; one cut by the edge of the view is brought in.
-    const seen = wanted.filter((w) => w.ahead && Math.abs(w.x - view.width / 2) < (view.width + w.width) / 2 && Math.abs(w.y - view.height / 2) < (view.height + w.height) / 2);
-    const moved = spreadLabels(seen, view);
+    const pinned = wanted.filter((w) => w.ahead && w.area);
+    const nailed = pinLabels(pinned.map((w) => w.area!));
+    const seen = wanted.filter((w) => w.ahead && !w.area && Math.abs(w.x - view.width / 2) < (view.width + w.width) / 2 && Math.abs(w.y - view.height / 2) < (view.height + w.height) / 2);
+    // Inside the part of the view that nothing else covers.
+    const moved = spreadLabels(seen.map((w) => ({ ...w, x: w.x - left, y: w.y - top })), { width: view.width - left, height: view.height - top - bottom }, nailed.map((at) => ({ x: at.x - left, y: at.y - top, width: NUMBER, height: NUMBER }))).map((spot) => ({ x: spot.x + left, y: spot.y + top }));
     const spots = new Map<string, [number, number]>(wanted.map((w) => [w.id, [w.x, w.y]]));
     seen.forEach((w, i) => spots.set(w.id, [moved[i].x, moved[i].y]));
+    pinned.forEach((w, i) => spots.set(w.id, [nailed[i].x, nailed[i].y]));
     for (const w of wanted) {
       const line = lines.get(w.id);
       const [x, y] = spots.get(w.id)!;
       if (!line) continue;
-      line.style.width = `${Math.hypot(w.x - x, w.y - y)}px`;
-      line.style.transform = `rotate(${Math.atan2(w.y - y, w.x - x)}rad)`;
+      // A number on its house needs no line.
+      const [toX, toY] = w.area ? [x, y] : w.anchor;
+      line.style.width = `${Math.hypot(toX - x, toY - y)}px`;
+      line.style.transform = `rotate(${Math.atan2(toY - y, toX - x)}rad)`;
     }
     placed.current = { key, spots };
   };
@@ -186,53 +216,6 @@ function HouseSheds({ house, sheds, material, quality }: { house: LandHouse; she
   return <InstancedPart name={`land-sheds-${house.id}`} set={set} geometry={shape} material={material} castShadow={quality !== 'lite'} receiveShadow={quality !== 'lite'} />;
 }
 
-interface HouseNameProps {
-  house: LandHouse;
-  /** The house's number in the list, as on the plan from above. */
-  number: number;
-  /** "2 sheds", in the farmer's language: what drei's Html holds has no access to it. Null when none has a place. */
-  sheds: string | null;
-  open: boolean;
-  /** Many houses: on a phone there is room for their numbers only. */
-  crowded: boolean;
-  onOpen?: () => void;
-}
-
-function HouseName({ house, number, sheds, open, crowded, onOpen }: HouseNameProps) {
-  const label = (
-    <span
-      className={cn(
-        'flex max-w-48 gap-1 whitespace-nowrap rounded-full border-2 px-2.5 py-1 text-label-13 font-semibold shadow-elevated',
-        open ? 'border-card bg-primary text-primary-foreground' : 'border-primary bg-card text-foreground transition-transform group-hover/shed:scale-110 motion-reduce:transition-none'
-      )}
-    >
-      <span>{number}</span>
-      <span className={cn('truncate', crowded && 'hidden sm:inline')}>{house.name}</span>
-      {crowded || !sheds ? null : <span className="shrink-0">· {sheds}</span>}
-    </span>
-  );
-  if (!onOpen) return <div aria-hidden="true">{label}</div>;
-  return (
-    // As with the names in OtherSheds: the list under the plan opens the same houses by keyboard.
-    <button
-      type="button"
-      tabIndex={-1}
-      aria-hidden="true"
-      title={house.name}
-      data-testid={`land-house-${house.id}`}
-      onPointerDown={(event) => event.stopPropagation()}
-      onPointerUp={(event) => event.stopPropagation()}
-      onClick={(event) => {
-        event.stopPropagation();
-        onOpen();
-      }}
-      className="group/shed flex min-h-11 min-w-11 items-center justify-center"
-    >
-      {label}
-    </button>
-  );
-}
-
 interface LandShedsProps {
   fit: LandFit;
   /** In the order of LandPlan's: the number of a house is the same in both. */
@@ -241,43 +224,29 @@ interface LandShedsProps {
   quality: RenderQuality;
   /** Opens a house; without it only the open house has its name, as there is nothing to tap. */
   onOpenHouse?: (id: string) => void;
+  /** Off where the view shows the names together with others (SceneNames). */
+  names?: boolean;
 }
 
 /** Every shed that has a place on the land, as light buildings; the open house's first shed is drawn in full by the scene. */
-export function LandSheds({ fit, houses, openHouseId, quality, onOpenHouse }: LandShedsProps) {
+export function LandSheds({ fit, houses, openHouseId, quality, onOpenHouse, names = true }: LandShedsProps) {
   const { t } = useI18n();
   const place = useMemo(() => plotInScene(fit, openHouseId), [fit, openHouseId]);
   const rows = useMemo(
-    () => houses.map((house, i) => ({ house, number: i + 1, open: house.id === openHouseId, sheds: fit.placed.filter((shed) => shed.houseId === house.id) })),
+    () => houses.map((house) => ({ house, open: house.id === openHouseId, sheds: fit.placed.filter((shed) => shed.houseId === house.id) })),
     [fit, houses, openHouseId]
   );
   const material = useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0.05, side: THREE.DoubleSide }), []);
   const items = useMemo(() => [material], [material]);
   useDisposal(items);
 
-  const labels = rows.flatMap(({ house, number, open, sheds }): SceneLabel[] => {
-    const row = mainRow(sheds);
-    const openHouse = open || !onOpenHouse ? undefined : () => onOpenHouse(house.id);
-    if (!open && (!row || !openHouse)) return [];
-    // An open house with no place on the land still stands in the middle of the scene.
-    const [x, z] = row ? [(row.x0 + row.x1) / 2, (row.z0 + row.z1) / 2] : [-place.x, -place.z];
-    const words = sheds.length === 0 ? null : sheds.length === 1 ? t('groups.shedsOne') : t('groups.sheds', { count: sheds.length });
-    return [
-      {
-        id: house.id,
-        at: [x, house.ridgeHeight + 1.5, z],
-        tappable: Boolean(openHouse),
-        node: <HouseName house={house} number={number} sheds={words} open={open} crowded={houses.length > 4} onOpen={openHouse} />,
-      },
-    ];
-  });
   return (
     <group name="land-sheds" position={[place.x, 0, place.z]}>
       {rows.map(({ house, open, sheds }) => {
         const drawn = open ? sheds.filter((shed) => shed.index !== 0) : sheds;
         return drawn.length > 0 ? <HouseSheds key={house.id} house={house} sheds={drawn} material={material} quality={quality} /> : null;
       })}
-      <SpreadLabels labels={labels} zIndexRange={[14, 0]} />
+      {names ? <SpreadLabels labels={houseSpots(fit, houses, openHouseId, place, t, onOpenHouse)} zIndexRange={[14, 0]} /> : null}
     </group>
   );
 }

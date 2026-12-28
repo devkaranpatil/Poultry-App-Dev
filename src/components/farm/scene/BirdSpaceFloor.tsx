@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils';
 import { floorGrid, lessSpacePct, spaceFigures, spaceWords, squareSide, type BirdSpace } from './birdSpace';
 import { InstanceSet } from './instanceSet';
 import { InstancedPart } from './instancing';
+import type { Insets } from './landView';
 import { SpreadLabels, type SceneLabel } from './LandSheds';
 import { LITTER_TOP } from './ShedInterior';
 import { useDisposal } from './structureHelpers';
@@ -35,7 +36,7 @@ function squareShape(tight: boolean): THREE.BufferGeometry {
  * The space each bird has. On the floor of the open shed, one square for each bird; beside the shed, blocks of a hundred
  * squares to the same scale for the space now, the usual figure and the ages asked for.
  */
-export function BirdSpaceFloor(space: BirdSpace) {
+export function BirdSpaceFloor({ words = true, clear, beside = false, ...space }: BirdSpace & { words?: boolean; clear?: Insets; /** On a phone: each block's words stand beside it, on two lines, so they do not hide it. */ beside?: boolean }) {
   const { t } = useI18n();
   const { length, width, birds, sqftPerBird, normSqftPerBird, normSource, ages, cages, quality } = space;
   const less = lessSpacePct(sqftPerBird, normSqftPerBird);
@@ -57,7 +58,7 @@ export function BirdSpaceFloor(space: BirdSpace) {
 
   const blocks = useMemo(() => {
     let z = length / 2;
-    return spaceFigures({ length, width, birds: 0, sqftPerBird, normSqftPerBird, normSource, ages, quality: 'lite' }, t).map((figure) => {
+    return spaceFigures({ length, width, birds: 0, sqftPerBird, normSqftPerBird, normSource, ages, quality: 'lite' }, t, beside).map((figure) => {
       const side = squareSide(figure.sqft);
       const size = side * BLOCK_SIDE;
       const x = -width / 2 - 1.5 - size / 2;
@@ -66,11 +67,11 @@ export function BirdSpaceFloor(space: BirdSpace) {
         set.add([x + ((i % BLOCK_SIDE) + 0.5 - BLOCK_SIDE / 2) * side, 0.03, z - (Math.floor(i / BLOCK_SIDE) + 0.5) * side], [side, 1, side]);
       }
       // In front of the block, so its words do not hide its squares.
-      const at: [number, number, number] = [x, 0.1, z + BLOCK_GAP * 0.4];
+      const at: [number, number, number] = beside ? [x - size / 2 - 4, 0.1, z - size / 2] : [x, 0.1, z + BLOCK_GAP * 0.4];
       z -= size + BLOCK_GAP;
       return { ...figure, set, at };
     });
-  }, [sqftPerBird, normSqftPerBird, normSource, ages, length, width, t]);
+  }, [sqftPerBird, normSqftPerBird, normSource, ages, length, width, t, beside]);
 
   const built = useMemo(
     () => ({
@@ -92,15 +93,15 @@ export function BirdSpaceFloor(space: BirdSpace) {
       node: (
         <span
           aria-hidden="true"
-          className={cn('block whitespace-nowrap rounded-full border-2 bg-card px-3 py-0.5 text-label-13 font-semibold', block.tight ? 'border-dashed border-warning text-warning' : 'border-primary text-foreground')}
+          className={cn('block border-2 bg-card font-semibold', beside ? 'w-24 rounded-xl px-1.5 py-0.5 text-center text-label-12 leading-tight' : 'whitespace-nowrap rounded-full px-3 py-0.5 text-label-13', block.tight ? 'border-dashed border-warning text-warning' : 'border-primary text-foreground')}
         >
           {block.words}
         </span>
       ),
     })),
-    {
+    ...(words ? [{
       id: 'words',
-      at: [-width / 4, 0.1, length / 2 + 4],
+      at: [-width / 4, 0.1, length / 2 + 4] as [number, number, number],
       node: (
         <div aria-hidden="true" data-testid="bird-space-words" className="w-56 rounded-xl border border-border bg-card/95 px-3 py-2 text-label-13 leading-snug text-foreground">
           {warning ? <p className="font-semibold text-warning">{warning}</p> : null}
@@ -109,7 +110,7 @@ export function BirdSpaceFloor(space: BirdSpace) {
           ))}
         </div>
       ),
-    },
+    }] : []),
   ];
   return (
     <group name="bird-space" userData={{ birds, shown: grid?.shown ?? 0, lessSpacePct: less }}>
@@ -117,7 +118,7 @@ export function BirdSpaceFloor(space: BirdSpace) {
       {blocks.map((block) => (
         <InstancedPart key={block.key} name={`bird-space-${block.key}`} set={block.set} geometry={block.tight ? built.crossed : built.plain} material={built.material} receiveShadow={quality !== 'lite'} />
       ))}
-      <SpreadLabels labels={labels} zIndexRange={[13, 0]} />
+      <SpreadLabels labels={labels} zIndexRange={[13, 0]} clear={clear} />
     </group>
   );
 }
