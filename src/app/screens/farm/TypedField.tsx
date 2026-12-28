@@ -66,7 +66,8 @@ export function TypedField({
     <div
       className="min-w-0"
       onKeyDown={(event) => {
-        if (event.key === 'Enter') applyHeld();
+        // Only from the field: on the button the key makes a click, and the button must still be there for it.
+        if (event.key === 'Enter' && event.target instanceof HTMLInputElement) applyHeld();
       }}
     >
       <TextEntry

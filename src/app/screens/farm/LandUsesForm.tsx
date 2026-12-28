@@ -13,6 +13,7 @@ import { UseRow } from './UseRow';
 import { UNIT_SQM, useAmounts, type LandUnit } from './landWords';
 import { moreThanANumber, typedNumber } from './typedNumber';
 import { useFarmNow } from './useFarmNow';
+import { useUseIds } from './useUseIds';
 
 const KINDS: LandUseKind[] = ['crop', 'pond', 'road', 'home'];
 
@@ -122,6 +123,7 @@ export function LandUsesForm({ unit }: { unit: LandUnit }) {
   // Where the keyboard goes once the list is drawn again: a button or a form that had it is gone.
   const [focus, setFocus] = useState<string | null>(null);
   const [refused, setRefused] = useState(false);
+  const { ids, idsOf, forget } = useUseIds(config.land?.uses ?? []);
   useEffect(() => {
     if (!focus) return;
     (document.getElementById(focus) ?? document.getElementById('land-uses-title'))?.focus();
@@ -141,7 +143,15 @@ export function LandUsesForm({ unit }: { unit: LandUnit }) {
     if (JSON.stringify(now[index]) !== JSON.stringify(uses[index])) return;
     const done = listed(now.filter((_, i) => i !== index));
     setRefused(!done);
-    if (done) setFocus(`use-${index}-name`);
+    if (!done) return;
+    forget(index);
+    setFocus(`use-${index}-name`);
+  };
+  /** Where the use of this id is on the farm now; undefined once it is gone. */
+  const find = (id: number) => {
+    const now = farmNow().land?.uses ?? [];
+    const index = idsOf(now).indexOf(id);
+    return index < 0 ? undefined : { index, use: now[index], list: now };
   };
   const add = (use: LandUse) => {
     const now = farmNow().land;
@@ -164,7 +174,7 @@ export function LandUsesForm({ unit }: { unit: LandUnit }) {
           {uses.length > 0 ? (
             <ul className="space-y-3">
               {uses.map((use, index) => (
-                <UseRow key={index} index={index} use={use} unit={unit} remove={() => remove(index)} />
+                <UseRow key={ids[index]} id={ids[index]} index={index} use={use} unit={unit} find={find} remove={() => remove(index)} />
               ))}
             </ul>
           ) : null}

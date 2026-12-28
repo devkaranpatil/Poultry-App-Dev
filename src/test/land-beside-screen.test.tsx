@@ -390,3 +390,67 @@ describe('the manure of the year', () => {
     }
   });
 });
+
+describe('a held figure stays with its own use', () => {
+  const offered = () => inside().getByRole('button', { name: en('land.beside.apply', { n: '2' }) });
+  const held = async () => {
+    await open('Land', withLand({ uses: [road(1000)] }));
+    enter(field(/Area of A/), '2');
+    enter(field(/Ground kept/), '2.5');
+  };
+
+  it.each(['Enter', ' '])('pressing %j on the offer button leaves it to its click, and the keyboard goes to the field', async (key) => {
+    await held();
+    const button = offered();
+    tick(() => button.focus());
+    // A browser turns the key on a button into a click; the key itself must do nothing.
+    fireEvent.keyDown(button, { key });
+    expect(areas()).toEqual([1000]);
+    fireEvent.click(button, { detail: 0 });
+    expect(areas()).toEqual([8094]);
+    expect(document.activeElement).toBe(field(/Area of A/));
+  });
+
+  it('a refused area stays with its words when the crop, the watering or the profit of that use changes', async () => {
+    await open('Land', withLand({ uses: [maizeUse(1000)] }));
+    enter(field(/Area of A/), '2 acre');
+    pick(/Watering of A/, 'drip');
+    pick(/Crop on A/, 'cotton');
+    enter(field(/Profit in a year from A/), '500');
+    expect(uses()![0]).toMatchObject({ crop: 'cotton', irrigation: 'drip', profitInrPerYear: 500 });
+    expect(field(/Area of A/)).toHaveValue('2 acre');
+    expect(inside().getByRole('alert')).toHaveTextContent(en('land.screen.numberOnly'));
+    enter(field(/Profit in a year from A/), '-5');
+    enter(field(/Area of A/), '0.3');
+    expect(field(/Profit in a year from A/)).toHaveValue('-5');
+  });
+
+  it.each([
+    ['refused', '2 acre'],
+    ['half typed', '0.1'],
+  ])('a %s figure of a removed use does not pass to one exactly like it', async (_how, typed) => {
+    await open('Land', withLand({ uses: [road(1000), road(1000)] }));
+    if (typed === '0.1') half(/Area of A/, typed);
+    else enter(field(/Area of A/), typed);
+    // The keyboard leaves no field first: the click alone takes the row away.
+    removeUse('A');
+    expect(field(/Area of A/)).toHaveValue('0.25');
+    expect(inside().queryByRole('alert')).toBeNull();
+    close();
+    expect(areas()).toEqual([1000]);
+  });
+
+  it('keeps the figure of the use that moves up', async () => {
+    await open('Land', withLand({ uses: [road(1000), maizeUse(500)] }));
+    enter(field(/Area of B/), '2 acre');
+    removeUse('A');
+    expect(field(/Area of A/)).toHaveValue('2 acre');
+  });
+
+  it('never gives a figure to another use that comes to its place', async () => {
+    await open('Land', withLand({ uses: [maizeUse(1000), { ...maizeUse(1000), crop: 'cotton' }] }));
+    enter(field(/Area of A/), '2 acre');
+    farmDoes([{ action: 'landUses', to: [{ ...maizeUse(1000), crop: 'cotton' }] }]);
+    expect(field(/Area of A/)).toHaveValue('0.25');
+  });
+});
