@@ -189,6 +189,34 @@ describe("the farmer's own turn and zoom", () => {
     expect(camera.position.toArray()).toEqual(zoomed);
   });
 
+  it('keeps a deep zoom on a shed at the edge through length steps, each of which shifts the ground a little', async () => {
+    await draw(look(1));
+    // Slid to the low corner and past it, where the first shed stands, then zoomed in.
+    await fire('start');
+    const by = new THREE.Vector3(box.x0 - 2, 0, box.z0 - 2).sub(controls.target);
+    controls.target.add(by);
+    camera.position.add(by);
+    controls.update();
+    await fire('end');
+    await zoom(0.4);
+    const zoomed = camera.position.toArray();
+    // Twelve steps move it further than one change may: each is measured from the one before.
+    for (let step = 1; step <= 12; step += 1) {
+      await draw(edit(step + 1, { box: { ...box, z0: box.z0 - step / 2, z1: box.z1 - step / 2 } }));
+      expect(camera.position.toArray()).toEqual(zoomed);
+    }
+    await draw(edit(14, { box: larger }));
+    expect(allSeen(larger)).toBe(true);
+  });
+
+  it('keeps a deep zoom while the built corner of large land grows by a step', async () => {
+    await draw(look(1));
+    await zoom(0.4);
+    const zoomed = camera.position.toArray();
+    await draw(edit(2, { box: { ...box, z1: box.z1 + 0.5 } }));
+    expect(camera.position.toArray()).toEqual(zoomed);
+  });
+
   it('does not keep a zoom through an edit that moves the ground, though all of it would be seen', async () => {
     await draw(look(1));
     await zoom(0.4);

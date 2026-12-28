@@ -59,5 +59,12 @@ export function since(fitted: FittedView, view: View) {
   return { turned, zoomedIn: now.distance < fitted.distance * 0.99, moved: turned || slid || Math.abs(now.distance / fitted.distance - 1) > 0.02 };
 }
 
-/** The same size in the same place. */
-export const sameGround = (a: Box, b: Box) => [a.x0 - b.x0, a.x1 - b.x1, a.z0 - b.z0, a.z1 - b.z1].every((by) => Math.abs(by) < 0.01);
+/**
+ * The same ground, give or take one step of an edit: no side has moved by more than this share of its longer side. A
+ * longer shed shifts the plot by half a metre, as the scene is measured from the shed.
+ */
+const SHIFT = 0.05;
+export function sameGround(a: Box, b: Box): boolean {
+  const most = SHIFT * Math.max(a.x1 - a.x0, a.z1 - a.z0);
+  return [a.x0 - b.x0, a.x1 - b.x1, a.z0 - b.z0, a.z1 - b.z1].every((by) => Math.abs(by) <= most);
+}
