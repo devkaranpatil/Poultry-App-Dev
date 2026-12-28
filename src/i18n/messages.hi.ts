@@ -2198,6 +2198,9 @@ export const hi: Record<string, string> = {
   "land.crop.sesame": "तिल",
   "land.crop.sunflower": "सूरजमुखी",
   // landcost: view (end)
+  // landcost: scene (start)
+  "land.view.key": "कौन-सा क्या है",
+  // landcost: scene (end)
   // land: guide (start)
   // Waits for a native reader.
   "land.area.acre": "1 एकड़",

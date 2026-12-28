@@ -6,6 +6,7 @@ import type * as THREE from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import type { FarmConfig } from '@/types/farm';
 import { farmYard } from '@/lib/farmYard';
+import { piecesOf } from '@/lib/landPieces';
 import { partForObject, type EditablePart, type FocusTarget, type ResizeKey } from '@/lib/sceneEdit';
 import type { DayClock } from '@/lib/dayClock';
 import { sceneReach, type EnvironmentId } from '@/lib/sceneEnvironment';
@@ -154,6 +155,11 @@ export function Scene({
     const { whole } = groundBoxes(fit, config.id);
     return { placed: [], length: Math.max(length, 2 * Math.max(-whole.z0, whole.z1)), width: Math.max(width, 2 * Math.max(-whole.x0, whole.x1)) };
   }, [fit, beside, config.id, length, width]);
+  // What the ground is for, shown when all the land is looked at. The land is placed anew whenever it changes, so `fit`
+  // says when to work this out again.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const allPieces = useMemo(() => (fit && config.land ? piecesOf(fit, config.land) : undefined), [fit]);
+  const pieces = scope === 'land' ? allPieces : undefined;
   const reach = fit ? landReach(fit, config.id, { length, width }) : sceneReach(yard.length, yard.width);
   // Several houses, or land: all names are placed together. One house without land keeps its own, as it was.
   const together = Boolean(fit) || houses.length > 1;
@@ -212,7 +218,7 @@ export function Scene({
         <BirdSpaceFloor {...space} words={false} clear={insets} beside={touch} />
       ) : fit ? (
         <>
-          <LandGround fit={fit} openHouseId={config.id} quality={quality} labels={false} />
+          <LandGround fit={fit} openHouseId={config.id} quality={quality} labels={false} pieces={pieces} />
           <LandSheds fit={fit} houses={houses} openHouseId={config.id} quality={quality} names={false} />
         </>
       ) : (
@@ -230,6 +236,7 @@ export function Scene({
           onOpenHouse={onOpenHouse}
           alerts={alerts}
           clear={scope === 'land' ? insets : undefined}
+          pieces={pieces}
         />
       ) : alerts ? (
         <ShedAlertMarks config={config} placed={beside.placed} alerts={alerts} />

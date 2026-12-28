@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { pieceGround, type LandPieces, type Piece } from '@/lib/landPieces';
+import { GROUND } from './groundSpots';
 import { InstanceSet } from './instanceSet';
 import { InstancedPart } from './instancing';
 import { geo } from './sceneGeometry';
@@ -26,21 +27,13 @@ const lookOf = (crop = ''): CropLook => LOOKS.get(crop) ?? 'low';
 
 /** Metres between rows and the length of one drawn piece of a row, on a small field; both grow on a large one. */
 const ROWS: Record<CropLook, { set: 'low' | 'tall' | 'rice'; apart: number; long: number; high: number; color: string }> = {
-  low: { set: 'low', apart: 1.2, long: 3, high: 0.6, color: '#3f8f34' },
-  middle: { set: 'low', apart: 1.4, long: 3, high: 1.2, color: '#5d8f57' },
-  tall: { set: 'tall', apart: 1.6, long: 3, high: 2.2, color: '#86a23c' },
-  rice: { set: 'rice', apart: 0.9, long: 2.5, high: 0.5, color: '#a6d04f' },
+  low: { set: 'low', apart: 1.2, long: 3, high: 0.6, color: GROUND.low },
+  middle: { set: 'low', apart: 1.4, long: 3, high: 1.2, color: GROUND.middle },
+  tall: { set: 'tall', apart: 1.6, long: 3, high: 2.2, color: GROUND.tall },
+  rice: { set: 'rice', apart: 0.9, long: 2.5, high: 0.5, color: GROUND.rice },
 };
 
-const SOIL = '#8a6a45';
-const PADDY = '#6f6247';
-const WATER = '#3d86a8';
-const BANK = '#a2906c';
-const ROAD = '#8f877a';
-const RUT = '#5f584d';
-const YARD = '#b9a57e';
-const WALL = '#e4ddcf';
-const ROOF = '#a4503a';
+const { soil: SOIL, paddy: PADDY, water: WATER, bank: BANK, road: ROAD, rut: RUT, yard: YARD, wall: WALL, roof: ROOF } = GROUND;
 const DOOR = '#5b4330';
 const PIPE = '#22262a';
 const SPRAY = '#bfe3f2';

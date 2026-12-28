@@ -2205,6 +2205,9 @@ export const messages: Record<Locale, Record<string, string>> = {
     "land.crop.sesame": "Sesame",
     "land.crop.sunflower": "Sunflower",
     // landcost: view (end)
+    // landcost: scene (start)
+    "land.view.key": "What is what",
+    // landcost: scene (end)
     // land: guide (start)
     "land.area.acre": "1 acre",
     "land.area.acres": "{n} acres",
