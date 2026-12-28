@@ -48,7 +48,7 @@ function Card({ title, testId, phone, lead, words, choices, actions, items, onBa
   const place = !phone
     ? 'bottom-16 left-3 top-32 w-72 items-start'
     : open
-      ? 'inset-x-3 bottom-20 top-[4.25rem] items-start [@container(max-height:360px)]:inset-1'
+      ? 'inset-x-3 bottom-28 top-[4.25rem] items-start [@container(max-height:360px)]:inset-1'
       : 'right-3 top-[4.25rem] items-start';
   const folded = phone && !open;
   const card = (

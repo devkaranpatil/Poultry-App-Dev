@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { pieceGround, type LandPieces, type Piece } from '@/lib/landPieces';
-import { GROUND } from './groundSpots';
+import { GROUND, cropLook as lookOf, type CropLook } from './groundSpots';
 import { InstanceSet } from './instanceSet';
 import { InstancedPart } from './instancing';
 import { geo } from './sceneGeometry';
@@ -19,11 +19,6 @@ import { useDisposal } from './structureHelpers';
 const CAP: Record<RenderQuality, number> = { high: 4000, balanced: 2400, lite: 1000 };
 /** The most drip lines and sprinklers of one piece. */
 const LINES: Record<RenderQuality, number> = { high: 60, balanced: 36, lite: 16 };
-
-type CropLook = 'low' | 'middle' | 'tall' | 'rice';
-/** The look of a crop by its id (shared/crop-norms.json); a crop not named here is a low one. */
-const LOOKS = new Map<string, CropLook>([['sugarcane', 'tall'], ['maize', 'tall'], ['sorghum', 'tall'], ['sunflower', 'tall'], ['cotton', 'middle'], ['rice', 'rice']]);
-const lookOf = (crop = ''): CropLook => LOOKS.get(crop) ?? 'low';
 
 /** Metres between rows and the length of one drawn piece of a row, on a small field; both grow on a large one. */
 const ROWS: Record<CropLook, { set: 'low' | 'tall' | 'rice'; apart: number; long: number; high: number; color: string }> = {

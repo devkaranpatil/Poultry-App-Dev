@@ -8,6 +8,7 @@ import Farm3D from '@/app/screens/farm/Farm3D';
 import { Scene } from '@/components/farm/scene/ShedScene';
 import { I18nProvider } from '@/context/I18nContext';
 import { fitOnLand } from '@/lib/landFit';
+import { piecesOf } from '@/lib/landPieces';
 import { houseFootprints } from '@/lib/shedGroups';
 import { DEFAULT_CONFIG, normalizeFarmConfig } from '@/types/farm';
 
@@ -42,7 +43,7 @@ describe('the pieces in the live view', () => {
     const gl = { domElement: canvas, render() {}, setSize() {}, setPixelRatio() {}, shadowMap: {}, xr: { addEventListener() {}, removeEventListener() {} } };
     const root = createRoot(canvas).configure({ gl: gl as unknown as THREE.WebGLRenderer, frameloop: 'never', size: { width: 1280, height: 640, top: 0, left: 0 } });
     const fit = fitOnLand(config.land!, houseFootprints(config));
-    const props = { config, scope, fit, houses: [], cameraRequest: null, quality: 'high', guides: [] } as unknown as Parameters<typeof Scene>[0];
+    const props = { config, scope, fit, pieces: piecesOf(fit, config.land!), houses: [], cameraRequest: null, quality: 'high', guides: [] } as unknown as Parameters<typeof Scene>[0];
     await act(async () => {
       root.render(<Scene {...props} />);
     });

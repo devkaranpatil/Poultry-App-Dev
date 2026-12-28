@@ -8,6 +8,7 @@ import { spaceFor, flockSize } from '@/lib/flock';
 import { houseLabel } from '@/lib/farmLand';
 import { compareHouseIds } from '@/lib/houseRules';
 import { fitOnLand } from '@/lib/landFit';
+import { piecesOf } from '@/lib/landPieces';
 import { houseFootprints } from '@/lib/shedGroups';
 import type { FarmConfig } from '@/types/farm';
 import { BROILER_SPACE_BY_AGE, usualSpace, type BirdSpace } from './birdSpace';
@@ -27,6 +28,15 @@ const INSETS = {
   phoneFar: { top: 180, bottom: 80 },
   wide: { top: 72, bottom: 84, left: 300 },
 } satisfies Record<string, Insets>;
+
+/**
+ * What a phone keeps free at the bottom for the key's button, so that nothing to tap comes under it, nor half a number on
+ * the plot's lower edge. `chip`: the screen says "2 sheds like this" there, and the button stands above that.
+ */
+const KEY_BOTTOM = { alone: 92, chip: 140 };
+
+/** Where the key stands on a wider picture, from its top right corner: closed, and open down the picture. */
+const KEY_CORNER = { closed: { width: 200, height: 140 }, open: { width: 280, height: 2000 } };
 
 export type LookRequest = { box: Box; polar: number; azimuth?: number; insets: Insets; keep: boolean };
 
@@ -59,8 +69,12 @@ export function useLandViews(config: FarmConfig, look: (request: LookRequest) =>
   // Placed again only when the land or a house's size or number changes: up to 500 sheds are tried.
   const footprints = houseFootprints(config);
   const landKey = config.land ? JSON.stringify([config.land, footprints]) : null;
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- the key holds everything the placing reads
-  const fit = useMemo(() => (config.land ? fitOnLand(config.land, footprints) : null), [landKey]);
+  // The places of the sheds, and what the ground is for and whose it is.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the key holds everything both read
+  const { fit, pieces } = useMemo(() => {
+    const fit = config.land ? fitOnLand(config.land, footprints) : null;
+    return { fit, pieces: fit ? piecesOf(fit, config.land!) : null };
+  }, [landKey]);
   const open = { length: config.length, width: config.width };
   // eslint-disable-next-line react-hooks/exhaustive-deps -- its two sizes say when it changes
   const boxes = useMemo(() => (fit ? groundBoxes(fit, config.id, open) : null), [fit, config.id, open.length, open.width]);
@@ -78,7 +92,16 @@ export function useLandViews(config: FarmConfig, look: (request: LookRequest) =>
       : scope === 'space'
         ? JSON.stringify([opened, config.length, config.width])
         : null;
-  const insets = phone ? (scope === 'land' && boxes?.far ? INSETS.phoneFar : INSETS.phone) : INSETS.wide;
+  const keyed = scope === 'land' && Boolean(pieces && pieces.uses.length + pieces.parts.length > 0);
+  const [keyOpen, setKeyOpen] = useState(false);
+  const room = scope === 'land' && boxes?.far ? INSETS.phoneFar : INSETS.phone;
+  const chip = config.shedCount > 1;
+  const bottom = keyed ? KEY_BOTTOM[chip ? 'chip' : 'alone'] : room.bottom;
+  // The camera looks again when this changes, so it must stay the same object otherwise.
+  const tight = useMemo(() => ({ top: room.top, bottom }), [room.top, bottom]);
+  const insets = phone ? tight : INSETS.wide;
+  /** What the names keep off: what the camera does, and on a wider picture the key. */
+  const clear: Insets = !phone && keyed ? { ...insets, corner: keyOpen ? KEY_CORNER.open : KEY_CORNER.closed } : insets;
   const shown = useRef<string | null>(null);
   useEffect(() => {
     const keep = shown.current === opened;
@@ -108,7 +131,7 @@ export function useLandViews(config: FarmConfig, look: (request: LookRequest) =>
     };
   }, [config, age, quality]);
 
-  return { phone, insets, landGone, photo, openId: config.id, scope, setScope, showAll, setShowAll, far: boxes?.far ?? false, age, setAge, houses, fit, space };
+  return { phone, chip, insets, clear, pieces, keyOpen, setKeyOpen, landGone, photo, openId: config.id, scope, setScope, showAll, setShowAll, far: boxes?.far ?? false, age, setAge, houses, fit, space };
 }
 
 export type LandViews = ReturnType<typeof useLandViews>;

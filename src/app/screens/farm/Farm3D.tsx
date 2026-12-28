@@ -37,7 +37,7 @@ export default function Farm3D(props: Farm3DProps) {
 
 function DrawnLand({ land, tools }: { land: FarmLand; tools: ReactNode }) {
   const { t } = useI18n();
-  const { modelConfig: config, act } = useFarm();
+  const { modelConfig: config, act, previewing } = useFarm();
   const fit = useMemo(() => fitOnLand(land, houseFootprints(config)), [land, config]);
   const pieces = useMemo(() => piecesOf(fit, land), [fit, land]);
   return (
@@ -50,7 +50,8 @@ function DrawnLand({ land, tools }: { land: FarmLand; tools: ReactNode }) {
           pieces={pieces}
           houses={houses(config).map((house) => ({ id: house.id, name: houseLabel(config, house.id, t), birdType: house.birdType }))}
           openHouseId={config.id}
-          onOpenHouse={(id) => act([{ action: 'openHouse', to: id }])}
+          // As in the live view: a farm Asha only offers is looked at, not changed.
+          onOpenHouse={previewing ? undefined : (id) => act([{ action: 'openHouse', to: id }])}
         />
       </div>
       <div className="absolute right-3 top-3 z-10 flex gap-2">{tools}</div>
@@ -104,8 +105,6 @@ function LiveFarm({ part, onOpen, tools }: Farm3DProps) {
   // A number on all the land that is the open house's own goes back to its shed.
   const openHouse = (id: string) => (id === config.id ? lookAt('shed') : farm.act([{ action: 'openHouse', to: id }]));
   const photo = land.photo;
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- the land is placed anew whenever it changes
-  const pieces = useMemo(() => (land.fit && config.land ? piecesOf(land.fit, config.land) : null), [land.fit]);
   // The names stand around the outside of the shed; from inside it they would hang in the air. On a phone the picture
   // is small while a part is open, and the list of parts is right under it.
   const named = !previewing && (part === null || (!isMobile && !LOOK_AT[part]));
@@ -121,7 +120,7 @@ function LiveFarm({ part, onOpen, tools }: Farm3DProps) {
         <ViewMenu controller={controller} />
       </div>
       <ViewWords land={land} onLook={lookAt} onOpenHouse={openHouse} alerts={alerts} />
-      {allLand && pieces ? <LandKey pieces={pieces} phone={land.phone} /> : null}
+      {allLand && land.pieces ? <LandKey pieces={land.pieces} phone={land.phone} chip={land.chip} open={land.keyOpen} onOpen={land.setKeyOpen} /> : null}
       {dragState ? (
         <p aria-live="polite" data-testid="drag-readout" className="pointer-events-none absolute left-1/2 top-20 z-10 -translate-x-1/2 rounded-xl bg-foreground px-4 py-2 text-copy-17 font-semibold tabular-nums text-background">
           {dragState.text} <span className="font-normal opacity-80">{t('viewport.dragCancel')}</span>

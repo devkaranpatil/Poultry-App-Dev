@@ -5,7 +5,7 @@
 import { useThree } from '@react-three/fiber';
 import { houseLabel } from '@/lib/farmLand';
 import { useI18n } from '@/context/I18nContext';
-import { pieceSpots, type LandPieces } from '@/lib/landPieces';
+import { letterOf, pieceSpots, type LandPieces } from '@/lib/landPieces';
 import type { PlacedShed } from '@/lib/farmYard';
 import { optionKey, type BirdType, type FarmConfig } from '@/types/farm';
 import type { LandFit } from '@/types/land';
@@ -66,7 +66,7 @@ export function SceneNames({ config, houses, placed, fit, whole, onOpenPart, ope
       labels.push(...ground.map(({ id, at, words }) => moved({ id, at, node: <GroundWords>{words}</GroundWords> })));
     }
     // The letters of the drawn plan; the key beside the picture says which is which.
-    if (bare) labels.push(...(pieces?.uses ?? []).map((use, i) => moved({ id: `land-${use.kind}-${use.index}`, at: [use.x, 0.2, use.z], node: <GroundWords>{String.fromCharCode(65 + i)}</GroundWords> })));
+    if (bare) labels.push(...(pieces?.uses ?? []).map((use, i) => moved({ id: `land-${use.kind}-${use.index}`, at: [use.x, 0.2, use.z], node: <GroundWords>{letterOf(i)}</GroundWords> })));
     alerted = houses.flatMap((house): AlertedHouse[] => {
       const row = mainRow(fit.placed.filter((shed) => shed.houseId === house.id));
       const at: [number, number, number] | null =

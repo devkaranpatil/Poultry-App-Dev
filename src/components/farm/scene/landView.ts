@@ -48,6 +48,8 @@ export interface Insets {
   top: number;
   bottom: number;
   left?: number;
+  /** A box from the top right corner, in pixels, that names stay out of; the camera takes no notice of it. */
+  corner?: { width: number; height: number };
 }
 
 export interface FitOptions {

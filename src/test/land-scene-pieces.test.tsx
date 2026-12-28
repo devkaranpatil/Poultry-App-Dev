@@ -1,5 +1,5 @@
 /** The live 3D view with the farm's own pieces: their names and letters, the key, and the drawn plan without 3D. */
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { act, createRoot, extend, type ReconcilerRoot } from '@react-three/fiber';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import * as THREE from 'three';
@@ -103,9 +103,13 @@ describe('names on the whole land', () => {
 describe('the key to the colours and patterns', () => {
   const wrap = (node: ReactNode) => render(<I18nProvider>{node}</I18nProvider>);
   const open = () => fireEvent.click(screen.getByRole('button', { name: 'What is what' }));
+  function Key({ pieces, phone }: { pieces: ReturnType<typeof piecesFor>; phone: boolean }) {
+    const [shown, setShown] = useState(false);
+    return <LandKey pieces={pieces} phone={phone} open={shown} onOpen={setShown} />;
+  }
 
   it('is closed at first and lists every piece with its letter and area in acres', () => {
-    wrap(<LandKey pieces={piecesFor(farm({ uses: USES, parts: PARTS }))} phone />);
+    wrap(<Key pieces={piecesFor(farm({ uses: USES, parts: PARTS }))} phone />);
     const button = screen.getByRole('button', { name: 'What is what' });
     expect(button).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByRole('list')).toBeNull();
@@ -114,14 +118,14 @@ describe('the key to the colours and patterns', () => {
     const rows = within(screen.getByRole('list')).getAllByRole('listitem');
     expect(rows).toHaveLength(10);
     expect(rows[0]).toHaveTextContent('AMaize');
-    expect(rows[0]).toHaveTextContent('0.22 acres');
+    expect(rows[0]).toHaveTextContent('8.9 guntha · 900 sq m');
     expect(screen.getByRole('list')).toHaveTextContent('Leased ground');
     expect(screen.getByRole('list')).toHaveTextContent('Not decided yet');
     expect(screen.getByText('Where the leased and bought ground lies is only an example.')).toBeInTheDocument();
   });
 
   it('closes on Escape and gives the keyboard back to its button', () => {
-    wrap(<LandKey pieces={piecesFor(farm({ uses: USES }))} phone={false} />);
+    wrap(<Key pieces={piecesFor(farm({ uses: USES }))} phone={false} />);
     open();
     fireEvent.keyDown(screen.getByRole('list'), { key: 'Escape' });
     expect(screen.queryByRole('list')).toBeNull();
@@ -129,7 +133,7 @@ describe('the key to the colours and patterns', () => {
   });
 
   it('is not there when there is nothing to tell apart', () => {
-    wrap(<LandKey pieces={piecesFor(farm())} phone />);
+    wrap(<Key pieces={piecesFor(farm())} phone />);
     expect(screen.queryByRole('button')).toBeNull();
   });
 });

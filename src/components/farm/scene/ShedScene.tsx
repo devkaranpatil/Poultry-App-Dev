@@ -6,7 +6,7 @@ import type * as THREE from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import type { FarmConfig } from '@/types/farm';
 import { farmYard } from '@/lib/farmYard';
-import { piecesOf } from '@/lib/landPieces';
+import type { LandPieces } from '@/lib/landPieces';
 import { partForObject, type EditablePart, type FocusTarget, type ResizeKey } from '@/lib/sceneEdit';
 import type { DayClock } from '@/lib/dayClock';
 import { sceneReach, type EnvironmentId } from '@/lib/sceneEnvironment';
@@ -99,6 +99,8 @@ interface SceneProps {
   /** Every house of the farm, in the order of their ids, and their places on the land when it is known. */
   houses: NamedHouse[];
   fit: LandFit | null;
+  /** What the ground is for and whose it is; shown when all the land is looked at. */
+  pieces?: LandPieces | null;
   space: BirdSpace;
   /** What covers the picture while the land or the floor is looked at. */
   insets: Insets;
@@ -138,6 +140,7 @@ export function Scene({
   scope,
   houses,
   fit,
+  pieces: allPieces,
   space,
   insets,
   onOpenPart,
@@ -155,11 +158,7 @@ export function Scene({
     const { whole } = groundBoxes(fit, config.id);
     return { placed: [], length: Math.max(length, 2 * Math.max(-whole.z0, whole.z1)), width: Math.max(width, 2 * Math.max(-whole.x0, whole.x1)) };
   }, [fit, beside, config.id, length, width]);
-  // What the ground is for, shown when all the land is looked at. The land is placed anew whenever it changes, so `fit`
-  // says when to work this out again.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const allPieces = useMemo(() => (fit && config.land ? piecesOf(fit, config.land) : undefined), [fit]);
-  const pieces = scope === 'land' ? allPieces : undefined;
+  const pieces = scope === 'land' ? (allPieces ?? undefined) : undefined;
   const reach = fit ? landReach(fit, config.id, { length, width }) : sceneReach(yard.length, yard.width);
   // Several houses, or land: all names are placed together. One house without land keeps its own, as it was.
   const together = Boolean(fit) || houses.length > 1;

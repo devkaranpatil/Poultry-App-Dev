@@ -24,6 +24,11 @@ export const GROUND = {
   roof: '#a4503a',
 };
 
+export type CropLook = 'low' | 'middle' | 'tall' | 'rice';
+/** The look of a crop by its id (shared/crop-norms.json); a crop not named here is a low one. */
+const LOOKS = new Map<string, CropLook>([['sugarcane', 'tall'], ['maize', 'tall'], ['sorghum', 'tall'], ['sunflower', 'tall'], ['cotton', 'middle'], ['rice', 'rice']]);
+export const cropLook = (crop = ''): CropLook => LOOKS.get(crop) ?? 'low';
+
 /**
  * The metre labels and names of the ground, each at its place from the plot's middle. `used`: what the kept ground is for
  * is given, so its pieces are named and it has no one name of its own.
