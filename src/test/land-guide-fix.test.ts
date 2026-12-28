@@ -307,10 +307,13 @@ describe('speed on ten houses of many small sheds', () => {
     small((i) => 2 + i / 10, (i) => 42 + (i % 9), { areaSqm: 60 * ACRE }),
     small(() => 2, () => 50, { areaSqm: 60 * ACRE }),
   ];
+  // GitHub runs the tests with coverage, which makes this arithmetic four times slower and more, on a slower machine:
+  // there the limit only catches a search that has run away.
+  const limitMs = process.env.CI ? 1500 : 200;
   it.each([
     'I want to earn 5 lakh a year', 'I want to earn 50 lakh a year', 'I have 100 acres, I want more profit', 'how to fit more chickens in same land',
     'can I keep 49000 birds on 500 acres', 'fewer birds but keep the profit', 'I do not have enough land',
-  ])('answers "%s" within 200 ms', (text) => {
+  ])('answers "%s" quickly', (text) => {
     const talk = { goal: 'none', without: [], skipped: ['budget', 'land'] };
     for (const farm of farms) {
       let best = Infinity;
@@ -319,7 +322,7 @@ describe('speed on ten houses of many small sheds', () => {
         tell(text, farm, { talk });
         best = Math.min(best, performance.now() - start);
       }
-      expect(best).toBeLessThan(200);
+      expect(best).toBeLessThan(limitMs);
     }
   }, 30_000);
 

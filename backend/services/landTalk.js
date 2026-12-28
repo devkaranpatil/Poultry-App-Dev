@@ -583,7 +583,7 @@ function answerSides(about) {
   if (question.id === "land") return about.resume(said);
   const wish = readLandWish(question.words);
   if (!wish) return null;
-  if (question.id === "land-size") return answer(about, { ...wish, land: said }, question.words);
+  if (question.id === "land-size") return keeping(about, said, answer(about, { ...wish, land: said }, question.words));
   // "Cages or floor?" is still to be answered: the talk keeps the land. Words that named a land of their own leave two.
   return wish.land ? again : { ...again, talk: { ...(talk ?? withoutGoal(null)), land: said } };
 }

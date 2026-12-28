@@ -1,5 +1,6 @@
 import type { useI18n } from '@/context/I18nContext';
 import { birdsKept, birdsOnFarm, houseFootprints, houses, openHouse } from '@/lib/shedGroups';
+import { tightHouses } from '@/lib/farmLand';
 import { fitOnLand } from '@/lib/landFit';
 import { FARM_ACTIONS, type FarmAction, type Refusal } from '@/lib/farmActions';
 import { changedFields, type FarmState } from '@/lib/farmState';
@@ -138,6 +139,12 @@ export function misfitText(before: FarmState, after: FarmState, t: TranslateFn, 
   if (!fitted && ground(before) === ground(after)) return '';
   const misfit = t('land.fact.now-misfit');
   return said.includes(misfit) || said.includes(t('land.fact.house-misfit')) ? '' : misfit;
+}
+
+/** Said after an order that gives a house's birds less than the usual space, or less than before: what it brings. */
+export function tightText(before: FarmState, after: FarmState, t: TranslateFn): string {
+  const had = new Map(tightHouses(before.config).map((house) => [house.id, house.sqftPerBird]));
+  return tightHouses(after.config).some((house) => house.sqftPerBird < (had.get(house.id) ?? Infinity)) ? t('land.screen.tightMore') : '';
 }
 
 /** What a change did to the money. */

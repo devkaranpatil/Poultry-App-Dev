@@ -3,7 +3,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { createRequire } from 'module';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { areaText, factsText } from '@/components/assistant/landText';
-import { changeText, misfitText } from '@/components/assistant/orderText';
+import { changeText, misfitText, tightText } from '@/components/assistant/orderText';
 import { translate } from '@/context/I18nContext';
 import { applyActions, type FarmAction } from '@/lib/farmActions';
 import type { FarmState } from '@/lib/farmState';
@@ -352,10 +352,57 @@ describe('on the farm screen', () => {
     expect(line()).toContain(`On ${unit}`);
   });
 
+  it('says what tight space brings after it was ordered', async () => {
+    await open();
+    await type('floor space 0.5');
+    await waitFor(() => expect(middle.config?.stockingDensity).toBe(0.5));
+    await waitFor(() => expect(line()).toContain(en('land.screen.tightMore')));
+  });
+
   it('"nahi" ends the offer', async () => {
     await open();
     await type('1 acre me kitni murgi aayegi');
     await type('nahi');
     expect(line()).toContain(en('voice.kept'));
+  });
+});
+
+describe('land given as two sides to a question', () => {
+  const asked = (text: string, more: object = {}) => ask(text, farmOf(), more);
+
+  it.each([
+    ['how many birds fit on my land', '100 by 50 metres'],
+    ['how many birds fit on my land', '2 acres'],
+  ])('"%s", "%s": the next question does not ask for the land again', (question, reply) => {
+    const first = asked(question);
+    expect(first.kind).toBe('ask');
+    const second = asked(reply, { question: first.question, ...(first.talk ? { talk: first.talk } : {}) });
+    expect(second.kind).toBe('tell');
+    expect(second.talk?.land).toBeTruthy();
+    const third = asked(question, { talk: second.talk });
+    expect(third.kind).toBe('tell');
+    expect(factOf(third, 'land-most').areaSqm).toBeCloseTo(factOf(second, 'land-most').areaSqm, 3);
+  });
+});
+
+describe('space tighter than the usual figure, set by an order', () => {
+  const set = (farm: FarmState, to: number | null) => after(farm, [{ action: 'floorSpace', to } as FarmAction]);
+
+  it.each(LANGUAGES)('is told with what it brings (%s)', (language) => {
+    const farm = farmOf();
+    expect(tightText(farm, set(farm, 0.5), t(language))).toBe(t(language)('land.screen.tightMore'));
+  });
+
+  it('is told again only when a house gets tighter', () => {
+    const tight = set(farmOf(), 0.6);
+    expect(tightText(tight, set(tight, 0.5), en)).not.toBe('');
+    expect(tightText(tight, set(tight, 0.8), en)).toBe('');
+    expect(tightText(tight, after(tight, [{ action: 'length', by: 5 }]), en)).toBe('');
+  });
+
+  it('is not told of the usual space or a wider one', () => {
+    const farm = farmOf();
+    expect(tightText(farm, set(farm, 1), en)).toBe('');
+    expect(tightText(farm, set(farm, 2), en)).toBe('');
   });
 });

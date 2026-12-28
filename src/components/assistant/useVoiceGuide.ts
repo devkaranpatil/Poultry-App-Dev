@@ -16,7 +16,7 @@ import { bargainFarm, sayToFarm, type BargainNote, type BargainProposal, type Fa
 import { normalizeFarmConfig, type FarmConfig } from '@/types/farm';
 import type { FarmFigures, PlanLand, SectionId } from '@/types/plan';
 import { areaText, factsSaid, landSaidIn, unitFor, unitOf, type LandSaid, type LandUnit } from './landText';
-import { changeText, misfitText, moneyText, questionText, type Money } from './orderText';
+import { changeText, misfitText, moneyText, questionText, tightText, type Money } from './orderText';
 import { choiceSaid, isQuestion, readMove, readOwnAnswer, tryOrder, type FarmHands, type GuideCommand, type OpenQuestion } from './orders';
 import { leadText, proposalText } from './words';
 
@@ -197,8 +197,9 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
     const changed = changeText(hands.farm, tried.farm, t, false, unit);
     if (!changed) return tell(found.text || t('order.already'), found.aloud || t('order.already'));
     const misfit = misfitText(hands.farm, tried.farm, t, found.text);
-    const text = [changed, misfit, found.text].filter(Boolean).join(' ');
-    const spoken = [changeText(hands.farm, tried.farm, t, true, unit), misfit, found.aloud].filter(Boolean).join(' ');
+    const tight = tightText(hands.farm, tried.farm, t);
+    const text = [changed, tight, misfit, found.text].filter(Boolean).join(' ');
+    const spoken = [changeText(hands.farm, tried.farm, t, true, unit), tight, misfit, found.aloud].filter(Boolean).join(' ');
     hands.act(actions);
     setBefore(farm);
     const next = baseOf({ key: farm.key, config: tried.farm.config, assumptions: tried.farm.assumptions });
