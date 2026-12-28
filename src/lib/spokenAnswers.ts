@@ -261,8 +261,8 @@ const REPLIES: Array<['yes' | 'next' | 'back' | 'no' | 'undo', RegExp]> = [
   ['undo', /^(undo( (it|that))?|put it back|change it back|वापस करो|वापस करें|(वापस )?पहले जैसा( करो| करें| कर दो)?|परत करा|आधीसारखं? ?(करा)?|पूर्वीसारखे करा)$/],
   ['next', /^((the )?next( one)?|another( one)?|show( me)? (another|the next)( one)?|other|अगला|दूसरा( दिखाओ)?|और दिखाओ|पुढचा|दुसरा( दाखवा)?|आणखी दाखवा)$/],
   ['back', /^((go )?back|(the )?previous( one)?|पिछला|मागचा|मागे)$/],
-  ['yes', /^((yes|yeah|yep|ok|okay|sure)( please)?( (use|take) (it|this|that)( one)?)?|(use|take) (it|this|that)( one)?|do it|haan|haa?n ?ji|ji haa?n|हां|हां जी|जी हां|जी|ठीक है|यही (लो|चाहिए|रखो)|हो|होय|चालेल|ठीक आहे|हेच (घ्या|हवे|ठेवा))$/],
-  ['no', /^(no( thanks| thank you)?|nope|keep (mine|my farm)|cancel|nahi|nahin|nako|नहीं|नही|रहने दो|मेरा ही रखो|नाही|नको|राहू दे|माझाच ठेवा)$/],
+  ['yes', /^((yes|yeah|yep|ok|okay|sure)( please)?( (use|take) (it|this|that)( one)?)?|(use|take) (it|this|that)( one)?|do it|haan|haa?n ?ji|haa ji|ji haa?n|ho|(theek|thik) hai|हां|हां जी|जी हां|जी|ठीक है|यही (लो|चाहिए|रखो)|हो|होय|चालेल|ठीक आहे|हेच (घ्या|हवे|ठेवा))$/],
+  ['no', /^(no( thanks| thank you)?|nope|keep (mine|my farm)|cancel|nahi|nahin|nako|nahi+n? chahiye|r[ae]hne do|नहीं|नही|रहने दो|मेरा ही रखो|नाही|नको|राहू दे|माझाच ठेवा)$/],
 ];
 /** Words only: no punctuation, so what was said and what is written can be compared. */
 export const spoken = (said: string) => tidy(said).replace(/[.!?।,]+/g, ' ').replace(/\s+/g, ' ').trim();

@@ -2,14 +2,15 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { createRequire } from 'module';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { factsText } from '@/components/assistant/landText';
+import { areaText, factsText } from '@/components/assistant/landText';
 import { changeText, misfitText } from '@/components/assistant/orderText';
 import { translate } from '@/context/I18nContext';
 import { applyActions, type FarmAction } from '@/lib/farmActions';
 import type { FarmState } from '@/lib/farmState';
 import { poultryLoanTerms } from '@/lib/loan';
 import { defaultPoultryAssumptions } from '@/lib/poultryFinance';
-import { birdsOnFarm } from '@/lib/shedGroups';
+import { birdsOnFarm, houseFootprints } from '@/lib/shedGroups';
+import { fitOnLand } from '@/lib/landFit';
 import { readReply, isPlainNo } from '@/lib/spokenAnswers';
 import { formatNumber } from '@/lib/format';
 import { loadLocale } from '@/i18n/messages';
@@ -205,6 +206,61 @@ describe('land is told in the unit it was given in', () => {
   });
 });
 
+describe('acres and guntha as the Land part and the report show them', () => {
+  it.each([
+    [1.25 * ACRE, 'acres', '1.25 acres'],
+    [2 * ACRE, 'acres', '2 acres'],
+    [ACRE, 'acres', '1 acre'],
+    [0.05 * ACRE, 'acres', '0.05 acres'],
+    [12, 'acres', '0.003 acres'],
+    [1.25 * 101.17, 'guntha', '1.25 guntha'],
+    [101.17, 'guntha', '1 guntha'],
+  ] as const)('%s sq m in %s is %s', (sqm, unit, said) => expect(areaText(sqm, en, unit)).toBe(said));
+  it('never says 0 for land that is there', () => {
+    for (const unit of ['acres', 'guntha', 'sqft'] as const) for (const sqm of [0.01, 0.4, 3]) expect(areaText(sqm, en, unit), `${sqm} ${unit}`).not.toMatch(/^0 /);
+  });
+});
+
+describe('a change that needs a wider gap', () => {
+  /** Two broiler houses that only just fit. */
+  const tight = () => {
+    const half = farmOf({ land: { areaSqm: ACRE / 2 } });
+    const two = after(half, ask('add another house of 1000 birds', half).actions);
+    for (let areaSqm = 300; areaSqm < ACRE; areaSqm += 10) {
+      const farm = { ...two, config: { ...two.config, land: { areaSqm } } };
+      const desi = after(farm, [{ action: 'bird', to: 'desi' }]);
+      if (fitOnLand(farm.config.land, houseFootprints(farm.config)).fits && !fitOnLand(desi.config.land!, houseFootprints(desi.config)).fits) return { farm, desi };
+    }
+    throw new Error('no plot found');
+  };
+  it('is said when another bird no longer fits', () => {
+    const { farm, desi } = tight();
+    expect(misfitText(farm, desi, en)).toBe(en('land.fact.now-misfit'));
+  });
+  it('is not said for another bird on land that was too small before', () => {
+    const { farm } = tight();
+    const small = { ...farm, config: { ...farm.config, land: { areaSqm: 100 } } };
+    expect(misfitText(small, after(small, [{ action: 'bird', to: 'desi' }]), en)).toBe('');
+  });
+});
+
+describe('no, in English letters, to a question of the talk', () => {
+  const talk = { goal: 'words', wish: 'I want more birds', without: [], skipped: [] };
+  it.each(['budget', 'land'])('under "%s" skips it', (id) => {
+    const question = { id, choices: [{ id: 'skip', actions: [] }] };
+    const farm = farmOf();
+    const expected = ask('no', farm, { question, talk });
+    for (const said of ['nahi', 'nahin', 'nako']) expect(ask(said, farm, { question, talk }), said).toEqual(expected);
+    expect(expected.kind).not.toBe('unclear');
+  });
+});
+
+describe('more ways of yes and no', () => {
+  it.each(['theek hai', 'thik hai', 'haa ji', 'ho', 'Theek hai.'])('"%s" is yes', (said) => expect(readReply(said)).toBe('yes'));
+  it.each(['nahi chahiye', 'nahin chahiye', 'rehne do', 'rahne do'])('"%s" is no', (said) => expect(readReply(said)).toBe('no'));
+  it.each(['theek hai 5000 birds', 'ho gaya', 'nahi chahiye desi', 'rehne do 2 shed', 'how', 'haa bhai nahi'])('"%s" is neither', (said) => expect(readReply(said)).toBeNull());
+});
+
 describe('a figure to be checked is not called official', () => {
   it('says so for the closed shed', () => {
     const farm = farmOf({ housingSystem: 'environment-controlled', stockingDensity: null, land: { areaSqm: ACRE } });
@@ -278,6 +334,22 @@ describe('on the farm screen', () => {
     await type('more birds');
     await type('I want 15000 birds');
     await waitFor(() => expect(line()).toContain(en('land.fact.now-misfit')));
+  });
+
+  const yesBy = { said: () => type('yes'), pressed: () => act(async () => void fireEvent.click(box().getByRole('button', { name: en('land.offer.yes') }))) };
+  it.each([
+    ['how many birds fit on 25 guntha', '25 guntha', 'said'],
+    ['how many birds fit on 25 guntha', '25 guntha', 'pressed'],
+    ['how many birds fit on 0.3 acres', '0.3 acres', 'said'],
+    ['how many birds fit on 0.3 acres', '0.3 acres', 'pressed'],
+  ] as const)('"%s" then yes keeps the unit (%#: %s %s)', async (asked, unit, how) => {
+    await open();
+    await type(asked);
+    await yesBy[how]();
+    await waitFor(() => expect(line()).toContain(en('land.said.area', { area: unit })));
+    // The next question about the same land, and no unit named in it.
+    await type('how many birds fit on my land');
+    expect(line()).toContain(`On ${unit}`);
   });
 
   it('"nahi" ends the offer', async () => {

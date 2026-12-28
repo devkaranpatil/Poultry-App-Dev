@@ -165,7 +165,7 @@ describe('the words', () => {
     expect(areaText(4046.86, t('en'))).toBe('1 acre');
     expect(areaText(8093.72, t('en'))).toBe('2 acres');
     // Small land in guntha, unless the farmer gave another unit.
-    expect(areaText(500, t('en'))).toBe('4.9 guntha');
+    expect(areaText(500, t('en'))).toBe('4.94 guntha');
     expect(areaText(500, t('en'), 'sqft')).toBe('5,382 sq ft');
   });
 

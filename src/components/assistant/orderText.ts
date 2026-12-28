@@ -126,15 +126,16 @@ export function changeText(farm: FarmState, after: FarmState, t: TranslateFn, al
   return with_(...said);
 }
 
-/**
- * Said after an order that leaves the sheds not fitting the farm's land, when the sheds or the land changed. `said` is
- * the rest of the reply, which may say it already.
- */
+/** Said after an order that leaves the sheds not fitting the farm's land. `said` is the rest of the reply, which may say it already. */
 export function misfitText(before: FarmState, after: FarmState, t: TranslateFn, said = ''): string {
   const { land } = after.config;
   if (!land) return '';
   const ground = (farm: FarmState) => JSON.stringify([farm.config.land, houseFootprints(farm.config).map((each) => [each.length, each.width, each.shedCount])]);
-  if (ground(before) === ground(after) || fitOnLand(land, houseFootprints(after.config)).fits) return '';
+  if (fitOnLand(land, houseFootprints(after.config)).fits) return '';
+  // Sheds that fitted and do not now are told whatever changed: another bird, or more birds, may need a wider gap. On
+  // land that was too small already, only a change of the sheds or the land is.
+  const fitted = !before.config.land || fitOnLand(before.config.land, houseFootprints(before.config)).fits;
+  if (!fitted && ground(before) === ground(after)) return '';
   const misfit = t('land.fact.now-misfit');
   return said.includes(misfit) || said.includes(t('land.fact.house-misfit')) ? '' : misfit;
 }

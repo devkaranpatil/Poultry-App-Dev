@@ -18,13 +18,33 @@ const HALF_ACRE = SQM_PER_ACRE / 2;
 export type LandUnit = 'acres' | 'guntha' | 'sqft';
 const unitBySize = (sqm: number): LandUnit => (sqm < HALF_ACRE ? 'guntha' : 'acres');
 
+/** Two decimals, as the Land part and the report say land; never "0" for land that is there. */
+function landNumber(value: number): string {
+  const said = value.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+  return said === '0' && value > 0 ? value.toLocaleString('en-IN', { maximumSignificantDigits: 1 }) : said;
+}
+
+/** The unit the farmer last named, and the land it was said of. */
+export interface LandSaid {
+  sqm: number;
+  unit: LandUnit;
+}
+export const unitFor = (sqm: number | undefined, known: LandSaid | null | undefined) => (known && sqm !== undefined && Math.abs(known.sqm - sqm) < 1 ? known.unit : undefined);
+const landOf = (facts: FarmFact[] | undefined) => (facts ?? []).map((fact) => Number(fact.haveSqm ?? fact.areaSqm ?? fact.needSqm)).find((sqm) => sqm > 0);
+/** The land these facts tell in the farmer's own unit, to be kept for what is said of it later; null when they do not. */
+export function landSaidIn(facts: FarmFact[] | undefined): LandSaid | null {
+  const unit = facts?.find((fact) => typeof fact.unit === 'string')?.unit as LandUnit | undefined;
+  const sqm = landOf(facts);
+  return unit && sqm ? { sqm, unit } : null;
+}
+
 export function areaText(sqm: number, t: TranslateFn, unit: LandUnit = unitBySize(sqm)): string {
-  if (unit === 'sqft') return t('land.area.sqft', { n: formatNumber(Math.round(sqm / SQM_PER_SQFT)) });
+  if (unit === 'sqft') return t('land.area.sqft', { n: landNumber(sqm / SQM_PER_SQFT < 1 ? sqm / SQM_PER_SQFT : Math.round(sqm / SQM_PER_SQFT)) });
   if (unit === 'guntha') {
-    const guntha = formatNumber(sqm / SQM_PER_GUNTHA);
+    const guntha = landNumber(sqm / SQM_PER_GUNTHA);
     return guntha === '1' ? t('land.area.gunthaOne') : t('land.area.guntha', { n: guntha });
   }
-  const acres = formatNumber(sqm / SQM_PER_ACRE);
+  const acres = landNumber(sqm / SQM_PER_ACRE);
   return acres === '1' ? t('land.area.acre') : t('land.area.acres', { n: acres });
 }
 
@@ -46,12 +66,10 @@ export function houseLabel(config: FarmConfig, id: string, t: TranslateFn): stri
   return name ? t('land.house.named', { n: at + 1, name }) : houseSpoken(config, id, t);
 }
 
-/** One unit for all the land of an answer: the farmer's own, else by the size of the land spoken of. */
-export function unitOf(facts: FarmFact[] | undefined): LandUnit | undefined {
-  const given = facts?.find((fact) => typeof fact.unit === 'string')?.unit as LandUnit | undefined;
-  if (given) return given;
-  const sizes = (facts ?? []).map((fact) => Number(fact.haveSqm ?? fact.areaSqm ?? fact.needSqm)).filter((sqm) => sqm > 0);
-  return sizes.length > 0 ? unitBySize(sizes[0]) : undefined;
+/** One unit for all the land of an answer: the farmer's own, now or of the same land before, else by the size of the land. */
+export function unitOf(facts: FarmFact[] | undefined, known?: LandSaid | null): LandUnit | undefined {
+  const sqm = landOf(facts);
+  return landSaidIn(facts)?.unit ?? (facts?.find((fact) => typeof fact.unit === 'string')?.unit as LandUnit | undefined) ?? unitFor(sqm, known) ?? (sqm ? unitBySize(sqm) : undefined);
 }
 
 function factText(fact: FarmFact, t: TranslateFn, unit?: LandUnit): string {
@@ -143,8 +161,8 @@ const SHOWN_ONLY = new Set(['not-counted', 'assumed-square']);
  * What was found, as it is shown and as it is read aloud. `after` (a question, say) is both. What is only shown comes
  * last, so what is spoken stays the start of what is written and the words light up where they are.
  */
-export function factsSaid(facts: FarmFact[] | undefined, t: TranslateFn, after = ''): { text: string; aloud: string; unit?: LandUnit } {
-  const unit = unitOf(facts);
+export function factsSaid(facts: FarmFact[] | undefined, t: TranslateFn, after = '', known?: LandSaid | null): { text: string; aloud: string; unit?: LandUnit } {
+  const unit = unitOf(facts, known);
   const spoken: string[] = [];
   const shown: string[] = [];
   // The note on a long thin plot follows the size of the square one.
