@@ -43,6 +43,28 @@ export function shedHouse(config: FarmConfig, birdType: BirdType, shedNo: number
   return same.find((house) => shedNo <= (last += house.shedCount)) ?? same[same.length - 1];
 }
 
+/**
+ * The houses of both farms, unchanged in bird and in sheds themselves, whose sheds now have other numbers: the sheds of
+ * one bird are numbered through its houses (shedHouse), so an earlier house can move a later one's.
+ */
+export function renumberedHouses(before: FarmConfig, after: FarmConfig): string[] {
+  const numbering = (config: FarmConfig) => {
+    const taken = new Map<BirdType, number>();
+    return new Map(
+      houses(config).map(({ id, birdType, shedCount }) => {
+        const first = (taken.get(birdType) ?? 0) + 1;
+        taken.set(birdType, first + shedCount - 1);
+        return [id, { birdType, shedCount, first }];
+      })
+    );
+  };
+  const was = numbering(before);
+  return [...numbering(after)].flatMap(([id, now]) => {
+    const then = was.get(id);
+    return then && then.birdType === now.birdType && then.shedCount === now.shedCount && then.first !== now.first ? [id] : [];
+  });
+}
+
 export interface TightHouse {
   id: string;
   birdType: BirdType;
