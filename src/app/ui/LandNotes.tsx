@@ -1,6 +1,7 @@
 import { useI18n } from '@/context/I18nContext';
 import type { FarmTotals } from '@/lib/farmTotals';
 import { formatINR, formatNumber } from '@/lib/format';
+import { yearsWords } from './landYear';
 import { landMissing } from '@/lib/landMissing';
 import type { FarmLand } from '@/types/land';
 
@@ -24,9 +25,9 @@ export function LandNotes({ totals, farmLand, className }: { totals: FarmTotals;
           {unpriced
             ? paybackYears === null
               ? t('land.cost.neverNoPrice')
-              : t('land.cost.paybackNoPrice', { without: formatNumber(paybackYears) })
+              : t('land.cost.paybackNoPrice', { without: yearsWords(formatNumber(paybackYears), t) })
             : paybackYears !== null && withLand !== null
-              ? t('land.cost.paybackTwice', { without: formatNumber(paybackYears), with: formatNumber(withLand) })
+              ? t('land.cost.paybackTwice', { without: yearsWords(formatNumber(paybackYears), t), with: yearsWords(formatNumber(withLand), t) })
               : t('land.cost.paybackNever', { money: formatINR(price) })}
         </p>
       ) : null}

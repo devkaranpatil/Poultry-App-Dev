@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { yearsWords } from '@/app/ui/landYear';
 import { useI18n } from '@/context/I18nContext';
 import { formatINR } from '@/lib/format';
 import { LAND_RANGES, areaTotal } from '@/lib/houseRules';
@@ -30,7 +31,7 @@ export function LandCompare({ parts, missingSqm, unit }: { parts: LandPart[]; mi
         <dl className="space-y-1 text-copy-15">
           {([['land.cost.atStart', figures.atStart], ['land.cost.perYear', figures.perYear], ['land.cost.inAll', figures.inAll]] as const).map(([key, value]) => (
             <div key={key}>
-              <dt className="text-muted-foreground">{t(key, { years: both.years })}</dt>
+              <dt className="text-muted-foreground">{t(key, { years: yearsWords(both.years, t) })}</dt>
               <dd className="font-semibold tabular-nums">{formatINR(value)}</dd>
             </div>
           ))}

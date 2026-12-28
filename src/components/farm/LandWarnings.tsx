@@ -1,4 +1,5 @@
 import { TriangleAlert } from 'lucide-react';
+import { yearsWords } from '@/app/ui/landYear';
 import { useI18n } from '@/context/I18nContext';
 import { SourceNote } from '@/app/ui/Marks';
 import { LAND_RULES, landWarnings, type LandWarning } from '@/lib/landCost';
@@ -32,7 +33,13 @@ export function LandWarnings({ result, parts, state, shedLoanYears }: { result: 
           const scheme = schemes.find((each) => each.id === warning.vars.scheme)?.name ?? '';
           return (
             <li key={`${warning.id}-${warning.vars.scheme ?? ''}`} className="rounded-xl border border-warning/50 bg-warning/10 p-3">
-              <p className="break-words text-copy-16">{t(`land.cost.warn.${warning.id}`, { ...warning.vars, scheme })}</p>
+              <p className="break-words text-copy-16">{t(`land.cost.warn.${warning.id}`, {
+                  ...warning.vars,
+                  scheme,
+                  ...Object.fromEntries(
+                    (['leaseYears', 'loanYears', 'askedYears'] as const).filter((key) => key in warning.vars).map((key) => [key, yearsWords(Number(warning.vars[key]), t)])
+                  ),
+                })}</p>
               {source ? <SourceNote source={source} /> : null}
             </li>
           );

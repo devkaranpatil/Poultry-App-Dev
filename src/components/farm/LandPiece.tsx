@@ -22,7 +22,7 @@ export function LandPiece({
   part: LandPart;
   unit: Unit;
   onChange: (next: LandPart) => string | null;
-  onRemove: () => void;
+  onRemove: () => string | null;
 }) {
   const { t } = useI18n();
   const id = `land-piece-${n}`;
@@ -30,6 +30,18 @@ export function LandPiece({
   const [wantsLoan, setWantsLoan] = useState(Boolean(terms));
   const [draft, setDraft] = useState<LoanDraft>({});
   const withLoan = wantsLoan || Boolean(terms);
+  const [problem, setProblem] = useState<string | null>(null);
+  // A loan that went away by undo or elsewhere takes what was typed for it; one emptied here keeps the other figures.
+  const [had, setHad] = useState(Boolean(terms));
+  const [removedHere, setRemovedHere] = useState(false);
+  if (had !== Boolean(terms)) {
+    setHad(Boolean(terms));
+    if (!terms && !removedHere) {
+      setDraft({});
+      setWantsLoan(false);
+    }
+    setRemovedHere(false);
+  }
 
   /** A loan is counted only once its share, interest and years are all typed: none of them is filled in. */
   const setLoan = (next: LoanDraft) => {
@@ -37,7 +49,9 @@ export function LandPiece({
     const { loanSharePct, interestPct, tenureYears, moratoriumMonths = 0, frequency = 'half-yearly' } = next;
     setDraft(next);
     if (loanSharePct === undefined || interestPct === undefined || tenureYears === undefined) {
-      return part.loan ? onChange({ ...part, loan: undefined }) : null;
+      if (!part.loan) return null;
+      setRemovedHere(true);
+      return onChange({ ...part, loan: undefined });
     }
     const loan: LoanTerms = { loanSharePct, interestPct, tenureYears, moratoriumMonths, frequency };
     return onChange({ ...part, loan });
@@ -45,7 +59,7 @@ export function LandPiece({
 
   return (
     <div data-testid={id} role="group" aria-labelledby={`${id}-title`} className="space-y-3 rounded-card border border-border bg-card p-4">
-      <h3 id={`${id}-title`} className="font-display text-lg font-bold">
+      <h3 id={`${id}-title`} tabIndex={-1} className="rounded font-display text-lg font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
         {t(part.kind === 'lease' ? 'land.cost.pieceLease' : 'land.cost.pieceBuy', { n })}
       </h3>
       <FigureField
@@ -80,7 +94,7 @@ export function LandPiece({
               setWantsLoan(value === 'loan');
               if (value === 'own') {
                 setDraft({});
-                if (part.loan) onChange({ ...part, loan: undefined });
+                if (part.loan) setProblem(onChange({ ...part, loan: undefined }));
               }
             }}
             options={[{ value: 'own', label: t('land.cost.ownMoney') }, { value: 'loan', label: t('land.cost.withLoan') }]}
@@ -93,7 +107,12 @@ export function LandPiece({
           ) : null}
         </>
       )}
-      <Button kind="quiet" onClick={onRemove}>
+      {problem ? (
+        <p role="alert" className="text-copy-15 font-semibold text-destructive">
+          {problem}
+        </p>
+      ) : null}
+      <Button kind="quiet" onClick={() => setProblem(onRemove())}>
         {t('land.cost.removePiece', { n })}
       </Button>
     </div>

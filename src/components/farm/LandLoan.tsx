@@ -1,3 +1,4 @@
+import { monthsWords, yearsWords } from '@/app/ui/landYear';
 import { useI18n } from '@/context/I18nContext';
 import { SourceNote } from '@/app/ui/Marks';
 import { formatINR, formatNumber } from '@/lib/format';
@@ -60,7 +61,7 @@ export function LandLoan({ parts, returns, shedTerms }: { parts: LandPart[]; ret
                 </div>
               ))}
             </dl>
-            <p className="mt-2 text-copy-14 text-muted-foreground">{t('land.cost.loan.terms', { years: plan.terms.tenureYears, months: plan.terms.moratoriumMonths })}</p>
+            <p className="mt-2 text-copy-14 text-muted-foreground">{t('land.cost.loan.terms', { years: yearsWords(plan.terms.tenureYears, t), months: monthsWords(plan.terms.moratoriumMonths, t) })}</p>
           </div>
         )
       )}

@@ -1,4 +1,5 @@
 // The farm's year in lines that add up: sales and crops in, running cost and rent out.
+import { formatNumber } from '@/lib/format';
 import type { MoneyLine } from './MoneyTable';
 import type { FarmTotals } from '@/lib/farmTotals';
 
@@ -15,3 +16,11 @@ export function yearLines({ returns, land }: FarmTotals, t: Translate): MoneyLin
     ...(rent > 0 ? [{ key: 'rent', label: t('land.cost.rentLine'), amount: -rent }] : []),
   ];
 }
+
+/** "1 year", "8 years": the number said with its word. */
+const counted = (key: 'years' | 'months') => (n: number | string, t: Translate) => {
+  const words = typeof n === 'number' ? formatNumber(n) : n;
+  return t(words === '1' ? `land.cost.${key}.one` : `land.cost.${key}.many`, { n: words });
+};
+export const yearsWords = counted('years');
+export const monthsWords = counted('months');

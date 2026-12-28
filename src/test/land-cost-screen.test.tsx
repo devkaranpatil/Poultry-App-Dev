@@ -286,7 +286,7 @@ describe('a rent or a price that is not given is said beside the figures (decisi
     renderFarm('/farm/pay');
     const note = await screen.findByTestId('land-payback', {}, { timeout: 4000 });
     const years = formatNumber(farmTotals(sampleResult(NO_PRICE, { saleInrPerKg: 130 })).returns.paybackYears!);
-    expect(note).toHaveTextContent(en('land.cost.paybackNoPrice', { without: years }));
+    expect(note).toHaveTextContent(en('land.cost.paybackNoPrice', { without: en('land.cost.years.many', { n: years }) }));
     expect(screen.getByTestId('land-missing')).toHaveTextContent(price());
   });
 

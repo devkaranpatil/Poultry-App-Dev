@@ -17,6 +17,7 @@ import { calculateFarm } from '@/services/calculation.service';
 import type { CalculationResult, FarmConfig } from '@/types/farm';
 import type { LandPart, MostBirds } from '@/types/land';
 import { FigureField } from './FigureField';
+import { yearsWords } from '@/app/ui/landYear';
 import { UNITS, type Unit } from './landFigures';
 
 interface LandWaysProps {
@@ -107,6 +108,7 @@ function FewerBirds({ config, assumptions, apply }: { config: FarmConfig; assump
   const most: MostBirds | null = single && land ? mostBirds(land, { birdType, housingSystem, stockingDensity }) : null;
   // An answer belongs to the farm and the prices it was asked for.
   const key = JSON.stringify([config, assumptions]);
+  const [refused, setRefused] = useState<string | null>(null);
   const answer: Fewer = asked.for === key ? asked.answer : { state: 'idle' };
   const work = async (found: MostBirds) => {
     setAsked({ for: key, answer: { state: 'working' } });
@@ -134,7 +136,7 @@ function FewerBirds({ config, assumptions, apply }: { config: FarmConfig; assump
               <Button
                 kind="plain"
                 className="w-full"
-                onClick={() => apply([{ action: 'length', to: most.length }, { action: 'width', to: most.width }, { action: 'sheds', to: most.shedCount }])}
+                onClick={() => setRefused(apply([{ action: 'length', to: most.length }, { action: 'width', to: most.width }, { action: 'sheds', to: most.shedCount }]))}
               >
                 {t('land.cost.takeFewer')}
               </Button>
@@ -144,6 +146,7 @@ function FewerBirds({ config, assumptions, apply }: { config: FarmConfig; assump
               {t(answer.state === 'working' ? 'land.cost.working' : 'land.cost.work')}
             </Button>
           )}
+          {refused ? <p role="alert" className="text-copy-15 font-semibold text-destructive">{refused}</p> : null}
           {answer.state === 'failed' || answer.state === 'offline' ? (
             <p role="alert" className="text-copy-15 font-semibold text-destructive">{t(answer.state === 'offline' ? 'land.cost.offline' : 'land.cost.workFailed')}</p>
           ) : null}
@@ -197,7 +200,7 @@ function BuyWay({ missingSqm, totals, unpriced, full, onAddPiece }: { unpriced: 
           <p className="text-copy-15">{t('land.cost.payStart', { money: formatINR(price) })}</p>
           {/* Nothing cheerful on a losing farm. */}
           {annualProfit > 0 && !unpriced ? (
-            <p className="text-copy-15">{t('land.cost.paysBack', { years: formatNumber((netInvestment + (totals.land?.priceInr ?? 0) + price) / annualProfit) })}</p>
+            <p className="text-copy-15">{t('land.cost.paysBack', { years: yearsWords(formatNumber((netInvestment + (totals.land?.priceInr ?? 0) + price) / annualProfit), t) })}</p>
           ) : null}
           {full ? (
             <p className="text-copy-15">{t('land.cost.full', { max: 3 })}</p>

@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/slider';
+import { yearsWords } from '@/app/ui/landYear';
 import { useI18n } from '@/context/I18nContext';
 import { clampAssumption } from '@/lib/inputLimits';
 import { formatINRCompact, formatNumber } from '@/lib/format';
@@ -162,7 +163,7 @@ function PriceSlider({
           </dd>
           {landPriceInr > 0 && payback !== null ? (
             <dd className="mt-1 text-copy-14">
-              {t('land.cost.paybackWithLand', { years: t('returns.paybackYears', { years: formatNumber((returns.netInvestment + landPriceInr) / profit) }) })}
+              {t('land.cost.paybackWithLand', { years: yearsWords(formatNumber((returns.netInvestment + landPriceInr) / profit), t) })}
             </dd>
           ) : null}
         </div>
