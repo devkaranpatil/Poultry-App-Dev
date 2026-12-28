@@ -395,13 +395,17 @@ it('reads 500 characters and no more', () => {
 /* ------------------------------ fix round 3 ------------------------------ */
 
 const FIVE = (areaSqm: number) => lease({ areaSqm, ...rent(40000, 'acre'), leaseYears: 5 });
+/** The length is kept, and the sum is asked about. */
+const FIVE_ASK = (areaSqm: number) => lease({ areaSqm, leaseYears: 5, ...UNCLEAR });
 const ROUND_THREE: Array<[string, object]> = [
-  // "Per acre" and "per year" before the years are no "every N years": the length and the rent are both kept.
-  ['lease 2 acres at 40000 per acre 5 years', FIVE(TWO)],
+  // "Per acre" and "per year" before the years are no "every N years". Without "a year" the sum may be for all of them.
+  ['lease 2 acres at 40000 per acre 5 years', FIVE_ASK(TWO)],
+  ['lease 2 acres at 2 lakh per acre for 5 years', FIVE_ASK(TWO)],
+  ['2 acre zameen lease pe lo 5 saal ka 2 lakh per acre', FIVE_ASK(TWO)],
   ['lease 2 acres at 40000 per acre per year 5 years', FIVE(TWO)],
-  ['2 एकड़ जमीन लीज पर लेनी है 40000 प्रति एकड़ 5 साल', FIVE(TWO)],
-  ['2 एकर जमीन भाड्याने घ्यायची आहे 40000 प्रति एकर 5 वर्षांसाठी', FIVE(TWO)],
-  ['2 acre zameen lease pe leni hai 40000 per acre 5 saal ke liye', FIVE(TWO)],
+  ['2 एकड़ जमीन लीज पर लेनी है 40000 प्रति एकड़ 5 साल', FIVE_ASK(TWO)],
+  ['2 एकर जमीन भाड्याने घ्यायची आहे 40000 प्रति एकर 5 वर्षांसाठी', FIVE_ASK(TWO)],
+  ['2 acre zameen lease pe leni hai 40000 per acre 5 saal ke liye', FIVE_ASK(TWO)],
   ['lease 1 acre at 40000 a year for 5 years', lease({ ...on(ONE), ...rent(40000), leaseYears: 5 })],
   ['1 acre zameen lease pe lo 40000 har saal 5 saal', lease({ ...on(ONE), ...rent(40000), leaseYears: 5 })],
   // Ground held, in romanised Marathi, and for so many years.
@@ -452,6 +456,28 @@ it.each([
   ['over only for an acre', 'lease land at 30 crore per guntha per year', lease(UNCLEAR)],
   ['held already', `I have 1 acre on lease at ${'9'.repeat(309)} a year`, { kind: 'has-lease', ...on(ONE), ...UNCLEAR }],
 ])('%s', (_, text, wish) => expect(readLandCostWish(text)).toEqual(wish));
+
+/* ------------------------------ last points ------------------------------ */
+
+it.each([
+  ['I have 2 acres of maize', hasCrop('maize', TWO)],
+  ['we have 1 acre of maize', hasCrop('maize', ONE)],
+  ['I have 2 acres maize crop', hasCrop('maize', TWO)],
+  ['mere paas 1 acre makka hai', hasCrop('maize', ONE)],
+  ['मेरे पास 2 एकड़ मक्का है', hasCrop('maize', TWO)],
+  ['माझ्याकडे 1 एकर ऊस आहे', hasCrop('sugarcane', ONE)],
+  ['majhyakade 2 ekar kapus aahe', hasCrop('cotton', TWO)],
+  ['I have 3 acres on rent for 50000 a year', { kind: 'has-lease', areaSqm: 12141, ...rent(50000, 'whole') }],
+  ['मला 3 एकर शेती विकत घ्यायची आहे', buy(on(12141))],
+  ['मला 3 एकर शेती भाड्याने घ्यायची आहे', lease(on(12141))],
+])('"%s"', (text, wish) => expect(readLandCostWish(text)).toEqual(wish));
+
+it.each([
+  'I have maize of 2 acres', 'I have 2 acres and maize', 'मेरे पास 2 एकड़ का मक्का है', 'mere paas 2 acre khet ka makka hai',
+  'I have 2 acres maize 100 kg', 'I have 20 bags of maize from 2 acres', 'mere paas 2 acre makka 10 quintal hai', 'मेरे पास 2 एकड़ मक्का 10 बोरी है', 'माझ्याकडे 2 एकर मका 50 किलो आहे',
+  'माझ्याकडे 2 एकराचा मका आहे', 'माझ्याकडे 2 एकरासाठी कापूस आहे', 'माझ्याकडे 2 एकराची ज्वारी आहे', 'माझ्याकडे 2 एकरला कापूस आहे',
+  '3 एकर शेती करायची आहे', 'मला 3 एकर शेती पाहिजे', 'I have 3 acres for 50000 a year', 'I have 3 acres for rent at 50000 a year',
+])('"%s" is not read', (text) => expect(readLandCostWish(text)).toBeNull());
 
 describe.each(Object.entries(UNDERSTOOD))('%s', (_, rows) => {
   it('has at least 25 sentences', () => expect(rows.length).toBeGreaterThanOrEqual(25));

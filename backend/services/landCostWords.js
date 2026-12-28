@@ -352,7 +352,7 @@ function orderFor(kind, said) {
   if (kind === "buy" && (years !== null || isYearly || isMonthly)) return null;
   const wish = { kind, ...(area.areaSqm === undefined ? {} : { areaSqm: area.areaSqm }) };
   // With years and no "a year", a sum may be for all of them: it is asked.
-  const isTotalPerhaps = years !== null && !isYearly && !isMonthly && !area.per;
+  const isTotalPerhaps = years !== null && !isYearly && !isMonthly;
   const forAcre = area.per ? ACRE_PRICE[area.per] : 1;
   if (sum && (!forAcre || isTotalPerhaps || isEveryFew)) wish.moneyUnclear = true;
   else if (sum) {
@@ -434,8 +434,17 @@ const AFTER_GROUND = new RegExp(fold("^(?:mein|me|par|pe|var|madhe|madhye|मे
 const ON_GROUND = new RegExp(fold("(?:एकरात|एकरावर|एकरवर|एकरामध्ये|एकरमध्ये|गुंठ्यात|गुंठ्यावर|हेक्टरात|हेक्टरवर|शेतात|शेतावर|जमिनीत|जमिनीवर)$"));
 /** "Of" and "and": the crop stands beside the ground, or belongs to it, and is not said to grow there. */
 const BESIDE_GROUND = new RegExp(fold("^(?:of|and|aur|ani|ka|ke|ki|cha|chi|che|और|आणि|व|का|के|की|चा|ची|चे)$"));
+/** "एकराचा", "एकरासाठी": a Marathi unit that says "of" or "for" by itself. */
+const OF_OR_FOR = new RegExp(fold("(?:चे|ची|चा|साठी|ला)$"));
+/** "2 acres maize", "2 acres of maize": the crop right after the area, which only "of" may stand between. */
+const isAreaThenCrop = (said) =>
+  said.some((each, i) => {
+    if (!each.tag.startsWith("u:") || OF_OR_FOR.test(each.word)) return false;
+    const at = said[i + 1]?.word === "of" ? i + 2 : i + 1;
+    return /^(?:crop|other):/.test(said[at]?.tag ?? "") && !said.some((other, j) => BESIDE_GROUND.test(other.word) && !(j === i + 1 && other.word === "of"));
+  });
 /** "Maize on 2 acres", "2 एकड़ में मक्का". */
-const isOnGround = (said) =>
+const isPutOnGround = (said) =>
   !said.some((each) => BESIDE_GROUND.test(each.word)) &&
   said.some((each, i) => {
     if (ON_GROUND.test(each.word) || (isGround(each) && AFTER_GROUND.test(said[i + 1]?.word ?? ""))) return true;
@@ -444,6 +453,8 @@ const isOnGround = (said) =>
     while (said[at]?.tag === "article" || said[at]?.tag === "mine" || said[at]?.tag === "number") at += 1;
     return Boolean(said[at]) && isGround(said[at]);
   });
+
+const isOnGround = (said) => isAreaThenCrop(said) || isPutOnGround(said);
 
 /** "I have 2 acres on lease", never "for lease": that is ground to let. */
 function isHad(said, kind) {
@@ -454,8 +465,10 @@ function isHad(said, kind) {
   const skip = english ? english[0].trim().split(" ").length : 0;
   /** "For 5 years", "5 साल के लिए": how long, and no purpose. */
   const isForYears = (i) => (said[i + 1]?.tag === "number" && said[i + 2]?.tag === "year") || said[i - 1]?.tag === "year" || said[i - 2]?.tag === "year";
+  /** "On rent for 50,000 a year": the sum, and no purpose. */
+  const isForSum = (i) => said[i + 1]?.tag === "number" && said.slice(i + 2, i + 4).some((next) => next.tag === "year" || next.tag === "month");
   return said.every(
-    (each, i) => i < skip || (!english && HELD_WORDS.test(each.word)) || (isSlot(each, kind) && (!/^(?:for|liye|sathi|लिए|लिये|साठी)$/.test(each.word) || isForYears(i)))
+    (each, i) => i < skip || (!english && HELD_WORDS.test(each.word)) || (isSlot(each, kind) && (!/^(?:for|liye|sathi|लिए|लिये|साठी)$/.test(each.word) || isForYears(i) || isForSum(i)))
   );
 }
 const HELD_WORDS = new RegExp(fold("^(?:paas|pas|पास|kade|majhyakade|mazyakade|amchyakade|माझ्याकडे|आमच्याकडे|hai|hain|है|हैं|aahe|ahe|आहे)$"));
@@ -499,6 +512,7 @@ const NOT_OURS_WORDS = new RegExp(fold("^(?:this|yeh|ye|यह|ये|ही|ह
 /** "Paas": near, or in one's keeping. */
 const NEAR = new RegExp(fold("^(?:paas|pas|पास|kade|कडे|majhyakade|amchyakade|माझ्याकडे|आमच्याकडे)$"));
 const isGround = (each) => each.tag === "land" || each.tag === "field" || each.tag.startsWith("u:");
+const SHETI = new RegExp(fold("^(?:शेती|sheti)$"));
 const ON_IT = new RegExp(fold("^(?:on|par|pe|पर|पे|वर)$|(?:जमिनीवर|शेतावर)$"));
 const SPEAKER = new RegExp(fold("^(?:i|main|mai|mi|मैं|मी)$"));
 const COMES_IN = new RegExp(fold("^(?:get|milega|milegi|milel|मिलेगा|मिलेगी|मिळेल)$"));
@@ -600,7 +614,9 @@ function readLandCostWish(text) {
       // "What is the rent" asks for a price, which is nobody's to guess.
       return onGround && !said.some((each) => HOW_MANY.test(each.word) || WHO.test(each.word) || COMES_IN.test(each.word)) && !/^what (?:is|are)(?![a-z])/.test(tidy(text)) ? { kind: "lease-or-buy" } : null;
     }
-    return onGround && isOrder(said, kind) ? orderFor(kind, said) : null;
+    // "3 एकर शेती विकत घ्या": after an area, and with a purchase or a lease, शेती is the land itself.
+    const ground = said.map((each, i) => (SHETI.test(each.word) && said[i - 1]?.tag.startsWith("u:") ? { ...each, tag: "land" } : each));
+    return onGround && isOrder(ground, kind) ? orderFor(kind, ground) : null;
   }
 
   if (crops.length > 0) {
