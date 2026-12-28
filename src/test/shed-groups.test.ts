@@ -51,7 +51,8 @@ describe('different birds in different sheds', () => {
 
   it('removes sheds, open or not, down to the last kind', () => {
     const farmAgain = act(mixed, { action: 'removeBirds', to: 'layer-cage' });
-    expect(farmAgain).toEqual(farm);
+    // The same farm again, but for the number that is not given to another house.
+    expect(farmAgain).toEqual({ ...farm, config: { ...farm.config, lastHouseNo: 2 } });
     expect('others' in farmAgain.config).toBe(false);
     const layers = act(mixed, { action: 'removeBirds', to: 'broiler' });
     expect(layers.config.birdType).toBe('layer-cage');

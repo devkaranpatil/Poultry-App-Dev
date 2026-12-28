@@ -20,6 +20,8 @@ const LIMITS = require("../../shared/poultry-limits.json");
 
 const MAX_HOUSES = LIMITS.houses.max;
 const MAX_HOUSE_NAME = 40;
+/** The highest number an id of the form h12 can have in its eight characters. */
+const MAX_HOUSE_NO = 9999999;
 /** Up to 500 acres, as the setup questions take; at least a metre each way. */
 const LAND_LIMITS = { areaSqm: LIMITS.landSqm, side: { min: 1, max: 10_000 } };
 
@@ -92,4 +94,4 @@ function normalizeFarmLand(land) {
   };
 }
 
-module.exports = { HOUSE_FIELDS, LAND_FIELDS, LAND_LIMITS, PLACE_FIELDS, MAX_HOUSES, MAX_HOUSE_NAME, cleanHouseName, compareHouseIds, fillHouseIds, houseIdProblem, isHouseId, isPlain, landProblem, normalizeFarmLand, pick };
+module.exports = { HOUSE_FIELDS, LAND_FIELDS, LAND_LIMITS, PLACE_FIELDS, MAX_HOUSES, MAX_HOUSE_NAME, MAX_HOUSE_NO, cleanHouseName, compareHouseIds, fillHouseIds, houseIdProblem, isHouseId, isPlain, landProblem, normalizeFarmLand, pick };

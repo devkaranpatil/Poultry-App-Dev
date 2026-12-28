@@ -113,10 +113,10 @@ export function WorkerScreen() {
             <Notice>{t('work.noFlocks')}</Notice>
           ) : (
             <>
-              <Alerts alerts={data.alerts} flocks={data.flocks} />
+              <Alerts data={data} />
               <ul className="space-y-3">
                 {data.flocks.map((each) => (
-                  <FlockCard key={each.id} flock={each} flocks={data.flocks} today={data.today} />
+                  <FlockCard key={each.id} flock={each} data={data} />
                 ))}
               </ul>
             </>

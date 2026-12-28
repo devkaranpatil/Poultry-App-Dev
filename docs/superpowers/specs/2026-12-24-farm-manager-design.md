@@ -15,7 +15,8 @@ It is for a farm saved in the account. On the demo and the guest farm the place 
 
 The farmer records the day the chicks came: which bird (one the farm keeps), which shed (when there are several), how
 many and when. Everything else hangs on that flock: its age, its days, its vaccinations. One flock at a time in a
-shed: the running one is closed when the birds are sold.
+shed: the running one is closed when the birds are sold. Since 2026-12-28 a flock belongs to its house by the house's id,
+and its shed number counts within that house.
 
 ## 3. A day
 

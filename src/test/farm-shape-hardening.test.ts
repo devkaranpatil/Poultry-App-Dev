@@ -180,7 +180,7 @@ describe('ids and names that try to be clever', () => {
     const odd = normalizeFarmConfig({ ...config, id: 'toString', others: [{ ...other, id: 'valueOf', birdType: 'broiler' }] as never }) as FarmConfig;
     expect(houses(odd).map((each) => each.id)).toEqual(['toString', 'valueOf']);
     expect(run(odd).result.farm.kinds.map((each: { id: string }) => each.id)).toEqual(['toString', 'valueOf']);
-    expect(manager.kindsOf(odd)[0].houses).toHaveLength(2);
+    expect(manager.housesOf(odd).map((each: { id: string }) => each.id)).toEqual(['toString', 'valueOf']);
   });
 });
 

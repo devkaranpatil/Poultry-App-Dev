@@ -7,7 +7,7 @@ import { APP_NAME } from '@/config/app';
 import { useAuth } from '@/context/AuthContext';
 import { useFarm, useFarmBase } from '@/context/FarmWorkspaceContext';
 import { useI18n } from '@/context/I18nContext';
-import { useFarmManager } from '@/hooks/useWork';
+import { useFarmManager, useHousesInWork } from '@/hooks/useWork';
 import { cn } from '@/lib/utils';
 import { SaveConflict, SaveState } from '@/pages/farm/SaveState';
 import { SaveToAccount } from '@/pages/farm/SaveToAccount';
@@ -44,6 +44,7 @@ function Places({ where }: { where: 'header' | 'bottom' }) {
   const { pathname } = useLocation();
   const here = placeAt(pathname, base);
   const waiting = useFarmManager().data?.alerts ?? [];
+  useHousesInWork();
   const bottom = where === 'bottom';
   return (
     <nav aria-label={t('place.nav')} className={bottom ? 'border-t border-border bg-card pb-[env(safe-area-inset-bottom)] lg:hidden' : 'hidden shrink-0 lg:block'}>

@@ -12,11 +12,9 @@ import { FarmStart } from './FarmStart';
 import { FarmWarnings } from './FarmWarnings';
 import { MoneyCard } from './MoneyCard';
 import { PartPanel } from './PartPanel';
-import { RenumberNote } from './RenumberNote';
 import { SidePanel } from './SidePanel';
 import { UndoButtons } from './UndoButtons';
 import { useGuideCorner } from './useGuideCorner';
-import { useRenumbered } from './useRenumbered';
 
 const Farm3D = lazy(() => import('./Farm3D'));
 
@@ -60,8 +58,6 @@ export default function FarmScreen() {
   const farm = useFarm();
   const base = useFarmBase();
   const [part, setPart] = useOpenPart();
-  const renumbered = useRenumbered();
-  const note = <RenumberNote ids={renumbered.ids} from={renumbered.from} onClose={renumbered.close} className={part ? 'sticky -top-3 z-10 bg-card' : 'shrink-0'} />;
   const picture = useRef<HTMLElement>(null);
   useGuideCorner(picture);
   const { length, width, ridgeHeight, shedCount } = farm.modelConfig;
@@ -103,13 +99,11 @@ export default function FarmScreen() {
             </p>
           ) : null}
         </section>
-        {/* With no part open, a change by the guide is told under the picture, never over it. */}
-        {part ? null : note}
         <FarmWarnings open={part} onOpen={setPart} />
         <FarmControls open={part} onOpen={setPart} />
       </div>
       {part ? (
-        <PartPanel key={part} part={part} onOpen={setPart} onClose={close} note={note} />
+        <PartPanel key={part} part={part} onOpen={setPart} onClose={close} />
       ) : !farm.isVisualizerReady ? (
         <SidePanel>
           <FarmStart part={null} onOpen={setPart} />

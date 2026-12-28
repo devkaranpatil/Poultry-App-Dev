@@ -48,7 +48,8 @@ export function Refused({ why }: { why: unknown }) {
 }
 
 /** What needs attention, worst first; each row opens the screen that settles it. */
-export function Alerts({ alerts, flocks }: { alerts: FarmAlert[]; flocks: WorkFlock[] }) {
+export function Alerts({ data }: { data: WorkDay }) {
+  const { alerts } = data;
   const { t, language } = useI18n();
   if (alerts.length === 0) {
     return (
@@ -87,7 +88,7 @@ export function Alerts({ alerts, flocks }: { alerts: FarmAlert[]; flocks: WorkFl
                 <Icon className={cn('h-6 w-6 shrink-0', now ? 'text-destructive' : 'text-warning')} aria-hidden />
                 <span className="min-w-0 flex-1">
                   <span className="block text-copy-17 font-semibold leading-snug">{t(`work.alert.${alert.id}`, vars)}</span>
-                  {alert.birdType && alert.shedNo ? <span className="block text-copy-15 text-muted-foreground">{flockName({ birdType: alert.birdType, shedNo: alert.shedNo }, flocks, t)}</span> : null}
+                  {alert.birdType && alert.shedNo ? <span className="block text-copy-15 text-muted-foreground">{flockName({ birdType: alert.birdType, houseId: alert.houseId, shedNo: alert.shedNo }, data, t)}</span> : null}
                   {alert.id === 'deaths-sudden' ? (
                     <span className="mt-0.5 block text-copy-15">
                       {t('work.callVet')} <VerifyMark />
@@ -105,17 +106,17 @@ export function Alerts({ alerts, flocks }: { alerts: FarmAlert[]; flocks: WorkFl
 }
 
 /** One flock on the first screen: how it is, and the one thing to do. */
-export function FlockCard({ flock, flocks, today }: { flock: WorkFlock; flocks: WorkFlock[]; today: string }) {
+export function FlockCard({ flock, data }: { flock: WorkFlock; data: WorkDay }) {
   const { t } = useI18n();
-  const written = flock.days.find((each) => each.day === today);
+  const written = flock.days.find((each) => each.day === data.today);
   return (
     <li data-testid="flock-card" className="rounded-2xl border border-border bg-card p-4 sm:p-5">
-      <h3 className="font-display text-2xl font-bold">{flockName(flock, flocks, t)}</h3>
+      <h3 className="font-display text-2xl font-bold">{flockName(flock, data, t)}</h3>
       <p className="text-copy-17 text-muted-foreground">{t('work.flockNow', { birds: formatNumber(flock.birdsNow), days: flock.ageDays })}</p>
       {written ? <p className="mt-2 text-copy-17">{dayWords(written, flock.eggs, t)}</p> : null}
       <div className="mt-4 flex flex-wrap gap-2">
         <Button asChild kind={written ? 'plain' : 'main'} className="max-sm:w-full">
-          <Link to={at('day', { flock: flock.id, day: today })}>{t(written ? 'work.changeToday' : 'work.writeToday')}</Link>
+          <Link to={at('day', { flock: flock.id, day: data.today })}>{t(written ? 'work.changeToday' : 'work.writeToday')}</Link>
         </Button>
         <Button asChild kind="quiet" className="max-sm:w-full">
           <Link to={at('flock', { flock: flock.id })}>{t('work.vaccinesAndDays')}</Link>
@@ -168,7 +169,7 @@ export function DayScreen<T extends WorkDay>({ work, data, flock, asked, onDone 
   const [day, setDay] = useState(asked && days.includes(asked) ? asked : data.today);
   const name = (each: string) => (each === data.today ? t('work.today') : each === addDays(data.today, -1) ? t('work.yesterday') : dayName(each, language, true));
   return (
-    <WorkPage back title={flockName(flock, data.flocks, t)} about={t('work.flockNow', { birds: formatNumber(flock.birdsNow), days: flock.ageDays })}>
+    <WorkPage back title={flockName(flock, data, t)} about={t('work.flockNow', { birds: formatNumber(flock.birdsNow), days: flock.ageDays })}>
       <label className="block text-copy-17">
         {t('work.whichDay')}
         <select value={day} onChange={(event) => { work.clear(); setDay(event.target.value); }} className={cn(field, 'mt-1')}>
@@ -192,7 +193,7 @@ export function FlockScreen<T extends WorkDay>({ work, data, flock, ended = fals
   // The first one is given at the hatchery.
   const vaccinations = flock.vaccinations?.filter((each) => each.fromDay > 0) ?? null;
   return (
-    <WorkPage back title={flockName(flock, data.flocks, t)} about={about ?? t('work.flockNow', { birds: formatNumber(flock.birdsNow), days: flock.ageDays })}>
+    <WorkPage back title={flockName(flock, data, t)} about={about ?? t('work.flockNow', { birds: formatNumber(flock.birdsNow), days: flock.ageDays })}>
       <section aria-labelledby="work-vaccines">
         <h2 id="work-vaccines" className="font-display text-2xl font-bold">
           {t('work.vaccines')}

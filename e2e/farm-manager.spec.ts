@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { configureSetup, expectSaved, goToPath, signUp, trackPageErrors } from "./helpers";
+import { configureSetup, expectSaved, goToPath, openPart, signUp, trackPageErrors } from "./helpers";
 
 test.describe.configure({ timeout: 120_000 });
 
@@ -91,5 +91,72 @@ test("a farmer runs the farm and a worker helps from a phone, without ever seein
   await work.reload();
   await expect(work.getByText(/not on this farm any more/)).toBeVisible();
   await phone.close();
+  expect(errors).toEqual([]);
+});
+
+test("a running flock stays with its house when the other houses change", async ({ page }) => {
+  page.setDefaultTimeout(15_000);
+  const errors = trackPageErrors(page);
+  // "Saved" is still on the screen for a moment after a change, so the save itself is waited for.
+  const andSaved = async (change: () => Promise<void>) => {
+    const sent = page.waitForResponse((response) => response.request().method() === "PUT" && response.url().includes("/api/configurations/") && response.ok());
+    await change();
+    await sent;
+    await expectSaved(page);
+  };
+  await signUp(page);
+  await configureSetup(page, "Maharashtra", "Nagpur");
+  const houses = page.getByTestId("shed-switch").getByRole("button");
+  await openPart(page, "Birds");
+  const add = page.getByRole("group", { name: "Add a house" }).getByRole("button", { name: "+ Broiler" });
+  await add.click();
+  await expect(houses).toHaveCount(3);
+  await expectSaved(page);
+
+  // Birds come into house 2.
+  await goToPath(page, "/farm/today?do=new");
+  await page.getByRole("radio", { name: /House 2: Broiler/ }).check({ force: true });
+  await type(page, "How many chicks", "700");
+  await shot(page, "which-shed");
+  await page.getByRole("button", { name: "Save" }).click();
+  const card = page.getByTestId("flock-card");
+  await expect(card).toContainText("House 2: Broiler");
+
+  // House 1 gets three more sheds: the birds are still in house 2, on Today and in 3D.
+  await goToPath(page, "/farm");
+  await houses.filter({ hasText: "House 1" }).click();
+  await openPart(page, "Size");
+  await andSaved(() => type(page, "Number of sheds", "4"));
+  await goToPath(page, "/farm/today");
+  await page.reload();
+  await expect(card.getByRole("heading")).toHaveText("House 2: Broiler");
+  await expect(card).toContainText("700 birds");
+
+  // House 2 is taken away and another added: the birds do not move into the new one.
+  await goToPath(page, "/farm");
+  await openPart(page, "Birds");
+  await andSaved(() => page.getByRole("button", { name: /^Remove House 2/ }).click());
+  await expect(page.getByTestId("shed-switch")).toHaveCount(0);
+  await andSaved(() => add.click());
+  await expect(houses).toHaveCount(3);
+  await goToPath(page, "/farm/today");
+  await page.reload();
+  await expect(card.getByRole("heading")).toHaveText("Broiler (its house is no longer on the farm)");
+  await card.getByRole("link", { name: "Write today" }).click();
+  await type(page, "Birds that died", "2");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(card).toContainText("698 birds");
+
+  // The long name fits a small phone in every language.
+  await page.setViewportSize({ width: 360, height: 640 });
+  for (const language of ["en", "hi", "mr"]) {
+    await page.evaluate((locale) => window.localStorage.setItem("farm.locale", locale), language);
+    for (const path of ["/farm/today", "/farm/today?do=new"]) {
+      await page.goto(path);
+      await expect(page.locator("main h1, main h2").first()).toBeVisible();
+      expect(await over(page), `${language} ${path}`).toBeLessThanOrEqual(0);
+      await shot(page, `phone-${language}${path.includes("new") ? "-new" : ""}`);
+    }
+  }
   expect(errors).toEqual([]);
 });

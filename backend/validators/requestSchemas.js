@@ -8,7 +8,7 @@
 
 const { z } = require("zod");
 const { readLand } = require("../services/poultry/landFit");
-const { HOUSE_FIELDS, LAND_FIELDS, LAND_LIMITS, MAX_HOUSES, PLACE_FIELDS, cleanHouseName, houseIdProblem, isHouseId, isPlain, landProblem, normalizeFarmLand, pick } = require("./houseRules");
+const { HOUSE_FIELDS, LAND_FIELDS, LAND_LIMITS, MAX_HOUSES, MAX_HOUSE_NO, PLACE_FIELDS, cleanHouseName, houseIdProblem, isHouseId, isPlain, landProblem, normalizeFarmLand, pick } = require("./houseRules");
 
 const MAX_NAME_LENGTH = 120;
 const MAX_DESCRIPTION_LENGTH = 500;
@@ -121,6 +121,8 @@ const savedConfig = z
       stateName: shortText,
       district: shortText,
       land: savedLand,
+      // The highest number a house of this farm has had, so that a new one never takes the id of one that has gone.
+      lastHouseNo: z.number().int().min(1).max(MAX_HOUSE_NO),
       others: z.array(savedGroup).max(MAX_HOUSES - 1, `A farm can have at most ${MAX_HOUSES} houses`),
       // The farmer's own words about the farm, kept with it so that no column has to be added.
       description: z.string().trim().max(MAX_DESCRIPTION_LENGTH),
@@ -345,6 +347,7 @@ const realDay = z
 const personName = z.string().trim().min(1, "A name is required").max(60);
 const newFlockBody = z.object({
   birdType: z.string().trim().min(1).max(40),
+  houseId: z.string().refine(isHouseId, "Not a house").optional(),
   shedNo: z.number().int().min(1).max(100).default(1),
   placedOn: realDay,
   birdsPlaced: z.number().int().min(1).max(1000000),
