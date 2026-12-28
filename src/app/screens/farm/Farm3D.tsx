@@ -43,7 +43,7 @@ function DrawnLand({ land, tools }: { land: FarmLand; tools: ReactNode }) {
   return (
     <div className="absolute inset-0">
       {/* Below the money card and the buttons, which lie over this picture too. */}
-      <div className="absolute inset-0 overflow-y-auto bg-background px-3 pb-24 pt-44">
+      <div className="absolute inset-0 overflow-y-auto bg-background px-3 pb-20 pt-32 lg:pt-20">
         <LandPlan
           className="mx-auto max-w-2xl"
           fit={fit}

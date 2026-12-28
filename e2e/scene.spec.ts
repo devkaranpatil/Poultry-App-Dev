@@ -22,4 +22,30 @@ test.describe("3D scene", () => {
     expect(errors.filter((message) => /WebGLAttributes|Resizing buffer/i.test(message))).toEqual([]);
     expect(errors).toEqual([]);
   });
+
+  test("all the land shows what each piece of ground is for", async ({ page }) => {
+    const errors = trackPageErrors(page);
+    await signUp(page);
+    await page.evaluate(() => {
+      const land = {
+        areaSqm: 8000,
+        reservedSqm: 3000,
+        uses: [{ kind: "crop", areaSqm: 1200, crop: "maize" }, { kind: "pond", areaSqm: 500 }],
+        parts: [{ kind: "lease", areaSqm: 1000 }],
+      };
+      const config = { length: 20, width: 7, eavesHeight: 2.4, ridgeHeight: 3.6, shedCount: 1, birdType: "broiler", housingSystem: "open-sided", state: "Maharashtra", district: "Pune", land };
+      window.localStorage.setItem("farm.draft.v2", JSON.stringify(config));
+    });
+    await page.reload();
+    await expect(page.locator("canvas").first()).toBeVisible();
+    await page.getByTestId("view-menu").click();
+    await page.getByTestId("view-land").click();
+
+    const picture = page.getByTestId("farm-picture");
+    await expect(picture.getByText("Maize: 1,200 sq m")).toBeVisible();
+    await expect(picture.getByText("Leased ground: 1,000 sq m")).toBeVisible();
+    await picture.getByRole("button", { name: "What is what" }).click();
+    await expect(picture.getByRole("list", { name: "What is what" }).getByRole("listitem")).toHaveCount(4);
+    expect(errors).toEqual([]);
+  });
 });

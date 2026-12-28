@@ -38,8 +38,12 @@ export function LandKey({ pieces, phone }: { pieces: LandPieces; phone: boolean 
   if (all.length === 0) return null;
   return (
     <div
-      // Above the guide's corner; at the side the words of the view leave free.
-      className={cn('pointer-events-none absolute bottom-24 z-20 flex max-h-[calc(100%-11rem)] flex-col gap-2', phone ? 'left-3 items-start' : 'right-3 items-end')}
+      // On a phone above the sheds' chip, and over the whole picture when open, which may be short. On a wider screen under
+      // the View button. The button is first, so the keyboard goes from it into the list.
+      className={cn(
+        'pointer-events-none absolute flex gap-2',
+        !phone ? 'right-3 top-[5.25rem] z-20 max-h-[calc(100%-11rem)] flex-col items-end' : open ? 'inset-3 z-50 flex-col-reverse items-start' : 'bottom-14 left-3 z-20 flex-col-reverse items-start'
+      )}
       onKeyDown={(event) => {
         if (event.key !== 'Escape' || !open) return;
         event.stopPropagation();
@@ -47,6 +51,10 @@ export function LandKey({ pieces, phone }: { pieces: LandPieces; phone: boolean 
         button.current?.focus();
       }}
     >
+      <Button ref={button} kind="plain" className="pointer-events-auto bg-card px-3.5 text-copy-15 text-foreground shadow-soft" aria-expanded={open} aria-controls={open ? list : undefined} onClick={() => setOpen(!open)}>
+        {t('land.view.key')}
+        {open ? <ChevronDown aria-hidden /> : <ChevronUp aria-hidden />}
+      </Button>
       {open ? (
         <div id={list} className="pointer-events-auto min-h-0 w-64 max-w-[calc(100vw-1.5rem)] space-y-2 overflow-y-auto rounded-2xl border border-border bg-card p-3 text-foreground shadow-elevated">
           {/* Takes the keyboard when it is too long to show whole, so that it can be scrolled. */}
@@ -71,10 +79,6 @@ export function LandKey({ pieces, phone }: { pieces: LandPieces; phone: boolean 
           {pieces.parts.length > 0 ? <p className="text-copy-14 text-muted-foreground">{t('land.uses.where')}</p> : null}
         </div>
       ) : null}
-      <Button ref={button} kind="plain" className="pointer-events-auto bg-card px-3.5 text-copy-15 text-foreground shadow-soft" aria-expanded={open} aria-controls={open ? list : undefined} onClick={() => setOpen(!open)}>
-        {t('land.view.key')}
-        {open ? <ChevronDown aria-hidden /> : <ChevronUp aria-hidden />}
-      </Button>
     </div>
   );
 }
