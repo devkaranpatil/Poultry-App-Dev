@@ -35,7 +35,9 @@ router.post("/simulate", riskRateLimiter, (req, res) => {
   if (result.flock.birds === 0) return failure(res, "The shed holds no birds", 422, undefined, req);
 
   try {
+    const land = result.farm?.land;
     const simulation = simulatePoultryRisk({
+      landPerYearInr: land ? land.cropProfitInrPerYear - land.manureKeptInrPerYear - land.rentInrPerYear : 0,
       birdType: config.birdType,
       flockSize: result.flock.birds,
       projectCost: result.financedCost,

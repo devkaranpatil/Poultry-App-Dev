@@ -92,7 +92,8 @@ function sectionQuantities(result, config) {
       orientation: orientationFor(result.climate.climateGroup),
       orientationSource: CARE.orientation.source,
     },
-    money: { projectCostInr: result.cost.projectCost, monthlyProfitInr: Math.round(result.returns.annualProfit / 12) },
+    // With one house the farm's year, which counts the land, is that house's; with several, rent is no one house's.
+    money: { projectCostInr: result.cost.projectCost, monthlyProfitInr: Math.round((result.farm?.kinds.length === 0 ? result.farm : result).returns.annualProfit / 12) },
   };
 }
 

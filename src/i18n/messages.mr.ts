@@ -2296,4 +2296,10 @@ export const mr: Record<string, string> = {
   "report.tight.effect": "उष्णता, आजार आणि मरतूक वाढण्याची शक्यता आहे. या अहवालातील आकड्यांमध्ये याचा हिशेब नाही.",
   "report.land.unprintable": "* हे नाव या इंग्रजी PDF मध्ये दाखवता न येणाऱ्या अक्षरांत आहे. पाहण्यासाठी प्रिंट करा.",
   // land: report (end)
+  // landcost: money (start)
+  "assumption.parts": "भाड्याने घेतलेली आणि विकत घेतलेली जमीन",
+  "assumption.uses": "राखीव जमिनीचे उपयोग",
+  "assumption.manureToCropsPct": "स्वतःच्या शेतात वापरलेले खत",
+  "assumption.waterLitresPerHour": "पंप किंवा विहिरीचे पाणी",
+  // landcost: money (end)
 };

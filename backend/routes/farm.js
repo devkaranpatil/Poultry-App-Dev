@@ -35,7 +35,7 @@ router.post("/calculate", async (req, res) => {
     const data = calculation.result;
     // The farm's seven sections and its monthly result, so the section pages need no arithmetic of their own.
     data.sections = buildSections(data, calculation.config);
-    data.monthlyProfitInr = Math.round(data.returns.annualProfit / 12);
+    data.monthlyProfitInr = Math.round((data.farm?.land ? data.farm : data).returns.annualProfit / 12);
     // Official context (the district's monthly climate). Never affects the figures above.
     data.reference = await buildReference(calculation.config);
     return success(res, { data }, 200, req);

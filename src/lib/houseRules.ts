@@ -1,5 +1,6 @@
 import limits from '../../shared/poultry-limits.json';
-import type { FarmLand } from '@/types/land';
+import type { LoanTerms } from '@/lib/loan';
+import type { FarmLand, LandPart, LandUse } from '@/types/land';
 
 /**
  * What a house's id and name and the farmer's land may be. The server keeps the same rules in
@@ -10,6 +11,10 @@ export const MAX_HOUSES: number = limits.houses.max;
 export const MAX_HOUSE_NAME = 40;
 /** Up to 500 acres, as the setup questions take; at least a metre each way. */
 export const LAND_LIMITS = { areaSqm: limits.landSqm, side: { min: 1, max: 10_000 } } as const;
+export const MAX_PARTS = 3;
+export const MAX_USES = 6;
+/** Money of a piece of land (up to 1,000 crore), a lease's length, the water of a pump and a share. */
+export const LAND_RANGES = { money: { min: 0, max: 10_000_000_000 }, leaseYears: { min: 1, max: 99 }, waterLitresPerHour: { min: 1, max: 1_000_000 }, percent: { min: 0, max: 100 } } as const;
 
 const HOUSE_ID = /^[a-z0-9]{1,8}$/i;
 // Control characters, line breaks, halves of a character, and marks that turn the direction of the text around them.
@@ -74,6 +79,97 @@ const within = (value: unknown, { min, max }: { min: number; max: number }): val
 /** Ground of these sides, to the hundredth of a square metre. */
 export const areaOf = (lengthM: number, widthM: number) => Math.round(lengthM * widthM * 100) / 100;
 
+/* ------------------------------ leased and bought ground, and what the kept ground is for ------------------------------ */
+
+const LOAN_RANGES = { loanSharePct: LAND_RANGES.percent, interestPct: { min: 0, max: 30 }, tenureYears: { min: 1, max: 15 }, moratoriumMonths: { min: 0, max: 36 } };
+const LOAN_FREQUENCIES = ['monthly', 'quarterly', 'half-yearly'];
+const CROP_ID = /^[a-z][a-z0-9-]{0,39}$/;
+const USE_KINDS = new Set(['crop', 'pond', 'road', 'home']);
+const IRRIGATION = new Set(['surface', 'drip', 'sprinkler']);
+/** Sq m that pieces may be over their ground by, from each being rounded on its own. */
+export const SLACK_SQM = 0.1;
+/** Longer lists are not read to their end. */
+const MAX_ITEMS_READ = 50;
+
+const LOAN_KEYS = new Set([...Object.keys(LOAN_RANGES), 'frequency']);
+const PART_KEYS = { lease: new Set(['kind', 'areaSqm', 'rentInrPerYear', 'leaseYears']), buy: new Set(['kind', 'areaSqm', 'priceInr', 'loan']) };
+const USE_KEYS = new Set(['kind', 'areaSqm', 'crop', 'irrigation', 'profitInrPerYear']);
+
+type Fields = Record<string, unknown>;
+const isObject = (value: unknown): value is Fields => typeof value === 'object' && value !== null && !Array.isArray(value);
+const hasOtherKeys = (value: Fields, known: ReadonlySet<string>) => {
+  for (const key in value) if (!known.has(key)) return true;
+  return false;
+};
+const isArea = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0 && value <= LAND_LIMITS.areaSqm.max;
+const isMoney = (value: unknown) => within(value, LAND_RANGES.money);
+
+/** The fields among these that are given and good; null when `strict` and one that is given is not. */
+function optional(entries: Array<[string, unknown, (value: unknown) => boolean]>, strict: boolean): Fields | null {
+  const out: Fields = {};
+  for (const [key, value, ok] of entries) {
+    if (value === undefined || value === null) continue;
+    if (ok(value)) out[key] = value;
+    else if (strict) return null;
+  }
+  return out;
+}
+
+const isLoan = (loan: unknown) =>
+  isObject(loan) && Object.entries(LOAN_RANGES).every(([field, range]) => within(loan[field], range)) && LOAN_FREQUENCIES.includes(loan.frequency as string);
+const loanOf = (loan: Fields) => Object.fromEntries([...LOAN_KEYS].map((key) => [key, loan[key]])) as unknown as LoanTerms;
+
+/** One piece of ground with its own fields only. `strict` as the server reads it: anything wrong or extra gives null. */
+export function readPart(value: unknown, strict: boolean): LandPart | null {
+  if (!isObject(value) || (value.kind !== 'lease' && value.kind !== 'buy') || !isArea(value.areaSqm)) return null;
+  const { kind, areaSqm, loan } = value;
+  if (strict && (hasOtherKeys(value, PART_KEYS[kind]) || (isObject(loan) && hasOtherKeys(loan, LOAN_KEYS)))) return null;
+  const rest =
+    kind === 'lease'
+      ? optional([['rentInrPerYear', value.rentInrPerYear, isMoney], ['leaseYears', value.leaseYears, (years) => within(years, LAND_RANGES.leaseYears)]], strict)
+      : optional([['priceInr', value.priceInr, isMoney], ['loan', loan, isLoan]], strict);
+  if (!rest) return null;
+  return { kind, areaSqm, ...rest, ...(rest.loan ? { loan: loanOf(rest.loan as Fields) } : {}) } as LandPart;
+}
+
+/** One use of the kept ground. Only a crop keeps a crop's details. */
+export function readUse(value: unknown, strict: boolean): LandUse | null {
+  if (!isObject(value) || !USE_KINDS.has(value.kind as string) || !isArea(value.areaSqm)) return null;
+  if (strict && hasOtherKeys(value, USE_KEYS)) return null;
+  const rest = optional(
+    [
+      ['crop', value.crop, (id) => typeof id === 'string' && CROP_ID.test(id)],
+      ['irrigation', value.irrigation, (way) => IRRIGATION.has(way as string)],
+      ['profitInrPerYear', value.profitInrPerYear, isMoney],
+    ],
+    strict,
+  );
+  return rest && ({ kind: value.kind, areaSqm: value.areaSqm, ...(value.kind === 'crop' ? rest : {}) } as LandUse);
+}
+
+export const areaTotal = (items: ReadonlyArray<{ areaSqm: number }>) => items.reduce((sum, item) => sum + item.areaSqm, 0);
+
+/** The pieces that fit this much ground: what is over is cut from the last one. */
+export function fitAreas<T extends { areaSqm: number }>(items: T[], total: number): T[] {
+  if (areaTotal(items) <= total + SLACK_SQM) return items;
+  const fitted: T[] = [];
+  let room = total;
+  for (const item of items) {
+    if (item.areaSqm <= room) {
+      fitted.push(item);
+      room -= item.areaSqm;
+    } else {
+      const left = Math.floor(room * 100 + 1e-6) / 100;
+      if (left > 0) fitted.push({ ...item, areaSqm: left });
+      break;
+    }
+  }
+  return fitted;
+}
+
+const listOf = <T,>(value: unknown, read: (item: unknown, strict: boolean) => T | null, max: number): T[] =>
+  Array.isArray(value) ? value.slice(0, MAX_ITEMS_READ).flatMap((item) => read(item, false) ?? []).slice(0, max) : [];
+
 /** Land from a saved farm or a link, with the area following from two known sides; null when its size is not known. */
 export function normalizeFarmLand(value: unknown): FarmLand | null {
   if (!value || typeof value !== 'object') return null;
@@ -85,13 +181,37 @@ export function normalizeFarmLand(value: unknown): FarmLand | null {
   const areaSqm = ofSides === null || isTooLarge ? land.areaSqm : ofSides;
   if (!within(areaSqm, LAND_LIMITS.areaSqm)) return null;
   const reserved = land.reservedSqm;
+  const kept = typeof reserved === 'number' && Number.isFinite(reserved) && reserved > 0 ? Math.min(reserved, areaSqm) : 0;
+  const parts = fitAreas(listOf(land.parts, readPart, MAX_PARTS), areaSqm);
+  const uses = fitAreas(listOf(land.uses, readUse, MAX_USES), kept);
+  const pct = land.manureToCropsPct;
+  const water = land.waterLitresPerHour;
   return {
     areaSqm,
     ...(lengthM !== undefined && !isTooLarge ? { lengthM } : {}),
     ...(widthM !== undefined && !isTooLarge ? { widthM } : {}),
-    ...(typeof reserved === 'number' && Number.isFinite(reserved) && reserved > 0 ? { reservedSqm: Math.min(reserved, areaSqm) } : {}),
+    ...(kept > 0 ? { reservedSqm: kept } : {}),
+    ...(parts.length > 0 ? { parts } : {}),
+    ...(uses.length > 0 ? { uses } : {}),
+    ...(within(pct, LAND_RANGES.percent) && pct > 0 ? { manureToCropsPct: pct } : {}),
+    ...(within(water, LAND_RANGES.waterLitresPerHour) ? { waterLitresPerHour: water } : {}),
   };
 }
 
 /** The land as one text, so two can be compared by value. */
-export const landKey = (land?: FarmLand | null) => JSON.stringify(land ? [land.areaSqm, land.lengthM ?? null, land.widthM ?? null, land.reservedSqm ?? 0] : null);
+export const landKey = (land?: FarmLand | null) => {
+  if (!land) return 'null';
+  const { areaSqm, lengthM = null, widthM = null, reservedSqm = 0, parts = [], uses = [], manureToCropsPct = 0, waterLitresPerHour = null } = land;
+  // Field by field, so that the order the fields were written in makes no difference.
+  const loan = (terms?: LoanTerms) => terms && [terms.loanSharePct, terms.interestPct, terms.tenureYears, terms.moratoriumMonths, terms.frequency];
+  return JSON.stringify([
+    areaSqm,
+    lengthM,
+    widthM,
+    reservedSqm,
+    parts.map((part) => (part.kind === 'lease' ? [part.kind, part.areaSqm, part.rentInrPerYear, part.leaseYears] : [part.kind, part.areaSqm, part.priceInr, loan(part.loan)])),
+    uses.map((use) => [use.kind, use.areaSqm, use.crop, use.irrigation, use.profitInrPerYear]),
+    manureToCropsPct,
+    waterLitresPerHour,
+  ]);
+};

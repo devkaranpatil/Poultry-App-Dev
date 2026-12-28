@@ -17,6 +17,9 @@ const round = (value) => (value === null || value === undefined ? null : Math.ro
 /** Everything the model may quote about this project, all computed by the planner. */
 function buildProjectFacts(config, result) {
   const r = result.returns;
+  // A farm of one house has `farm` only for the money of its land: its year is the farm's.
+  const isOneHouse = result.farm?.kinds.length === 0;
+  const year = isOneHouse ? result.farm.returns : r;
   return {
     location: { state: config.stateName, district: config.district || null },
     shed: {
@@ -107,18 +110,31 @@ function buildProjectFacts(config, result) {
       birdsSold: round(r.birdsSoldPerYear),
       kgSold: round(r.kgSoldPerYear),
       eggs: round(r.eggsPerYear),
-      revenueInr: round(r.annualRevenue),
-      runningCostInr: round(r.annualOperatingCost),
-      profitInr: round(r.annualProfit),
+      revenueInr: round(year.annualRevenue),
+      runningCostInr: round(year.annualOperatingCost),
+      profitInr: round(year.annualProfit),
       subsidyCountedInr: round(r.subsidyAmount),
       netInvestmentInr: round(r.netInvestment),
-      paybackYears: r.paybackYears === null ? null : Math.round(r.paybackYears * 10) / 10,
+      paybackYears: year.paybackYears === null ? null : Math.round(year.paybackYears * 10) / 10,
       breakEvenPrice: r.breakEvenPrice === null ? null : Math.round(r.breakEvenPrice * 100) / 100,
       breakEvenUnit: r.product === "eggs" ? "Rs per egg" : config.farmingModel === "contract" ? "Rs per kg growing charge" : "Rs per kg live weight",
     },
     assumptions: result.assumptions,
     // Only on a farm of several houses: everything above is about the open house alone.
-    ...(result.farm ? { wholeFarm: wholeFarmFacts(result.farm) } : {}),
+    ...(result.farm && !isOneHouse ? { wholeFarm: wholeFarmFacts(result.farm) } : {}),
+    ...(result.farm?.land ? { land: landFacts(result.farm.land, isOneHouse) } : {}),
+  };
+}
+
+/** The money of the land: figures only, never a word the farmer typed. */
+function landFacts(land, isOneHouse) {
+  return {
+    note: `The yearly profit and payback ${isOneHouse ? "in yearlyFigures" : "in wholeFarm"} are after the rent for land and the manure kept for crops, and with the profit from crops. The break-even price counts none of these. The price of bought land is in no cost or loan figure here.`,
+    rentInrPerYear: round(land.rentInrPerYear),
+    cropProfitInrPerYear: round(land.cropProfitInrPerYear),
+    manureKeptNotSoldInrPerYear: round(land.manureKeptInrPerYear),
+    boughtLandPriceInr: round(land.priceInr),
+    paybackYearsWithBoughtLand: land.paybackYearsWithLand === null ? null : Math.round(land.paybackYearsWithLand * 10) / 10,
   };
 }
 
