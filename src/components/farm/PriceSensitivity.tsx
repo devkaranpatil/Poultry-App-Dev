@@ -30,6 +30,8 @@ interface PriceSensitivityProps {
   firstBatchFeedCost?: number;
   /** The price of bought land, which the payback above leaves out. */
   landPriceInr?: number;
+  /** Said beside the year's profit: what of the land is in no figure. */
+  note?: ReactNode;
 }
 
 const PRICE_KEY: Record<Lever, string> = {
@@ -85,6 +87,7 @@ function PriceSlider({
   onAssumptionsChange,
   firstBatchFeedCost,
   landPriceInr = 0,
+  note,
   lever,
   base,
   switcher,
@@ -164,6 +167,8 @@ function PriceSlider({
           ) : null}
         </div>
       </dl>
+
+      {note}
 
       <ul className="space-y-1 text-copy-14 text-muted-foreground">
         {breakEven !== null && breakEven > 0 ? (

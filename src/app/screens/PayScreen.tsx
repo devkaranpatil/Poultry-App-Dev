@@ -1,3 +1,4 @@
+import { LandMissingNote } from '@/app/ui/LandMissingNote';
 import { ChevronRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useFarm } from '@/context/FarmWorkspaceContext';
@@ -72,6 +73,7 @@ export default function PayScreen({ farmPath, detailBase }: { farmPath: string; 
         <span className={cn('whitespace-nowrap tabular-nums', loses ? 'text-destructive' : 'text-success')}>{formatINR(Math.abs(year.annualProfit))}</span>
         {after}
       </h1>
+      <LandMissingNote land={farm.config.land} className="mt-4 max-w-3xl" />
       {isMixed ? <WholeFarmTable totals={totals} className="mt-8 max-w-3xl" /> : null}
       <ShedSwitch className="mt-6" config={farm.config} onOpen={(id) => farm.act([{ action: 'openHouse', to: id }])} />
       {sale && sale.breakEven !== null && sale.price !== null ? (
@@ -89,7 +91,7 @@ export default function PayScreen({ farmPath, detailBase }: { farmPath: string; 
             lines={yearLines(totals, t)}
             total={{ key: 'left', label: t(loses ? 'pay.lost' : 'pay.left'), amount: year.annualProfit, tone: loses ? 'bad' : 'good' }}
           />
-          <LandNotes totals={totals} className="mt-3 space-y-1 text-copy-16" />
+          <LandNotes totals={totals} farmLand={farm.config.land} className="mt-3 space-y-1 text-copy-16" />
           <div className="mt-3 space-y-1">
             {sale?.source ? <SourceNote what={t('pay.priceSource')} source={sale.source} /> : null}
             {sale?.ownPrice ? <p className="text-copy-14 text-muted-foreground">{`${t('pay.priceSource')}: ${t('pay.yourPrice')}`}</p> : null}

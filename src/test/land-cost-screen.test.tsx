@@ -149,7 +149,7 @@ describe('Cost: the land', () => {
     calc.mockImplementation(async (config, assumptions) => sampleResult(config, { ...assumptions, saleInrPerKg: 40 }));
     renderFarm('/farm/money/cost');
     const ways = await screen.findByTestId('land-ways', {}, { timeout: 4000 });
-    expect(ways).toHaveTextContent(en('land.cost.losing'));
+    expect(section()).toHaveTextContent(en('land.cost.losing'));
     enter(box(en('land.cost.price'), within(ways).getByTestId('way-buy')), '500000');
     expect(ways).not.toHaveTextContent(/pays back/i);
   });
@@ -256,5 +256,50 @@ describe('Pay, Earnings and Loan with land', () => {
     expect(land).toHaveTextContent(en('land.cost.bank.notChecked', { list: en('land.cost.bank.limit.land-after-buying') }).split(':')[0]);
     expect(land).not.toHaveTextContent(/fits/i);
     expect(land).not.toHaveTextContent(/collateral/i);
+  });
+});
+
+describe('a rent or a price that is not given is said beside the figures (decision 11)', () => {
+  const NO_RENT = farm({ areaSqm: 3 * ACRE, parts: [{ kind: 'lease', areaSqm: ACRE, leaseYears: 12 }] });
+  const NO_PRICE = farm({ areaSqm: 3 * ACRE, parts: [{ kind: 'buy', areaSqm: ACRE, loan: (BUY as Extract<LandPart, { kind: 'buy' }>).loan }] });
+  const rent = () => en('land.cost.missing.rentOne');
+  const price = () => en('land.cost.missing.priceOne');
+
+  it('says it on Pay, though the land has no money at all', async () => {
+    expect(farmTotals(sampleResult(NO_RENT)).land).toBeNull();
+    saveDraft(NO_RENT);
+    renderFarm('/farm/pay');
+    await screen.findByRole('table', { name: en('pay.year') }, { timeout: 4000 });
+    expect(screen.getByTestId('land-missing')).toHaveTextContent(rent());
+  });
+
+  it.each(['earnings', 'loan', 'risk'])('says it on the %s page', async (step) => {
+    saveDraft(NO_RENT);
+    renderFarm(`/farm/money/${step}`);
+    const notes = await screen.findAllByTestId('land-missing', {}, { timeout: 4000 });
+    expect(notes[0]).toHaveTextContent(rent());
+  });
+
+  it('gives no payback with the land when a price is missing', async () => {
+    saveDraft(NO_PRICE);
+    calc.mockImplementation(async (config, assumptions) => sampleResult(config, { ...assumptions, saleInrPerKg: 130 }));
+    renderFarm('/farm/pay');
+    const note = await screen.findByTestId('land-payback', {}, { timeout: 4000 });
+    const years = formatNumber(farmTotals(sampleResult(NO_PRICE, { saleInrPerKg: 130 })).returns.paybackYears!);
+    expect(note).toHaveTextContent(en('land.cost.paybackNoPrice', { without: years }));
+    expect(screen.getByTestId('land-missing')).toHaveTextContent(price());
+  });
+
+  it('says a loan without a price cannot be worked out, not that there is none', async () => {
+    await open('loan', NO_PRICE);
+    const land = await screen.findByTestId('land-loan');
+    expect(land).toHaveTextContent(en('land.cost.loan.needsPrice', { n: 1 }));
+  });
+
+  it('says more land will not mend a losing farm that has pieces, money or none', async () => {
+    saveDraft(NO_RENT);
+    calc.mockImplementation(async (config, assumptions) => sampleResult(config, { ...assumptions, saleInrPerKg: 40 }));
+    renderFarm('/farm/money/cost');
+    expect(await screen.findByText(en('land.cost.losing'), {}, { timeout: 4000 })).toBeInTheDocument();
   });
 });

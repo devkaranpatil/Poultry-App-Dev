@@ -7,6 +7,8 @@ import { useI18n } from '@/context/I18nContext';
 import { birdsKept, isMixed } from '@/lib/shedGroups';
 import { farmFinancials } from '@/hooks/useFarmWorkspace';
 import { farmTotals } from '@/lib/farmTotals';
+import { landMissing } from '@/lib/landMissing';
+import { LandMissingNote } from '@/app/ui/LandMissingNote';
 import { formatINRCompact, formatNumber } from '@/lib/format';
 import { computeLoanPlan, poultryLoanTerms, type LoanTerms } from '@/lib/loan';
 import type { PoultryAssumptions } from '@/lib/poultryFinance';
@@ -111,8 +113,9 @@ export function DesignCompare({ config, assumptions, result, loanTerms, onUseDes
   const mine = farmFinancials(result);
   const theirs = other ? farmFinancials(other.result) : null;
   const { land, kinds: houseKinds } = farmTotals(result);
+  const unpriced = landMissing(config.land).prices > 0;
   const landPrice = houseKinds.length === 0 ? (land?.priceInr ?? 0) : 0;
-  const withLand = (year: typeof mine) => payback(year.annualProfit > 0 ? (year.netInvestment + landPrice) / year.annualProfit : null);
+  const withLand = (year: typeof mine) => unpriced ? t('land.cost.noPriceNoNumber') : payback(year.annualProfit > 0 ? (year.netInvestment + landPrice) / year.annualProfit : null);
   const rows: Array<{ label: string; mine: string; theirs: string; better?: 'mine' | 'theirs' | null }> =
     other && loans
       ? [
@@ -133,7 +136,7 @@ export function DesignCompare({ config, assumptions, result, loanTerms, onUseDes
             better: mine.annualProfit === theirs!.annualProfit ? null : theirs!.annualProfit > mine.annualProfit ? 'theirs' : 'mine',
           },
           { label: t('designCompare.rowPayback'), mine: payback(mine.paybackYears), theirs: payback(theirs!.paybackYears) },
-          ...(landPrice > 0 ? [{ label: t('land.cost.landPayback'), mine: withLand(mine), theirs: withLand(theirs!) }] : []),
+          ...(houseKinds.length === 0 && (landPrice > 0 || unpriced) ? [{ label: t('land.cost.landPayback'), mine: withLand(mine), theirs: withLand(theirs!) }] : []),
           { label: t('designCompare.rowBreakEven'), mine: breakEven(result), theirs: breakEven(other.result) },
         ]
       : [];
@@ -245,6 +248,7 @@ export function DesignCompare({ config, assumptions, result, loanTerms, onUseDes
               </tbody>
             </table>
           </div>
+          <LandMissingNote land={config.land} />
           {houseKinds.length > 0 && land ? <p className="text-label-13 text-muted-foreground">{t('land.cost.notInPrice')}</p> : null}
           {familyChanged ? <p className="text-label-13 text-muted-foreground">{t('designCompare.defaultsNote')}</p> : null}
           {onUseDesign ? (

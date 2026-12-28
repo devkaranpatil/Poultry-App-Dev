@@ -40,7 +40,9 @@ export function LandLoan({ parts, returns, shedTerms }: { parts: LandPart[]; ret
       {bought.map(({ part, n, plan }) =>
         !plan || plan.loanAmount === 0 ? (
           <p key={n} className="text-copy-15">
-            {part.kind === 'buy' && part.priceInr ? t('land.cost.loan.cash', { n, money: formatINR(part.priceInr) }) : t('land.cost.loan.noPrice', { n })}
+            {part.kind === 'buy' && part.priceInr
+              ? t('land.cost.loan.cash', { n, money: formatINR(part.priceInr) })
+              : t(part.kind === 'buy' && part.loan ? 'land.cost.loan.needsPrice' : 'land.cost.loan.noPrice', { n })}
           </p>
         ) : (
           <div key={n} className="rounded-card border border-border bg-card p-4">

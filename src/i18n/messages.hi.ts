@@ -2491,5 +2491,13 @@ export const hi: Record<string, string> = {
   "land.cost.bank.ask.margin-and-security": "मुझे खुद कितना देना होगा, और क्या गिरवी रखना होगा?",
   "land.cost.landPayback": "ज़मीन के दाम समेत पैसा वापसी",
   "land.cost.sidesGone": "क्षेत्रफल बदला, इसलिए ज़मीन की दोनों भुजाएँ हटा दी गईं।",
+  "land.cost.missing.rentOne": "1 पट्टे का किराया नहीं दिया, इसलिए वह गिना नहीं गया।",
+  "land.cost.missing.rentMany": "{n} पट्टों का किराया नहीं दिया, इसलिए वह गिना नहीं गया।",
+  "land.cost.missing.priceOne": "खरीदे 1 टुकड़े का दाम नहीं दिया, इसलिए वह गिना नहीं गया।",
+  "land.cost.missing.priceMany": "खरीदे {n} टुकड़ों का दाम नहीं दिया, इसलिए वह गिना नहीं गया।",
+  "land.cost.paybackNoPrice": "ज़मीन के बिना {without} साल में पैसा वापस। ज़मीन समेत हिसाब दाम के बिना नहीं हो सकता।",
+  "land.cost.neverNoPrice": "ज़मीन के बिना भी पैसा वापस नहीं आता।",
+  "land.cost.noPriceNoNumber": "दाम के बिना हिसाब नहीं हो सकता",
+  "land.cost.loan.needsPrice": "टुकड़ा {n}: दाम के बिना कर्ज़ का हिसाब नहीं हो सकता। लागत पेज पर दाम लिखें।",
   // landcost: cost screen (end)
 };

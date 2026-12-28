@@ -2478,5 +2478,13 @@ export const mr: Record<string, string> = {
   "land.cost.bank.ask.margin-and-security": "मला स्वतः किती द्यावे लागेल, आणि काय गहाण ठेवावे लागेल?",
   "land.cost.landPayback": "जमिनीसह परतफेड",
   "land.cost.sidesGone": "क्षेत्रफळ बदलले, म्हणून जमिनीच्या दोन्ही बाजू काढल्या.",
+  "land.cost.missing.rentOne": "1 भाडेकराराचे भाडे दिले नाही, म्हणून ते मोजले नाही.",
+  "land.cost.missing.rentMany": "{n} भाडेकरारांचे भाडे दिले नाही, म्हणून ते मोजले नाही.",
+  "land.cost.missing.priceOne": "विकतच्या 1 तुकड्याचा भाव दिला नाही, म्हणून तो मोजला नाही.",
+  "land.cost.missing.priceMany": "विकतच्या {n} तुकड्यांचा भाव दिला नाही, म्हणून तो मोजला नाही.",
+  "land.cost.paybackNoPrice": "जमीन सोडून {without} वर्षांत पैसे परत. जमिनीसह हिशोब भावाशिवाय होऊ शकत नाही.",
+  "land.cost.neverNoPrice": "जमीन सोडूनही पैसे परत येत नाहीत.",
+  "land.cost.noPriceNoNumber": "भावाशिवाय हिशोब होत नाही",
+  "land.cost.loan.needsPrice": "तुकडा {n}: भावाशिवाय कर्जाचा हिशोब होत नाही. खर्च पानावर भाव लिहा.",
   // landcost: cost screen (end)
 };

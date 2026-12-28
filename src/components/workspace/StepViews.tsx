@@ -8,6 +8,8 @@ import type { PoultryAssumptions, PoultryReturns } from '@/lib/poultryFinance';
 import { computeLoanPlan, type LoanTerms } from '@/lib/loan';
 import { houseTitle } from '@/lib/farmLand';
 import { farmTotals } from '@/lib/farmTotals';
+import { landMissing } from '@/lib/landMissing';
+import { LandMissingNote } from '@/app/ui/LandMissingNote';
 import { formatINR, formatINRCompact, formatNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { optionKey, type BirdType } from '@/types/farm';
@@ -120,6 +122,7 @@ function FarmFirst({ config, result, onOpenHouse }: Pick<ReadyProps, 'config' | 
   return (
     <div className="space-y-4">
       <WholeFarmTable totals={totals} className="rounded-card border border-border bg-card p-4" />
+      <LandMissingNote land={config.land} />
       <ShedSwitch config={config} onOpen={onOpenHouse} />
       <p className="text-copy-15 font-semibold">{t('groups.only', { bird: houseTitle(config, config.id, t) })}</p>
     </div>
@@ -345,6 +348,8 @@ function EarningsPage({ onOpenHouse, step, onNavigate, config, result, financial
           },
         ]}
       />
+      {totals.kinds.length === 0 ? <LandMissingNote land={config.land} /> : null}
+      {!inYear && totals.kinds.length === 0 ? <LandNotes totals={totals} farmLand={config.land} className="text-copy-15" /> : null}
       {inYear ? (
         <div className="space-y-3 rounded-card border border-border bg-card p-4" data-testid="land-year">
           <MoneyTable
@@ -352,13 +357,14 @@ function EarningsPage({ onOpenHouse, step, onNavigate, config, result, financial
             lines={yearLines(totals, t)}
             total={{ key: 'left', label: t(profitable ? 'pay.left' : 'pay.lost'), amount: financials.annualProfit, tone: profitable ? 'good' : 'bad' }}
           />
-          <LandNotes totals={totals} className="space-y-1 text-copy-15" />
+          <LandNotes totals={totals} farmLand={config.land} className="space-y-1 text-copy-15" />
         </div>
       ) : hasYearMoney ? (
         <p className="text-copy-15 font-semibold">{t('land.cost.houseOnly')}</p>
       ) : null}
       <PriceSensitivity
-        landPriceInr={inYear?.priceInr}
+        note={<LandMissingNote land={config.land} />}
+        landPriceInr={landMissing(config.land).prices ? undefined : inYear?.priceInr}
         returns={financials}
         resultAssumptions={result.assumptions}
         assumptions={assumptions}
@@ -366,6 +372,7 @@ function EarningsPage({ onOpenHouse, step, onNavigate, config, result, financial
         firstBatchFeedCost={result.cost.workingCapital.feedCost}
       />
       <DesignCompare config={config} assumptions={assumptions} result={result} loanTerms={loanTerms} onUseDesign={onUseDesign} />
+      <LandMissingNote land={config.land} />
       <ReturnsPanel
         birdType={config.birdType}
         farmingModel={config.farmingModel}
@@ -375,7 +382,7 @@ function EarningsPage({ onOpenHouse, step, onNavigate, config, result, financial
         summary={financials}
         calendar={result.calendar}
       />
-      <YearPlan calendar={result.calendar} returns={financials} birdType={config.birdType} land={inYear} />
+      <YearPlan calendar={result.calendar} returns={financials} birdType={config.birdType} land={inYear} note={<LandMissingNote land={config.land} />} />
       <BatchLog assumptions={result.assumptions} returns={financials} plannedBirds={result.flock.birds} token={authToken ?? null} landLeftOut={hasYearMoney} />
     </StepPage>
   );
@@ -404,12 +411,13 @@ function LoanPage({ step, onNavigate, config, result, loanTerms, onLoanTermsChan
     <>
       <p>{plan.terms.moratoriumMonths > 0 ? t('ws.short.loan', vars) : t('ws.short.loanNoMoratorium', vars)}</p>
       {coverKey ? <p>{t(coverKey)}</p> : null}
-      {parts.some((part) => part.kind === 'buy' && part.loan && part.priceInr) ? <p>{t('land.cost.loan.shedOnly')}</p> : null}
+      {parts.some((part) => part.kind === 'buy' && part.loan) ? <p>{t('land.cost.loan.shedOnly')}</p> : null}
     </>
   );
 
   return (
     <StepPage step={step} onNavigate={onNavigate} inShort={inShort} refreshing={isLoading}>
+      <LandMissingNote land={config.land} />
       <LoanPanel summary={returns} birdType={config.birdType} terms={loanTerms} onTermsChange={onLoanTermsChange} />
       <LandLoan parts={parts} returns={returns} shedTerms={loanTerms} />
     </StepPage>
@@ -443,6 +451,7 @@ function RiskPage({ step, onNavigate, config, assumptions, result }: ReadyProps)
           {land.priceInr > 0 ? <p>{t('land.cost.riskPrice')}</p> : null}
         </div>
       ) : null}
+      <LandMissingNote land={config.land} />
       <RiskPanel risk={risk} years={years} onYearsChange={setYears} outbreakChancePct={outbreakChancePct} onOutbreakChange={setOutbreakChancePct} />
     </StepPage>
   );

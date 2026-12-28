@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useI18n } from '@/context/I18nContext';
 import { formatINRCompact } from '@/lib/format';
@@ -15,10 +15,12 @@ interface YearPlanProps {
   birdType: BirdType;
   /** The money of the land, when it is in this year's figures. */
   land?: LandMoney | null;
+  /** Said beside the cash: what of the land is in no figure. */
+  note?: ReactNode;
 }
 
 /** Item 20 of docs/next-steps.md: placements, vaccinations, sales and money, month by month for the first year. */
-export function YearPlan({ calendar, returns, birdType, land }: YearPlanProps) {
+export function YearPlan({ calendar, returns, birdType, land, note }: YearPlanProps) {
   const { t, language } = useI18n();
   const [startMonth, setStartMonth] = useState(() => new Date().getMonth());
   const rent = land?.rentInrPerYear ?? 0;
@@ -66,6 +68,8 @@ export function YearPlan({ calendar, returns, birdType, land }: YearPlanProps) {
             ? t('yearPlan.lowest', { amount: formatINRCompact(-lowest) })
             : t('yearPlan.neverShort')}
       </p>
+
+      {note}
 
       <ol className="divide-y divide-border rounded-card border border-border">
         {months.map((month) => {

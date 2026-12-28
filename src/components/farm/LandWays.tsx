@@ -7,6 +7,8 @@ import { farmTotals } from '@/lib/farmTotals';
 import { formatINR, formatNumber } from '@/lib/format';
 import { LAND_RANGES } from '@/lib/houseRules';
 import { highestRent } from '@/lib/landCost';
+import { landMissing } from '@/lib/landMissing';
+import { LandMissingNote } from '@/app/ui/LandMissingNote';
 import { mostBirds } from '@/lib/landFit';
 import { computeLoanPlan, type LoanTerms } from '@/lib/loan';
 import type { PoultryAssumptions } from '@/lib/poultryFinance';
@@ -49,10 +51,13 @@ export function LandWays({ result, missingSqm, unit, config, assumptions, loanTe
 
   return (
     <>
+      <LandMissingNote land={config.land} />
+      {profit <= 0 && (missingSqm > 0 || (config.land?.parts?.length ?? 0) > 0) ? (
+        <p className="rounded-xl border border-destructive/40 bg-destructive/5 p-3 text-copy-16 font-semibold text-destructive">{t('land.cost.losing')}</p>
+      ) : null}
       {missingSqm > 0 ? (
         <div data-testid="land-ways" className="space-y-3">
           <p className="text-copy-17 font-semibold" role="status">{t('land.cost.short', { area: areaWords(missingSqm, t) })}</p>
-          {profit <= 0 ? <p className="rounded-xl border border-destructive/40 bg-destructive/5 p-3 text-copy-16 font-semibold text-destructive">{t('land.cost.losing')}</p> : null}
           <div>
             <h3 className="font-display text-xl font-bold">{t('land.cost.ways')}</h3>
             <p className="text-copy-15 text-muted-foreground">{t('land.cost.waysHint')}</p>
@@ -60,7 +65,7 @@ export function LandWays({ result, missingSqm, unit, config, assumptions, loanTe
           <div className="grid gap-3 sm:grid-cols-3">
             <FewerBirds config={config} assumptions={assumptions} apply={apply} />
             <LeaseWay missingSqm={missingSqm} profit={profit} full={(config.land?.parts?.length ?? 0) >= 3} onAddPiece={onAddPiece} />
-            <BuyWay missingSqm={missingSqm} totals={totals} full={(config.land?.parts?.length ?? 0) >= 3} onAddPiece={onAddPiece} />
+            <BuyWay missingSqm={missingSqm} totals={totals} unpriced={landMissing(config.land).prices > 0} full={(config.land?.parts?.length ?? 0) >= 3} onAddPiece={onAddPiece} />
           </div>
         </div>
       ) : null}
@@ -175,7 +180,7 @@ function LeaseWay({ missingSqm, profit, full, onAddPiece }: { missingSqm: number
   );
 }
 
-function BuyWay({ missingSqm, totals, full, onAddPiece }: { missingSqm: number; totals: ReturnType<typeof farmTotals>; full: boolean; onAddPiece: LandWaysProps['onAddPiece'] }) {
+function BuyWay({ missingSqm, totals, unpriced, full, onAddPiece }: { unpriced: boolean; missingSqm: number; totals: ReturnType<typeof farmTotals>; full: boolean; onAddPiece: LandWaysProps['onAddPiece'] }) {
   const { t } = useI18n();
   const [price, setPrice] = useState<number | undefined>();
   const [problem, setProblem] = useState<string | null>(null);
@@ -191,7 +196,7 @@ function BuyWay({ missingSqm, totals, full, onAddPiece }: { missingSqm: number; 
           <Left profit={annualProfit} />
           <p className="text-copy-15">{t('land.cost.payStart', { money: formatINR(price) })}</p>
           {/* Nothing cheerful on a losing farm. */}
-          {annualProfit > 0 ? (
+          {annualProfit > 0 && !unpriced ? (
             <p className="text-copy-15">{t('land.cost.paysBack', { years: formatNumber((netInvestment + (totals.land?.priceInr ?? 0) + price) / annualProfit) })}</p>
           ) : null}
           {full ? (
