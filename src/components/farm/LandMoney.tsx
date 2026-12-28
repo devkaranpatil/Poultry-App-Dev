@@ -4,7 +4,7 @@ import { useI18n } from '@/context/I18nContext';
 import { Button } from '@/app/ui/Button';
 import { Choices } from '@/app/ui/Choices';
 import { TextEntry } from '@/app/screens/farm/TextEntry';
-import { applyActions, type FarmAction, type Refusal } from '@/lib/farmActions';
+import type { FarmAction, Refusal } from '@/lib/farmActions';
 import { areaWords, squarePlotSqm } from '@/lib/farmLand';
 import { formatNumber } from '@/lib/format';
 import { LAND_LIMITS, areaTotal } from '@/lib/houseRules';
@@ -71,8 +71,6 @@ function LandSection({ result, farm }: { result: CalculationResult; farm: Return
 
   /** Carries out the actions; the words of a refusal, or null. Cuts the farm made are kept to be told. */
   const apply = (actions: FarmAction[]): string | null => {
-    const tried = applyActions({ config, assumptions, loanTerms }, actions);
-    if (!tried.ok) return refusedBy(tried.refusal);
     const done = act(actions);
     if (!done.ok) return refusedBy(done.refusal);
     setCuts([
