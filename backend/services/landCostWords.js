@@ -54,6 +54,10 @@ means("less", "less small short kam kami chhoti chhota choti chota apuri apuro",
 means("enough", "enough sufficient kafi kaafi paryapt puresa puresi purat purte", "काफी पर्याप्त पुरेसा पुरेशी पुरेसे पुरत पुरते पुरणार");
 means("more", "more extra aur zyada jyada jast adhik ankhi", "और ज्यादा ज्यादा अधिक जास्त आणखी अजून");
 means("need", "need needs needed require chahiye chaiye pahije havi hava lagel lagega lagegi lagta lagti", "चाहिए चाहिये पाहिजे हवी हवा हवे लागेल लागेल लागते लगेगा लगेगी लगता लगती पड़ेगा पडेल");
+means("need", "padega padegi padenge", "पड़ेगी पड़ेंगे");
+means("wonder", "ghyava ghyave", "घ्यावा");
+means("filler", "some kuch thoda thodi thode thodasa kahi", "थोड़ा थोडे थोडा थोडीशी थोडं");
+means("link", "lavave", "लावावे");
 means("short", "pad pada padti padta padat", "पड़ पड पड़ती पड़ता पडत पडते पडतेय");
 means("have", "have has is are hai hain he ahe ahet aahe hota", "है हैं आहे आहेत हो");
 means("mine", "my our mera meri mere amchyakade hamara hamari apna apni apne majha majhi majhe mazya majhya amchi amcha amchya paas kade kadey majhyakade mazyakade amchyakade", "मेरा मेरी मेरे हमारा हमारी अपना अपनी अपने माझा माझी माझे माझ्या आमची आमचा आमचे माझ्याकडे आमच्याकडे पास कडे");
@@ -226,6 +230,7 @@ function wordsIn(text) {
 }
 
 const BUY_QUESTION = new RegExp(fold("^(?:kharidu|khareedu|खरीदूं|खरीदूँ)$"));
+const MUST = new RegExp(fold("^(?:padega|padegi|padenge|lagel|पड़ेगा|पड़ेगी|पड़ेंगे|लागेल)$"));
 const POLITE = /(?<![a-z])(?:please|kindly|can you|could you|will you)(?![a-z])|कृपया/;
 const OPENS_A_QUESTION = /^(?:can|could|should|shall|would|will|may|is|are|does|how|what|which|do (?:i|we|you|my|the))(?![a-z])/;
 
@@ -237,7 +242,9 @@ function isAsked(whole, said) {
   // "Ka" after a verb ends a Marathi question; "2 acre zameen ka" is the Hindi "of".
   if ((last === "का" || last === "ka") && ["can", "wonder", "have", "use", "give", "enough"].includes(said[said.length - 2]?.tag)) return true;
   // "Leni chahiye" is "should I"; "zameen chahiye" is "I want".
-  return said.some((each, i) => BUY_QUESTION.test(each.word) || each.tag === "how" || each.tag === "wonder" || (each.tag === "can" && !/^(?:will|would)$/.test(each.word)) || (each.tag === "need" && /^(?:lena|leni|karna|karni|लेना|लेनी|करना|करनी)$/.test(said[i - 1]?.word ?? "")));
+  // "घ्यावी लागेल" is "I have to take", where "घ्यावी" alone asks whether to.
+  const isMust = (i) => MUST.test(said[i + 1]?.word ?? "");
+  return said.some((each, i) => BUY_QUESTION.test(each.word) || each.tag === "how" || (each.tag === "wonder" && !isMust(i)) || (each.tag === "can" && !/^(?:will|would)$/.test(each.word)) || (each.tag === "need" && !MUST.test(each.word) && /^(?:lena|leni|karna|karni|लेना|लेनी|करना|करनी)$/.test(said[i - 1]?.word ?? "")));
 }
 
 /* ------------------------------ areas and money ------------------------------ */
@@ -422,7 +429,7 @@ const isMoreOfGround = (said) =>
 const phrases = (kind, list) => fold(list).split("|").map((phrase) => ({ kind, words: phrase.trim().split(" ") }));
 
 /** English before its verb. "I lease" alone is told, not ordered, so a subject comes only with these. */
-const BEFORE_VERB = ["", "please", "kindly", "can you", "could you", "will you", "please can you", "i want to", "we want to", "i will", "we will", "i need to", "we need to", "i would like to", "we would like to"];
+const BEFORE_VERB = ["", "please", "kindly", "can you", "could you", "will you", "please can you", "i want to", "we want to", "i will", "we will", "i need to", "we need to", "i would like to", "we would like to", "i have to", "we have to"];
 const ENGLISH_VERBS = { lease: ["lease", "rent"], buy: ["buy", "purchase"], crop: ["plant", "grow", "sow", "put"], take: ["take"] };
 
 /** `take` serves a lease or a purchase, never a crop ("मक्का चाहिए" is feed); `do` needs "kheti", "लागवड" or "खरेदी" beside it. */
@@ -439,12 +446,15 @@ const VERBS = [
   ...phrases("crop", "लगाओ | लगा दो | लगाइए | लगाना है | लगानी है | लगाना चाहता हूं | लगाएं | उगाओ | उगाना है | बोना है | बोओ | बो दो"),
   ...phrases("crop", "lava | lavaycha aahe | lavaychi aahe | lavayche aahe | lavaycha ahe | lavaychi ahe | lavaycha | lavaychi | pera | perni kara"),
   ...phrases("crop", "लावा | लावायचा आहे | लावायची आहे | लावायचे आहे | लावायचा | लावायची | लावायचे | पेरा | पेरायचे आहे | पेरायची आहे"),
+  ...phrases("take", "lena padega | leni padegi | lene padenge | लेना पड़ेगा | लेनी पड़ेगी | लेने पड़ेंगे | ghyava lagel | ghyavi lagel | ghyave lagel | घ्यावा लागेल | घ्यावी लागेल | घ्यावे लागेल"),
+  ...phrases("buy", "kharidna padega | kharidni padegi | खरीदना पड़ेगा | खरीदनी पड़ेगी"),
+  ...phrases("crop", "lagana padega | lagani padegi | लगाना पड़ेगा | लगानी पड़ेगी | lavave lagel | लावावे लागेल"),
   ...phrases("do", "karni hai | karna hai | karo | kara | karaychi aahe | karaychi ahe | karaychi"),
   ...phrases("do", "करनी है | करना है | करो | करें | करा | करायची आहे | करायची | करायचे आहे"),
 ];
 
 /** How one says one has it: "I have", "मेरे पास ... है". */
-const HAVE_ENGLISH = /^(?:i|we) have(?: got)? /;
+const HAVE_ENGLISH = /^(?:i|we) have(?: got)? (?!to )/;
 const HAVE_OTHER = new RegExp(fold("(?:^| )(?:(?:mere|hamare) (?:paas|pas)|मेरे पास|हमारे पास|majhyakade|majhya kade|mazyakade|mazya kade|amchyakade|माझ्याकडे|आमच्याकडे) (?:.* )?(?:hai|hain|है|हैं|aahe|ahe|आहे)$"));
 
 /** Small words that turn nothing round. No "to", "if", "do", "is", "give", "get", "from" or "with". */
@@ -517,6 +527,13 @@ function isHad(said, kind) {
 }
 const HELD_WORDS = new RegExp(fold("^(?:paas|pas|पास|kade|majhyakade|mazyakade|amchyakade|माझ्याकडे|आमच्याकडे|hai|hain|है|हैं|aahe|ahe|आहे)$"));
 
+const SOME = new RegExp(fold("^(?:some|kuch|thoda|thodi|thode|thodasa|kahi|कुछ|थोड़ा|थोड़ी|थोडा|थोडी|थोडे|थोडीशी|थोडं|काही)$"));
+/** "Some land", "थोड़ी और जमीन": some of the ground or of the crop, and of nothing else. */
+const isSomeOf = (said, i) => {
+  const next = said[said[i + 1]?.tag === "more" ? i + 2 : i + 1];
+  return SOME.test(said[i].word) && Boolean(next) && (next.tag === "land" || next.tag === "field" || /^(?:crop|other):/.test(next.tag));
+};
+
 /** Whether the sentence orders a `kind` and nothing else. */
 function isOrder(said, kind) {
   const found = [];
@@ -540,10 +557,10 @@ function isOrder(said, kind) {
   // An English verb opens the sentence and its object follows: "rent is 40000" and "rent 40000 a year" are no orders.
   if (verb.english) {
     const next = said[verb.end];
-    const isObject = next && (["article", "land", "field", "more"].includes(next.tag) || /^(?:crop|other):/.test(next.tag) || next.tag.startsWith("u:") || (next.tag === "number" && said[said[verb.end + 1]?.tag === "more" ? verb.end + 2 : verb.end + 1]?.tag.startsWith("u:")) || (next.word === "half" && said[verb.end + 1]));
+    const isObject = next && (isSomeOf(said, verb.end) || ["article", "land", "field", "more"].includes(next.tag) || /^(?:crop|other):/.test(next.tag) || next.tag.startsWith("u:") || (next.tag === "number" && said[said[verb.end + 1]?.tag === "more" ? verb.end + 2 : verb.end + 1]?.tag.startsWith("u:")) || (next.word === "half" && said[verb.end + 1]));
     if (!isObject) return false;
   }
-  return isMoreOfGround(said) && said.every((each, i) => (i >= verb.at && i < verb.end) || isSlot(each, kind));
+  return isMoreOfGround(said) && said.every((each, i) => (i >= verb.at && i < verb.end) || isSlot(each, kind) || isSomeOf(said, i));
 }
 
 /* ------------------------------ the wishes ------------------------------ */

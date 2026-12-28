@@ -525,6 +525,28 @@ it.each([
   'lease 1 acre at 40000 more', 'lease 1 acre for more', '1 acre kiraye pe lo aur', 'rent more for 1 acre', 'zyada kiraya 1 acre lo', 'put more maize on 2 acres',
 ])('"%s" is not read', (text) => expect(readLandCostWish(text)).toBeNull());
 
+/* ------------------------------ some land, and "I have to" ------------------------------ */
+
+it.each([
+  ['lease some land', lease()],
+  ['kuch zameen kiraye pe leni hai', lease()],
+  ['थोड़ी जमीन किराये पर लेनी है', lease()],
+  ['काही जमीन भाड्याने घ्यायची आहे', lease()],
+  ['plant some maize on 2 acres', crop('maize', TWO)],
+  ['2 एकड़ में थोड़ा मक्का लगाओ', crop('maize', TWO)],
+  ['I have to lease 1 acre', lease(on(ONE))],
+  ['we have to take 1 acre on rent', lease(on(ONE))],
+  ['I have to plant maize on 2 acres', crop('maize', TWO)],
+  ['1 एकड़ जमीन किराये पर लेनी पड़ेगी', lease(on(ONE))],
+  ['1 एकर जमीन भाड्याने घ्यावी लागेल', lease(on(ONE))],
+  ['1 acre zameen kiraye pe leni padegi', lease(on(ONE))],
+])('"%s"', (text, wish) => expect(readLandCostWish(text)).toEqual(wish));
+
+it.each([
+  'lease some birds', 'buy some feed', 'some birds on 2 acres', 'kuch murgi lo', 'थोड़ा पानी लगाओ', 'काही कोंबड्या घ्या', 'lease 1 acre some', 'some lease 1 acre',
+  'we had to lease 1 acre', 'he has to lease 1 acre', 'I have 1 acre to lease', '1 एकड़ जमीन किराये पर लेनी पड़ी', '1 एकर जमीन भाड्याने घ्यावी लागली', '1 acre zameen kiraye pe leni padi',
+])('"%s" is not read', (text) => expect(readLandCostWish(text)).toBeNull());
+
 describe.each(Object.entries(UNDERSTOOD))('%s', (_, rows) => {
   it('has at least 25 sentences', () => expect(rows.length).toBeGreaterThanOrEqual(25));
   it.each(rows)('"%s"', (text, wish) => expect(readLandCostWish(text)).toEqual(wish));
