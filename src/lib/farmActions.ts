@@ -223,6 +223,7 @@ function nameHouse(farm: FarmState, _spec: ActionSpec, { to }: FarmAction, refus
 }
 
 type LandSide = 'lengthM' | 'widthM';
+type LandNumber = 'areaSqm' | 'reservedSqm' | LandSide;
 const down = (value: number) => Math.floor(value * 100 + 1e-6) / 100;
 const up = (value: number) => Math.ceil(value * 100 - 1e-6) / 100;
 
@@ -243,7 +244,7 @@ type LandDraft = FarmLand;
  * numbers go together is seen once, when the whole list is done (settleLand).
  */
 function draftLand(draft: LandDraft, spec: ActionSpec, action: FarmAction, refuse: Refuse): LandDraft | ActionResult {
-  const field = spec.field as keyof FarmLand;
+  const field = spec.field as LandNumber;
   const { [field]: now, ...rest } = draft;
   if (action.to === null) return field === 'areaSqm' ? { areaSqm: 0 } : ({ areaSqm: 0, ...rest } as LandDraft);
   const asked = numberFrom(action, now ?? (field === 'reservedSqm' ? 0 : NaN));
@@ -261,7 +262,7 @@ function draftLand(draft: LandDraft, spec: ActionSpec, action: FarmAction, refus
 /** What a list of actions said of the land and did not take back: the area, the sides (the last one said is last) and the reserve. */
 interface LandAsked { last: FarmAction; areaSqm?: number; sides: { field: LandSide; metres: number; action: FarmAction }[]; reserve?: FarmAction }
 
-function noteLand(asked: LandAsked | null, field: keyof FarmLand, action: FarmAction, draft: LandDraft): LandAsked {
+function noteLand(asked: LandAsked | null, field: LandNumber, action: FarmAction, draft: LandDraft): LandAsked {
   const isSet = action.to !== null;
   const before: LandAsked = { ...(asked ?? { sides: [] }), last: action };
   if (field === 'reservedSqm') return { ...before, reserve: isSet ? action : undefined };
@@ -322,7 +323,7 @@ export function applyActions(farm: FarmState, actions: FarmAction[]): ActionResu
       const land = draftLand(draft, spec, action, refuse);
       if ('ok' in land) return land;
       draft = land;
-      asked = noteLand(asked, spec.field as keyof FarmLand, action, draft);
+      asked = noteLand(asked, spec.field as LandNumber, action, draft);
       continue;
     }
     const result = handlerFor(spec)(next, spec, action, refuse);
