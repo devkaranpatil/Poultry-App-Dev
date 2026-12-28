@@ -385,8 +385,9 @@ function readFit(said) {
   // "How many birds do I keep in this shed": what is there is counted, not what could be.
   if ((has(whole, KEEPS) && !canKeep) || (has(whole, TO_KEEP) && !isWished) || (has(whole, SHOULD) && !isCount)) return null;
   const fits = has(whole, FITS) || canKeep || isWished;
-  // "Is 1 acre enough for 10000 birds?" and "I want to keep 10000 birds on 1 acre" are only read with the land named.
-  const isEnough = Boolean(land) && !isCount && has(whole, NAMES.ENOUGH) && (/^is /.test(whole) || has(whole, ASKS));
+  // "Is 1 acre enough for 10000 birds?" and "I want to keep 10000 birds on 1 acre" are only read with the land named,
+  // its size or "my land".
+  const isEnough = (Boolean(land) || MY_LAND.test(whole)) && !isCount && has(whole, NAMES.ENOUGH) && (/^is /.test(whole) || has(whole, ASKS));
   if (!isCount && !isEnough && !(fits && (has(whole, ASKS) || (land && has(whole, WISHED))))) return null;
   const known = [HOW_MANY, MOST, FITS, KEEPS, COULD, TO_KEEP, SHOULD, WISHED, THIS_PLACE, HAVE, POULTRY, LAND, FIELD, HOUSE, SHEDS, ...BIRD_NAMES, ...sides, ...(isEnough ? [NAMES.ENOUGH] : [])];
   if (!isAllKnown(whole, spans, known, FIT_SMALL)) return null;
@@ -401,7 +402,8 @@ function readFit(said) {
   if (has(whole, LAND) || has(whole, FIELD)) {
     // "On my land", with no size said: the land kept on the farm, or its size is asked. Sheds alone must be ones
     // that could be, or "how many sheds on my land" counts those that stand.
-    if (!isCount || size || !MY_LAND.test(whole) || (asked.sheds && !asked.birds && !fits)) return null;
+    // "Will 5000 birds fit on my land?" asks with the number; "how many" asks for it.
+    if (size || !MY_LAND.test(whole) || (asked.sheds && !asked.birds && !fits)) return null;
     return { kind: "fit-land", ...told, ...(asked.birds === asked.sheds ? {} : { wants: asked.birds ? "birds" : "sheds" }) };
   }
   if (isCount && asked.sheds && !asked.birds) return null;
@@ -536,6 +538,40 @@ function readSameLand({ whole, land, size, birds, bird, spans }) {
   return isAllKnown(whole, spans, [SAME_LAND, MORE_BIRDS, SAME_VERB, MODAL, WANT, TO_DO, HENS], SAME_SMALL) ? { kind: "fill-land", asked: true } : null;
 }
 
+/** "How much land do I need for 5000 birds?": the land is what is asked, so none is wanted of the farmer first. */
+const HOW_BIG = exact("how (?:much|big)|kitn[aei]|kiti", "कितना|कितनी|कितने|किती");
+const NEEDED = exact(
+  "need|needs|needed|require|required|chahiye|chaiye|lag(?:egi|ega|enge|ti|ta)|lag[ae]l|pahije",
+  "चाहिए|लगेगी|लगेगा|लगती|लगता|लागेल|पाहिजे|हवी"
+);
+const NEED_SMALL = setOf(
+  COMMON, OURS, IS,
+  "do does will would be is are to keep raise rear put of i we size area plot ke liye rakhne paalne ko sathi thevayla palayla",
+  "के लिए लिये रखने पालने को साठी ठेवायला पाळायला मुझे हमें मला आम्हाला"
+);
+function readLandNeed({ whole, land, size, birds, bird, spans }) {
+  if (land || size || birds === undefined || bird === null || !has(whole, LAND) || !has(whole, HOW_BIG) || !has(whole, NEEDED)) return null;
+  return isAllKnown(whole, spans, [HOW_BIG, NEEDED, LAND, POULTRY, ...BIRD_NAMES], NEED_SMALL) ? { kind: "land-need", ...bird, birds } : null;
+}
+
+/** "I want to fit more birds": fitting them in, and never "I want more birds", which may be an order for them. */
+const FITTING = exact(
+  "fit|accommodate|basva(?:ych[aei]|ychya|yla|vya|vaychya)?|baitha(?:n[aei])?",
+  "फिट|बसवायच(?:ा|ी|े|्या)|बसवायला|बसवू|बैठाना|बैठानी|बैठाने|बिठाना|बिठानी|बिठाने"
+);
+const FIT_MORE_SMALL = setOf(
+  COMMON, OURS, IS,
+  "how can do to karna karni karne karaychya karayche aahet ahet mala mujhe hum amhala",
+  "करना करनी करने करायच्या करायचे हूं हूँ मुझे हमें मैं हम मला आम्हाला मी आम्ही आहेत"
+);
+/** "बसवायच्या आहेत", "बैठानी हैं": the verb itself says it is wished. */
+const FIT_WISHED = exact("basvaych[aei]|basvaychya|basvayla|(?:baithani|fit karni) (?:hai|hain)", "बसवायच(?:ा|ी|े|्या)|बसवायला|(?:बैठानी|बिठानी) (?:है|हैं)");
+function readFitMore({ whole, land, size, birds, bird, spans }) {
+  if (land || size || birds !== undefined || bird === null || Object.keys(bird).length > 0 || !has(whole, FITTING) || !has(whole, MORE_BIRDS)) return null;
+  if (!(has(whole, WANT) || has(whole, TO_DO) || has(whole, FIT_WISHED))) return null;
+  return isAllKnown(whole, spans, [FITTING, MORE_BIRDS, WANT, TO_DO, MODAL, LAND, HENS], FIT_MORE_SMALL) ? { kind: "fill-land", asked: true } : null;
+}
+
 /* ------------------------------ another house ------------------------------ */
 
 const NEW_ONE = exact("another|new|one more|extra|additional|ek aur|aur ek|nay[aei]|navin|nav[aie]|(?:ankh?i|aankhi|ajun) ek", "नया|नई|नये|नए|नवीन|नवा|नवे|नवी|एक और|और एक|(?:आणखी|अजून)(?: एक)?");
@@ -657,7 +693,7 @@ function readLandWish(text) {
   const manner = mannerOf(whole);
   const said = { whole, isOrder: isPlainOrder(whole, manner), sides: [...(measured ? [LENGTH, WIDTH] : []), ...(named ? [NAMES.ROOM] : [])], land, size, houses, birds: houses ? undefined : rest[0]?.value, bird: birdIn(whole), spans: [...(rest[0] ? [rest[0]] : []), ...(size?.spans ?? []), ...(land?.spans ?? [])] };
   if (houses) return manner && readSeveralHouses(said, manner);
-  const asked = readFit(said) ?? readMoreProfit(said) ?? readSameLand(said);
+  const asked = readFit(said) ?? readMoreProfit(said) ?? readSameLand(said) ?? readLandNeed(said) ?? readFitMore(said);
   if (asked) return asked;
   // What happened, or is somebody else's, is no wish.
   if (has(whole, TELLING)) return null;

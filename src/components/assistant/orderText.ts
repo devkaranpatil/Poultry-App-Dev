@@ -92,7 +92,7 @@ export function changeText(farm: FarmState, after: FarmState, t: TranslateFn, al
   if (next !== count) {
     // Sheds of another bird: what else changed is told about the sheds that are open now.
     const added = next > count ? has.filter((each) => !had.includes(each)) : [];
-    if (added.length > 0) return with_(...added.map((each) => t('order.addedBirds', { bird: bird(each) })), t('order.holds', { n: formatNumber(flockOf(after.config)) }));
+    if (added.length > 0) return with_(...added.map((each) => t('order.addedBirds', { bird: bird(each) })), t('order.holds', { n: formatNumber(birdsOnFarm(after.config)) }));
     const removed = next < count ? had.filter((each) => !has.includes(each)) : [];
     if (removed.length > 0) return with_(...removed.map((each) => t('order.removedBirds', { bird: bird(each) })));
     // Another house of a bird the farm keeps already.

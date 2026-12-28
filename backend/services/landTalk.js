@@ -276,6 +276,9 @@ function buildActions(config, birdType, shape) {
   return actions;
 }
 
+/** Said before a yes when what is told or offered keeps fewer birds than the farm has now. */
+const keepsFewer = (about, farms) => farms.some((farm) => farm && farm.figures.birds < clientFigures(about).birds) && fact("keep-now", { birds: clientFigures(about).birds });
+
 /** What is said of the most birds a plot holds, with what it rests on. */
 function mostFacts(about, land, birdType, shape) {
   const { config } = about;
@@ -287,6 +290,7 @@ function mostFacts(about, land, birdType, shape) {
   return [
     farm && loses(about, farm) && fact("more-loses"),
     fact("land-most", { birds: shape.birds, bird: birdType, sheds: shape.shedCount, lengthM: shape.length, widthM: shape.width, areaSqm: land.areaSqm, ...(farm ? { costInr: farm.figures.financedCostInr, yearInr: farm.figures.annualProfitInr } : {}) }),
+    keepsFewer(about, [farm]),
     shape.stoppedBy !== "land" && fact(shape.stoppedBy, { max: shape.stoppedBy === "shed-limit" ? LIMITS.shedCount.max : LIMITS.plannerMaxBirds }),
     others && fact("with-others"),
     land.reservedSqm > 0 && fact("reserved", { sqm: land.reservedSqm }),
@@ -342,6 +346,7 @@ function fitLand(about, wish, land) {
       [
         farm && loses(about, farm) && fact("more-loses"),
         fact("asked-fit", { asked, fits: true, bird: birdType, sheds: shape.shedCount, lengthM: shape.length, widthM: shape.width, areaSqm: land.areaSqm }),
+        keepsFewer(about, [farm]),
         spaceFact(birdType, housingSystem, own), fact("not-counted"), !(land.lengthM && land.widthM) && fact("assumed-square"),
       ],
       offered(build(shape))
@@ -362,7 +367,7 @@ function fitLand(about, wish, land) {
     const needSqm = squareNeeded(config, land, { ...config, birdType, housingSystem, stockingDensity: own, ...usual });
     if (needSqm !== null) facts.push(fact("land-needed", { needSqm, haveSqm: land.areaSqm }));
   }
-  return offerFarms(about, land, found.proposals, [...facts, spaceFact(birdType, housingSystem, own)], same ? "fill" : "none");
+  return offerFarms(about, land, found.proposals, [...facts, keepsFewer(about, found.proposals), spaceFact(birdType, housingSystem, own)], same ? "fill" : "none");
 }
 
 function setLand(about, wish, land) {
@@ -484,15 +489,29 @@ function addHouse(about, wish) {
   return { kind: "do", actions, facts: [fits === false && fact("house-misfit"), space].filter(Boolean) };
 }
 
+/** The square plot that would hold this many birds, with the farm's other houses; told, and nothing is offered. */
+function landNeed(about, { birds: asked, ...wish }) {
+  const { config } = about;
+  if (asked > LIMITS.plannerMaxBirds) return tell([fact("planner-ceiling", { max: LIMITS.plannerMaxBirds })]);
+  const birdType = birdOf(wish, config);
+  const housingSystem = housingFor(birdType, config.housingSystem);
+  const stockingDensity = ownSpace(config, birdType, housingSystem);
+  const { shedCount, length, width } = layoutSheds({ birds: asked, birdType, housingSystem, stockingDensity, land: null });
+  const needSqm = squareNeeded(config, landFor(null, config), { ...config, birdType, housingSystem, stockingDensity, shedCount, length, width });
+  if (needSqm === null) return tell([fact("no-choice")]);
+  return tell([fact("land-need", { asked, bird: birdType, needSqm }), (config.others?.length ?? 0) > 0 && fact("with-others"), spaceFact(birdType, housingSystem, stockingDensity), fact("not-counted")]);
+}
+
 /* ------------------------------ the answer ------------------------------ */
 
 /** The answer to a wish read by landWords. `words` are what was said, kept by a question about them. */
 function answer(about, wish, words) {
   const { config } = about;
   if (wish.kind === "ask-unit") return ask("land-unit", words, ["m", "ft"]);
-  if (["fit-shed", "fit-land", "add-house"].includes(wish.kind) && birdOf(wish, config) === null) return ask("land-layer", words, ["layer-floor", "layer-cage"]);
+  if (["fit-shed", "fit-land", "add-house", "land-need"].includes(wish.kind) && birdOf(wish, config) === null) return ask("land-layer", words, ["layer-floor", "layer-cage"]);
   if (wish.kind === "fit-shed") return fitShed(about, wish);
   if (wish.kind === "add-house") return addHouse(about, wish);
+  if (wish.kind === "land-need") return landNeed(about, wish);
 
   // The land said now, else the talk's, else the request's, else the farm's own.
   const land = landFor(wish.land ?? about.talk?.land ?? about.land, config);
