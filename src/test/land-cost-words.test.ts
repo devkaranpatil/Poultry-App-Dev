@@ -1,0 +1,266 @@
+/** @vitest-environment node */
+import { readFileSync } from 'fs';
+import { createRequire } from 'module';
+import { describe, expect, it } from 'vitest';
+import ORDERS from '../../datasets/eval/farm-orders.json';
+import { defaultPoultryAssumptions } from '@/lib/poultryFinance';
+import { poultryLoanTerms } from '@/lib/loan';
+import { DEFAULT_CONFIG, normalizeFarmConfig } from '@/types/farm';
+
+const require = createRequire(import.meta.url);
+const { readLandCostWish } = require('../../backend/services/landCostWords');
+const { readLandWish } = require('../../backend/services/landWords');
+const { say } = require('../../backend/services/say');
+const { runPoultryCalculation } = require('../../backend/services/poultry/calculator');
+
+const ONE = 4047;
+const TWO = 8094;
+const SHORT = { kind: 'not-enough' };
+const EITHER = { kind: 'lease-or-buy' };
+const LOAN = { kind: 'land-loan' };
+const RENT = { kind: 'highest-rent' };
+const BESIDE = { kind: 'farm-beside' };
+const MANURE = { kind: 'manure-crops' };
+const WATER = { kind: 'crop-water' };
+const DRIP = { kind: 'drip-help' };
+const lease = (more: object = {}) => ({ kind: 'lease', ...more });
+const buy = (more: object = {}) => ({ kind: 'buy', ...more });
+const crop = (id: string, areaSqm?: number) => ({ kind: 'crop', crop: id, ...(areaSqm && { areaSqm }) });
+const other = (said: string, areaSqm?: number) => ({ kind: 'crop', crop: null, said, ...(areaSqm && { areaSqm }) });
+const rent = (rentInrPerYear: number, rentPer?: string) => ({ rentInrPerYear, ...(rentPer && { rentPer }) });
+const price = (priceInr: number, pricePer?: string) => ({ priceInr, ...(pricePer && { pricePer }) });
+const on = (areaSqm: number) => ({ areaSqm });
+
+const UNDERSTOOD: Record<string, Array<[string, object]>> = {
+  en: [
+    ["I don't have enough land", SHORT],
+    ['my land is not enough', SHORT],
+    ['I need more land', SHORT],
+    ['should I lease or buy?', EITHER],
+    ['is it better to lease or buy land', EITHER],
+    ['can I lease land', EITHER],
+    ['should I buy 2 acres at 15 lakh an acre', EITHER],
+    ['can I get a loan for land', LOAN],
+    ['I want a loan to buy 2 acres', LOAN],
+    ['what is the highest rent I can pay', RENT],
+    ['how much rent can I afford for the land', RENT],
+    ['lease 1 acre at 40,000 a year', lease({ ...on(ONE), ...rent(40000) })],
+    ['lease 2 acres at 40000 per acre per year for 10 years', lease({ ...on(TWO), ...rent(40000, 'acre'), leaseYears: 10 })],
+    ['I want to take 1 acre on rent for 5000 a month', lease({ ...on(ONE), ...rent(60000, 'whole') })],
+    ['lease 2 acres for rs 80000 a year', lease({ ...on(TWO), ...rent(80000, 'whole') })],
+    ['lease 2 acres for 15 years', lease({ ...on(TWO), leaseYears: 15 })],
+    ['lease 1 acre for 2 lakh for 5 years', lease({ ...on(ONE), leaseYears: 5 })],
+    ['I want to lease land', lease()],
+    ['buy 2 acres at 15 lakh an acre', buy({ ...on(TWO), ...price(1500000, 'acre') })],
+    ['buy 2 acres for 30 lakh', buy({ ...on(TWO), ...price(3000000, 'whole') })],
+    ['buy 2 acres at 30 lakh', buy({ ...on(TWO), ...price(3000000) })],
+    ['buy 20 guntha', buy(on(2023))],
+    ['I want to buy land', buy()],
+    ['how do I farm beside the sheds', BESIDE],
+    ['how do I irrigate and farm beside the sheds?', BESIDE],
+    ['what can I grow on the remaining land', BESIDE],
+    ['can I grow maize on 2 acres', BESIDE],
+    ['put maize on 2 acres', crop('maize', TWO)],
+    ['grow sugarcane on 1 acre', crop('sugarcane', ONE)],
+    ['plant cotton', crop('cotton')],
+    ['sunflower 1 acre', crop('sunflower', ONE)],
+    ['grow wheat on 1 acre', other('wheat', ONE)],
+    ['can I use the manure on my crops', MANURE],
+    ['how many acres will my manure feed', MANURE],
+    ['how much water do my crops need', WATER],
+    ['is my water enough for the birds and crops', WATER],
+    ['water for maize', WATER],
+    ['is there a subsidy for drip irrigation', DRIP],
+    ['sprinkler scheme for 2 acres', DRIP],
+  ],
+  hi: [
+    ['मेरे पास जमीन कम है', SHORT],
+    ['जमीन कम पड़ रही है', SHORT],
+    ['और जमीन चाहिए', SHORT],
+    ['मेरे पास काफी जमीन नहीं है', SHORT],
+    ['जमीन किराये पर लूं या खरीदूं', EITHER],
+    ['क्या मैं जमीन किराये पर ले सकता हूं', EITHER],
+    ['जमीन खरीदना बेहतर है या किराये पर लेना', EITHER],
+    ['जमीन के लिए लोन मिलेगा क्या', LOAN],
+    ['क्या जमीन खरीदने के लिए बैंक से कर्ज मिल सकता है', LOAN],
+    ['ज्यादा से ज्यादा कितना किराया दे सकता हूं', RENT],
+    ['मैं जमीन का कितना किराया भर सकता हूं', RENT],
+    ['1 एकड़ जमीन 40 हजार साल के किराये पर लेनी है', lease({ ...on(ONE), ...rent(40000) })],
+    ['दो एकड़ जमीन किराये पर लो 30 हजार रुपये प्रति एकड़ सालाना', lease({ ...on(TWO), ...rent(30000, 'acre') })],
+    ['एक एकड़ जमीन पट्टे पर लेनी है 5 साल के लिए', lease({ ...on(ONE), leaseYears: 5 })],
+    ['जमीन किराये पर चाहिए', lease()],
+    ['१५ लाख का २ एकड़ खरीदना है', buy({ ...on(TWO), ...price(1500000, 'whole') })],
+    ['15 लाख प्रति एकड़ से 2 एकड़ जमीन खरीदनी है', buy({ ...on(TWO), ...price(1500000, 'acre') })],
+    ['मुझे जमीन खरीदनी है', buy()],
+    ['शेड के बगल में खेती कैसे करें', BESIDE],
+    ['शेड के पास खाली जमीन पर क्या उगाऊं', BESIDE],
+    ['2 एकड़ में मक्का लगाओ', crop('maize', TWO)],
+    ['1 एकड़ पर गन्ना लगाना है', crop('sugarcane', ONE)],
+    ['ज्वार की खेती करनी है', crop('sorghum')],
+    ['आधा एकड़ में मूंगफली लगाओ', crop('groundnut', 2023)],
+    ['एक एकड़ में प्याज लगाओ', other('onion', ONE)],
+    ['क्या मैं खाद अपनी फसल में डाल सकता हूं', MANURE],
+    ['मुर्गी की खाद खेत में कैसे इस्तेमाल करें', MANURE],
+    ['फसल को कितना पानी लगेगा', WATER],
+    ['क्या मक्का के लिए पानी काफी है', WATER],
+    ['ड्रिप सिंचाई पर सब्सिडी मिलेगी क्या', DRIP],
+    ['टपक सिंचाई के लिए अनुदान', DRIP],
+  ],
+  mr: [
+    ['माझ्याकडे पुरेशी जमीन नाही', SHORT],
+    ['जमीन कमी पडत आहे', SHORT],
+    ['आणखी जमीन पाहिजे', SHORT],
+    ['जमीन भाड्याने घेऊ की विकत घेऊ', EITHER],
+    ['जमीन भाड्याने घ्यावी का विकत', EITHER],
+    ['जमीन भाड्याने घेऊ या विकत घेऊ', EITHER],
+    ['मी जमीन भाड्याने घेऊ शकतो का', EITHER],
+    ['जमिनीसाठी कर्ज मिळेल का', LOAN],
+    ['जमीन विकत घेण्यासाठी कर्ज', LOAN],
+    ['जमीन खरेदी करायला बँक लोन मिळू शकते का', LOAN],
+    ['जास्तीत जास्त किती भाडे देऊ शकतो', RENT],
+    ['1 एकर जमीन 40 हजार वर्षाला भाड्याने घ्यायची आहे', lease({ ...on(ONE), ...rent(40000) })],
+    ['दोन एकर जमीन भाड्याने घ्या एकरी 30 हजार वार्षिक', lease({ ...on(TWO), ...rent(30000, 'acre') })],
+    ['एक एकर जमीन 10 वर्षांसाठी भाड्याने घ्यायची आहे', lease({ ...on(ONE), leaseYears: 10 })],
+    ['मला जमीन भाड्याने घ्यायची आहे', lease()],
+    ['दोन एकर जमीन 30 लाख रुपयांना विकत घ्यायची आहे', buy({ ...on(TWO), ...price(3000000) })],
+    ['एकरी 15 लाख प्रमाणे 2 एकर जमीन खरेदी करायची आहे', buy({ ...on(TWO), ...price(1500000, 'acre') })],
+    ['15 लाख एकरी 2 एकर जमीन खरेदी करायची आहे', buy({ ...on(TWO), ...price(1500000, 'acre') })],
+    ['मला जमीन विकत घ्यायची आहे', buy()],
+    ['शेडच्या बाजूला शेती कशी करू', BESIDE],
+    ['शेडच्या बाजूला काय लावू', BESIDE],
+    ['उरलेल्या जमिनीत काय पेरू शेती', BESIDE],
+    ['2 एकरात मका लावा', crop('maize', TWO)],
+    ['एक एकरावर ऊस लावायचा आहे', crop('sugarcane', ONE)],
+    ['कापूस लागवड 1 एकर', crop('cotton', ONE)],
+    ['अर्धा एकर भुईमूग', crop('groundnut', 2023)],
+    ['सोयाबीन पेरणी 2 एकर', crop('soybean', TWO)],
+    ['एक एकर कांदा लावा', other('onion', ONE)],
+    ['कोंबडी खत पिकांसाठी वापरू शकतो का', MANURE],
+    ['शेतात खत कसे वापरू', MANURE],
+    ['पिकांना किती पाणी लागेल', WATER],
+    ['मक्याला पाणी पुरेसे आहे का', WATER],
+    ['ठिबक सिंचनासाठी अनुदान मिळेल का', DRIP],
+    ['तुषार सिंचन योजना', DRIP],
+  ],
+  hinglish: [
+    ['mere paas zameen kam hai', SHORT],
+    ['zameen kam pad rahi hai', SHORT],
+    ['aur zameen chahiye', SHORT],
+    ['zameen kiraye pe lu ya kharidu', EITHER],
+    ['zameen lease pe loon ya kharid loon', EITHER],
+    ['kya main zameen kiraye pe le sakta hu', EITHER],
+    ['zameen ke liye loan milega kya', LOAN],
+    ['zameen kharidne ke liye bank loan chahiye', LOAN],
+    ['jamin sathi karj milel ka', LOAN],
+    ['zyada se zyada kitna kiraya de sakta hu', RENT],
+    ['do acre zameen kiraye pe leni hai 40 hazaar saal', lease({ ...on(TWO), ...rent(40000) })],
+    ['1 acre lease pe lo 40000 saal ka', lease({ ...on(ONE), ...rent(40000) })],
+    ['2 acre zameen 5 saal ke liye lease pe leni hai', lease({ ...on(TWO), leaseYears: 5 })],
+    ['ek acre zameen ka bhada 4000 mahina', lease({ ...on(ONE), ...rent(48000) })],
+    ['15 lakh ka 2 acre zameen kharidni hai', buy({ ...on(TWO), ...price(1500000, 'whole') })],
+    ['do acre zameen kharidni hai 15 lakh per acre', buy({ ...on(TWO), ...price(1500000, 'acre') })],
+    ['mujhe 2 acre zameen kharidni hai', buy(on(TWO))],
+    ['shed ke bagal mein kheti kaise kare', BESIDE],
+    ['shed ke paas khali zameen pe kya ugau', BESIDE],
+    ['2 acre mein makka lagao', crop('maize', TWO)],
+    ['1 acre pe ganna lagana hai', crop('sugarcane', ONE)],
+    ['jowar ki kheti karni hai', crop('sorghum')],
+    ['1 acre jwari lava', crop('sorghum', ONE)],
+    ['urad 1 acre', crop('blackgram', ONE)],
+    ['til lagao 20 guntha', crop('sesame', 2023)],
+    ['ek acre me pyaz lagao', other('onion', ONE)],
+    ['khaad fasal mein use kar sakte hai kya', MANURE],
+    ['murgi ki khad khet mein daal sakta hu', MANURE],
+    ['fasal ko kitna paani lagega', WATER],
+    ['drip irrigation pe subsidy milegi kya', DRIP],
+  ],
+};
+
+/** Not this reader's, or not clear enough to act on. */
+const NOT_OURS: string[] = [
+  // Refusals are never orders.
+  'no', 'no lease', "don't lease", 'do not buy land', 'I do not want to buy land', "I don't need more land",
+  'lease 1 acre nahi', 'zameen nahi kharidni', 'zameen kiraye pe nahi leni', 'जमीन नहीं खरीदनी', 'जमीन विकत घ्यायची नाही', 'मक्का मत लगाओ', 'without buying land',
+  // The other way round, or already done.
+  'give my land on rent', 'rent out 1 acre', 'zameen kiraye pe de do', 'जमीन भाड्याने द्यायची आहे', 'I leased 1 acre', 'I bought 2 acres', 'sell 1 acre', 'my neighbour bought 2 acres',
+  // The sheds, their loan and their things.
+  'I need a loan of 10 lakh', 'mujhe 10 lakh loan chahiye', 'मुझे लोन चाहिए', 'loan for the shed', 'shed ke liye loan', 'rent a shed', 'शेड किराये पर लेना है', 'buy a shed', 'add another shed beside my shed', 'subsidy for a shed',
+  // Feed, birds and prices.
+  'maize feed price', 'maize price', 'मक्का का भाव', 'feed them maize', 'murgiyon ko makka khilao', 'how much water do the birds need', 'मुर्गियों को कितना पानी चाहिए', 'कोंबड्यांना किती पाणी लागते', 'buy 500 chicks', 'buy maize',
+  'sell the manure', 'खत विकायचे आहे', 'what is the manure price', 'what is the rent of land', 'zameen ka kiraya kitna hai', 'how much does land cost',
+  // Less land wanted, not too little of it.
+  'zameen kam karo', 'जमीन कम करो', 'जमीन कमी करा', 'कम जमीन चाहिए', 'less land needed',
+  // Words that fit two readings, or nothing.
+  '10 acres', 'maize', 'मक्का', '2 lakh', 'rent', 'loan', 'lease 1 acre at 500', 'buy 2 acres 3 acres', 'lease 1 acre at 40000 or 50000 a year', 'maize and wheat on 2 acres', 'put maize on 2', 'lease -1 acre', 'lease 2,3 acres',
+  'I want to farm broilers', 'my farm', 'how many birds on 2 acres', 'I have 2 acres', 'land', 'water', 'drip', 'subsidy', 'irrigation', 'the land is flooded', '',
+];
+
+describe.each(Object.entries(UNDERSTOOD))('%s', (_, rows) => {
+  it('has at least 25 sentences', () => expect(rows.length).toBeGreaterThanOrEqual(25));
+  it.each(rows)('"%s"', (text, wish) => expect(readLandCostWish(text)).toEqual(wish));
+});
+
+describe('near misses', () => {
+  it.each(NOT_OURS)('"%s" is not read', (text) => expect(readLandCostWish(text)).toBeNull());
+});
+
+describe('crops', () => {
+  it.each(Object.entries({ rice: 'धान', sugarcane: 'ऊस', groundnut: 'moongphali', sorghum: 'jwari', maize: 'makka', ragi: 'नाचणी', cotton: 'kapus', blackgram: 'उड़द', soybean: 'soya bean', sesame: 'तिल', sunflower: 'सूर्यफूल' }))('%s', (id, name) => {
+    expect(readLandCostWish(`${name} 1 acre`)).toEqual(crop(id, ONE));
+  });
+});
+
+describe('speed', () => {
+  const HOSTILE = ['lease ', 'a ', '1 ', '1,', 'साढ़े ', 'do do ', 'zyada se ', "n't ", ' ', 'x', 'क', '9', 'sq. ', 'can you '].map((part) => part.repeat(10000).slice(0, 10000));
+  it('reads 10,000 characters of hostile text in under 50 ms', () => {
+    for (const text of HOSTILE) {
+      const from = performance.now();
+      readLandCostWish(text);
+      expect(performance.now() - from).toBeLessThan(50);
+    }
+  });
+  it('and the longest it does read', () => {
+    for (const text of HOSTILE) {
+      const from = performance.now();
+      readLandCostWish(text.slice(0, 500));
+      expect(performance.now() - from).toBeLessThan(50);
+    }
+  });
+});
+
+/**
+ * What the guide reads today stays its own, with two overlaps that whoever wires this reader in must settle by the
+ * order of the two. landWords' "land-short" says the same as `not-enough`. And a sum in lakh makes say() offer a farm
+ * for that budget, so "15 lakh ka 2 acre zameen kharidni hai" has to come here first.
+ */
+describe('nothing the guide reads today is taken', () => {
+  const config = normalizeFarmConfig({ ...DEFAULT_CONFIG, state: 'Maharashtra', district: 'Nagpur' });
+  const farm = { config, assumptions: defaultPoultryAssumptions(config.birdType, config.farmingModel, config.state), loanTerms: poultryLoanTerms(config.birdType) };
+  const isTaken = (text: string) => {
+    const wish = readLandCostWish(text);
+    if (!wish || (wish.kind === 'not-enough' && readLandWish(text)?.kind === 'land-short')) return false;
+    const today = say({ text, ...farm, runCalculation: runPoultryCalculation }).kind;
+    return today !== 'unclear' && !(today === 'offer' && wish.priceInr >= 1e5);
+  };
+
+  it('of the order set', () => {
+    const texts = [...ORDERS.requests, ...ORDERS.harder].map((each) => each.say);
+    expect(texts.filter(isTaken)).toEqual([]);
+    expect(texts.filter((text) => readLandCostWish(text) && readLandCostWish(text).kind !== 'not-enough')).toEqual([]);
+  });
+
+  it('of the land, talk and order tests', () => {
+    const files = ['land-words', 'land-guide', 'land-guide-fix', 'land-guide-last', 'land-guide-farmer', 'land-guide-ui', 'farm-talk', 'farm-orders', 'bargain', 'order-text', 'backend-ai-orders', 'spoken-farms'];
+    const texts = files.flatMap((name) => {
+      const path = `src/test/${name}.test.${/(?:farmer|-ui)$/.test(name) ? 'tsx' : 'ts'}`;
+      return [...readFileSync(path, 'utf8').matchAll(/'((?:\\.|[^'\\\n])*)'|"((?:\\.|[^"\\\n])*)"/g)].map((match) => (match[1] ?? match[2]).replace(/\\(.)/g, '$1'));
+    });
+    expect(texts.length).toBeGreaterThan(1000);
+    expect([...new Set(texts)].filter(isTaken)).toEqual([]);
+  }, 60000);
+
+  it('of the sentences this reader takes', () => {
+    const texts = Object.values(UNDERSTOOD).flat().map(([text]) => text);
+    expect(texts.filter(isTaken)).toEqual([]);
+  }, 60000);
+});
