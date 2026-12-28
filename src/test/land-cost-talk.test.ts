@@ -45,7 +45,7 @@ const taken = (farm: FarmState, actions: FarmAction[]) => {
 type Want = { fact: string } | { ask: string };
 const FOUR: Array<[string, Want, string[]]> = [
   ['not enough', { fact: 'cost-ways' }, ["I don't have enough land", 'मेरे पास जमीन कम है', 'माझ्याकडे पुरेशी जमीन नाही', 'mere paas zameen kam hai']],
-  ['lease or buy', { fact: 'cost-need-rent' }, ['should I lease or buy?', 'जमीन किराये पर लूं या खरीदूं', 'जमीन भाड्याने घेऊ की विकत घेऊ', 'zameen kiraye pe lu ya kharidu']],
+  ['lease or buy', { ask: 'land-cost-rent' }, ['should I lease or buy?', 'जमीन किराये पर लूं या खरीदूं', 'जमीन भाड्याने घेऊ की विकत घेऊ', 'zameen kiraye pe lu ya kharidu']],
   ['land loan', { fact: 'cost-bank-check' }, ['can I get a loan for land', 'जमीन के लिए लोन मिलेगा क्या', 'जमिनीसाठी कर्ज मिळेल का', 'zameen ke liye loan milega kya']],
   ['highest rent', { fact: 'cost-rent-basis' }, ['what is the highest rent I can pay', 'ज्यादा से ज्यादा कितना किराया दे सकता हूं', 'जास्तीत जास्त किती भाडे देऊ शकतो', 'zyada se zyada kitna kiraya de sakta hu']],
   ['farm beside', { fact: 'cost-beside' }, ['how do I irrigate and farm beside the sheds?', 'शेड के बगल में खेती कैसे करें', 'शेडच्या बाजूला शेती कशी करू', 'shed ke bagal mein kheti kaise kare']],
@@ -137,7 +137,8 @@ describe('a lease and a purchase are only offered', () => {
     expect(size.question?.id).toBe('land-cost-area');
     const money = reply(size, '1 एकर');
     expect(money.question?.id).toBe('land-cost-money');
-    expect(reply(money, '40000').question?.id).toBe('land-cost-money');
+    expect(reply(money, '500').question?.id).toBe('land-cost-money');
+    expect(reply(money, '30000').offer?.find((each) => each.action === 'landParts')?.to).toEqual([{ kind: 'lease', areaSqm: 4047, rentInrPerYear: 30000 }]);
     expect(reply(money, '40,000 a year').offer?.find((each) => each.action === 'landParts')?.to).toEqual([{ kind: 'lease', areaSqm: 4047, rentInrPerYear: 40000 }]);
   });
 
@@ -161,9 +162,10 @@ describe('a lease and a purchase are only offered', () => {
   });
 
   it('warns about a lease, with the law marked to verify', () => {
-    const warned = hear('lease 1 acre at 40000 a year for 3 years').facts!.filter((each) => each.id === 'cost-warn');
+    const facts = hear('lease 1 acre at 40000 a year for 3 years').facts!;
+    const warned = facts.filter((each) => each.id === 'cost-warn');
     expect(warned.map((each) => each.warn)).toEqual(expect.arrayContaining(['lease-shorter-than-loan', 'lease-mh-written-registered', 'lease-mh-tribal-collector', 'lease-mh-scheduled-area']));
-    expect(factsText(warned, t)).toContain('Verify');
+    expect(factsText(facts, t)).toContain('Verify');
   });
 });
 
@@ -209,8 +211,8 @@ describe('questions are answered from the farm and change nothing', () => {
   });
 
   it('gives no share of drip help before the years of a lease are known', () => {
-    const lease = (leaseYears?: number) => farmOf({ areaSqm: 8094, parts: [{ kind: 'lease', areaSqm: 4047, ...(leaseYears ? { leaseYears } : {}) }] });
-    expect(ids(hear('drip subsidy', lease()))).toEqual(['cost-drip-years']);
+    const lease = (leaseYears?: number) => farmOf({ areaSqm: 4047, parts: [{ kind: 'lease', areaSqm: 4047, ...(leaseYears ? { leaseYears } : {}) }] });
+    expect(hear('drip subsidy', lease()).question?.id).toBe('land-cost-years');
     expect(factsText(hear('drip subsidy', lease()).facts, t)).not.toMatch(/55|45/);
     expect(ids(hear('drip subsidy', lease(3)))).toEqual(['cost-drip-lease']);
     expect(factOf(hear('drip subsidy', lease(10)), 'cost-drip')).toMatchObject({ small: 55, other: 45, leased: true });
@@ -295,7 +297,8 @@ describe('a rent or price that was not given', () => {
 
   it('is said of rents and of prices, in four ways of speaking', () => {
     for (const text of ['should I lease or buy?', 'जमीन किराये पर लूं या खरीदूं', 'जमीन भाड्याने घेऊ की विकत घेऊ', 'zameen kiraye pe lu ya kharidu', 'what is the highest rent I can pay']) {
-      const answer = hear(text, bare);
+      let answer = hear(text, bare);
+      for (const said of ['40000', '15 lakh', '10 years']) if (answer.question) answer = reply(answer, said, bare);
       expect(factOf(answer, 'cost-uncounted'), text).toMatchObject({ rents: 1, prices: 1 });
     }
     expect(factsText(hear('what is the highest rent I can pay', bare).facts, t)).toContain('price of 1 bought piece is not given');
@@ -321,5 +324,6 @@ it('has the same words in three languages', async () => {
   const hi = (await import('@/i18n/messages.hi')) as Record<string, object>;
   const mr = (await import('@/i18n/messages.mr')) as Record<string, object>;
   expect(mine(Object.values(hi)[0])).toEqual(mine(all.en));
-  expect(mine(Object.values(mr)[0])).toEqual(mine(all.en));
+  expect(mine(mr.mr)).toEqual(mine(all.en));
+  expect(mr.mr).not.toBe(hi.hi);
 });

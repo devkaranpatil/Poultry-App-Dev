@@ -5,7 +5,7 @@
 const ACTIONS = require("../../shared/farm-actions.json");
 const QUESTION_WORDS = require("../../shared/question-words.json");
 const { bargain, isGoal, namesMoney, namesProfit } = require("./bargain");
-const { answerLandCost, answerLandCostAsked } = require("./landCostTalk");
+const { answerLandCost, answerLandCostAsked, askAgain } = require("./landCostTalk");
 const { answerLandAsked, answerLandWish, landBeyondLimit, refillLand } = require("./landTalk");
 const { withPlacings } = require("./placings");
 const { isForAdvisor, readAnswer, readHouse, readHouseOrder, readOrder, withoutNumbers } = require("./orders");
@@ -24,7 +24,7 @@ const BARGAINS = new Set(["birds", "bird", "housing", "farmingModel", "roof", "r
  *   | { kind: "ask", question: object, talk?: object } | { kind: "unclear" } | { kind: "invalid", errors: object }}
  */
 /** The questions about the farmer's land: while one is open, a size said is not the shed's unless the words name it. */
-const LAND_QUESTIONS = new Set(["land-size", "land-layer", "land"]);
+const LAND_QUESTIONS = new Set(["land-size", "land-layer", "land", ...["area", "own", "size", "money", "per", "rent", "price", "years"].map((each) => `land-cost-${each}`)]);
 const HOUSE_SAID = /(?<![a-z])(?:houses?|coops?)(?![a-z])/;
 const namesShed = (text) => [SHED, POULTRY_HOUSE, HOUSE_SAID].some((pattern) => tidy(text).search(pattern) !== -1);
 const changesShed = (answer) => [...(answer.actions ?? []), ...(answer.question?.choices ?? []).flatMap((each) => each.actions)].some((each) => ["length", "width", "sheds"].includes(each.action));
@@ -57,14 +57,15 @@ function say(input, isGuarded = false) {
 
   const bargaining = (isGoal, ground) => converse({ ground, text, talk, question, isGoal, config: now.config, assumptions: now.assumptions, land, runCalculation, refill: (so, allowed) => refillLand(about, so, allowed) });
 
-  // More land than the planner takes is said before a talk can keep it.
-  const beyond = landBeyondLimit(about);
-  if (beyond) return beyond;
-  // The answer to a question about paying for land or about a crop (services/landCostTalk.js).
+  // The answer to a question about paying for land or about a crop (services/landCostTalk.js) is read first: "40000 per
+  // acre" is money there, and not forty thousand acres.
   if (question?.id?.startsWith("land-cost-") || question?.id === "land-size") {
     const answered = answerLandCostAsked(about);
     if (answered) return answered;
   }
+  // More land than the planner takes is said before a talk can keep it.
+  const beyond = landBeyondLimit(about);
+  if (beyond) return beyond;
   if (question?.words || question?.id === "land") {
     const answered = answerLandAsked(about);
     if (answered) return answered;
@@ -72,7 +73,10 @@ function say(input, isGuarded = false) {
       const other = say(input, true);
       // Numbers nobody can place ("100 by 50 by 20 feet") may be the land's; a question is the advisor's.
       const isUnread = other.kind === "unclear" && readNumbers(text).length > 0 && !isQuestion(text);
-      return changesShed(other) || other.question?.id === "what-number" || isUnread ? { kind: "ask", question, ...(talk ? { talk } : {}) } : other;
+      if (changesShed(other) || other.question?.id === "what-number" || isUnread) return { kind: "ask", question, ...(talk ? { talk } : {}) };
+      // Our own question is asked once more, rather than lost, when nothing else could be made of the words.
+      const once = other.kind === "unclear" && !isQuestion(text) ? askAgain(question, text) : null;
+      return once ? { ...once, ...(talk ? { talk } : {}) } : other;
     }
   } else if (question?.id === "which-house") {
     const again = { kind: "ask", question };
@@ -84,6 +88,8 @@ function say(input, isGuarded = false) {
     // words that describe one. Only what tells or offers, the question of the land's size and the advisor get through.
     const other = say({ text, config, assumptions, loanTerms, land, question: null, talk, runCalculation });
     if (other.kind === "tell") {
+      // What was offered for land has no yes while a house is being asked about: the house first.
+      if (other.offer && other.facts?.some((each) => each.id.startsWith("cost-"))) return again;
       const { offer: _offer, ...told } = other;
       return told;
     }

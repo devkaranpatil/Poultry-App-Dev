@@ -715,22 +715,13 @@ function wishIn(text, said, whole, isUnsure) {
 /** What of a sentence can be read at all; null when a word of it is not known. */
 const readable = (text) => (typeof text === "string" && text.length <= MAX_CHARS && !ODD_COMMA(text) ? wordsIn(text) : null);
 
-/**
- * A rent or price said in answer to the guide's question, read as an order's figures are: `{ rentInrPerYear |
- * priceInr, rentPer | pricePer, leaseYears, moneyUnclear }`. Null when the words are none.
- */
-function readLandCostFigures(kind, text) {
-  const found = readable(text);
-  return found ? orderFor(kind, found.said) : null;
-}
-
-/** The crops the app has norms for that a sentence names, and the area it says, if any. */
+/** The crops a sentence names, those the app has norms for apart from the others, and the area it says, if any. */
 function namedCrops(text) {
   const found = readable(text);
-  if (!found) return { crops: [] };
-  const crops = [...new Set(found.said.filter((each) => each.tag.startsWith("crop:")).map((each) => each.tag.slice(5)))];
+  if (!found) return { crops: [], others: [] };
+  const [crops, others] = ["crop:", "other:"].map((kind) => [...new Set(found.said.filter((each) => each.tag.startsWith(kind)).map((each) => each.tag.slice(kind.length)))]);
   const area = areaIn(found.said);
-  return { crops, ...(area?.areaSqm && !area.per ? { areaSqm: area.areaSqm } : {}) };
+  return { crops, others, ...(area?.areaSqm && !area.per ? { areaSqm: area.areaSqm } : {}) };
 }
 
-module.exports = { namedCrops, readLandCostFigures, readLandCostWish };
+module.exports = { namedCrops, readLandCostWish };

@@ -1,5 +1,6 @@
 import type { useI18n } from '@/context/I18nContext';
 import { formatINR, formatNumber } from '@/lib/format';
+import { CROPS } from '@/lib/cropPlan';
 import { landMissing } from '@/lib/landMissing';
 import type { FarmFact } from '@/services/calculation.service';
 import { optionKey } from '@/types/farm';
@@ -10,7 +11,7 @@ import type { FarmLand } from '@/types/land';
 type TranslateFn = ReturnType<typeof useI18n>['t'];
 
 /** Crops with water figures have their names with the drawing of the land; the others only here. */
-const WITH_FIGURES = new Set(['rice', 'sugarcane', 'groundnut', 'sorghum', 'maize', 'ragi', 'cotton', 'blackgram', 'soybean', 'sesame', 'sunflower']);
+const WITH_FIGURES = new Set<string>(CROPS.map((crop) => crop.id));
 export const cropName = (id: unknown, t: TranslateFn) => t(WITH_FIGURES.has(String(id)) ? `land.crop.${String(id)}` : `land.talk.crop.${String(id)}`);
 
 /** That rents and prices not given are not counted; '' when none is missing. */
@@ -25,6 +26,10 @@ export function missingText(land: FarmLand | null | undefined, t: TranslateFn): 
   return uncountedText(rents, prices, t);
 }
 
+/** Warnings that are read aloud; the other rules of leasing, with their Act, are on the screen only. */
+const SPOKEN_WARNINGS = new Set(['lease-years-missing', 'lease-shorter-than-loan', 'lease-shorter-than-scheme', 'lease-build-permission']);
+export const isShownOnly = (fact: FarmFact) => fact.id === 'cost-law-act' || (fact.id === 'cost-warn' && !SPOKEN_WARNINGS.has(String(fact.warn)));
+
 export function costFactText(fact: FarmFact, t: TranslateFn, area: (sqm: number) => string): string {
   const say = (key: string, vars?: Record<string, string | number>) => t(`land.talk.${key}`, vars);
   const num = (key: string) => formatNumber(Number(fact[key]));
@@ -34,6 +39,7 @@ export function costFactText(fact: FarmFact, t: TranslateFn, area: (sqm: number)
   const crop = () => cropName(fact.crop, t);
   const join = (...said: string[]) => said.filter(Boolean).join(' ');
   const list = (group: string, ids: unknown) => (ids as string[]).map((id) => say(`${group}.${id}`)).join(', ');
+  const both = (group: string, ids: unknown) => (ids as string[]).map((id) => say(`${group}.${id}`)).join(` ${say('and')} `);
 
   switch (fact.id) {
     case 'cost-uncounted':
@@ -45,6 +51,12 @@ export function costFactText(fact: FarmFact, t: TranslateFn, area: (sqm: number)
       const said = say(`${fact.id === 'cost-had-part' ? 'had' : 'add'}${kind}`, vars);
       return join(said, fact.years ? say('forYears', { n: num('years') }) : '');
     }
+    case 'cost-fill-part': {
+      const kind = fact.kind === 'buy' ? 'Buy' : 'Lease';
+      return join(say(`fill${kind}`, { area: ground(), amount: money('amountInr') }), fact.years ? say('forYears', { n: num('years') }) : '');
+    }
+    case 'cost-crop-unnamed':
+      return say('crop-unnamed', { crop: crop() });
     case 'cost-year-after':
       return say('yearAfter', { before: year('beforeInr'), after: year('yearInr') });
     case 'cost-less-room':
@@ -74,18 +86,23 @@ export function costFactText(fact: FarmFact, t: TranslateFn, area: (sqm: number)
       return say('manure', { tonnes: num('tonnes'), n: num('n'), p: num('p'), k: num('k') });
     case 'cost-manure-acres': {
       const short = fact.short as unknown as string[];
-      return join(say('manureAcres', { area: ground(), crop: crop() }), short.length ? say('manureShort', { list: list('nutrient', short) }) : '');
+      return join(say('manureAcres', { nutrient: say(`nutrient.${String(fact.limitedBy)}`), area: ground(), crop: crop() }), short.length ? say('manureShort', { list: both('nutrient', short) }) : '');
     }
     case 'cost-manure-share':
       return Number(fact.pct) > 0 ? say('manureShare', { pct: num('pct') }) : say('manureShareNone');
-    case 'cost-drip':
-      return join(say(fact.leased ? 'dripLeased' : 'drip', { small: num('small'), other: num('other') }), say('dripOnce'));
+    case 'cost-drip': {
+      // Which ground it is for, said once: one's own, a lease long enough, and what a shorter lease does not get.
+      const which = !fact.own ? 'dripLeasedOnly' : fact.barred ? 'dripOwnOnly' : fact.leased ? 'dripOnLease' : '';
+      return join(say('drip', { small: num('small'), other: num('other') }), which ? say(which) : '', say('dripOnce'));
+    }
     case 'cost-drip-lease':
       return say('dripLease', { years: num('years') });
     case 'cost-beside': {
       const kept = Number(fact.keptSqm) > 0 ? say('besideKept', { area: ground('keptSqm'), free: ground('undecidedSqm') }) : say('besideNone');
       return join(kept, Number(fact.moreSqm) > 0 ? say('besideMore', { area: ground('moreSqm') }) : say('besideFull'));
     }
+    case 'cost-other-size':
+      return say('other-size', { birds: num('birds') });
     case 'cost-ways':
       return say('ways', { area: ground() });
     case 'cost-way-fewer':
@@ -109,9 +126,10 @@ export function costFactText(fact: FarmFact, t: TranslateFn, area: (sqm: number)
       if (fact.askedYears !== undefined) vars.asked = num('askedYears');
       if (fact.scheme !== undefined) vars.scheme = String(fact.scheme);
       const said = say(`warn.${String(fact.warn)}`, vars);
-      if (!fact.source) return said;
-      return join(said, say(fact.verified === false ? 'sourceVerify' : 'source', { source: String(fact.source) }));
+      return fact.section ? join(said, say('section', { section: String(fact.section) })) : said;
     }
+    case 'cost-law-act':
+      return say(fact.verified === false ? 'actVerify' : 'act', { act: String(fact.act) });
     case 'cost-bank': {
       const name = String(fact.name);
       return join(

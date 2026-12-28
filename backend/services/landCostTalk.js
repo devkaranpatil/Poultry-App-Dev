@@ -4,14 +4,14 @@
 // facts are ids with numbers (all begin "cost-"); the browser words them.
 
 const { NORMS } = require("../data/poultry/norms");
-const { LAND_LIMITS, LAND_MONEY } = require("../validators/houseRules");
+const { LAND_LIMITS, LAND_MONEY, MAX_PARTS, MAX_USES, SLACK_SQM } = require("../validators/houseRules");
 const { footprintsOf, landFor } = require("./bargain");
-const { namedCrops, readLandCostFigures, readLandCostWish } = require("./landCostWords");
+const { fitsOn } = require("./placings");
+const { ask, askAgain, givenOf, readArea, readCompare, readMoney, readPer } = require("./landCostReplies");
+const { namedCrops, readLandCostWish } = require("./landCostWords");
 const { answerLandAsked, answerLandShort, landLimit, squareNeeded } = require("./landTalk");
 const { landUnitSaid, readLandWish } = require("./landWords");
-const { numbersAsDigits, tidy } = require("./spokenNumbers");
-const { words } = require("./orderWords");
-const { readLand: spokenLand } = require("./talk");
+const { withoutGoal } = require("./talk");
 const { acresFed, cropWater, dripHelp, manureNutrients, pumpHours } = require("./poultry/cropPlan");
 const { LAND_LOAN_BANKS, LAND_RULES, bankFit, highestRent, landLoan, landWarnings, leaseOrBuy } = require("./poultry/landCost");
 const { fitOnLand, readLand } = require("./poultry/landFit");
@@ -20,10 +20,6 @@ const { sectionQuantities } = require("./poultry/sections");
 const { SQM_PER_ACRE } = require("./poultry/shedLayout");
 const LOAN_SHARES = require("../../shared/poultry-loan.json");
 
-/** The longest a question's words may be (validators/requestSchemas.js). */
-const MAX_WORDS = 500;
-/** As validators/houseRules.js takes them: pieces of land, uses of the kept ground, and the rounding allowed. */
-const [MAX_PARTS, MAX_USES, SLACK_SQM] = [3, 6, 0.1];
 /** Ground smaller than this is not offered for a crop. */
 const LEAST_CROP_SQM = 25;
 
@@ -40,8 +36,9 @@ const yearOf = (result) => (result.farm ?? result).returns.annualProfit;
 const rentOf = (result) => result.farm?.land?.rentInrPerYear ?? 0;
 const losing = (about) => yearOf(about.result) <= 0 && fact("cost-losing");
 
-/** The land the farm has: its own setting, else what was said of it before. */
-const landNow = (about, given = {}) => landFor(about.talk?.land ?? about.land ?? (given.ownSqm ? { areaSqm: given.ownSqm } : null), about.config);
+/** The land the farm has: its own setting and nothing else, else what was said of it. */
+const saidOwn = ({ ownSqm, ownLengthM, ownWidthM }) => (ownSqm ? { areaSqm: ownSqm, ...(ownLengthM ? { lengthM: ownLengthM, widthM: ownWidthM } : {}) } : null);
+const landNow = (about, given = {}) => landFor(about.config.land ? null : (about.talk?.land ?? about.land ?? saidOwn(given)), about.config);
 const partsOf = (about) => about.config.land?.parts ?? [];
 const usesOf = (about) => about.config.land?.uses ?? [];
 
@@ -65,92 +62,76 @@ function withLand(about, land) {
   return calc.errors ? null : calc.result;
 }
 
-/* ------------------------------ questions ------------------------------ */
+/* ------------------------------ answers to our questions ------------------------------ */
 
-const CHOICES_OF = { "land-cost-per": ["per-acre", "in-all"] };
-/** A question keeps the farmer's sentence and, under it, what has been answered since. */
-function ask(id, sentence, given) {
-  const said = Object.keys(given).length > 0 ? `${sentence}\n${JSON.stringify(given)}` : sentence;
-  if (said.length > MAX_WORDS) return tell([fact("cost-say-shorter")]);
-  return { kind: "ask", question: { id, words: said, choices: (CHOICES_OF[id] ?? []).map((choice) => ({ id: choice, actions: [] })) } };
-}
-
-const within = (value, min, max) => typeof value === "number" && Number.isFinite(value) && value >= min && value <= max;
-/** What was answered before, from the browser: only known figures, each inside its limits. */
-function givenOf(line) {
-  let read;
-  try {
-    read = JSON.parse(line ?? "{}");
-  } catch {
-    return {};
+/** What an answer to each question adds to what is known; `{ again }` to ask it once more, null for no answer. */
+function answeredBy(about, wish, question, given) {
+  const { text } = about;
+  if (question === "land-cost-area" || question === "land-cost-own" || question === "land-cost-size") {
+    const size = readArea(text);
+    if (!size?.areaSqm) return size;
+    if (question === "land-cost-area") return { areaSqm: size.areaSqm };
+    return { ownSqm: size.areaSqm, ...(size.lengthM ? { ownLengthM: size.lengthM, ownWidthM: size.widthM } : {}) };
   }
-  const { areaSqm, ownSqm, rentInrPerYear, priceInr, leaseYears, per } = read ?? {};
-  const { min, max } = LAND_LIMITS.areaSqm;
-  return {
-    ...(within(areaSqm, min, max) ? { areaSqm } : {}),
-    ...(within(ownSqm, min, max) ? { ownSqm } : {}),
-    ...(within(rentInrPerYear, 0, LAND_MONEY.max) ? { rentInrPerYear } : {}),
-    ...(within(priceInr, 0, LAND_MONEY.max) ? { priceInr } : {}),
-    ...(within(leaseYears, 1, 99) ? { leaseYears } : {}),
-    ...(per === "acre" || per === "whole" ? { per } : {}),
-  };
-}
-
-const PER_ACRE = words("(?:per|each|every|an?) acre|ekri|(?:har|prati) (?:ek |acre )?(?:acre|ekar)|per-acre", "एकरी|(?:हर|प्रति|प्रत्येक|दर) (?:एक )?(?:एकड़|एकर)(?:ला|ाला|ाचे)?");
-const IN_ALL = words("in all|in total|total|altogether|whole|all of it|for all|kul|ek?un|sab ka|poore ka|in-all", "कुल|एकूण|सब का|सबका|पूरे का|सगळ्याचे|सगळ्याचा|संपूर्ण");
-const BARE_NUMBER = /^\D{0,3}\d[\d,]*(?:\.\d+)?\D{0,3}$/;
-
-/** A size said in answer to a question, in sq m; null when the words are no size. */
-function sizeSaid(text) {
-  const land = readLand(spokenLand(text) ?? readLandWish(text)?.land);
-  // Whole sq m, as a size in an order is taken.
-  return land && !landLimit(land) ? Math.round(land.areaSqm) : null;
+  if (question === "land-cost-money") {
+    const kind = wish.kind.endsWith("buy") ? "buy" : "lease";
+    const read = readMoney(kind, text);
+    if (!read || read.again) return read;
+    const { amount, per, years } = read;
+    return { ...(amount === undefined ? {} : { [kind === "buy" ? "priceInr" : "rentInrPerYear"]: amount }), ...(per ? { per } : {}), ...(years ? { leaseYears: years } : {}) };
+  }
+  if (question === "land-cost-per") {
+    const per = readPer(text, given.areaSqm ?? wish.areaSqm);
+    return per ? { per } : null;
+  }
+  const asked = { "land-cost-rent": "rent", "land-cost-price": "price", "land-cost-years": "years" }[question];
+  return asked ? readCompare(asked, text) : null;
 }
 
 /** The answer to a question asked above; null when the words are no answer to it. */
 function answerLandCostAsked(about) {
   const { text, question } = about;
   const [sentence = "", line] = String(question.words ?? "").split("\n");
-  const wish = readLandCostWish(sentence);
-  if (!wish) return null;
+  const read = readLandCostWish(sentence);
+  // "I need more land" is read by the land reader alone, and asks for the land's size here.
+  const wish = read ?? (question.id === "land-cost-size" && readLandWish(sentence) ? { kind: "not-enough" } : null);
+  // A whole new order or question about land is read as itself.
+  if (!wish || readLandCostWish(text)) return null;
   // landTalk asked for the land's size: its answer, with the ways out.
   if (question.id === "land-size") {
-    const size = wish.kind === "not-enough" ? sizeSaid(text) : null;
-    return size ? withWaysOut(about, answerLandAsked(about), landFor({ areaSqm: size }, about.config)) : null;
+    const size = wish.kind === "not-enough" ? readArea(text) : null;
+    if (!size?.areaSqm) return null;
+    const answered = answerLandAsked(about);
+    if (answered) return withWaysOut(about, answered, landNow(about, { ownSqm: size.areaSqm }));
+    // "Do guntha", which the land reader does not read.
+    return answerWish(about, wish, sentence, { ownSqm: size.areaSqm });
   }
-  const given = givenOf(line);
-  let more = null;
-  if (question.id === "land-cost-area" || question.id === "land-cost-own") {
-    const size = sizeSaid(text);
-    if (size) more = question.id === "land-cost-area" ? { areaSqm: size } : { ownSqm: size };
-  } else if (question.id === "land-cost-money") {
-    const kind = wish.kind.endsWith("buy") ? "buy" : "lease";
-    const read = readLandCostFigures(kind, text);
-    const amount = kind === "buy" ? "priceInr" : "rentInrPerYear";
-    if (read?.[amount] !== undefined) {
-      const per = read.rentPer ?? read.pricePer;
-      more = { [amount]: read[amount], ...(per ? { per } : {}), ...(read.leaseYears ? { leaseYears: read.leaseYears } : {}) };
-    } else if (read?.moneyUnclear) return ask(question.id, sentence, given);
-  } else if (question.id === "land-cost-per") {
-    const said = tidy(text);
-    const found = [["acre", PER_ACRE], ["whole", IN_ALL]].filter(([, pattern]) => said.search(pattern) !== -1);
-    if (found.length === 1 && said.length <= 60) more = { per: found[0][0] };
-  } else return null;
-  if (more) return answerWish(about, wish, sentence, { ...given, ...more });
-  // A number with nothing to say what it counts: asked again.
-  return BARE_NUMBER.test(numbersAsDigits(text)) ? ask(question.id, sentence, given) : null;
+  const { again, ...given } = givenOf(line);
+  const more = answeredBy(about, wish, question.id, given);
+  if (!more) return null;
+  if (more.again) return ask(question.id, sentence, { ...given, ...(again ? { again } : {}) });
+  return answerWish(about, wish, sentence, { ...given, ...more });
 }
 
 /* ------------------------------ lease and buy: offered ------------------------------ */
 
+/** The warnings about these leases: each rule with its section, and the Act they are from named once at the end. */
 function lawFacts(about, parts) {
   const names = new Map((about.result.schemes?.schemes ?? []).map((scheme) => [scheme.id, scheme.name]));
   const shedLoanYears = about.loan && about.loan.loanSharePct > 0 ? about.loan.tenureYears : undefined;
-  return landWarnings({ parts, state: about.config.state, shedLoanYears, schemes: about.result.schemes?.schemes }).map(({ id, vars }) => {
+  let act = null;
+  const facts = landWarnings({ parts, state: about.config.state, shedLoanYears, schemes: about.result.schemes?.schemes }).map(({ id, vars }) => {
     const source = LAND_RULES.find((rule) => rule.id === vars.rule)?.source;
-    return fact("cost-warn", { ...vars, warn: id, ...(vars.scheme ? { scheme: names.get(vars.scheme) ?? vars.scheme } : {}), ...(source ? { source: source.document, verified: source.verified } : {}) });
+    const [, name, section, copy] = /^(.*), section (.*), (PRS copy)$/.exec(source?.document ?? "") ?? [];
+    if (name) act = { act: `${name}, ${copy}`, verified: source.verified && (act?.verified ?? true) };
+    return fact("cost-warn", { ...vars, warn: id, ...(vars.scheme ? { scheme: names.get(vars.scheme) ?? vars.scheme } : {}), ...(section ? { section } : {}) });
   });
+  // What is said aloud: the years and the right to build. The other rules are on the screen, after that line.
+  const isSpoken = (each) => SPOKEN_WARNINGS.has(each.warn);
+  const shown = facts.filter((each) => !isSpoken(each));
+  return [...facts.filter(isSpoken), shown.length > 0 && fact("cost-law-screen"), ...shown, act && fact("cost-law-act", act)].filter(Boolean);
 }
+const SPOKEN_WARNINGS = new Set(["lease-years-missing", "lease-shorter-than-loan", "lease-shorter-than-scheme", "lease-build-permission"]);
 
 function offerPiece(about, wish, sentence, given) {
   const isHeld = wish.kind.startsWith("has-");
@@ -159,27 +140,36 @@ function offerPiece(about, wish, sentence, given) {
   const areaSqm = given.areaSqm ?? wish.areaSqm;
   if (areaSqm === undefined) return ask("land-cost-area", sentence, given);
   const amount = given[amountKey] ?? wish[amountKey];
-  if (amount === undefined) return ask("land-cost-money", sentence, given);
+  const years = kind === "lease" ? (given.leaseYears ?? wish.leaseYears) : undefined;
+  const parts = partsOf(about);
+  // Pieces of this kind and size the farm has: "I have 1 acre on lease at 40000" fills one that has no figure.
+  const held = isHeld ? parts.filter((each) => each.kind === kind && isSame(each.areaSqm, areaSqm)) : [];
+  const lacksYears = years && held.find((each) => each.leaseYears === undefined && each[amountKey] !== undefined);
+  if (amount === undefined && !lacksYears) return ask("land-cost-money", sentence, given);
   // Of one acre, the rate and the whole are the same; of any other ground, words that name neither are asked about.
   const per = given.per ?? (given[amountKey] !== undefined ? undefined : wish[perKey]);
-  if (!per && !isSame(areaSqm, SQM_PER_ACRE)) return ask("land-cost-per", sentence, given);
-  const total = Math.round(per === "acre" ? amount * acresOf(areaSqm) : amount);
+  if (amount !== undefined && !per && !isSame(areaSqm, SQM_PER_ACRE)) return ask("land-cost-per", sentence, given);
+  const total = amount === undefined ? undefined : Math.round(per === "acre" ? amount * acresOf(areaSqm) : amount);
   if (total > LAND_MONEY.max) return tell([fact("cost-money-too-big")]);
 
   const land = landNow(about, given);
   if (!land) return ask("land-cost-own", sentence, given);
-  const parts = partsOf(about);
-  if (parts.length >= MAX_PARTS) return tell([fact("cost-parts-full", { max: MAX_PARTS })]);
-  const years = given.leaseYears ?? wish.leaseYears;
-  const part = { kind, areaSqm, [amountKey]: total, ...(kind === "lease" && years ? { leaseYears: years } : {}) };
-  if (isHeld) {
-    if (parts.some((each) => each.kind === kind && isSame(each.areaSqm, areaSqm) && each[amountKey] === total)) return tell([fact("cost-part-already")]);
+  const problem = landLimit(land);
+  if (problem) return tell([problem]);
+  const bare = total !== undefined && held.find((each) => each[amountKey] === undefined);
+  const filled = bare || (years && held.find((each) => each.leaseYears === undefined && each[amountKey] !== undefined && (total === undefined || each[amountKey] === total)));
+  if (isHeld && !filled) {
+    if (held.some((each) => each[amountKey] === total)) return tell([fact("cost-part-already")]);
     if (sum(parts, "areaSqm") + areaSqm > land.areaSqm + SLACK_SQM) return tell([fact("cost-parts-over", { haveSqm: land.areaSqm })]);
   }
+  if (!filled && parts.length >= MAX_PARTS) return tell([fact("cost-parts-full", { max: MAX_PARTS })]);
   const areaAfter = isHeld ? land.areaSqm : round2(land.areaSqm + areaSqm);
   if (areaAfter > LAND_LIMITS.areaSqm.max) return tell([fact("land-too-big", { acres: 500 })]);
 
-  const list = [...parts, part];
+  const part = filled
+    ? { ...filled, [amountKey]: filled[amountKey] ?? total, ...(years ? { leaseYears: filled.leaseYears ?? years } : {}) }
+    : { kind, areaSqm, [amountKey]: total, ...(years ? { leaseYears: years } : {}) };
+  const list = filled ? parts.map((each) => (each === filled ? part : each)) : [...parts, part];
   const isNewArea = !about.config.land || areaAfter !== about.config.land.areaSqm;
   const { lengthM, widthM, ...rest } = land;
   const next = { ...rest, ...(isNewArea ? {} : { lengthM, widthM }), areaSqm: areaAfter, parts: list };
@@ -189,10 +179,12 @@ function offerPiece(about, wish, sentence, given) {
   return tell(
     [
       losing(about),
-      fact(isHeld ? "cost-had-part" : "cost-add-part", { kind, areaSqm, amountInr: total, ...(years && kind === "lease" ? { years } : {}), totalSqm: areaAfter }),
+      fact(filled ? "cost-fill-part" : isHeld ? "cost-had-part" : "cost-add-part", { kind, areaSqm, amountInr: part[amountKey], ...(years ? { years: part.leaseYears } : {}), totalSqm: areaAfter }),
+      isNewArea && land.lengthM && about.config.land?.lengthM && fact("cost-sides-lost"),
       fact("cost-year-after", { beforeInr: yearOf(about.result), yearInr: yearOf(after) }),
       kind === "buy" && fact("cost-price-apart"),
-      ...(kind === "lease" ? lawFacts(about, list) : []),
+      // The rules are about the piece being offered, not about the other leases of the farm.
+      ...(kind === "lease" ? lawFacts(about, [part]) : []),
     ],
     { offer }
   );
@@ -200,14 +192,21 @@ function offerPiece(about, wish, sentence, given) {
 
 /* ------------------------------ a crop: offered ------------------------------ */
 
-/** The most ground that can be kept with every shed still placed; what is kept now when the sheds do not fit as it is. */
+/** Placing many sheds takes a while, so the search for the most kept ground stops after this many tries. */
+const KEPT_STEPS = 8;
+
+/**
+ * The most ground that can be kept with every shed still placed, or a little less: never more. What is kept now when
+ * the sheds do not fit as it is. Counted with the request's other placings (services/placings.js).
+ */
 function mostKept(land, houses) {
   const kept = land.reservedSqm ?? 0;
-  const fits = (reservedSqm) => fitOnLand({ ...land, reservedSqm }, houses).fits;
+  const fits = (reservedSqm) => fitsOn({ ...land, reservedSqm }, houses);
   if (!fits(kept)) return kept;
-  let [low, high] = [kept, land.areaSqm];
-  if (fits(high)) return high;
-  for (let i = 0; i < 30 && high - low > 0.5; i++) {
+  // The sheds' own floors can never be kept ground.
+  const floor = houses.reduce((total, house) => total + house.length * house.width * house.shedCount, 0);
+  let [low, high] = [kept, Math.max(kept, land.areaSqm - floor)];
+  for (let i = 0; i < KEPT_STEPS && high - low > 1; i++) {
     const middle = (low + high) / 2;
     if (fits(middle)) low = middle;
     else high = middle;
@@ -220,23 +219,33 @@ function offerCrop(about, wish, sentence, given) {
   if (areaSqm === undefined) return ask("land-cost-area", sentence, given);
   const land = landNow(about, given);
   if (!land) return ask("land-cost-own", sentence, given);
+  // Land said in a talk or an answer is the browser's to send: outside the planner's limits nothing is offered.
+  const problem = landLimit(land);
+  if (problem) return tell([problem]);
   const uses = usesOf(about);
   if (uses.length >= MAX_USES) return tell([fact("cost-uses-full", { max: MAX_USES })]);
   const crop = wish.crop ?? undefined;
-  if (wish.kind === "has-crop" && uses.some((use) => use.kind === "crop" && use.crop === crop && isSame(use.areaSqm, areaSqm))) return tell([fact("cost-crop-already", { crop: crop ?? wish.said, areaSqm })]);
+  // A crop without figures is kept without its name, so two such cannot be told apart: neither is "already there".
+  const same = uses.some((use) => use.kind === "crop" && use.crop === crop && isSame(use.areaSqm, areaSqm));
+  if (wish.kind === "has-crop" && crop && same) return tell([fact("cost-crop-already", { crop, areaSqm })]);
 
   const kept = land.reservedSqm ?? 0;
   const used = sum(uses, "areaSqm");
-  const room = Math.max(0, mostKept(land, footprintsOf(about.config)) - used);
+  const houses = footprintsOf(about.config);
+  const fits = fitsOn(land, houses);
+  // What was asked is tried first; the search is only for the most that can be offered instead.
+  const wanted = used + areaSqm;
+  const takes = wanted <= kept + SLACK_SQM || (fits && wanted <= land.areaSqm + SLACK_SQM && fitsOn({ ...land, reservedSqm: Math.min(wanted, land.areaSqm) }, houses));
+  const room = takes ? areaSqm : Math.max(0, mostKept(land, houses) - used);
   const offered = areaSqm <= room + SLACK_SQM ? areaSqm : Math.floor(room);
-  const fits = fitOnLand(land, footprintsOf(about.config)).fits;
   if (offered < Math.min(LEAST_CROP_SQM, areaSqm)) return tell([fact("cost-no-room", { areaSqm }), !fits && fact("now-misfit")]);
 
   const use = { kind: "crop", areaSqm: offered, ...(crop ? { crop } : {}), ...(wish.irrigation ? { irrigation: wish.irrigation } : {}) };
   const reserved = Math.min(land.areaSqm, Math.max(kept, Math.ceil((used + offered) * 100 - 1e-6) / 100));
+  // Ground said to be kept in a talk is not yet on the farm, so it is part of the offer.
   const offer = [
     ...(about.config.land ? [] : [{ action: "landArea", to: land.areaSqm }]),
-    ...(reserved > kept ? [{ action: "landReserved", to: reserved }] : []),
+    ...(reserved > (about.config.land?.reservedSqm ?? 0) ? [{ action: "landReserved", to: reserved }] : []),
     { action: "landUses", to: [...uses, use] },
   ];
   const water = cropWater(use);
@@ -247,6 +256,8 @@ function offerCrop(about, wish, sentence, given) {
       reserved > kept && fact("cost-kept", { sqm: reserved, fromSqm: kept }),
       water ? fact("cost-water-crop", { crop, areaSqm: offered, litresDay: Math.round(water.litresPerDay), litresSeason: Math.round(water.litresPerSeason) }) : fact("cost-crop-nofigure", { crop: wish.said }),
       water?.noFigureForMethod && fact("cost-water-method"),
+      !crop && fact("cost-crop-unnamed", { crop: wish.said }),
+      !crop && same && fact("cost-crop-unnamed-there"),
       fact("cost-crop-profit"),
     ],
     { offer }
@@ -270,6 +281,10 @@ function withWaysOut(about, base, land) {
   if (!base?.facts || !land || landLimit(land)) return base;
   const missing = missingSqm(about, land);
   const facts = [losing(about), ...base.facts];
+  // Where a farm to choose from holds as many birds as now, it is the sheds' size that stops them, and that is said.
+  const birds = base.now?.birds;
+  const holds = !fitOnLand(land, footprintsOf(about.config)).fits && birds > 0 && Boolean(base.proposals?.some((each) => each.figures.birds >= birds));
+  if (holds) facts.push(fact("cost-other-size", { birds }));
   if (missing) {
     const [first] = base.proposals ?? [];
     const year = yearOf(about.result);
@@ -277,7 +292,7 @@ function withWaysOut(about, base, land) {
     const price = costAt(about, "buy", "priceInr", missing);
     facts.push(
       fact("cost-ways", { areaSqm: missing }),
-      first && fact("cost-way-fewer", { birds: first.figures.birds, yearInr: first.figures.annualProfitInr }),
+      first && first.figures.birds < birds && fact("cost-way-fewer", { birds: first.figures.birds, yearInr: first.figures.annualProfitInr }),
       rent === null ? fact("cost-need-rent", { areaSqm: missing }) : fact("cost-way-lease", { areaSqm: missing, amountInr: rent, yearInr: year - rent }),
       price === null ? fact("cost-need-price", { areaSqm: missing }) : fact("cost-way-buy", { areaSqm: missing, amountInr: price, yearInr: year })
     );
@@ -285,31 +300,35 @@ function withWaysOut(about, base, land) {
   return { ...base, facts: facts.filter(Boolean) };
 }
 
-function leaseOrBuyAnswer(about) {
-  const land = landNow(about);
-  const areaSqm = missingSqm(about, land) ?? SQM_PER_ACRE;
-  const rent = costAt(about, "lease", "rentInrPerYear", areaSqm);
-  const price = costAt(about, "buy", "priceInr", areaSqm);
+/** Compares leasing and buying. A figure the farm does not have is asked for, one at a time; nothing is added. */
+function leaseOrBuyAnswer(about, sentence, given) {
+  const areaSqm = missingSqm(about, landNow(about, given)) ?? SQM_PER_ACRE;
+  // A figure said to compare is an acre's, unless it was said to be for all of it.
+  const saidFor = (amount, whole) => (amount === undefined ? null : Math.round(whole ? amount : amount * acresOf(areaSqm)));
+  const rent = saidFor(given.rentInrPerYear, given.rentWhole) ?? costAt(about, "lease", "rentInrPerYear", areaSqm);
+  if (rent === null) return ask("land-cost-rent", sentence, given);
+  const price = saidFor(given.priceInr, given.priceWhole) ?? costAt(about, "buy", "priceInr", areaSqm);
+  if (price === null) return ask("land-cost-price", sentence, given);
+  if (rent > LAND_MONEY.max || price > LAND_MONEY.max) return tell([fact("cost-money-too-big")]);
   const loan = partsOf(about).find((part) => part.kind === "buy" && part.loan)?.loan;
   const lease = partsOf(about).find((part) => part.kind === "lease" && part.leaseYears);
-  const years = loan?.tenureYears ?? lease?.leaseYears;
-  const compared = leaseOrBuy({ areaSqm, rentInrPerYear: rent ?? undefined, priceInr: price ?? undefined, loan, years });
+  const years = given.leaseYears ?? loan?.tenureYears ?? lease?.leaseYears;
+  if (!years) return ask("land-cost-years", sentence, given);
+  const compared = leaseOrBuy({ areaSqm, rentInrPerYear: rent, priceInr: price, loan, years });
   const sides = ["lease", "buy"].filter((side) => compared[side]).map((side) => fact(`cost-compare-${side}`, { areaSqm, years: compared.years, atStartInr: Math.round(compared[side].atStart), perYearInr: Math.round(compared[side].perYear), inAllInr: Math.round(compared[side].inAll) }));
-  const wanted = partsOf(about).filter((part) => part.kind === "lease");
-  return tell([
-    losing(about),
-    ...sides,
-    rent === null && fact("cost-need-rent", { areaSqm }),
-    price === null && fact("cost-need-price", { areaSqm }),
-    !years && (rent !== null || price !== null) && fact("cost-need-years"),
-    ...lawFacts(about, wanted.length > 0 ? wanted : [{ kind: "lease" }]).filter((each) => each.warn !== "lease-years-missing"),
-  ]);
+  // The comparison first; the rules follow, for a lease of these years.
+  return tell([losing(about), ...sides, fact("cost-compare-add"), ...lawFacts(about, [{ kind: "lease", leaseYears: years }])]);
 }
 
 function loanAnswer(about) {
   const bought = partsOf(about).filter((part) => part.kind === "buy" && part.priceInr > 0);
   const part = bought.find((each) => each.loan) ?? bought[0];
+  const figuresOf = (each) => {
+    const figures = landLoan(each);
+    return figures && fact("cost-loan-figures", { priceInr: each.priceInr, loanInr: Math.round(figures.loanAmount), marginInr: Math.round(figures.margin), installmentInr: Math.round(figures.installment), frequency: figures.terms.frequency });
+  };
   const figures = part ? landLoan(part) : null;
+  const loans = bought.map(figuresOf).filter(Boolean);
   const asked = figures
     ? { loanInr: figures.loanAmount, years: figures.terms.tenureYears, moratoriumMonths: figures.terms.moratoriumMonths, marginPct: 100 - figures.terms.loanSharePct, frequency: figures.terms.frequency }
     : {};
@@ -322,8 +341,10 @@ function loanAnswer(about) {
     ];
   });
   return tell([
+    losing(about),
     fact("cost-loan-separate"),
-    figures && fact("cost-loan-figures", { priceInr: part.priceInr, loanInr: Math.round(figures.loanAmount), marginInr: Math.round(figures.margin), installmentInr: Math.round(figures.installment), frequency: figures.terms.frequency }),
+    ...loans,
+    figures && loans.length > 1 && fact("cost-loan-first"),
     !part && fact("cost-loan-need-price"),
     part && !figures && fact("cost-loan-need-terms"),
     ...banks,
@@ -363,7 +384,7 @@ function cropWaterAnswer(about, sentence) {
   const named = namedCrops(sentence);
   const own = usesOf(about).filter((use) => use.kind === "crop" && use.crop);
   let uses = own;
-  if (named.crops.length > 0) {
+  if (named.crops.length > 0 || named.others.length > 0) {
     uses = named.crops.flatMap((crop) => {
       const held = own.filter((use) => use.crop === crop);
       return !named.areaSqm && held.length > 0 ? held : [{ kind: "crop", crop, areaSqm: named.areaSqm ?? SQM_PER_ACRE }];
@@ -383,8 +404,9 @@ function cropWaterAnswer(about, sentence) {
   const perHour = about.config.land?.waterLitresPerHour;
   const hours = pumpHours(total, perHour);
   return tell([
-    uses.length === 0 && fact("cost-no-crop"),
+    uses.length === 0 && named.others.length === 0 && fact("cost-no-crop"),
     ...facts,
+    ...named.others.map((crop) => fact("cost-crop-nofigure", { crop })),
     fact("cost-water-birds", { litresDay: Math.round(birds) }),
     crops > 0 && fact("cost-water-total", { litresDay: Math.round(total) }),
     crops > 0 && isOtherMethod && fact("cost-water-method"),
@@ -404,7 +426,7 @@ function manureAnswer(about, sentence) {
   if (!(kg > 0)) return tell([fact("cost-manure-none"), ...advice]);
   const nutrients = manureNutrients(kg);
   const source = NORMS.sources[NORMS.birdTypes["layer-cage"].sources?.manureKgPerBirdPerWeek];
-  const crops = namedCrops(sentence).crops;
+  const { crops, others } = namedCrops(sentence);
   const planted = crops.length > 0 ? crops : usesOf(about).map((use) => use.crop).filter(Boolean);
   const crop = planted.find((id) => acresFed(nutrients, id)) ?? "maize";
   const fed = acresFed(nutrients, crop);
@@ -412,23 +434,27 @@ function manureAnswer(about, sentence) {
   return tell([
     fact("cost-manure", { tonnes: Math.round(kg / 100) / 10, n: Math.round(nutrients.n), p: Math.round(nutrients.p2o5), k: Math.round(nutrients.k2o), verified: source?.verified === true }),
     notCounted && fact("cost-manure-part"),
-    fed && fact("cost-manure-acres", { crop, areaSqm: fed.acres * SQM_PER_ACRE, short: fed.short }),
-    planted.some((id) => id !== crop) && fact("cost-manure-dose"),
+    fed && fact("cost-manure-acres", { crop, areaSqm: fed.acres * SQM_PER_ACRE, limitedBy: fed.limitedBy, short: fed.short }),
+    (others.length > 0 || planted.some((id) => id !== crop)) && fact("cost-manure-dose"),
     fact("cost-manure-share", { pct: share }),
     ...advice,
   ]);
 }
 
-function dripAnswer(about) {
-  const leases = partsOf(about).filter((part) => part.kind === "lease");
-  const known = leases.map((part) => part.leaseYears).filter(Boolean);
-  const lease = leases.length === 0 ? undefined : { years: known.length === leases.length ? Math.min(...known) : undefined };
+/** Drip help: told when there is ground of one's own or one lease long enough, with which ground; else asked. */
+function dripAnswer(about, sentence, given) {
+  const leases = partsOf(about).filter((part) => part.kind === "lease").map((part) => part.leaseYears ?? given.leaseYears);
   const areaSqm = sum(usesOf(about).filter((use) => use.kind === "crop"), "areaSqm") || SQM_PER_ACRE;
-  const [small, other] = [true, false].map((isSmall) => dripHelp({ small: isSmall, areaSqm, lease }));
-  // Without the years of a lease no share is shown.
-  if (small.blockedBy === "lease-unknown") return tell([fact("cost-drip-years")]);
-  if (small.blockedBy === "lease") return tell([fact("cost-drip-lease", { years: lease.years })]);
-  return tell([fact("cost-drip", { small: small.percent, other: other.percent, leased: leases.length > 0 })]);
+  const [small, other] = [true, false].map((isSmall) => dripHelp({ small: isSmall, areaSqm }));
+  const long = leases.filter((years) => years && !dripHelp({ small: true, areaSqm, lease: { years } }).blockedBy);
+  const land = about.config.land;
+  const own = leases.length === 0 || (Boolean(land) && land.areaSqm - sum(partsOf(about).filter((part) => part.kind === "lease"), "areaSqm") > SLACK_SQM);
+  if (!own && long.length === 0) {
+    // Without the years of a lease no share is shown.
+    if (leases.some((years) => !years)) return ask("land-cost-years", sentence, given);
+    return tell([fact("cost-drip-lease", { years: Math.max(...leases) })]);
+  }
+  return tell([fact("cost-drip", { small: small.percent, other: other.percent, own, leased: long.length > 0, barred: long.length < leases.length })]);
 }
 
 function besideAnswer(about, sentence) {
@@ -459,9 +485,9 @@ function byKind(about, wish, sentence, given) {
     case "has-crop":
       return offerCrop(about, wish, sentence, given);
     case "not-enough":
-      return given.ownSqm ? notEnough({ ...about, land: { areaSqm: given.ownSqm } }, sentence) : notEnough(about, sentence);
+      return notEnough(given.ownSqm ? { ...about, land: saidOwn(given) } : about, sentence);
     case "lease-or-buy":
-      return leaseOrBuyAnswer(about);
+      return leaseOrBuyAnswer(about, sentence, given);
     case "land-loan":
       return loanAnswer(about);
     case "highest-rent":
@@ -471,9 +497,9 @@ function byKind(about, wish, sentence, given) {
     case "manure-crops":
       return manureAnswer(about, sentence);
     case "drip-help":
-      return dripAnswer(about);
+      return dripAnswer(about, sentence, given);
     case "farm-beside":
-      return besideAnswer(given.ownSqm ? { ...about, land: { areaSqm: given.ownSqm } } : about, sentence);
+      return besideAnswer(given.ownSqm ? { ...about, land: saidOwn(given) } : about, sentence);
     default:
       return null;
   }
@@ -488,7 +514,11 @@ function loanOf({ config, loanTerms }) {
 
 /** Areas said in guntha, square feet or acres are told back in that unit. */
 function answerWish(about, wish, sentence, given) {
-  const found = byKind({ ...about, loan: loanOf(about) }, wish, sentence, given);
+  // With land on the farm, land named for a goal in the talk is not this farm's: everything here builds on the farm's.
+  const talk = about.config.land && about.talk?.land ? { ...about.talk, land: undefined } : about.talk;
+  let found = byKind({ ...about, talk, ...(about.config.land ? { land: null } : {}), loan: loanOf(about) }, wish, sentence, given);
+  // Land told in answer is kept in the talk, so that it is not asked for again.
+  if (given.ownSqm && found && found.kind !== "ask" && !found.talk) found = { ...found, talk: { ...(about.talk ?? withoutGoal(null)), land: saidOwn(given) } };
   const unit = landUnitSaid(sentence);
   if (!found?.facts || !unit) return found;
   return { ...found, facts: found.facts.map((each) => (Object.keys(each).some((key) => /[sS]qm$/.test(key)) ? { ...each, unit } : each)) };
@@ -500,4 +530,4 @@ function answerLandCost(about) {
   return wish && answerWish(about, wish, about.text.trim().replace(/\s*\n\s*/g, " "), {});
 }
 
-module.exports = { answerLandCost, answerLandCostAsked };
+module.exports = { answerLandCost, answerLandCostAsked, askAgain };

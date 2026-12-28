@@ -7,6 +7,7 @@ import { changedFields, type FarmState } from '@/lib/farmState';
 import { flockSize } from '@/lib/flock';
 import { formatINR, formatNumber } from '@/lib/format';
 import type { ServerQuestion } from '@/services/calculation.service';
+import type { LandPart } from '@/types/land';
 import { optionKey, type FarmConfig } from '@/types/farm';
 import { cropName } from './landCostText';
 import { areaText, houseLabel, houseSpoken, type LandUnit } from './landText';
@@ -85,6 +86,18 @@ function added<T>(had: T[], list: T[]): T[] {
   });
 }
 
+/** The rent, price or lease years a piece did not have before, or has anew. */
+function filledText(had: LandPart, has: LandPart, t: TranslateFn, unit?: LandUnit): string[] {
+  const area = areaText(has.areaSqm, t, unit);
+  const said = (key: string, vars: Record<string, string>) => t(`land.talk.said.${key}`, { area, ...vars });
+  const [was, now] = [had, has] as Array<Partial<{ rentInrPerYear: number; priceInr: number; leaseYears: number }>>;
+  return [
+    now.rentInrPerYear !== undefined && now.rentInrPerYear !== was.rentInrPerYear ? said('rentSet', { amount: formatINR(now.rentInrPerYear) }) : '',
+    now.priceInr !== undefined && now.priceInr !== was.priceInr ? said('priceSet', { amount: formatINR(now.priceInr) }) : '',
+    now.leaseYears !== undefined && now.leaseYears !== was.leaseYears ? said('yearsSet', { n: formatNumber(now.leaseYears) }) : '',
+  ].filter(Boolean);
+}
+
 /** What changed in the leased and bought pieces and in what the kept ground is for. */
 function piecesText(had: FarmConfig['land'], has: NonNullable<FarmConfig['land']>, t: TranslateFn, unit?: LandUnit): string[] {
   const said: string[] = [];
@@ -99,6 +112,9 @@ function piecesText(had: FarmConfig['land'], has: NonNullable<FarmConfig['land']
         const key = `land.talk.said.added${part.kind === 'lease' ? 'Lease' : 'Buy'}${money === undefined ? (part.kind === 'lease' ? 'NoRent' : 'NoPrice') : ''}`;
         said.push(t(key, { area: areaText(part.areaSqm, t, unit), amount: formatINR(money ?? 0) }));
       }
+    } else if (parts.length === oldParts.length && parts.every((part, i) => part.kind === oldParts[i].kind && part.areaSqm === oldParts[i].areaSqm)) {
+      // A figure given to a piece that was there: what was filled in.
+      parts.forEach((part, i) => said.push(...filledText(oldParts[i], part, t, unit)));
     } else said.push(t('land.talk.said.parts', { area: areaText(areaOfAll(parts), t, unit) }));
   }
   if (JSON.stringify(uses) !== JSON.stringify(oldUses)) {

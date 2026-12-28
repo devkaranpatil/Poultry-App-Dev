@@ -230,4 +230,4 @@ function normalizeFarmLand(land) {
   };
 }
 
-module.exports = { HOUSE_FIELDS, LAND_FIELDS, LAND_LIMITS, LAND_MONEY, LOAN_FREQUENCIES, LOAN_RULES, keepLandExtras, PLACE_FIELDS, MAX_HOUSES, MAX_HOUSE_NAME, MAX_HOUSE_NO, cleanHouseName, compareHouseIds, fillHouseIds, houseIdProblem, isHouseId, isPlain, landProblem, normalizeFarmLand, pick };
+module.exports = { HOUSE_FIELDS, LAND_FIELDS, LAND_LIMITS, LAND_MONEY, LOAN_FREQUENCIES, LOAN_RULES, keepLandExtras, PLACE_FIELDS, MAX_PARTS, MAX_USES, SLACK_SQM, MAX_HOUSES, MAX_HOUSE_NAME, MAX_HOUSE_NO, cleanHouseName, compareHouseIds, fillHouseIds, houseIdProblem, isHouseId, isPlain, landProblem, normalizeFarmLand, pick };

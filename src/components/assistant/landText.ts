@@ -4,7 +4,7 @@ import { houses } from '@/lib/shedGroups';
 import { SQM_PER_GUNTHA, SQM_PER_SQFT } from '@/lib/startAnswers';
 import type { FarmFact } from '@/services/calculation.service';
 import { optionKey, type FarmConfig } from '@/types/farm';
-import { costFactText } from './landCostText';
+import { costFactText, isShownOnly } from './landCostText';
 import { rupees } from './words';
 
 /** The guide's words about land, space and houses: the server sends what it found (backend/services/landTalk.js). */
@@ -171,7 +171,7 @@ export function factsSaid(facts: FarmFact[] | undefined, t: TranslateFn, after =
   const shape = t('land.fact.shape');
   for (const fact of facts ?? []) {
     const said = factText(fact, t, unit);
-    if (SHOWN_ONLY.has(fact.id)) shown.push(said);
+    if (SHOWN_ONLY.has(fact.id) || isShownOnly(fact)) shown.push(said);
     else if (said.endsWith(shape)) {
       spoken.push(said.slice(0, -shape.length).trim());
       shown.push(shape);
