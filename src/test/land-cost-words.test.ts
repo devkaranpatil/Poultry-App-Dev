@@ -479,6 +479,52 @@ it.each([
   '3 एकर शेती करायची आहे', 'मला 3 एकर शेती पाहिजे', 'I have 3 acres for 50000 a year', 'I have 3 acres for rent at 50000 a year',
 ])('"%s" is not read', (text) => expect(readLandCostWish(text)).toBeNull());
 
+/* ------------------------------ watering, and one more acre ------------------------------ */
+
+const watered = (wish: object, irrigation: 'drip' | 'sprinkler' | 'surface') => ({ ...wish, irrigation });
+const MAIZE = crop('maize', TWO);
+
+it.each([
+  ['2 acre me makka lagao drip se', watered(MAIZE, 'drip')],
+  ['2 acre me drip se makka lagao', watered(MAIZE, 'drip')],
+  ['2 acre makka lagana hai drip ke saath', watered(MAIZE, 'drip')],
+  ['plant maize on 2 acres with drip', watered(MAIZE, 'drip')],
+  ['grow 1 acre cotton with sprinkler', watered(crop('cotton', ONE), 'sprinkler')],
+  ['plant maize on 2 acres with flood irrigation', watered(MAIZE, 'surface')],
+  ['2 एकड़ में ड्रिप से मक्का लगाओ', watered(MAIZE, 'drip')],
+  ['2 एकड़ में मक्का लगाओ ड्रिप से', watered(MAIZE, 'drip')],
+  ['2 एकड़ में फव्वारा से मक्का लगाओ', watered(MAIZE, 'sprinkler')],
+  ['2 एकड़ में पानी भरकर धान लगाओ', watered(crop('rice', TWO), 'surface')],
+  ['2 एकरात ठिबकवर मका लावा', watered(MAIZE, 'drip')],
+  ['1 एकर कापूस ठिबक सिंचनाने लावायचा आहे', watered(crop('cotton', ONE), 'drip')],
+  ['2 एकरात तुषार सिंचनाने मका लावा', watered(MAIZE, 'sprinkler')],
+  ['2 एकरात पाटाने मका लावा', watered(MAIZE, 'surface')],
+  ['2 acre me paat se makka lagao', watered(MAIZE, 'surface')],
+  ['I have 2 acres of maize on drip', watered(hasCrop('maize', TWO), 'drip')],
+  ['मेरे पास 2 एकड़ में ड्रिप पर मक्का है', watered(hasCrop('maize', TWO), 'drip')],
+  ['can I grow maize with drip', watered({ ...crop('maize'), asked: true }, 'drip')],
+  ['क्या मैं 2 एकड़ में ड्रिप से मक्का लगा सकता हूं', watered({ ...MAIZE, asked: true }, 'drip')],
+  // One more acre.
+  ['rent one more acre for 25 thousand a year', lease({ ...on(ONE), ...rent(25000, 'whole') })],
+  ['take one more acre on rent for 25 thousand a year', lease({ ...on(ONE), ...rent(25000, 'whole') })],
+  ['ek aur acre kiraye pe lo', lease(on(ONE))],
+  ['aur 2 acre zameen kharidni hai', buy(on(TWO))],
+  ['और एक एकड़ लीज पर लो', lease(on(ONE))],
+  ['आणखी एक एकर भाड्याने घ्या', lease(on(ONE))],
+  ['2 acre aur zameen kharidni hai', buy(on(TWO))],
+  ['buy 2 more acres', buy(on(TWO))],
+])('"%s"', (text, wish) => expect(readLandCostWish(text)).toEqual(wish));
+
+it.each([
+  'no drip', '2 acre me makka lagao bina drip ke', 'plant maize on 2 acres without drip', '2 एकड़ में बिना ड्रिप के मक्का लगाओ', '2 एकरात ठिबक नको मका लावा',
+  'drip for the birds', 'shed me drip se makka lagao', 'put sprinkler on the roof', 'sprinkler in the shed', 'शेड में ड्रिप से मक्का लगाओ', 'कोंबड्यांसाठी ठिबकवर मका लावा', 'plant maize on 2 acres with fogger',
+  'plant maize on 2 acres with drip and sprinkler', '2 acre me drip se sprinkler se makka lagao', '2 एकरात ठिबकवर तुषारने मका लावा',
+  // Putting the watering in is no sowing, and no crop is no order.
+  'put drip on 2 acres of maize', '2 acre makka me drip lagao', '2 एकड़ मक्का में ड्रिप लगाओ', 'drip lagao 2 acre', 'water 2 acres with drip',
+  // "More" anywhere else.
+  'lease 1 acre at 40000 more', 'lease 1 acre for more', '1 acre kiraye pe lo aur', 'rent more for 1 acre', 'zyada kiraya 1 acre lo', 'put more maize on 2 acres',
+])('"%s" is not read', (text) => expect(readLandCostWish(text)).toBeNull());
+
 describe.each(Object.entries(UNDERSTOOD))('%s', (_, rows) => {
   it('has at least 25 sentences', () => expect(rows.length).toBeGreaterThanOrEqual(25));
   it.each(rows)('"%s"', (text, wish) => expect(readLandCostWish(text)).toEqual(wish));

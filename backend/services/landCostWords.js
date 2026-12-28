@@ -60,8 +60,13 @@ means("mine", "my our mera meri mere amchyakade hamara hamari apna apni apne maj
 
 means("grow", "grow growing plant planting sow put uga laga lagao laga lagana lagani lagau lagaun lagane lagaye lagaen ugao ugana ugau ugaun boo bona boye lava lavu lavaycha lavayche lavaychi lavaychay lavaychaya pera peru", "लगाओ लगा लगाना लगानी लगाऊं लगाऊँ लगाएं लगाए उगा उगाओ उगाना उगाऊं उगाऊँ उगाएं बोना बोओ बोएं बोऊं लगाने पेरायचे पेरायची पेरावे लावा लावू लावायची लावायचा लावायचे पेरा पेरू घेता");
 means("irrigate", "irrigate irrigating");
-means("water", "water pani paani irrigation sinchai sinchan", "पानी पाणी पाण्याची सिंचाई सिंचन सिंचनासाठी सिंचनाला सिंचनाचे");
-means("drip", "drip sprinkler sprinklers tapak thibak tushar", "ड्रिप स्प्रिंकलर टपक ठिबक तुषार ठिबकसाठी ठिबकला ड्रिपसाठी ड्रिपला");
+means("water", "water pani paani irrigation sinchai sinchan", "पानी पाणी पाण्याची सिंचाई सिंचन सिंचनासाठी सिंचनाला सिंचनाचे सिंचनाने");
+means("drip", "drip sprinkler sprinklers tapak thibak tushar", "ड्रिप स्प्रिंकलर फव्वारा टपक ठिबक तुषार ठिबकसाठी ठिबकला ड्रिपसाठी ड्रिपला");
+/** A watering that says "with" by itself, and flood or channel watering. */
+means("drip", "thibakvar ठिबकवर ठिबकने ठिबकाने ठिबकद्वारे ड्रिपने ड्रिपवर तुषारने स्प्रिंकलरने");
+means("surface", "surfacewater paat paatane पाट पाटाने");
+/** Words that only tie a watering to its crop. Nowhere else are they known. */
+means("link", "by under saath sath saha dwara साथ सह द्वारे");
 means("help", "subsidy subsidies subsidi sabsidi anudan help scheme schemes yojana madad sahayata", "सब्सिडी सबसिडी अनुदान योजना मदद सहायता मदत");
 
 means("manure", "manure khad khaad khat litter compost", "खाद खत खताचा खताची खताचे खतासाठी");
@@ -162,6 +167,8 @@ const PHRASES = [
   [/\//g, " per "],
   [/(?<![a-z])(?:sq\.? ?(?:ft|feet|foot)|square (?:feet|foot))(?![a-z])|(?:वर्ग|चौरस) (?:फुट|फूट|फीट)/g, " sqft "],
   [/(?<![a-z])black gram/g, "blackgram"],
+  // Flood or channel watering, when plainly said.
+  [/(?<![a-z])(?:flood (?:irrigation|watering)|channel (?:irrigation|watering|water)|khul[ae] (?:pani|paani)|(?:pani|paani) bhar ?(?:kar|ke)|paat (?:pani|paani))(?![a-z])|खुल[ाे] पानी|पानी भर ?(?:कर|के)|पाट ?पाण(?:ी|्याने)/, " surfacewater "],
   [/(?<![a-z])soya bean/g, "soybean"],
   [/(?<![a-z])(?:zyada|jyada) se (?:zyada|jyada)(?![a-z])|(?<![a-z])jast(?:it)? jast(?![a-z])/g, " maximum "],
   [/(?:ज्यादा|अधिक) से (?:ज्यादा|अधिक)|जास्तीत जास्त/g, " maximum "],
@@ -370,6 +377,43 @@ function orderFor(kind, said) {
   return wish;
 }
 
+/* ------------------------------ watering ------------------------------ */
+
+const SPRINKLER = new RegExp(fold("^(?:sprinklers?|tushar|स्प्रिंकलर|स्प्रिंकलरने|फव्वारा|तुषार|तुषारने)$"));
+/** One word that says "with drip" or "by channel". */
+const BY_ITSELF = new RegExp(fold("^(?:thibakvar|ठिबकवर|ठिबकने|ठिबकाने|ठिबकद्वारे|ड्रिपने|ड्रिपवर|तुषारने|स्प्रिंकलरने|surfacewater|paatane|पाटाने)$"));
+/** English says it before the watering, Hindi and Marathi after. */
+const TIED_BEFORE = /^(?:with|on|by|using|under)$/;
+const TIED_AFTER = new RegExp(fold("^(?:se|ne|var|par|pe|saath|sath|saha|dwara|से|ने|वर|पर|पे|साथ|सह|द्वारे|सिंचनाने)$"));
+/** "Irrigation" after the watering, and "के" before "साथ". */
+const WATERING_NOUN = new RegExp(fold("^(?:irrigation|sinchai|sinchan|सिंचाई|सिंचन)$"));
+const OF_TIE = new RegExp(fold("^(?:ke|के)$"));
+
+/**
+ * The one watering a crop is named with, and the sentence without it. `irrigation` is null when the words are none that
+ * say how a crop is watered ("put drip on 2 acres"), or name two kinds.
+ */
+function wateringIn(said) {
+  const named = said.map((each, i) => (each.tag === "drip" || each.tag === "surface" ? i : -1)).filter((i) => i >= 0);
+  if (named.length !== 1) return { irrigation: null };
+  const [at] = named;
+  const { word, tag } = said[at];
+  let [from, to] = [at, at + 1];
+  while (WATERING_NOUN.test(said[to]?.word ?? "")) to += 1;
+  const isBefore = TIED_BEFORE.test(said[at - 1]?.word ?? "");
+  if (isBefore) from -= 1;
+  const after = OF_TIE.test(said[to]?.word ?? "") && said[to + 1]?.tag === "link" ? to + 1 : to;
+  const isAfter = TIED_AFTER.test(said[after]?.word ?? "");
+  if (isAfter) to = after + 1;
+  if (!isBefore && !isAfter && !BY_ITSELF.test(word) && said[to - 1]?.word !== "सिंचनाने") return { irrigation: null };
+  const irrigation = tag === "surface" ? "surface" : SPRINKLER.test(word) ? "sprinkler" : "drip";
+  return { irrigation, said: [...said.slice(0, from), ...said.slice(to)] };
+}
+
+/** "One more acre", "aur 2 acre": "more" is part of an order only beside the area it counts. */
+const isMoreOfGround = (said) =>
+  said.every((each, i) => each.tag !== "more" || (said[i - 1] && isGround(said[i - 1])) || (said[i + 1] && isGround(said[i + 1])) || (said[i + 1]?.tag === "number" && said[i + 2] && isGround(said[i + 2])));
+
 /* ------------------------------ the closed form ------------------------------ */
 
 // A change is read only from: no subject or the speaker, exactly one verb of these, and nothing else but the land, the
@@ -496,10 +540,10 @@ function isOrder(said, kind) {
   // An English verb opens the sentence and its object follows: "rent is 40000" and "rent 40000 a year" are no orders.
   if (verb.english) {
     const next = said[verb.end];
-    const isObject = next && (["article", "land", "field", "more"].includes(next.tag) || /^(?:crop|other):/.test(next.tag) || next.tag.startsWith("u:") || (next.tag === "number" && said[verb.end + 1]?.tag.startsWith("u:")) || (next.word === "half" && said[verb.end + 1]));
+    const isObject = next && (["article", "land", "field", "more"].includes(next.tag) || /^(?:crop|other):/.test(next.tag) || next.tag.startsWith("u:") || (next.tag === "number" && said[said[verb.end + 1]?.tag === "more" ? verb.end + 2 : verb.end + 1]?.tag.startsWith("u:")) || (next.word === "half" && said[verb.end + 1]));
     if (!isObject) return false;
   }
-  return said.every((each, i) => (i >= verb.at && i < verb.end) || isSlot(each, kind));
+  return isMoreOfGround(said) && said.every((each, i) => (i >= verb.at && i < verb.end) || isSlot(each, kind));
 }
 
 /* ------------------------------ the wishes ------------------------------ */
@@ -534,7 +578,18 @@ function readLandCostWish(text) {
   if (readLandWish(text)?.kind === "land-short") return { kind: "not-enough" };
   const found = wordsIn(text);
   if (!found || found.said.length === 0) return null;
-  const { said, whole, isUnsure } = found;
+  const { whole, isUnsure } = found;
+  // A crop named with its watering is read as the crop, and the watering put back on it.
+  const isWatered = found.said.some((each) => each.tag === "drip" || each.tag === "surface") && found.said.some((each) => /^(?:crop|other):/.test(each.tag)) && !found.said.some((each) => each.tag === "help" || each.tag === "neg");
+  const watering = isWatered ? wateringIn(found.said) : null;
+  if (watering && !watering.irrigation) return null;
+  const wish = wishIn(text, watering ? watering.said : found.said, whole, isUnsure);
+  if (!watering) return wish;
+  return wish && (wish.kind === "crop" || wish.kind === "has-crop") ? { ...wish, irrigation: watering.irrigation } : null;
+}
+
+/** The wish the words make. */
+function wishIn(text, said, whole, isUnsure) {
   const tags = new Set(said.map((each) => each.tag));
   const has = (...names) => names.some((name) => tags.has(name));
   const only = (...names) => {
