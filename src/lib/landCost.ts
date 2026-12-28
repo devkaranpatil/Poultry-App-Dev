@@ -42,6 +42,8 @@ export interface LandLoanBank {
   source: LandSource;
 }
 
+export type BankMisfit = 'over-max' | 'margin-too-small' | 'years-outside' | 'holiday-too-long';
+
 export interface LandSide {
   atStart: number;
   perYear: number;
@@ -86,12 +88,27 @@ export function landLoan(part: LandPart | null | undefined): LoanPlan | null {
   return part && part.kind === 'buy' ? planOf(part.priceInr, part.loan) : null;
 }
 
-/** The most a year's rent for one acre can be: 0 means the farm cannot pay any rent (or an input is missing). */
-export function highestRent(input: { annualProfitBeforeRent: number; shedInstalmentsPerYear: number; areaSqm: number }): number {
+/** The most a year's rent for one acre can be: 0 when the farm cannot pay any rent, null when a figure is missing. */
+export function highestRent(input: { annualProfitBeforeRent: number; shedInstalmentsPerYear: number; areaSqm: number }): number | null {
   const { annualProfitBeforeRent: profit, shedInstalmentsPerYear: instalments, areaSqm } = input || ({} as Partial<typeof input>);
-  if (!Number.isFinite(profit) || Math.abs(profit as number) > MAX_MONEY || !amount(instalments) || !above0(areaSqm)) return 0;
+  if (!Number.isFinite(profit) || Math.abs(profit as number) > MAX_MONEY || !amount(instalments) || !above0(areaSqm)) return null;
   const rent = ((profit as number) - instalments) / (areaSqm / SQM_PER_ACRE);
-  return Number.isFinite(rent) && rent > 0 ? rent : 0;
+  if (!Number.isFinite(rent)) return null;
+  return rent > 0 ? rent : 0;
+}
+
+/** Which of a bank's own limits a land loan goes past; empty for an unknown bank or a figure that is missing. */
+export function bankFit(bankId: string, asked: { loanInr: number; years: number; moratoriumMonths: number; marginPct: number }): BankMisfit[] {
+  const bank = LAND_LOAN_BANKS.find((each) => each.id === bankId);
+  const { loanInr, years, moratoriumMonths, marginPct } = asked || ({} as Partial<typeof asked>);
+  if (!bank || !amount(loanInr) || loanInr === 0 || !above0(years) || !amount(moratoriumMonths) || !amount(marginPct) || marginPct > 100) return [];
+  const past: BankMisfit[] = [];
+  if (bank.maxInr !== null && loanInr > bank.maxInr) past.push('over-max');
+  const noMargin = bank.noMarginUpToInr !== null && loanInr <= bank.noMarginUpToInr;
+  if (!noMargin && marginPct < bank.marginPct) past.push('margin-too-small');
+  if (years < bank.minYears || years > bank.maxYears) past.push('years-outside');
+  if (moratoriumMonths > bank.maxHolidayMonths) past.push('holiday-too-long');
+  return past;
 }
 
 /**

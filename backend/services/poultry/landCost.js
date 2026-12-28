@@ -64,12 +64,27 @@ function landLoan(part) {
   return part && part.kind === "buy" ? figuresOf(part.priceInr, part.loan) : null;
 }
 
-/** The most a year's rent for one acre can be: 0 means the farm cannot pay any rent (or an input is missing). */
+/** The most a year's rent for one acre can be: 0 when the farm cannot pay any rent, null when a figure is missing. */
 function highestRent(input) {
   const { annualProfitBeforeRent: profit, shedInstalmentsPerYear: instalments, areaSqm } = input || {};
-  if (!Number.isFinite(profit) || Math.abs(profit) > MAX_MONEY || !amount(instalments) || !above0(areaSqm)) return 0;
+  if (!Number.isFinite(profit) || Math.abs(profit) > MAX_MONEY || !amount(instalments) || !above0(areaSqm)) return null;
   const rent = (profit - instalments) / (areaSqm / SQM_PER_ACRE);
-  return Number.isFinite(rent) && rent > 0 ? rent : 0;
+  if (!Number.isFinite(rent)) return null;
+  return rent > 0 ? rent : 0;
+}
+
+/** Which of a bank's own limits a land loan goes past; empty for an unknown bank or a figure that is missing. */
+function bankFit(bankId, asked) {
+  const bank = LAND_LOAN_BANKS.find((each) => each.id === bankId);
+  const { loanInr, years, moratoriumMonths, marginPct } = asked || {};
+  if (!bank || !amount(loanInr) || loanInr === 0 || !above0(years) || !amount(moratoriumMonths) || !amount(marginPct) || marginPct > 100) return [];
+  const past = [];
+  if (bank.maxInr !== null && loanInr > bank.maxInr) past.push("over-max");
+  const noMargin = bank.noMarginUpToInr !== null && loanInr <= bank.noMarginUpToInr;
+  if (!noMargin && marginPct < bank.marginPct) past.push("margin-too-small");
+  if (years < bank.minYears || years > bank.maxYears) past.push("years-outside");
+  if (moratoriumMonths > bank.maxHolidayMonths) past.push("holiday-too-long");
+  return past;
 }
 
 /**
@@ -123,4 +138,4 @@ function landWarnings(input) {
   return warnings;
 }
 
-module.exports = { LAND_RULES, LAND_LOAN_BANKS, landLoan, highestRent, leaseOrBuy, landWarnings };
+module.exports = { LAND_RULES, LAND_LOAN_BANKS, landLoan, highestRent, bankFit, leaseOrBuy, landWarnings };
