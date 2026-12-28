@@ -1,4 +1,5 @@
 import { useFarm } from '@/context/FarmWorkspaceContext';
+import { farmTotals, landBreakEven } from '@/lib/farmTotals';
 import { defaultPoultryAssumptions } from '@/lib/poultryFinance';
 import { assumptionSource } from '@/lib/poultrySources';
 
@@ -8,6 +9,7 @@ export function useSaleAnswer() {
   const result = farm.displayedResult;
   if (!result) return null;
   const { birdType, farmingModel, state } = farm.config;
+  const { kinds, land } = farmTotals(result);
   const eggs = result.returns.product === 'eggs';
   const field = eggs ? 'eggInr' : farmingModel === 'contract' ? 'growingChargeInrPerKg' : 'saleInrPerKg';
   const used = (result.assumptions as unknown as Record<string, unknown>)[field];
@@ -15,7 +17,9 @@ export function useSaleAnswer() {
   return {
     eggs,
     price: typeof used === 'number' ? used : null,
-    breakEven: result.returns.breakEvenPrice,
+    breakEven: landBreakEven(result),
+    // With several houses the price is the open house's alone, so rent and crops are said to be left out.
+    landLeftOut: kinds.length > 0 && Boolean(land && (land.rentInrPerYear || land.cropProfitInrPerYear || land.manureKeptInrPerYear)),
     ownPrice: used !== usual,
     source: used === usual ? assumptionSource(birdType, farmingModel, field, state) : null,
   };

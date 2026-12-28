@@ -49,6 +49,14 @@ export function WholeFarmTable({ totals, className }: { totals: FarmTotals; clas
   const { t } = useI18n();
   if (totals.kinds.length === 0) return null;
   const row = 'whitespace-nowrap py-3 pl-3 text-right tabular-nums';
+  const { rentInrPerYear: rent = 0, cropProfitInrPerYear: crops = 0, manureKeptInrPerYear: kept = 0 } = totals.land ?? {};
+  const landLines = (
+    [
+      ['land.cost.rentLine', -rent],
+      ['land.cost.cropLine', crops],
+      ['land.cost.keptLine', -kept],
+    ] as const
+  ).filter(([, amount]) => amount !== 0);
   const year = (value: number) => (
     <td className={cn(row, 'font-semibold', value < 0 ? 'text-destructive' : 'text-success')} title={formatINR(value)}>
       {formatINRCompact(value)}
@@ -88,6 +96,17 @@ export function WholeFarmTable({ totals, className }: { totals: FarmTotals; clas
                 </tr>
               );
             })}
+            {/* The money of the land is the whole farm's, on lines of its own, so that the year's column adds up. */}
+            {landLines.map(([key, amount]) => (
+              <tr key={key} className="border-t border-border">
+                <th scope="row" className="max-w-[9rem] py-3 text-left font-normal">
+                  {t(key)}
+                </th>
+                <td />
+                <td />
+                {year(amount)}
+              </tr>
+            ))}
           </tbody>
           <tfoot>
             <tr className="border-t-2 border-foreground font-bold">

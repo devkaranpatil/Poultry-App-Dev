@@ -1,0 +1,17 @@
+// The farm's year in lines that add up: sales and crops in, running cost and rent out.
+import type { MoneyLine } from './MoneyTable';
+import type { FarmTotals } from '@/lib/farmTotals';
+
+type Translate = (key: string, vars?: Record<string, string | number>) => string;
+
+export function yearLines({ returns, land }: FarmTotals, t: Translate): MoneyLine[] {
+  const crops = land?.cropProfitInrPerYear ?? 0;
+  const rent = land?.rentInrPerYear ?? 0;
+  // Manure kept for the crops is already out of the sales: it is told beside the table, not taken off twice.
+  return [
+    { key: 'sales', label: t('pay.sales'), amount: returns.annualRevenue - crops },
+    ...(crops > 0 ? [{ key: 'crops', label: t('land.cost.cropLine'), amount: crops }] : []),
+    { key: 'running', label: t('pay.running'), amount: -(returns.annualOperatingCost - rent) },
+    ...(rent > 0 ? [{ key: 'rent', label: t('land.cost.rentLine'), amount: -rent }] : []),
+  ];
+}

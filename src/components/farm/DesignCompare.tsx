@@ -5,6 +5,8 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useI18n } from '@/context/I18nContext';
 import { birdsKept, isMixed } from '@/lib/shedGroups';
+import { farmFinancials } from '@/hooks/useFarmWorkspace';
+import { farmTotals } from '@/lib/farmTotals';
 import { formatINRCompact, formatNumber } from '@/lib/format';
 import { computeLoanPlan, poultryLoanTerms, type LoanTerms } from '@/lib/loan';
 import type { PoultryAssumptions } from '@/lib/poultryFinance';
@@ -99,12 +101,18 @@ export function DesignCompare({ config, assumptions, result, loanTerms, onUseDes
 
   const payback = (years: number | null) => (years === null ? t('returns.noPayback') : t('returns.paybackYears', { years: formatNumber(years) }));
   const breakEven = (r: CalculationResult) => {
-    const price = r.returns.breakEvenPrice;
+    const price = farmFinancials(r).breakEvenPrice;
     if (price === null) return '–';
     const key = r.returns.product === 'eggs' ? 'returns.perEgg' : r.assumptions.farmingModel === 'contract' ? 'returns.perKgCharge' : 'returns.perKg';
     return t(key, { price: formatNumber(price) });
   };
 
+  // With one house the land's money is in each year; with several these are the open house's own figures.
+  const mine = farmFinancials(result);
+  const theirs = other ? farmFinancials(other.result) : null;
+  const { land, kinds: houseKinds } = farmTotals(result);
+  const landPrice = houseKinds.length === 0 ? (land?.priceInr ?? 0) : 0;
+  const withLand = (year: typeof mine) => payback(year.annualProfit > 0 ? (year.netInvestment + landPrice) / year.annualProfit : null);
   const rows: Array<{ label: string; mine: string; theirs: string; better?: 'mine' | 'theirs' | null }> =
     other && loans
       ? [
@@ -120,16 +128,12 @@ export function DesignCompare({ config, assumptions, result, loanTerms, onUseDes
           { label: t('designCompare.rowOwn'), mine: formatINRCompact(loans.mine.margin), theirs: formatINRCompact(loans.theirs.margin) },
           {
             label: t('designCompare.rowProfit'),
-            mine: formatINRCompact(result.returns.annualProfit),
-            theirs: formatINRCompact(other.result.returns.annualProfit),
-            better:
-              result.returns.annualProfit === other.result.returns.annualProfit
-                ? null
-                : other.result.returns.annualProfit > result.returns.annualProfit
-                  ? 'theirs'
-                  : 'mine',
+            mine: formatINRCompact(mine.annualProfit),
+            theirs: formatINRCompact(theirs!.annualProfit),
+            better: mine.annualProfit === theirs!.annualProfit ? null : theirs!.annualProfit > mine.annualProfit ? 'theirs' : 'mine',
           },
-          { label: t('designCompare.rowPayback'), mine: payback(result.returns.paybackYears), theirs: payback(other.result.returns.paybackYears) },
+          { label: t('designCompare.rowPayback'), mine: payback(mine.paybackYears), theirs: payback(theirs!.paybackYears) },
+          ...(landPrice > 0 ? [{ label: t('land.cost.landPayback'), mine: withLand(mine), theirs: withLand(theirs!) }] : []),
           { label: t('designCompare.rowBreakEven'), mine: breakEven(result), theirs: breakEven(other.result) },
         ]
       : [];
@@ -241,6 +245,7 @@ export function DesignCompare({ config, assumptions, result, loanTerms, onUseDes
               </tbody>
             </table>
           </div>
+          {houseKinds.length > 0 && land ? <p className="text-label-13 text-muted-foreground">{t('land.cost.notInPrice')}</p> : null}
           {familyChanged ? <p className="text-label-13 text-muted-foreground">{t('designCompare.defaultsNote')}</p> : null}
           {onUseDesign ? (
             <Button type="button" variant="outline" onClick={take}>

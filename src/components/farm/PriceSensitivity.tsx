@@ -28,6 +28,8 @@ interface PriceSensitivityProps {
   onAssumptionsChange: (next: PoultryAssumptions) => void;
   /** The first batch's feed bill in the project cost (result.cost.workingCapital.feedCost): a dearer feed raises it. */
   firstBatchFeedCost?: number;
+  /** The price of bought land, which the payback above leaves out. */
+  landPriceInr?: number;
 }
 
 const PRICE_KEY: Record<Lever, string> = {
@@ -82,6 +84,7 @@ function PriceSlider({
   assumptions,
   onAssumptionsChange,
   firstBatchFeedCost,
+  landPriceInr = 0,
   lever,
   base,
   switcher,
@@ -154,6 +157,11 @@ function PriceSlider({
           <dd className="kpi-value mt-1 text-lg text-foreground" data-testid="price-payback">
             {payback === null ? t('returns.noPayback') : t('returns.paybackYears', { years: formatNumber(payback) })}
           </dd>
+          {landPriceInr > 0 && payback !== null ? (
+            <dd className="mt-1 text-copy-14">
+              {t('land.cost.paybackWithLand', { years: t('returns.paybackYears', { years: formatNumber((returns.netInvestment + landPriceInr) / profit) }) })}
+            </dd>
+          ) : null}
         </div>
       </dl>
 

@@ -19,7 +19,7 @@ import { buildShareMessage, whatsappUrl } from '@/lib/shareText';
 import { clearEstimateHandoff, peekEstimateHandoff } from '@/lib/estimateHandoff';
 import { defaultPoultryAssumptions, type PoultryAssumptions, type PoultryReturns } from '@/lib/poultryFinance';
 import { isMixed } from '@/lib/shedGroups';
-import { farmTotals } from '@/lib/farmTotals';
+import { farmTotals, landBreakEven } from '@/lib/farmTotals';
 import { poultryLoanTerms, type LoanTerms } from '@/lib/loan';
 import { clampAssumptions } from '@/lib/inputLimits';
 import { applyActions, patchActions, type ActionResult, type FarmAction } from '@/lib/farmActions';
@@ -161,6 +161,24 @@ export interface FarmWorkspace {
   autosave: FarmAutosave;
   /** Write a change still waiting to be saved now (before the hand-off to the account is stamped). */
   flushSave: () => void;
+}
+
+/**
+ * The year the money pages work from: the open house's. A farm of one house with money in its land has that money in
+ * the same year, so its profit, payback, break-even price and cash chart are the farm's. Several houses keep their own.
+ */
+export function farmFinancials(result: CalculationResult): PoultryReturns {
+  const { returns, kinds, land } = farmTotals(result);
+  if (!land || kinds.length > 0) return result.returns;
+  const { netInvestment, annualProfit } = returns;
+  const years = result.returns.cumulativeCashflow.length - 1;
+  return {
+    ...result.returns,
+    ...returns,
+    breakEvenPrice: landBreakEven(result),
+    roi: netInvestment > 0 ? (annualProfit * years - netInvestment) / netInvestment : null,
+    cumulativeCashflow: result.returns.cumulativeCashflow.map((_, year) => -netInvestment + annualProfit * year),
+  };
 }
 
 /**
@@ -433,7 +451,7 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
   const ai = useAiAssistant({ token, config, assumptions, locale: language, farmKey });
 
   // Every figure comes from the server's calculation for this setup and these assumptions.
-  const financials = displayedResult?.returns ?? null;
+  const financials = displayedResult ? farmFinancials(displayedResult) : null;
   const [openedYear, setOpenedYear] = useState<number | null>(null);
   const freshYear = activeResult ? farmTotals(activeResult).returns.annualProfit : null;
   if (openedYear === null && freshYear !== null) setOpenedYear(freshYear);

@@ -7,18 +7,27 @@ import { sourceById } from '@/lib/poultrySources';
 import { cn } from '@/lib/utils';
 import { VACCINATION_NOTE, buildYearPlan, lowestBalance, vaccinationScheduleFor } from '@/lib/yearPlan';
 import type { BirdType } from '@/types/farm';
+import type { LandMoney } from '@/types/land';
 
 interface YearPlanProps {
   calendar: BatchDates[];
   returns: PoultryReturns;
   birdType: BirdType;
+  /** The money of the land, when it is in this year's figures. */
+  land?: LandMoney | null;
 }
 
 /** Item 20 of docs/next-steps.md: placements, vaccinations, sales and money, month by month for the first year. */
-export function YearPlan({ calendar, returns, birdType }: YearPlanProps) {
+export function YearPlan({ calendar, returns, birdType, land }: YearPlanProps) {
   const { t, language } = useI18n();
   const [startMonth, setStartMonth] = useState(() => new Date().getMonth());
-  const months = useMemo(() => buildYearPlan(calendar, returns, birdType), [calendar, returns, birdType]);
+  const rent = land?.rentInrPerYear ?? 0;
+  // Crops in, manure kept for them out of the sales. When they are paid is not known, so each month takes its share.
+  const fields = (land?.cropProfitInrPerYear ?? 0) - (land?.manureKeptInrPerYear ?? 0);
+  const months = useMemo(
+    () => buildYearPlan(calendar, returns, birdType).map((month) => ({ ...month, cashIn: month.cashIn + fields / 12, cashOut: month.cashOut + rent / 12 })),
+    [calendar, returns, birdType, rent, fields]
+  );
   const schedule = vaccinationScheduleFor(birdType);
   const source = schedule ? sourceById(schedule.source) : null;
   const lowest = lowestBalance(months);
@@ -87,6 +96,7 @@ export function YearPlan({ calendar, returns, birdType }: YearPlanProps) {
         })}
       </ol>
       <p className="text-label-13 text-muted-foreground">{t('yearPlan.estimate')}</p>
+      {rent || fields ? <p className="text-label-13 text-muted-foreground">{t('land.cost.evenSpread')}</p> : null}
 
       <div className="space-y-2">
         <h3 className="text-copy-15 font-bold text-foreground">{t('yearPlan.scheduleTitle')}</h3>

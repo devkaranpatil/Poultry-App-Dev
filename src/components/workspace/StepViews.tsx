@@ -18,6 +18,11 @@ import { DesignCompare } from '@/components/farm/DesignCompare';
 import { YearPlan } from '@/components/farm/YearPlan';
 import { BatchLog } from '@/components/farm/BatchLog';
 import { LoanPanel } from '@/components/farm/LoanPanel';
+import { LandMoney } from '@/components/farm/LandMoney';
+import { LandLoan } from '@/components/farm/LandLoan';
+import { LandNotes } from '@/app/ui/LandNotes';
+import { yearLines } from '@/app/ui/landYear';
+import { MoneyTable } from '@/app/ui/MoneyTable';
 import { RiskPanel } from '@/components/farm/RiskPanel';
 import { paybackChance, useRiskSimulation } from '@/hooks/useRiskSimulation';
 import { ExportPanel } from '@/components/farm/ExportPanel';
@@ -268,6 +273,8 @@ function CostPage({ step, onNavigate, config, onOpenHouse, result, financials, i
         </div>
       </Block>
 
+      <LandMoney result={result} />
+
       {result.nabard ? <NabardCard nabard={result.nabard} /> : null}
 
       <Block title={t('schemes.title')} description={t('schemes.hint')}>
@@ -291,13 +298,19 @@ function EarningsPage({ onOpenHouse, step, onNavigate, config, result, financial
   const { t } = useI18n();
   const birdLabel = t(optionKey('bird', config.birdType));
   const profitable = financials.annualProfit > 0;
+  const totals = farmTotals(result);
+  const { land } = totals;
+  // With one house the land's money is in its year; with several it is in the whole farm's table above.
+  const inYear = totals.kinds.length === 0 ? land : null;
+  const sales = financials.annualRevenue - (inYear?.cropProfitInrPerYear ?? 0);
+  const hasYearMoney = Boolean(land && (land.rentInrPerYear > 0 || land.cropProfitInrPerYear > 0 || land.manureKeptInrPerYear > 0));
   const inShort = profitable ? (
     <>
       <p>
         {t('ws.short.earningsProfit', {
           bird: birdLabel,
           batches: formatNumber(financials.cyclesPerYear),
-          revenue: formatINRCompact(financials.annualRevenue),
+          revenue: formatINRCompact(sales),
           profit: formatINRCompact(financials.annualProfit),
         })}
       </p>
@@ -321,7 +334,7 @@ function EarningsPage({ onOpenHouse, step, onNavigate, config, result, financial
       <Figures
         items={[
           { key: 'net', label: <Labelled term="netInvestment" label={t('ws.youPay')} />, value: formatINRCompact(financials.netInvestment) },
-          { key: 'sales', label: t('ws.salesYear'), value: formatINRCompact(financials.annualRevenue) },
+          { key: 'sales', label: t('ws.salesYear'), value: formatINRCompact(sales) },
           { key: 'profit', label: t('ws.profitYear'), value: formatINRCompact(financials.annualProfit), tone: profitable ? 'good' : 'bad' },
           {
             key: 'payback',
@@ -332,7 +345,20 @@ function EarningsPage({ onOpenHouse, step, onNavigate, config, result, financial
           },
         ]}
       />
+      {inYear ? (
+        <div className="space-y-3 rounded-card border border-border bg-card p-4" data-testid="land-year">
+          <MoneyTable
+            caption={t('pay.year')}
+            lines={yearLines(totals, t)}
+            total={{ key: 'left', label: t(profitable ? 'pay.left' : 'pay.lost'), amount: financials.annualProfit, tone: profitable ? 'good' : 'bad' }}
+          />
+          <LandNotes totals={totals} className="space-y-1 text-copy-15" />
+        </div>
+      ) : hasYearMoney ? (
+        <p className="text-copy-15 font-semibold">{t('land.cost.houseOnly')}</p>
+      ) : null}
       <PriceSensitivity
+        landPriceInr={inYear?.priceInr}
         returns={financials}
         resultAssumptions={result.assumptions}
         assumptions={assumptions}
@@ -349,8 +375,8 @@ function EarningsPage({ onOpenHouse, step, onNavigate, config, result, financial
         summary={financials}
         calendar={result.calendar}
       />
-      <YearPlan calendar={result.calendar} returns={financials} birdType={config.birdType} />
-      <BatchLog assumptions={result.assumptions} returns={financials} plannedBirds={result.flock.birds} token={authToken ?? null} />
+      <YearPlan calendar={result.calendar} returns={financials} birdType={config.birdType} land={inYear} />
+      <BatchLog assumptions={result.assumptions} returns={financials} plannedBirds={result.flock.birds} token={authToken ?? null} landLeftOut={hasYearMoney} />
     </StepPage>
   );
 }
@@ -359,6 +385,7 @@ function LoanPage({ step, onNavigate, config, result, loanTerms, onLoanTermsChan
   const { t } = useI18n();
   // The bank lends for the whole farm, whatever birds are in its sheds.
   const { returns } = farmTotals(result);
+  const parts = config.land?.parts ?? [];
   const plan = useMemo(
     () => computeLoanPlan(returns.capitalCost, returns.subsidyAmount, returns, loanTerms),
     [returns, loanTerms]
@@ -377,18 +404,21 @@ function LoanPage({ step, onNavigate, config, result, loanTerms, onLoanTermsChan
     <>
       <p>{plan.terms.moratoriumMonths > 0 ? t('ws.short.loan', vars) : t('ws.short.loanNoMoratorium', vars)}</p>
       {coverKey ? <p>{t(coverKey)}</p> : null}
+      {parts.some((part) => part.kind === 'buy' && part.loan && part.priceInr) ? <p>{t('land.cost.loan.shedOnly')}</p> : null}
     </>
   );
 
   return (
     <StepPage step={step} onNavigate={onNavigate} inShort={inShort} refreshing={isLoading}>
       <LoanPanel summary={returns} birdType={config.birdType} terms={loanTerms} onTermsChange={onLoanTermsChange} />
+      <LandLoan parts={parts} returns={returns} shedTerms={loanTerms} />
     </StepPage>
   );
 }
 
-function RiskPage({ step, onNavigate, config, assumptions }: ReadyProps) {
+function RiskPage({ step, onNavigate, config, assumptions, result }: ReadyProps) {
   const { t } = useI18n();
+  const { land } = farmTotals(result);
   const [years, setYears] = useState(10);
   const [outbreakChancePct, setOutbreakChancePct] = useState(2);
   const risk = useRiskSimulation(config, assumptions, years, outbreakChancePct);
@@ -407,6 +437,12 @@ function RiskPage({ step, onNavigate, config, assumptions }: ReadyProps) {
 
   return (
     <StepPage step={step} onNavigate={onNavigate} inShort={inShort} refreshing={risk.stale}>
+      {land ? (
+        <div className="space-y-1 text-copy-15" data-testid="risk-land">
+          {land.rentInrPerYear > 0 || land.cropProfitInrPerYear > 0 || land.manureKeptInrPerYear > 0 ? <p>{t('land.cost.riskCounted')}</p> : null}
+          {land.priceInr > 0 ? <p>{t('land.cost.riskPrice')}</p> : null}
+        </div>
+      ) : null}
       <RiskPanel risk={risk} years={years} onYearsChange={setYears} outbreakChancePct={outbreakChancePct} onOutbreakChange={setOutbreakChancePct} />
     </StepPage>
   );

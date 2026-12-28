@@ -81,6 +81,11 @@ export function MoneyCard({ payPath, small }: { payPath: string; small: boolean 
         <span data-testid="money-cost" className="font-semibold tabular-nums text-foreground">{formatINRCompact(totals.projectCost)}</span>{' '}
         <span className={cn(small && 'max-lg:sr-only')}>{t('farm3d.toBuild')}</span>
       </span>
+      {totals.land?.priceInr ? (
+        <span data-testid="money-land" className={cn('block text-copy-14 leading-tight text-muted-foreground', small && 'max-lg:sr-only')}>
+          {t('land.cost.cardPrice', { money: formatINRCompact(totals.land.priceInr) })}
+        </span>
+      ) : null}
     </Link>
   );
 }
