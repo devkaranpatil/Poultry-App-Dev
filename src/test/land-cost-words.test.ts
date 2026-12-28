@@ -287,6 +287,10 @@ describe.each(Object.entries(FOUR))('%s', (_, rows) => {
 
 /** Near what was added, and still not read. */
 const STILL_NOT: string[] = [
+  // A loan there is, or one against the land, is no loan to buy land.
+  'मेरी जमीन पर कर्ज है', 'माझ्या जमिनीवर कर्ज आहे', 'meri zameen par loan hai', 'I have a loan on my land', 'can I get a loan on my land', 'जमीन पर लोन मिलेगा क्या', 'मुझे जमीन का कर्ज है', 'loan against land',
+  // Who pays, what others pay, and rent that comes in.
+  'जमीन का किराया कौन देता है', 'zameen ka kiraya kaun deta hai', 'जमीन का कितना किराया देते हैं', 'who pays the land rent', 'what is the highest rent I can get for my land', 'zameen ka zyada se zyada kiraya kitna milega',
   // The shed is short, not the land.
   'not enough space in the shed', 'not enough space in the shed on my land', 'shed me jagah nahi hai', 'शेड में जगह नहीं है', 'small shed on my land', 'the shed on my land is too small',
   'मेरी जमीन पर शेड छोटा है', 'माझ्या जमिनीवर शेड कमी आहेत', 'my land has not enough sheds',

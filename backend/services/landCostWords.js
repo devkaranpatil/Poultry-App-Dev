@@ -335,6 +335,10 @@ function orderFor(kind, said) {
 /* ------------------------------ the wishes ------------------------------ */
 
 const HOW_MANY = new RegExp(fold("^(?:much|many|kitna|kitni|kitne|kiti|कितना|कितनी|कितने|किती)$"));
+const WHO = new RegExp(fold("^(?:who|kaun|कौन|कोण)$"));
+const ON_IT = new RegExp(fold("^(?:on|par|pe|पर|पे|वर)$|(?:जमिनीवर|शेतावर)$"));
+const SPEAKER = new RegExp(fold("^(?:i|main|mai|mi|मैं|मी)$"));
+const COMES_IN = new RegExp(fold("^(?:get|milega|milegi|milel|मिलेगा|मिलेगी|मिळेल)$"));
 const MAKE_IT = new RegExp(fold("^(?:kar|karo|kare|karen|kara|do|karna|karni|करो|करें|करा|कर|करना|करनी)$"));
 
 /** What may stand in any of them. */
@@ -393,17 +397,22 @@ function readLandCostWish(text) {
   }
 
   if (has("loan")) {
-    const isForLand = onGround && only("loan", "buy", ...GROUND, "give", "cur", "more") && !has("lease");
+    // A loan on the land, or one there already is, is not a loan to buy land.
+    const isOnIt = said.some((each) => ON_IT.test(each.word));
+    const isThereAlready = has("have") && !asked && !has("need", "buy");
+    const isForLand = onGround && !isOnIt && !isThereAlready && only("loan", "buy", ...GROUND, "give", "cur", "more") && !has("lease");
     return isForLand ? { kind: "land-loan" } : null;
   }
-  if (has("lease") && (has("high") || (has("how") && has("afford", "give"))) && !has("buy")) {
+  // The farmer's own limit: "how much can I pay", not who pays, what others pay or what comes in.
+  const isOwnLimit = said.some((each) => HOW_MANY.test(each.word)) && has("afford", "give") && (has("can", "need", "wonder") || said.some((each) => SPEAKER.test(each.word)));
+  if (has("lease") && (has("high") || isOwnLimit) && !has("buy") && !said.some((each) => COMES_IN.test(each.word))) {
     return only("lease", "high", "afford", "give", "farm", ...GROUND, "year", "month", "per", "cur", "more") && !isLoose() ? { kind: "highest-rent" } : null;
   }
   if (has("lease", "buy")) {
     if (!only("lease", "buy", "or", ...GROUND, "year", "month", "per", "cur", "whole", "more", "afford", "give")) return null;
     if (has("lease") && has("buy")) return { kind: "lease-or-buy" };
     // "What is the rent" asks for a price, which is nobody's to guess.
-    if (asked) return onGround && !said.some((each) => HOW_MANY.test(each.word)) && !/^what (?:is|are)(?![a-z])/.test(tidy(text)) ? { kind: "lease-or-buy" } : null;
+    if (asked) return onGround && !said.some((each) => HOW_MANY.test(each.word) || WHO.test(each.word)) && !/^what (?:is|are)(?![a-z])/.test(tidy(text)) ? { kind: "lease-or-buy" } : null;
     if (!onGround || has("or", "afford", "give")) return null;
     return orderFor(has("lease") ? "lease" : "buy", said);
   }
