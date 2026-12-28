@@ -505,3 +505,36 @@ describe('13. the share link says what it holds', () => {
     expect(messages.mr['app.shareHint']).toMatch(/जमीन.*नावे/);
   });
 });
+
+describe('figures with words or a comma for a point', () => {
+  it.each(['2 acre', '1,5', '१,५', '2..5'])('refuses “%s” as area and says what to type', async (typed) => {
+    await open();
+    part('Land');
+    enter(field(/Land area/), typed);
+    expect(within(editor()).getByRole('alert')).toHaveTextContent(en('land.screen.numberOnly'));
+    expect(land()).toBeUndefined();
+  });
+
+  it.each([
+    ['20,000', 20_000],
+    ['1,00,000', 100_000],
+    ['२०,०००', 20_000],
+  ])('still reads commas in thousands: %s', async (typed, sqft) => {
+    await open();
+    part('Land');
+    unit(en('start.land.sqft'));
+    enter(field(/Land area/), typed);
+    expect(land()!.areaSqm).toBeCloseTo(sqft * 0.09290304, 0);
+  });
+});
+
+describe('what was said about a house', () => {
+  it('goes when another house is opened', async () => {
+    await open(TWO);
+    part('Birds');
+    fireEvent.click(within(screen.getByTestId('houses')).getByRole('button', { name: /\+ Broiler/ }));
+    expect(screen.getByTestId('houses')).toHaveTextContent(/House 3 is added and open/);
+    await act(async () => void middle.act!([{ action: 'openHouse', to: 'h1' }]));
+    expect(screen.getByTestId('houses')).not.toHaveTextContent(/is added/);
+  });
+});

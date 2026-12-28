@@ -8,7 +8,7 @@ import { formatNumber } from '@/lib/format';
 import { LAND_LIMITS } from '@/lib/houseRules';
 import { fitOnLand } from '@/lib/landFit';
 import { houseFootprints, houses } from '@/lib/shedGroups';
-import { SQM_PER_ACRE, SQM_PER_GUNTHA, SQM_PER_HECTARE, SQM_PER_SQFT, loadStartAnswers, readNumber, type StartAnswers } from '@/lib/startAnswers';
+import { SQM_PER_ACRE, SQM_PER_GUNTHA, SQM_PER_HECTARE, SQM_PER_SQFT, loadStartAnswers, readNumber, westernDigits, type StartAnswers } from '@/lib/startAnswers';
 import { Button } from '../../ui/Button';
 import { Choices } from '../../ui/Choices';
 import { LandPlan } from '../../ui/LandPlan';
@@ -18,8 +18,18 @@ import { useDraft, useFinishOnClose } from './useDraft';
 type Unit = StartAnswers['landUnit'];
 const UNITS: Record<Unit, number> = { acres: SQM_PER_ACRE, guntha: SQM_PER_GUNTHA, hectares: SQM_PER_HECTARE, sqft: SQM_PER_SQFT };
 
+/** Commas only between thousands ("20,000", "1,00,000"): "1,5" is not 15. */
+const THOUSANDS = /^\d{1,3}(,\d{2,3})*,\d{3}(\.\d*)?$/;
+/** Words beside the figure ("2 acre"), a comma for a point, or two points: the farmer is told to type the number only. */
+function moreThanANumber(text: string) {
+  const typed = westernDigits(text).replace(/\s/g, '');
+  if (!/\d/.test(typed)) return false;
+  return /[^\d.,+-]/.test(typed) || (typed.includes(',') && !THOUSANDS.test(typed)) || typed.split('.').length > 2;
+}
+
 /** A typed number: null when the field is empty, NaN when it is no number above 0. */
 function typedNumber(text: string): number | null {
+  if (moreThanANumber(text)) return NaN;
   const value = readNumber(text);
   if (value === null) return null;
   return Number.isFinite(value) && value > 0 ? value : NaN;
@@ -66,12 +76,12 @@ export function LandPart() {
     return result.ok ? { kind: 'change', actions, offer } : { kind: 'refused', words: refusedBy(result.refusal) };
   };
   const unitWords = (value: number) => t(`land.screen.${value <= 1 ? 'one' : 'many'}.${unit}`);
-  const notNumber: Verdict = { kind: 'refused', words: t('land.screen.notNumber') };
+  const notNumber = (text: string): Verdict => ({ kind: 'refused', words: t(moreThanANumber(text) ? 'land.screen.numberOnly' : 'land.screen.notNumber') });
 
   // An emptied area is left as it was: the land is taken away by its own button.
   const judgeArea = (text: string): Verdict => {
     const value = typedNumber(text);
-    if (Number.isNaN(value)) return notNumber;
+    if (Number.isNaN(value)) return notNumber(text);
     if (value === null || (land && value === inUnit(land.areaSqm))) return SAME;
     const sqm = value * UNITS[unit];
     const { min } = LAND_LIMITS.areaSqm;
@@ -81,7 +91,7 @@ export function LandPart() {
   // An emptied field, or 0, keeps no ground.
   const judgeReserved = (text: string): Verdict => {
     const value = typedNumber(text.trim() === '0' ? '' : text);
-    if (Number.isNaN(value)) return notNumber;
+    if (Number.isNaN(value)) return notNumber(text);
     const has = land?.reservedSqm;
     if (value === null ? has === undefined : has !== undefined && value === inUnit(has)) return SAME;
     const amount = value ?? 0;
@@ -91,7 +101,7 @@ export function LandPart() {
   const judgeSides = (typed: { length: string; width: string }): Verdict => {
     const length = typedNumber(typed.length);
     const width = typedNumber(typed.width);
-    if (Number.isNaN(length) || Number.isNaN(width)) return notNumber;
+    if (Number.isNaN(length) || Number.isNaN(width)) return notNumber(Number.isNaN(length) ? typed.length : typed.width);
     if ((length === null) !== (width === null)) return { kind: 'refused', words: t('land.screen.bothSides') };
     if (length === (land?.lengthM ?? null) && width === (land?.widthM ?? null)) return SAME;
     // What refuses two sides depends on them alone, so this button is never needed: a refused pair stays refused.
