@@ -16,7 +16,7 @@ const DISLIKE = words(
   "(?:do not|don'?t) (?:like|want) (?:this|the|my) farm|not happy with (?:this|the|my) farm|farm (?:mujhe )?(?:pasand|accha) nahi+n?",
   "फार्म (?:मुझे )?(?:पसंद|अच्छा) नह|फार्म (?:मला )?(?:आवडला|आवडत|पसंत) ना"
 );
-const SKIP = words("skip|(?:do not|don'?t) know|not sure|no idea|no limit|no|any|either|pata nahi+n?|mahit nahi", "पता नह|मालूम नह|नह|माहीत ना|माहित ना|नाही|नको|छोड़|सोड");
+const SKIP = words("skip|(?:do not|don'?t) know|not sure|no idea|no limit|no|any|either|pata nahi+n?|mahit nahi|nahi+n?|nako", "पता नह|मालूम नह|नह|माहीत ना|माहित ना|नाही|नको|छोड़|सोड");
 const LAND_UNITS = [
   ["acres", words("acres?|ekar", "एकड़|एकर")],
   ["guntha", words("gunthas?|guntas?", "गुंठ|गुंट")],

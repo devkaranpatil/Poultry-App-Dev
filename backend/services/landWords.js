@@ -729,4 +729,12 @@ function readSides(text) {
   return { lengthM: Math.max(first, second), widthM: Math.min(first, second) };
 }
 
-module.exports = { MAX_CHARS, readLandWish, readSides };
+/** The one unit of land the words name, when it is one that is told back; else null. */
+function landUnitSaid(text) {
+  if (typeof text !== "string" || text.length > MAX_CHARS) return null;
+  const whole = clean(text);
+  const named = LAND_UNIT.filter(([, pattern]) => has(whole, pattern)).map(([unit]) => unit);
+  return named.length === 1 && named[0] !== "hectares" ? named[0] : null;
+}
+
+module.exports = { MAX_CHARS, landUnitSaid, readLandWish, readSides };

@@ -258,11 +258,11 @@ export function readAnswer(ask: AskId, said: string, now: StartAnswers): Heard {
 /* ------------------------- talking about an open farm ------------------------ */
 
 const REPLIES: Array<['yes' | 'next' | 'back' | 'no' | 'undo', RegExp]> = [
-  ['undo', /^(undo( (it|that))?|put it back|change it back|वापस करो|पहले जैसा( करो)?|परत करा|आधीसारखं? ?(करा)?|पूर्वीसारखे करा)$/],
+  ['undo', /^(undo( (it|that))?|put it back|change it back|वापस करो|वापस करें|(वापस )?पहले जैसा( करो| करें| कर दो)?|परत करा|आधीसारखं? ?(करा)?|पूर्वीसारखे करा)$/],
   ['next', /^((the )?next( one)?|another( one)?|show( me)? (another|the next)( one)?|other|अगला|दूसरा( दिखाओ)?|और दिखाओ|पुढचा|दुसरा( दाखवा)?|आणखी दाखवा)$/],
   ['back', /^((go )?back|(the )?previous( one)?|पिछला|मागचा|मागे)$/],
-  ['yes', /^((yes|yeah|yep|ok|okay|sure)( please)?( (use|take) (it|this|that)( one)?)?|(use|take) (it|this|that)( one)?|do it|हां|हां जी|जी हां|जी|ठीक है|यही (लो|चाहिए|रखो)|हो|होय|चालेल|ठीक आहे|हेच (घ्या|हवे|ठेवा))$/],
-  ['no', /^(no( thanks| thank you)?|nope|keep (mine|my farm)|cancel|नहीं|नही|रहने दो|मेरा ही रखो|नाही|नको|राहू दे|माझाच ठेवा)$/],
+  ['yes', /^((yes|yeah|yep|ok|okay|sure)( please)?( (use|take) (it|this|that)( one)?)?|(use|take) (it|this|that)( one)?|do it|haan|haa?n ?ji|haa ji|ji haa?n|ho|(theek|thik) hai|हां|हां जी|जी हां|जी|ठीक है|यही (लो|चाहिए|रखो)|हो|होय|चालेल|ठीक आहे|हेच (घ्या|हवे|ठेवा))$/],
+  ['no', /^(no( thanks| thank you)?|nope|keep (mine|my farm)|cancel|nahi|nahin|nako|nahi+n? chahiye|r[ae]hne do|नहीं|नही|रहने दो|मेरा ही रखो|नाही|नको|राहू दे|माझाच ठेवा)$/],
 ];
 /** Words only: no punctuation, so what was said and what is written can be compared. */
 export const spoken = (said: string) => tidy(said).replace(/[.!?।,]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -274,7 +274,7 @@ export function readReply(said: string) {
 }
 
 /** "No" and nothing more, which answers "how much money do you have?"; "cancel" and "leave it" end the question instead. */
-export const isPlainNo = (said: string) => /^(no|नहीं|नही|नाही|नको)$/.test(spoken(said));
+export const isPlainNo = (said: string) => /^(no|nahi|nahin|nako|नहीं|नही|नाही|नको)$/.test(spoken(said));
 
 const FARM_ORDERS: Array<['redo' | 'save' | 'start-over', RegExp]> = [
   ['redo', /^(redo( (it|that))?|do (it|that) again|फिर से (करो|कर दो)|दोबारा करो|पुन्हा करा|परत तेच करा)$/],

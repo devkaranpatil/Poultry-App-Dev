@@ -15,8 +15,8 @@ import { AiRequestError, readOrderWithAi } from '@/services/ai.service';
 import { bargainFarm, sayToFarm, type BargainNote, type BargainProposal, type FarmFact, type FarmTalk, type SayAnswer } from '@/services/calculation.service';
 import { normalizeFarmConfig, type FarmConfig } from '@/types/farm';
 import type { FarmFigures, PlanLand, SectionId } from '@/types/plan';
-import { areaText, factsSaid } from './landText';
-import { changeText, moneyText, questionText, type Money } from './orderText';
+import { areaText, factsSaid, landSaidIn, unitFor, unitOf, type LandSaid, type LandUnit } from './landText';
+import { changeText, misfitText, moneyText, questionText, type Money } from './orderText';
 import { choiceSaid, isQuestion, readMove, readOwnAnswer, tryOrder, type FarmHands, type GuideCommand, type OpenQuestion } from './orders';
 import { leadText, proposalText } from './words';
 
@@ -152,14 +152,21 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the figures are there
   }, [awaited, base, money, failed]);
 
+  // The unit the farmer named stays with that land: after a yes, and in the next questions about it.
+  const landSaid = useRef<LandSaid | null>(null);
+  const factsIn = (facts: FarmFact[] | undefined, after = '') => {
+    landSaid.current = landSaidIn(facts) ?? landSaid.current;
+    return factsSaid(facts, t, after, landSaid.current);
+  };
+
   const show = (next: Offer, first: boolean) => {
     setQuestion(null);
     setOffered(next);
-    const farmText = proposalText(next.farms[next.at], next.now, t, (sqm) => areaText(sqm, t));
+    const farmText = proposalText(next.farms[next.at], next.now, t, (sqm) => areaText(sqm, t, unitOf(next.facts, landSaid.current)));
     const how = first ? t(next.farms.length > 1 ? 'voice.choose' : 'voice.chooseOne') : '';
     // Beside an offer only two lines are in sight, so the warning takes the place of the usual opening.
     const loses = next.moreLoses ? t('assist.moreLoses') : '';
-    const found = next.facts ? factsSaid(next.facts, t) : null;
+    const found = next.facts ? factsIn(next.facts) : null;
     const lead = found ? [loses, found.aloud].filter(Boolean).join(' ') : next.moreLoses && !next.note ? loses : leadText(next.note, next.farms.length, t);
     const spoken = [first ? lead : '', farmText, how].filter(Boolean).join(' ');
     const shownOnly = first && found ? found.text.slice(found.aloud.length).trim() : '';
@@ -179,17 +186,19 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
     tell(t('voice.kept'));
   };
   /** Carries out an order at once, or asks what has to be known first. `found` is said after what was done. */
-  const carryOut = (actions: FarmAction[], found = { text: '', aloud: '' }) => {
+  const carryOut = (actions: FarmAction[], found: { text: string; aloud: string; unit?: LandUnit } = { text: '', aloud: '' }) => {
     if (!farm || !hands) return;
     setQuestion(null);
     setOffered(null);
     if (actions.length === 0) return tell(t('voice.kept'));
     const tried = tryOrder(hands.farm, actions, t);
     if ('question' in tried) return ask(tried.question);
-    const changed = changeText(hands.farm, tried.farm, t);
+    const unit = found.unit ?? unitFor(tried.farm.config.land?.areaSqm, landSaid.current);
+    const changed = changeText(hands.farm, tried.farm, t, false, unit);
     if (!changed) return tell(found.text || t('order.already'), found.aloud || t('order.already'));
-    const text = [changed, found.text].filter(Boolean).join(' ');
-    const spoken = [changeText(hands.farm, tried.farm, t, true), found.aloud].filter(Boolean).join(' ');
+    const misfit = misfitText(hands.farm, tried.farm, t, found.text);
+    const text = [changed, misfit, found.text].filter(Boolean).join(' ');
+    const spoken = [changeText(hands.farm, tried.farm, t, true, unit), misfit, found.aloud].filter(Boolean).join(' ');
     hands.act(actions);
     setBefore(farm);
     const next = baseOf({ key: farm.key, config: tried.farm.config, assumptions: tried.farm.assumptions });
@@ -357,7 +366,7 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
       if (found.kind !== 'unclear') {
         if (!isCurrent()) return;
         if (found.talk) setTalk({ key: farm?.key, so: found.talk });
-        if (found.kind === 'do') latest.current.carryOut(found.actions, factsSaid(found.facts, t));
+        if (found.kind === 'do') latest.current.carryOut(found.actions, factsIn(found.facts));
         else if (found.kind === 'ask') ask(questionText(found.question, t, farm?.config));
         else if (found.kind === 'tell') answerQuestion(found.facts, found.offer);
         else if (found.proposals.length > 0) show({ note: found.note, now: found.now, farms: found.proposals, at: 0, base, moreLoses: found.moreLoses, facts: found.facts }, true);
@@ -375,6 +384,8 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
       if (actions) {
         if (isCurrent()) latest.current.carryOut(actions);
       } else if (canAskAdvisor) askAdvisor(wish);
+      // Words that are no answer do not lose what was offered: it is asked again.
+      else if (open?.id === 'land-offer') ask({ ...open, text: t('land.offer.again'), aloud: undefined });
       else tell(t(!farm ? 'guide.noAdvisor' : isAuthenticated ? 'assist.unclearSignedIn' : 'assist.unclear'));
     } catch (err) {
       if (signal.aborted) return;
@@ -390,13 +401,13 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
     setOffered(null);
     if (!offered_?.length) {
       setQuestion(null);
-      const { text, aloud: spoken } = factsSaid(facts, t);
+      const { text, aloud: spoken } = factsIn(facts);
       return tell(text, spoken);
     }
     ask({
       id: 'land-offer',
       local: true,
-      ...factsSaid(facts, t, t('land.offer.ask')),
+      ...factsIn(facts, t('land.offer.ask')),
       choices: [
         { id: 'yes', label: t('land.offer.yes'), actions: offered_ },
         { id: 'no', label: t('order.leaveIt'), actions: [] },
