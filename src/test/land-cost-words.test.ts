@@ -190,10 +190,33 @@ const NOT_OURS: string[] = [
   'sell the manure', 'खत विकायचे आहे', 'what is the manure price', 'what is the rent of land', 'zameen ka kiraya kitna hai', 'how much does land cost',
   // Less land wanted, not too little of it.
   'zameen kam karo', 'जमीन कम करो', 'जमीन कमी करा', 'कम जमीन चाहिए', 'less land needed',
+  // A sum before a unit is no area.
+  'buy 15 lakh acre', '15 लाख एकड़ जमीन खरीदनी है',
   // Words that fit two readings, or nothing.
   '10 acres', 'maize', 'मक्का', '2 lakh', 'rent', 'loan', 'lease 1 acre at 500', 'buy 2 acres 3 acres', 'lease 1 acre at 40000 or 50000 a year', 'maize and wheat on 2 acres', 'put maize on 2', 'lease -1 acre', 'lease 2,3 acres',
   'I want to farm broilers', 'my farm', 'how many birds on 2 acres', 'I have 2 acres', 'land', 'water', 'drip', 'subsidy', 'irrigation', 'the land is flooded', '',
 ];
+
+/** Sentences written after the reader was built and missed by it at first. */
+const MISSED_AT_FIRST: Array<[string, object]> = [
+  ['what is the maximum rent my farm can bear', {"kind":"highest-rent"}],
+  ['मैं 2 एकड़ जमीन किराये पर लेना चाहता हूं', {"kind":"lease","areaSqm":8094}],
+  ['तीन एकड़ जमीन 20 लाख रुपये एकड़ के भाव से खरीदनी है', {"kind":"buy","areaSqm":12141,"priceInr":2000000,"pricePer":"acre"}],
+  ['शेड के आसपास कौन सी फसल लगा सकते हैं', {"kind":"farm-beside"}],
+  ['माझी जमीन कमी पडते', {"kind":"not-enough"}],
+  ['जमीन विकत घेणे चांगले की भाड्याने', {"kind":"lease-or-buy"}],
+  ['शेतजमीन घेण्यासाठी कर्ज मिळते का', {"kind":"land-loan"}],
+  ['शेडभोवती कोणती पिके घेता येतील', {"kind":"farm-beside"}],
+  ['3 एकरात सोयाबीन पेरायचे आहे', {"kind":"crop","crop":"soybean","areaSqm":12141}],
+  ['कोंबडीचे खत शेतीसाठी वापरता येईल का', {"kind":"manure-crops"}],
+  ['उसाला किती पाणी द्यावे लागते', {"kind":"crop-water"}],
+  ['ठिबकसाठी सरकारी अनुदान आहे का', {"kind":"drip-help"}],
+  ['zameen lena sahi rahega ya lease', {"kind":"lease-or-buy"}],
+  ['shed ke side mein kaunsi fasal lagau', {"kind":"farm-beside"}],
+  ['drip lagane ke liye sarkari madad milegi kya', {"kind":"drip-help"}],
+];
+
+it.each(MISSED_AT_FIRST)('"%s"', (text, wish) => expect(readLandCostWish(text)).toEqual(wish));
 
 describe.each(Object.entries(UNDERSTOOD))('%s', (_, rows) => {
   it('has at least 25 sentences', () => expect(rows.length).toBeGreaterThanOrEqual(25));

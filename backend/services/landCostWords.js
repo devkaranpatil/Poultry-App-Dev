@@ -16,7 +16,7 @@ const means = (tag, ...lists) => {
   for (const word of fold(lists.join(" ")).split(/\s+/).filter(Boolean)) lexicon.set(word, tag);
 };
 
-means("land", "land lands plot ground space zameen jameen jamin zamin jamini jaga jagah", "जमीन जमीने जमीनें जमीनों जमिन जमिनी जमिनीत जमिनीवर जमिनीचे जमिनीची जमिनीचा जमिनीसाठी जमिनीला जमिनीमध्ये जागा जगह प्लॉट");
+means("land", "land lands plot ground space zameen jameen jamin zamin jamini jaga jagah", "शेतजमीन शेतजमिनी जमीन जमीने जमीनें जमीनों जमिन जमिनी जमिनीत जमिनीवर जमिनीचे जमिनीची जमिनीचा जमिनीसाठी जमिनीला जमिनीमध्ये जागा जगह प्लॉट");
 means("field", "field fields khet khette shet shetat shetala farmland", "खेत खेतों खेतो शेत शेतात शेताला शेतासाठी शेतीसाठी शेतातील");
 means("farming", "farming kheti sheti cultivation cultivate", "खेती शेती लागवड");
 means("farm", "farm");
@@ -33,10 +33,10 @@ means("loan", "loan loans karz karza karj karja", "लोन कर्ज कर
 
 means("high", "highest maximum max most adhiktam", "अधिकतम कमाल");
 means("afford", "afford bear pay paying bhar bharu parvadel parvadnar chukau", "चुका चुकाऊं भर भरू भरू भरता परवडेल परवडणार परवडतील");
-means("give", "give de dena doon du deu deun dega dete", "दे देना दूं दूँ देऊ देता देगा देते देईल");
+means("give", "give de dena doon du deu deun dega dete", "द्यावे द्यावं दे देना दूं दूँ देऊ देता देगा देते देईल");
 means("how", "how much many what which kitna kitni kitne kiti kaise kase kasa kashi kay kya kaunsa kaunsi konte konti konta", "कितना कितनी कितने किती कैसे कसे कसा कशी काय क्या कौन कौनसा कौनसी कोणते कोणती कोणता");
-means("can", "can could should shall would may will sakta sakti sakte sakta shakto shakte shakta shaktil milega milegi mil milel milu", "सकता सकती सकते शकतो शकते शकतात शकता मिलेगा मिलेगी मिल मिळेल मिळू मिळतो मिळते");
-means("wonder", "lu loon karu ghevu gheu ghyavi better behtar kharidu khareedu", "लूं लूँ करूं करूँ करू घेऊ घ्यावी घ्यावे बेहतर बरे बर");
+means("can", "can could should shall would may will sakta sakti sakte sakta shakto shakte shakta shaktil milega milegi mil milel milu", "येईल येतील सकता सकती सकते शकतो शकते शकतात शकता मिलेगा मिलेगी मिल मिळेल मिळू मिळतो मिळते");
+means("wonder", "lu loon karu ghevu gheu ghyavi better behtar kharidu khareedu sahi rahega", "लूं लूँ करूं करूँ करू घेऊ घ्यावी घ्यावे बेहतर बरे बर चांगले चांगलं सही रहेगा");
 means("or", "or ya kinva", "या किंवा अथवा");
 
 means("neg", "no not never nahi nahin nako naka mat without bina cannot", "नहीं नही नाही नको नका मत बिना");
@@ -44,11 +44,11 @@ means("less", "less small short kam kami chhoti chhota choti chota apuri apuro",
 means("enough", "enough sufficient kafi kaafi paryapt puresa puresi purat purte", "काफी पर्याप्त पुरेसा पुरेशी पुरेसे पुरत पुरते पुरणार");
 means("more", "more extra aur zyada jyada jast adhik ankhi", "और ज्यादा ज्यादा अधिक जास्त आणखी अजून");
 means("need", "need needs needed require chahiye chaiye pahije havi hava lagel lagega lagegi lagta lagti", "चाहिए चाहिये पाहिजे हवी हवा हवे लागेल लागेल लागते लगेगा लगेगी लगता लगती पड़ेगा पडेल");
-means("short", "pad pada padti padta padat", "पड़ पड पड़ती पड़ता पडत");
+means("short", "pad pada padti padta padat", "पड़ पड पड़ती पड़ता पडत पडते पडतेय");
 means("have", "have has is are hai hain he ahe ahet aahe hota", "है हैं आहे आहेत हो");
 means("mine", "my our mera meri mere hamara hamari apna apni apne majha majhi majhe mazya majhya amchi amcha paas kade kadey", "मेरा मेरी मेरे हमारा हमारी अपना अपनी अपने माझा माझी माझे माझ्या आमची आमचा आमचे माझ्याकडे आमच्याकडे पास कडे");
 
-means("grow", "grow growing plant planting sow put lagao laga lagana lagani lagau lagaun lagaye lagaen ugao ugana ugau ugaun boo bona boye lava lavu lavaychi lavaychay lavaychaya perni pera peru", "लगाओ लगा लगाना लगानी लगाऊं लगाऊँ लगाएं लगाए उगाओ उगाना उगाऊं उगाऊँ उगाएं बोना बोओ बोएं बोऊं लावा लावू लावायची लावायचा लावायचे पेरा पेरू पेरणी घेता");
+means("grow", "grow growing plant planting sow put lagao laga lagana lagani lagau lagaun lagane lagaye lagaen ugao ugana ugau ugaun boo bona boye lava lavu lavaychi lavaychay lavaychaya perni pera peru", "लगाओ लगा लगाना लगानी लगाऊं लगाऊँ लगाएं लगाए उगाओ उगाना उगाऊं उगाऊँ उगाएं बोना बोओ बोएं बोऊं लगाने पेरायचे पेरायची पेरावे लावा लावू लावायची लावायचा लावायचे पेरा पेरू पेरणी घेता");
 means("irrigate", "irrigate irrigating");
 means("water", "water pani paani irrigation sinchai sinchan", "पानी पाणी पाण्याची सिंचाई सिंचन सिंचनासाठी सिंचनाला सिंचनाचे");
 means("drip", "drip sprinkler sprinklers tapak thibak tushar", "ड्रिप स्प्रिंकलर टपक ठिबक तुषार ठिबकसाठी ड्रिपसाठी");
@@ -59,10 +59,10 @@ means("feeds", "feed");
 means("use", "use using used daal dal daalna daalu upyog istemal wapar vapar vapru", "इस्तेमाल उपयोग वापर वापरू वापरता डालूं डालें डाल टाकू टाकता");
 means("cropword", "crop crops fasal fasalon fasle pik peek pikana pikanna pikansathi pikala", "फसल फसलों फसलें पीक पिके पिकांना पिकांसाठी पिकाला पिकात पिकांवर पिकांची");
 
-means("beside", "beside besides near next around bagal bajula baju shejari javal jawal aaspaas", "बगल बाजूला बाजूच्या बाजू शेजारी जवळ आसपास");
+means("beside", "beside besides side near next around bagal bajula baju shejari javal jawal aaspaas", "बगल बाजूला बाजूच्या बाजू शेजारी जवळ आसपास शेडभोवती शेडजवळ भोवती");
 means("spare", "remaining rest spare leftover left empty khali bachi bacha bachi urlelya urleli mokli mokalya", "खाली बची बचा बचे उरलेल्या उरलेली उरलेल्या मोकळी मोकळ्या");
-means("shed", "shed sheds house houses coop", "शेड शेडच्या शेडजवळ शेडभोवती मुर्गीघर कोंबडीघर पोल्ट्री");
-means("bird", "bird birds chicken chickens hen hens broiler broilers layer layers poultry murgi murgiyon kombdi kombdya kombadi kombad kombdi", "पक्षी पक्ष्यांना पक्ष्यांचे मुर्गी मुर्गियों मुर्गियां कोंबडी कोंबड्या कोंबड्यांचे कोंबड्यांना ब्रॉयलर लेयर");
+means("shed", "shed sheds house houses coop", "शेड शेडच्या मुर्गीघर कोंबडीघर पोल्ट्री");
+means("bird", "bird birds chicken chickens hen hens broiler broilers layer layers poultry murgi murgiyon kombdi kombdya kombadi kombad kombdi", "पक्षी पक्ष्यांना पक्ष्यांचे मुर्गी मुर्गियों मुर्गियां कोंबडी कोंबडीचे कोंबडीचा कोंबडीची कोंबड्या कोंबड्यांचे कोंबड्यांना ब्रॉयलर लेयर");
 
 means("year", "year years yearly annual annually saal sal salana varsh varshe varshi varshasathi varshancha", "साल सालाना वर्ष वर्षे वर्षाला वर्षांसाठी वर्षासाठी वर्षांचा वर्षी दरवर्षी वार्षिक सालों बरस");
 means("month", "month months monthly mahina mahine mahinyala masik", "महीना महीने महीनों महिना महिने महिन्याला महिन्याचे मासिक");
@@ -81,7 +81,7 @@ means(
   "hu hun hoon main mai mujhe mujhko hum hume humko mi mala amhala aamhala pe par var sathich liye wale wala bhi pan toh to",
   "ले लो लें लेना लेनी लेने घ्या घ्यायचा घ्यायची घ्यायचे घेणे घेऊन घे करना करनी करने करो करें करा करायचा करायची करायचे करून कर",
   "हूं हूँ मैं मुझे मुझको हम हमें हमको मी मला आम्हाला आम्ही पर पे वर लिए लिये वाले वाला भी पण तो कुछ काही थोड़ी थोडी बहुत खूप फार very too",
-  "कृपया से ने bank बँक बैंक घेण्यासाठी करायला करण्यासाठी प्रमाणे pramane आपण यह ये इस ही च ani आणि व rahi raha rahe रही रहा रहे"
+  "कृपया से ने bank बँक बैंक घेण्यासाठी करायला करण्यासाठी chahta chahti chahte चाहता चाहती चाहते sarkari government सरकारी सी प्रमाणे pramane आपण यह ये इस ही च ani आणि व rahi raha rahe रही रहा रहे"
 );
 /** Crops the app has norms for, by their everyday names. */
 const CROP_WORDS = {
@@ -209,7 +209,11 @@ function areaIn(said) {
     let back = i - 2;
     while (said[back]?.tag === "year" || said[back]?.tag === "month" || said[back]?.tag === "article" || said[back]?.tag === "cur") back -= 1;
     const isAfterSum = said[i - 1]?.tag === "article" && said[back]?.tag === "number";
-    if (isPer || isAfterSum) {
+    // "20 lakh rupaye ekad ke bhav" is the rate; "15 lakh acre" may be a rate too, and is no area.
+    const after = said[i + 1]?.word === "के" || said[i + 1]?.word === "ke" ? said[i + 2] : said[i + 1];
+    const isRate = after?.tag === "at" && said[i - 1]?.tag !== "article" && (said[i - 1]?.tag === "cur" || said[i - 1]?.isSum);
+    if (!isRate && before?.tag === "number" && before.isSum && unit !== "sqft") return null;
+    if (isPer || isAfterSum || isRate) {
       if (per && per !== "acre") return null;
       per = unit === "acres" ? "acre" : "other";
     } else if (before?.tag === "number") {
@@ -328,7 +332,7 @@ function readLandCostWish(text) {
   }
 
   if (has("drip")) {
-    return has("help") && only("drip", "help", "water", "cropword", ...cropTags, "farming", ...GROUND) && !isLoose() ? { kind: "drip-help" } : null;
+    return has("help") && only("drip", "help", "water", "grow", "cropword", ...cropTags, "farming", ...GROUND) && !isLoose() ? { kind: "drip-help" } : null;
   }
   if (has("manure")) {
     const isForCrops = has("cropword", "farming", ...GROUND) || crops.length > 0;
@@ -336,7 +340,7 @@ function readLandCostWish(text) {
   }
   if (has("water")) {
     const isForCrops = (has("cropword") || crops.length > 0) && (has("how", "need", "enough") || said.some((each) => each.word === "for" || each.word === "साठी"));
-    if (isForCrops && only("water", "cropword", ...cropTags, ...GROUND, "enough", "bird", "shed", "or", "more") && !isLoose()) return { kind: "crop-water" };
+    if (isForCrops && only("water", "cropword", ...cropTags, ...GROUND, "give", "enough", "bird", "shed", "or", "more") && !isLoose()) return { kind: "crop-water" };
   }
 
   if (has("loan")) {
@@ -344,7 +348,7 @@ function readLandCostWish(text) {
     return isForLand ? { kind: "land-loan" } : null;
   }
   if (has("lease") && (has("high") || (has("how") && has("afford", "give"))) && !has("buy")) {
-    return only("lease", "high", "afford", "give", ...GROUND, "year", "month", "per", "cur", "more") && !isLoose() ? { kind: "highest-rent" } : null;
+    return only("lease", "high", "afford", "give", "farm", ...GROUND, "year", "month", "per", "cur", "more") && !isLoose() ? { kind: "highest-rent" } : null;
   }
   if (has("lease", "buy")) {
     if (!only("lease", "buy", "or", ...GROUND, "year", "month", "per", "cur", "whole", "more", "afford", "give")) return null;
