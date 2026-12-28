@@ -16,6 +16,7 @@ const { runPoultryCalculation } = require('../../backend/services/poultry/calcul
 const ONE = 4047;
 const TWO = 8094;
 const SHORT = { kind: 'not-enough' };
+const UNCLEAR = { moneyUnclear: true };
 const EITHER = { kind: 'lease-or-buy' };
 const LOAN = { kind: 'land-loan' };
 const RENT = { kind: 'highest-rent' };
@@ -49,7 +50,7 @@ const UNDERSTOOD: Record<string, Array<[string, object]>> = {
     ['I want to take 1 acre on rent for 5000 a month', lease({ ...on(ONE), ...rent(60000, 'whole') })],
     ['lease 2 acres for rs 80000 a year', lease({ ...on(TWO), ...rent(80000, 'whole') })],
     ['lease 2 acres for 15 years', lease({ ...on(TWO), leaseYears: 15 })],
-    ['lease 1 acre for 2 lakh for 5 years', lease({ ...on(ONE), leaseYears: 5 })],
+    ['lease 1 acre for 2 lakh for 5 years', lease({ ...on(ONE), leaseYears: 5, ...UNCLEAR })],
     ['I want to lease land', lease()],
     ['buy 2 acres at 15 lakh an acre', buy({ ...on(TWO), ...price(1500000, 'acre') })],
     ['buy 2 acres for 30 lakh', buy({ ...on(TWO), ...price(3000000, 'whole') })],
@@ -63,7 +64,7 @@ const UNDERSTOOD: Record<string, Array<[string, object]>> = {
     ['put maize on 2 acres', crop('maize', TWO)],
     ['grow sugarcane on 1 acre', crop('sugarcane', ONE)],
     ['plant cotton', crop('cotton')],
-    ['sunflower 1 acre', crop('sunflower', ONE)],
+    ['sow sunflower on 1 acre', crop('sunflower', ONE)],
     ['grow wheat on 1 acre', other('wheat', ONE)],
     ['can I use the manure on my crops', MANURE],
     ['how many acres will my manure feed', MANURE],
@@ -131,9 +132,9 @@ const UNDERSTOOD: Record<string, Array<[string, object]>> = {
     ['उरलेल्या जमिनीत काय पेरू शेती', BESIDE],
     ['2 एकरात मका लावा', crop('maize', TWO)],
     ['एक एकरावर ऊस लावायचा आहे', crop('sugarcane', ONE)],
-    ['कापूस लागवड 1 एकर', crop('cotton', ONE)],
-    ['अर्धा एकर भुईमूग', crop('groundnut', 2023)],
-    ['सोयाबीन पेरणी 2 एकर', crop('soybean', TWO)],
+    ['1 एकर कापूस लागवड करा', crop('cotton', ONE)],
+    ['अर्धा एकर भुईमूग लावा', crop('groundnut', 2023)],
+    ['सोयाबीन पेरणी 2 एकर करा', crop('soybean', TWO)],
     ['एक एकर कांदा लावा', other('onion', ONE)],
     ['कोंबडी खत पिकांसाठी वापरू शकतो का', MANURE],
     ['शेतात खत कसे वापरू', MANURE],
@@ -156,7 +157,7 @@ const UNDERSTOOD: Record<string, Array<[string, object]>> = {
     ['do acre zameen kiraye pe leni hai 40 hazaar saal', lease({ ...on(TWO), ...rent(40000) })],
     ['1 acre lease pe lo 40000 saal ka', lease({ ...on(ONE), ...rent(40000) })],
     ['2 acre zameen 5 saal ke liye lease pe leni hai', lease({ ...on(TWO), leaseYears: 5 })],
-    ['ek acre zameen ka bhada 4000 mahina', lease({ ...on(ONE), ...rent(48000) })],
+    ['ek acre zameen 4000 mahina kiraye pe lo', lease({ ...on(ONE), ...rent(48000) })],
     ['15 lakh ka 2 acre zameen kharidni hai', buy({ ...on(TWO), ...price(1500000, 'whole') })],
     ['do acre zameen kharidni hai 15 lakh per acre', buy({ ...on(TWO), ...price(1500000, 'acre') })],
     ['mujhe 2 acre zameen kharidni hai', buy(on(TWO))],
@@ -166,7 +167,7 @@ const UNDERSTOOD: Record<string, Array<[string, object]>> = {
     ['1 acre pe ganna lagana hai', crop('sugarcane', ONE)],
     ['jowar ki kheti karni hai', crop('sorghum')],
     ['1 acre jwari lava', crop('sorghum', ONE)],
-    ['urad 1 acre', crop('blackgram', ONE)],
+    ['urad 1 acre lagao', crop('blackgram', ONE)],
     ['til lagao 20 guntha', crop('sesame', 2023)],
     ['ek acre me pyaz lagao', other('onion', ONE)],
     ['khaad fasal mein use kar sakte hai kya', MANURE],
@@ -306,6 +307,93 @@ const STILL_NOT: string[] = [
 ];
 it.each(STILL_NOT)('"%s" is still not read', (text) => expect(readLandCostWish(text)).toBeNull());
 
+/* ------------------------------ fix round 2: an order has a closed form ------------------------------ */
+
+const hasLease = (more: object = {}) => ({ kind: 'has-lease', ...more });
+const hasCrop = (id: string, areaSqm: number) => ({ kind: 'has-crop', crop: id, areaSqm });
+
+const CLOSED: Array<[string, object]> = [
+  // Ground leased or grown already is told, not ordered.
+  ['I have 2 acres on lease at 40000 a year', hasLease({ ...on(TWO), ...rent(40000) })],
+  ['मेरे पास 2 एकड़ जमीन किराये पर है', hasLease(on(TWO))],
+  ['माझ्याकडे 2 एकर भाड्याने आहे', hasLease(on(TWO))],
+  ['mere paas 1 acre lease pe hai', hasLease(on(ONE))],
+  ['I have maize on 2 acres', hasCrop('maize', TWO)],
+  ['मेरे पास 2 एकड़ में मक्का है', hasCrop('maize', TWO)],
+  ['माझ्याकडे 1 एकर कापूस आहे', hasCrop('cotton', ONE)],
+  ['mere paas 2 acre mein ganna hai', hasCrop('sugarcane', TWO)],
+  // The bare English form of a lease.
+  ['2 acres on lease for 5 years at 40000 a year', lease({ ...on(TWO), ...rent(40000), leaseYears: 5 })],
+  // Patterns that were missed.
+  ['1 ekar 40 hajar varshala bhadyane ghyaychi', lease({ ...on(ONE), ...rent(40000) })],
+  ['1 ekar var maka lavaycha aahe', crop('maize', ONE)],
+  ['1 एकरवर मका लावा', crop('maize', ONE)],
+  ['2 एकर जमीन 15 लाखाला विकत घ्यायची आहे', buy({ ...on(TWO), ...price(1500000) })],
+  ['lease par lu ya kharidu', EITHER],
+  // Ways of ordering.
+  ['I will lease 1 acre', lease(on(ONE))],
+  ['we need to buy 2 acres', buy(on(TWO))],
+  ["I'd like to plant maize on 1 acre", crop('maize', ONE)],
+  ['मुझे 1 एकड़ में गन्ना लगाना चाहता हूं', crop('sugarcane', ONE)],
+  // A sum that is left out is said to be.
+  ['lease 1 acre for 2 lakh for 5 years', lease({ ...on(ONE), leaseYears: 5, ...UNCLEAR })],
+  ['lease 1 acre at 80000 every 2 years', lease({ ...on(ONE), ...UNCLEAR })],
+  ['lease 1 acre at 90000 per 3 years', lease({ ...on(ONE), ...UNCLEAR })],
+  ['1 acre zameen lease pe lo 80000 har 2 saal', lease({ ...on(ONE), ...UNCLEAR })],
+  ['lease 2000 sq ft at 5000 per sq ft', lease({ areaSqm: 186, ...UNCLEAR })],
+  ['buy 1 acre at 2000 rupees per sq ft', buy({ ...on(ONE), ...UNCLEAR })],
+  // Every verb of the list is a known word.
+  ['2 एकड़ में मक्का लगा दो', crop('maize', TWO)],
+  ['1 एकड़ जमीन किराये पर लीजिए', lease(on(ONE))],
+  ['2 acre mein makka bo do', crop('maize', TWO)],
+  ['do acre zameen kharido', buy(on(TWO))],
+  // Guards.
+  ['lease 1 acre for 99 years', lease({ ...on(ONE), leaseYears: 99 })],
+  ['can you lease 1 acre', lease(on(ONE))],
+  ['कृपया 2 एकड़ जमीन खरीदो', buy(on(TWO))],
+  ['एकरी 30 हजार प्रमाणे 20 गुंठे जमीन भाड्याने घ्या', lease({ areaSqm: 2023, ...rent(30000, 'acre') })],
+];
+it.each(CLOSED)('"%s"', (text, wish) => expect(readLandCostWish(text)).toEqual(wish));
+
+const TURNED: Record<string, string[]> = {
+  'somebody else': ['he wants to buy 2 acres', 'they lease 1 acre', 'वो 2 एकड़ खरीदना चाहता है', 'तो 1 एकर मका लावतो', 'wo 2 acre kharidna chahta hai', 'my neighbour will lease 1 acre', '2 acre zameen leni he usko'],
+  'past, or finished': ['I wanted to lease 1 acre', 'I used to grow maize', 'done with maize on 2 acres', 'maize on 2 acres is over', '2 acre zameen kharidi hai', '2 एकर जमीन घेतली', 'मैंने 2 एकड़ में मक्का लगाया', 'I leased 2 acres'],
+  'if': ['if I lease 1 acre at 40000', 'agar 2 acre zameen kharidni hai', 'अगर 1 एकड़ जमीन किराये पर लो', 'जर 1 एकर मका लावा'],
+  'leasing land out, or rent coming in': [
+    'I want to lease my land', 'rent my 2 acres', 'give 1 acre on lease', 'should I give my land on rent', 'can I rent my land', 'can I get rent from my land', 'should I lease my field',
+    'जमीन पट्टे पर देनी है', 'क्या मैं अपनी जमीन किराये पर दूं', 'मेरी जमीन किराये पर लेनी है', 'जमीन किराये पर लगानी है',
+    'माझी जमीन भाड्याने देऊ का', 'जमीन भाड्याने द्यायची आहे', 'जमीन भाड्याने लावायची आहे',
+    'zameen kiraye pe du kya', 'kya main apni zameen lease pe de sakta hu', 'zameen se kiraya milega kya', '2 acre for rent', 'I have 2 acres for lease', 'मेरे पास 2 एकड़ किराये के लिए है',
+  ],
+  'less is enough, or it is not mine': ['less land is enough', 'kam zameen kafi hai', 'कम जमीन काफी है', 'कमी जमीन पुरेशी आहे', 'यह मेरी जमीन नहीं है', 'this is not my land', 'ye meri zameen nahi hai', 'ही माझी जमीन नाही'],
+  'crops with the birds or the shed': [
+    'how much maize and water do the birds need', 'मुर्गियों को कितना मक्का और पानी चाहिए', 'कोंबड्यांना किती मका आणि पाणी लागेल', 'murgiyon ko kitna makka aur pani chahiye',
+    'put maize in the shed', 'शेड में मक्का लगाओ', 'शेड मध्ये मका लावा', 'shed mein makka lagao',
+    'use rice litter in the shed', 'शेड में धान की खाद डालो', 'शेडमध्ये भाताचे खत टाका', 'shed mein dhan ki khad daalo',
+    'khali shed me kheti', 'farming in the empty shed', 'खाली शेड में खेती', 'रिकाम्या शेड मध्ये शेती',
+  ],
+  'numbers side by side': ['lease ek do acre', 'do teen acre zameen leni hai', 'दो तीन एकड़ जमीन खरीदनी है', 'दोन तीन एकर मका लावा', 'buy 2-3 acres', 'buy 2 3 acres'],
+  'maize wanted is feed, not a crop': ['we need maize', 'I want maize', 'मुझे मक्का चाहिए', 'मला मका पाहिजे', 'makka chahiye', 'put maize', 'मुझे 2 एकड़ का मक्का चाहिए'],
+  'rent wanted is a landlord speaking': ['I want rent for 2 acres', 'we need rent for my 2 acres', 'zameen ka kiraya chahiye', '2 एकड़ जमीन का किराया लेना है', 'मला 2 एकर जमिनीचे भाडे पाहिजे', 'kiraya lena hai 2 acre zameen ka'],
+  'two orders at once': ['lease 1 acre and buy 2 acres', '1 acre zameen kiraye pe lo aur 2 acre kharido'],
+  'no verb, or not an order': ['1 acre lease', 'maize 2 acres', 'ek acre zameen ka bhada 4000 mahina', 'rent 40000 a year for 2 acres', 'I lease 2 acres', 'I grow maize on 2 acres', '2 acre zameen kiraye pe', 'lease 1 acre and grow'],
+  'outside the land the app takes': ['buy 90000 acres', 'lease 1 sq ft', 'put maize on 500000 acres'],
+  'guards': [
+    'lease 1 acre for 5 years for 10 years', 'lease 1 acre at 1000 per guntha per hectare', 'एकरी 30 हजार गुंठ्याला 1000 भाड्याने घ्या', 'lease 1 acre at 40000 a year 4000 a month', 'buy 1 acre at 10 lakh a year', 'loan to lease land', `lease 1 acre${' '.repeat(490)}`,
+    'lease 1 acre for 100 years',
+  ],
+};
+
+describe.each(Object.entries(TURNED))('%s', (_, texts) => {
+  // Leasing out, birds and sheds must not come back as a question either.
+  it.each(texts)('"%s"', (text) => expect(readLandCostWish(text)).toBeNull());
+});
+
+it('reads 500 characters and no more', () => {
+  expect(readLandCostWish(`lease 1 acre${' '.repeat(488)}`)).toEqual(lease(on(ONE)));
+  expect(readLandCostWish(`lease 1 acre${' '.repeat(489)}`)).toBeNull();
+});
+
 describe.each(Object.entries(UNDERSTOOD))('%s', (_, rows) => {
   it('has at least 25 sentences', () => expect(rows.length).toBeGreaterThanOrEqual(25));
   it.each(rows)('"%s"', (text, wish) => expect(readLandCostWish(text)).toEqual(wish));
@@ -317,7 +405,7 @@ describe('near misses', () => {
 
 describe('crops', () => {
   it.each(Object.entries({ rice: 'धान', sugarcane: 'ऊस', groundnut: 'moongphali', sorghum: 'jwari', maize: 'makka', ragi: 'नाचणी', cotton: 'kapus', blackgram: 'उड़द', soybean: 'soya bean', sesame: 'तिल', sunflower: 'सूर्यफूल' }))('%s', (id, name) => {
-    expect(readLandCostWish(`${name} 1 acre`)).toEqual(crop(id, ONE));
+    expect(readLandCostWish(`grow ${name} on 1 acre`)).toEqual(crop(id, ONE));
   });
 });
 
