@@ -76,7 +76,8 @@ describe('poultry wording', () => {
     const legacy = /^(edit\.|viewport\.|middle\.|scene\.|options\.(greenhouse|structure|cover|sideVent|door|crop|irrigation)\.|options\.roof\.(flat|gothic)|left\.gutter|term\.gutter|validation\.flatRidge)/;
     const offending = Object.entries(en)
       .filter(([key]) => !legacy.test(key))
-      .filter(([, value]) => /polyhouse|greenhouse|MIDH|\bNHB\b|irrigation|\bcrops?\b/i.test(value))
+      // The farm's own ground (land.*) is farmed beside the sheds, so only there may crops and irrigation be named.
+      .filter(([key, value]) => /polyhouse|greenhouse|MIDH|\bNHB\b/i.test(value) || (!key.startsWith('land.') && /irrigation|\bcrops?\b/i.test(value)))
       .map(([key]) => key);
     expect(offending).toEqual([]);
   });

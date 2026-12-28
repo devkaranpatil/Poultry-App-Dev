@@ -2167,6 +2167,37 @@ export const hi: Record<string, string> = {
   "land.view.live.more": "पूरी बात",
   "land.view.live.less": "छिपाएँ",
   // land: view (end)
+  // landcost: view (start)
+  // Waits for a native reader.
+  "land.uses.crop": "फसल",
+  "land.uses.pond": "तालाब",
+  "land.uses.road": "रास्ता",
+  "land.uses.home": "घर",
+  "land.uses.undecided": "अभी तय नहीं",
+  "land.uses.lease": "पट्टे की ज़मीन",
+  "land.uses.buy": "खरीदी ज़मीन",
+  "land.uses.own": "आपकी अपनी ज़मीन",
+  "land.uses.area": "{area} वर्ग मीटर",
+  "land.uses.named": "{name}: {area} वर्ग मीटर",
+  "land.uses.list": "शेड के पास की ज़मीन",
+  "land.uses.tenure": "ज़मीन किसकी है",
+  "land.uses.surface": "खेत में पानी भरकर",
+  "land.uses.drip": "टपक सिंचाई",
+  "land.uses.sprinkler": "फव्वारा सिंचाई",
+  "land.uses.where": "पट्टे और खरीद की ज़मीन कहाँ है, यह सिर्फ़ एक उदाहरण है।",
+  "land.uses.edgeLine": "टूटी रेखा: किनारे पर और बाकी ज़मीन के पास {n} मी खाली रखा है।",
+  "land.crop.rice": "धान",
+  "land.crop.sugarcane": "गन्ना",
+  "land.crop.groundnut": "मूंगफली",
+  "land.crop.sorghum": "ज्वार",
+  "land.crop.maize": "मक्का",
+  "land.crop.ragi": "रागी",
+  "land.crop.cotton": "कपास",
+  "land.crop.blackgram": "उड़द",
+  "land.crop.soybean": "सोयाबीन",
+  "land.crop.sesame": "तिल",
+  "land.crop.sunflower": "सूरजमुखी",
+  // landcost: view (end)
   // land: guide (start)
   // Waits for a native reader.
   "land.area.acre": "1 एकड़",
