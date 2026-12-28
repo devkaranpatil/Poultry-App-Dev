@@ -135,6 +135,16 @@ function landLines(config: FarmConfig, result: CalculationResult, fit: ReturnTyp
   ];
 }
 
+/** A line for each house for the first page: a bank officer must not read the farm's cost beside one house's birds. */
+export function houseLines(config: FarmConfig, { houses }: LandReport, tr: Translate, between = ' · '): string[] {
+  const all = sheds(config);
+  return houses.map((house) => {
+    const shed = all.find((each) => each.id === house.id)!;
+    const words = [house.bird, tr('land.screen.birds', { n: num(house.birds, 0) }), tr(optionKey('housing', shed.housingSystem)), sizeText(house), tr(optionKey('farming', shed.farmingModel))];
+    return `${house.title}: ${words.join(between)}`;
+  });
+}
+
 /** "2 × 30 m × 7 m", and how many of them stand on the land when the land is known. */
 export const sizeText = (house: ReportHouse) => `${house.shedCount} × ${num(house.lengthM)} m × ${num(house.widthM)} m`;
 export const placedText = (house: ReportHouse, tr: Translate) => {

@@ -13,7 +13,7 @@ import type { FarmConfig } from '@/types/farm';
  * manager already read says whether a flock is running; nothing is asked for here, and where it is not known the houses
  * are given.
  */
-export function useRenumbered(): { ids: string[]; close: () => void } {
+export function useRenumbered(): { ids: string[]; from: FarmConfig | null; close: () => void } {
   const farm = useFarm();
   const base = useFarmBase();
   const { token } = useAuth();
@@ -39,9 +39,9 @@ export function useRenumbered(): { ids: string[]; close: () => void } {
 
   const close = () => setMoved(null);
   // Without an account there is no daily work.
-  if (!moved || !token || !farmId) return { ids: [], close };
+  if (!moved || !token || !farmId) return { ids: [], from: null, close };
   const flocks = client.getQueryData<ManagedFarm>(['manager', farmId])?.flocks;
   const birds = houses(config).filter((house) => moved.ids.includes(house.id)).map((house) => house.birdType);
   const matters = !flocks || flocks.some((flock) => !flock.closedOn && birds.includes(flock.birdType));
-  return { ids: matters ? moved.ids : [], close };
+  return { ids: matters ? moved.ids : [], from: moved.from, close };
 }

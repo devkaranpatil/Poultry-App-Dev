@@ -4,7 +4,7 @@ import { PROJECTION_YEARS } from '@/lib/poultryFinance';
 import { downloadBlob, reportFileName, type ReportData } from './reportData';
 import { APP_NAME } from '@/config/app';
 import { translate } from '@/context/I18nContext';
-import { buildLandReport, landHeading, shedsText } from './landReport';
+import { buildLandReport, houseLines, landHeading, shedsText } from './landReport';
 
 type Rgb = [number, number, number];
 
@@ -210,10 +210,17 @@ export async function buildPdfReport(data: ReportData): Promise<JsPdf> {
     }
   }
   const openRules = data.siting.filter((rule) => !rule.ticked).length;
+  // With several houses the figures above are the whole farm's, so it is described whole and then house by house.
+  if (whole) {
+    paragraph(`The whole farm: ${formatNumber(totals.birds)} birds.`, 9.5);
+    for (const line of houseLines(config, report, en, ', ')) paragraph(line, 9.5);
+  }
+  const one = whole
+    ? ''
+    : `${labels.bird}, ${formatNumber(result.flock.birds)} birds in a ${config.length} m x ${config.width} m ${labels.housing.toLowerCase()} (${formatNumber(result.areaSqft)} sq ft), ${labels.farmingModel.toLowerCase()}. `;
   paragraph(
-    `${labels.bird}, ${formatNumber(result.flock.birds)} birds in a ${config.length} m x ${config.width} m ${labels.housing.toLowerCase()} (${formatNumber(result.areaSqft)} sq ft), ` +
-      `${labels.farmingModel.toLowerCase()}. ${result.schemes.noneApplies ? 'No government scheme applies; the bank loan carries the project.' : ''} ` +
-      `${openRules > 0 ? `${openRules} siting or registration item(s) still to confirm (see Compliance).` : 'All siting and registration items confirmed.'}`,
+    (`${one}${result.schemes.noneApplies ? 'No government scheme applies; the bank loan carries the project.' : ''} ` +
+      `${openRules > 0 ? `${openRules} siting or registration item(s) still to confirm (see Compliance).` : 'All siting and registration items confirmed.'}`).trim(),
     9.5
   );
   if (report.warnings.length > 0) {

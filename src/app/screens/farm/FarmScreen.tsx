@@ -61,7 +61,7 @@ export default function FarmScreen() {
   const base = useFarmBase();
   const [part, setPart] = useOpenPart();
   const renumbered = useRenumbered();
-  const note = <RenumberNote ids={renumbered.ids} onClose={renumbered.close} className={part ? 'sticky -top-3 z-10 bg-card' : 'shrink-0'} />;
+  const note = <RenumberNote ids={renumbered.ids} from={renumbered.from} onClose={renumbered.close} className={part ? 'sticky -top-3 z-10 bg-card' : 'shrink-0'} />;
   const picture = useRef<HTMLElement>(null);
   useGuideCorner(picture);
   const { length, width, ridgeHeight, shedCount } = farm.modelConfig;

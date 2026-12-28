@@ -215,3 +215,40 @@ describe('ten houses', { timeout: 60_000 }, () => {
     }
   });
 });
+
+// The bank officer divides the cost by the birds: page 1 must not give one house's birds beside the whole farm's cost.
+describe('the description on page 1 of a farm with several houses', () => {
+  const data = dataOf(THREE);
+  const n = (value: number) => value.toLocaleString('en-IN');
+  const lines = data.landReport.houses.map((house) => `${house.title}: ${house.bird} · ${n(house.birds)} birds`);
+  const whole = `The whole farm: ${n(data.totals.birds)} birds`;
+
+  it('gives the farm’s birds and then each house on the bank page', () => {
+    const top = banked(THREE).split('class="keys"')[0];
+    expect(top).toContain(whole);
+    for (const line of lines) expect(top).toContain(line);
+    expect(top).toContain('2. Well shed: Broiler');
+    expect(top).toContain('2 × 30 m × 7 m');
+    expect(top.indexOf(whole)).toBeLessThan(top.indexOf(lines[0]));
+    expect(top).not.toContain(`Broiler: ${n(data.result.flock.birds)} · `);
+  });
+
+  it('gives the same on page 1 of the PDF', async () => {
+    const texts = await pdfTexts(THREE);
+    const page = texts.slice(0, texts.findIndex((text) => text.startsWith('PART 1'))).join(' ');
+    expect(page).toContain(whole);
+    for (const line of lines) expect(page).toContain(line.replace(/ · /g, ', '));
+    expect(page).not.toContain('birds in a');
+  });
+
+  it.each(['hi', 'mr'] as Locale[])('says it in %s on the bank page', (locale) => {
+    const top = banked(THREE, locale).split('<body>')[1].split('class="keys"')[0];
+    expect(top).toContain(`${translate(locale, 'groups.whole')}: ${translate(locale, 'land.screen.birds', { n: n(data.totals.birds) })}`);
+    expect(top).not.toMatch(/The whole farm|birds|[{}]/);
+  });
+
+  it('is unchanged for one house', async () => {
+    expect(banked(farmOf({ land: LAND })).split('class="keys"')[0]).toContain(`Broiler: ${n(sampleResult(SAMPLE_CONFIG).flock.birds)} · `);
+    expect(await pdfAll(farmOf({ land: LAND }))).toContain('birds in a');
+  });
+});

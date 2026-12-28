@@ -4,7 +4,8 @@
 // Gaps: 10 m between sheds of one bird is the planner's default (DAHD 2015 asks for 30 ft); 30.48 m between
 // different birds is DAHD 2015's 100 ft. Edge: 5 m is the planner's default; 10 m above 5,000 birds is CPCB's.
 //
-// Sheds stand in rows with their long side along z, and both ways round the plot are tried. A cleverer arrangement
+// Sheds stand in rows with their long side along z, and both ways round the plot are tried; two kinds of bird that do
+// not fit so are tried in columns and in the other order too. A cleverer arrangement
 // may exist, so a shed left out means "we could not place it", not that it cannot be done.
 
 const LIMITS = require("../../../shared/poultry-limits.json");
@@ -127,16 +128,43 @@ function pack(sheds, room, apart) {
   return { placed, left, area: placed.reduce((sum, { shed }) => sum + shed.length * shed.width, 0) };
 }
 
-/** Places the sheds of every house on the land. */
+/** The same rows lying across the room, so they run as columns; every shed still has its long side along z. */
+function packColumns(sheds, room, apart) {
+  const turn = (shed) => ({ ...shed, length: shed.width, width: shed.length });
+  const found = pack(sheds.map(turn), { x: room.z, z: room.x }, apart);
+  return { ...found, placed: found.placed.map(({ shed, x, z }) => ({ shed: turn(shed), x: z, z: x })), left: found.left.map(turn) };
+}
+
+/**
+ * Places the sheds of every house on the land. Rows are tried first. When two or more kinds of bird do not all stand
+ * that way, rows and columns are tried with the kinds in this order and the other way round: 20 passes at the most,
+ * and another arrangement is taken only when it places more sheds.
+ */
 function fitOnLand(land, houses) {
   const sheds = shedsOf(houses);
   const edgeM = edgeFor(houses.slice(0, LIMITS.houses.max).reduce((sum, house) => sum + size(house.birds), 0));
   const mixed = sheds.some((shed) => shed.birdType !== sheds[0].birdType);
   let best = null;
-  for (const plot of plotsOf(readLand(land) ?? { areaSqm: 0 })) {
+  const plots = plotsOf(readLand(land) ?? { areaSqm: 0 });
+  for (const plot of plots) {
     for (const apart of mixed ? [false, true] : [false]) {
       const found = pack(sheds, roomOf(plot, edgeM), apart);
       if (!best || found.placed.length > best.placed.length || (found.placed.length === best.placed.length && found.area > best.area + E)) best = { ...found, plot };
+    }
+  }
+  const left = () => best.left.length;
+  if (mixed && left() > 0) {
+    const otherWayRound = [...sheds].sort((a, b) => (a.birdType > b.birdType ? -1 : a.birdType < b.birdType ? 1 : 0));
+    for (const place of [pack, packColumns]) {
+      for (const order of [sheds, otherWayRound]) {
+        for (const plot of plots) {
+          for (const apart of [false, true]) {
+            if (left() === 0) break;
+            const found = place(order, roomOf(plot, edgeM), apart);
+            if (found.placed.length > best.placed.length) best = { ...found, plot };
+          }
+        }
+      }
     }
   }
   const { reserved, ...plot } = best.plot;
