@@ -161,3 +161,12 @@ describe('the line about new shed numbers', () => {
     for (const locale of ['en', 'hi', 'mr'] as const) expect(messages[locale]['land.screen.renumbered']).toContain('{houses}');
   });
 });
+
+describe('the line after a house is taken away', () => {
+  it('says which house it was before, as the numbers move up', async () => {
+    await open();
+    await act(async () => void middle.act!([{ action: 'removeHouse', to: 'h1' }]));
+    expect(note()).toHaveTextContent(en('land.screen.renumbered', { houses: en('land.screen.wasHouse', { now: 'House 1', was: 'House 2' }) }));
+    expect(note()).toHaveTextContent('House 1 (before: House 2)');
+  });
+});

@@ -41,9 +41,9 @@ export function HousesSection() {
   const openNow = useRef(config.id);
   openNow.current = config.id;
   const houseIds = list.map((house) => house.id).join();
-  // What was done, said while the houses are still as it left them: after Undo it is no longer so.
-  const [done, setDone] = useState({ words: '', houses: '' });
-  const said = done.houses === houseIds ? done.words : '';
+  // What was done, said while the houses are as it left them and the same one is open: after Undo it is no longer so.
+  const [done, setDone] = useState({ words: '', houses: '', open: '' });
+  const said = done.houses === houseIds && done.open === config.id ? done.words : '';
   const box = useRef<HTMLElement>(null);
   // The house whose button the keyboard goes to once the list has been drawn again.
   const focusOn = useRef<string | null>(null);
@@ -60,7 +60,7 @@ export function HousesSection() {
     const result = act([action]);
     if (!result.ok) return;
     focusOn.current = result.farm.config.id;
-    setDone({ words, houses: houses(result.farm.config).map((house) => house.id).join() });
+    setDone({ words, houses: houses(result.farm.config).map((house) => house.id).join(), open: result.farm.config.id });
   };
 
   return (
