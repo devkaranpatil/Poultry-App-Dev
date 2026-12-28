@@ -7,7 +7,10 @@ import { leaseOrBuy, type LandSide } from '@/lib/landCost';
 import type { LandPart } from '@/types/land';
 import { FigureField } from './FigureField';
 import { LoanFields, type LoanDraft } from './LoanFields';
-import { UNITS, inUnit, type Unit } from './landFigures';
+import { UNITS, areaRange, inUnit, type Unit } from './landFigures';
+
+/** A price of 0 is a price: nothing is paid. */
+const FREE: LandSide = { atStart: 0, perYear: 0, inAll: 0 };
 
 /** Leasing and buying the same ground, side by side, from typed figures. Nothing here changes the farm. */
 export function LandCompare({ parts, missingSqm, unit }: { parts: LandPart[]; missingSqm: number; unit: Unit }) {
@@ -55,7 +58,7 @@ export function LandCompare({ parts, missingSqm, unit }: { parts: LandPart[]; mi
             id="compare-area"
             label={t('land.cost.compareArea', { unit: t(`start.land.${unit}`) })}
             value={areaSqm === undefined ? undefined : inUnit(areaSqm, unit)}
-            range={{ min: 0, max: Number.MAX_SAFE_INTEGER }}
+            range={areaRange(unit)}
             onFinish={(figure) => (setAreaSqm(figure === null ? undefined : figure * UNITS[unit]), null)}
           />
           <FigureField id="compare-years" label={t('land.cost.compareYears')} value={years} range={LAND_RANGES.leaseYears} onFinish={take(setYears)} />
@@ -68,7 +71,7 @@ export function LandCompare({ parts, missingSqm, unit }: { parts: LandPart[]; mi
           {both.years > 0 ? (
             <div className="grid grid-cols-2 gap-2">
               {side(t('land.cost.leaseSide'), both.lease, t('land.cost.needRent'))}
-              {side(t('land.cost.buySide'), both.buy, t('land.cost.needPrice'))}
+              {side(t('land.cost.buySide'), price === 0 ? FREE : both.buy, t('land.cost.needPrice'))}
             </div>
           ) : (
             <p className="text-copy-15">{t('land.cost.compareNeeds')}</p>

@@ -10,11 +10,12 @@ import { highestRent } from '@/lib/landCost';
 import { landMissing } from '@/lib/landMissing';
 import { LandMissingNote } from '@/app/ui/LandMissingNote';
 import { mostBirds } from '@/lib/landFit';
+import { SQFT_PER_SQM, spaceFor, sqftPerBird } from '@/lib/flock';
 import { computeLoanPlan, type LoanTerms } from '@/lib/loan';
 import type { PoultryAssumptions } from '@/lib/poultryFinance';
-import { houses } from '@/lib/shedGroups';
+import { birdsOnFarm, houses } from '@/lib/shedGroups';
 import { calculateFarm } from '@/services/calculation.service';
-import type { CalculationResult, FarmConfig } from '@/types/farm';
+import { DIMENSION_LIMITS, type CalculationResult, type FarmConfig } from '@/types/farm';
 import type { LandPart, MostBirds } from '@/types/land';
 import { FigureField } from './FigureField';
 import { yearsWords } from '@/app/ui/landYear';
@@ -24,6 +25,8 @@ interface LandWaysProps {
   result: CalculationResult;
   /** Ground that is short for the sheds; 0 when they fit or the shape alone is in the way. */
   missingSqm: number;
+  /** The ground is enough, its shape is not: no more of it is offered. */
+  shape: boolean;
   unit: Unit;
   config: FarmConfig;
   assumptions: PoultryAssumptions;
@@ -35,7 +38,7 @@ interface LandWaysProps {
 const CARD = 'space-y-2 rounded-card border border-border bg-card p-4';
 
 /** What can be done when land is short, side by side, and the most rent the farm can pay. Nothing is chosen. */
-export function LandWays({ result, missingSqm, unit, config, assumptions, loanTerms, onAddPiece, apply }: LandWaysProps) {
+export function LandWays({ result, missingSqm, shape, unit, config, assumptions, loanTerms, onAddPiece, apply }: LandWaysProps) {
   const { t } = useI18n();
   const totals = farmTotals(result);
   const { returns, land } = totals;
@@ -52,21 +55,26 @@ export function LandWays({ result, missingSqm, unit, config, assumptions, loanTe
 
   return (
     <>
-      <LandMissingNote land={config.land} />
+      {/* With several houses the table above has said it. */}
+      {totals.kinds.length > 0 ? null : <LandMissingNote land={config.land} />}
       {profit <= 0 && (missingSqm > 0 || (config.land?.parts?.length ?? 0) > 0) ? (
         <p className="rounded-xl border border-destructive/40 bg-destructive/5 p-3 text-copy-16 font-semibold text-destructive">{t('land.cost.losing')}</p>
       ) : null}
-      {missingSqm > 0 ? (
+      {missingSqm > 0 || shape ? (
         <div data-testid="land-ways" className="space-y-3">
-          <p className="text-copy-17 font-semibold" role="status">{t('land.cost.short', { area: areaWords(missingSqm, t) })}</p>
+          <p className="text-copy-17 font-semibold" role="status">{shape ? t('land.cost.shortShape') : t('land.cost.short', { area: areaWords(missingSqm, t) })}</p>
           <div>
             <h3 className="font-display text-xl font-bold">{t('land.cost.ways')}</h3>
             <p className="text-copy-15 text-muted-foreground">{t('land.cost.waysHint')}</p>
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
             <FewerBirds config={config} assumptions={assumptions} apply={apply} />
-            <LeaseWay missingSqm={missingSqm} profit={profit} full={(config.land?.parts?.length ?? 0) >= 3} onAddPiece={onAddPiece} />
-            <BuyWay missingSqm={missingSqm} totals={totals} unpriced={landMissing(config.land).prices > 0} full={(config.land?.parts?.length ?? 0) >= 3} onAddPiece={onAddPiece} />
+            {shape ? null : (
+              <>
+                <LeaseWay missingSqm={missingSqm} profit={profit} full={(config.land?.parts?.length ?? 0) >= 3} onAddPiece={onAddPiece} />
+                <BuyWay missingSqm={missingSqm} totals={totals} unpriced={landMissing(config.land).prices > 0} full={(config.land?.parts?.length ?? 0) >= 3} onAddPiece={onAddPiece} />
+              </>
+            )}
           </div>
         </div>
       ) : null}
@@ -99,13 +107,29 @@ function Left({ profit }: { profit: number }) {
 
 type Fewer = { state: 'idle' | 'working' | 'failed' | 'offline' } | { state: 'done'; profit: number };
 
+/** The most sheds found, made shorter until they hold no more than the birds there are now. */
+function shedsFor(birds: number, found: MostBirds, kind: Pick<FarmConfig, 'birdType' | 'housingSystem' | 'stockingDensity'>): MostBirds | null {
+  const space = Math.max(sqftPerBird(kind.birdType, kind.housingSystem)!, spaceFor(kind.birdType, kind.housingSystem, kind.stockingDensity)!);
+  for (let shedCount = found.shedCount; shedCount > 0; shedCount -= 1) {
+    const each = Math.floor(birds / shedCount);
+    const length = Math.min(found.length, Math.floor((((each + 1) * space - 1e-6) / (found.width * SQFT_PER_SQM)) * 10) / 10);
+    const held = shedCount * Math.floor((length * found.width * SQFT_PER_SQM) / space + 1e-9);
+    if (length >= DIMENSION_LIMITS.length.min && held > 0 && held <= birds) return { ...found, shedCount, length, birds: held };
+  }
+  return null;
+}
+
 /** The most birds that the land there is holds, and the year the server works out for them. */
 function FewerBirds({ config, assumptions, apply }: { config: FarmConfig; assumptions: PoultryAssumptions; apply: LandWaysProps['apply'] }) {
   const { t } = useI18n();
   const [asked, setAsked] = useState<{ for: string; answer: Fewer }>({ for: '', answer: { state: 'idle' } });
   const { birdType, housingSystem, stockingDensity, land } = config;
   const single = houses(config).length === 1;
-  const most: MostBirds | null = single && land ? mostBirds(land, { birdType, housingSystem, stockingDensity }) : null;
+  const found: MostBirds | null = single && land ? mostBirds(land, { birdType, housingSystem, stockingDensity }) : null;
+  // Land that holds today's birds in sheds of another size: sheds for those birds, never for more.
+  const have = birdsOnFarm(config);
+  const enough = found !== null && found.birds >= have;
+  const most = enough ? shedsFor(have, found, { birdType, housingSystem, stockingDensity }) : found;
   // An answer belongs to the farm and the prices it was asked for.
   const key = JSON.stringify([config, assumptions]);
   const [refused, setRefused] = useState<string | null>(null);
@@ -122,14 +146,14 @@ function FewerBirds({ config, assumptions, apply }: { config: FarmConfig; assump
 
   return (
     <div data-testid="way-fewer" role="group" aria-labelledby="way-fewer-title" className={CARD}>
-      <h4 id="way-fewer-title" className="font-display text-lg font-bold">{t('land.cost.wayFewer')}</h4>
+      <h4 id="way-fewer-title" className="font-display text-lg font-bold">{t(enough && most ? 'land.cost.anotherSize' : 'land.cost.wayFewer')}</h4>
       {!single ? (
         <p className="text-copy-15">{t('land.cost.fewerMany')}</p>
       ) : !most ? (
         <p className="text-copy-15">{t('land.cost.fewerNone')}</p>
       ) : (
         <>
-          <p className="text-copy-16">{t('land.cost.fewerBirds', { birds: formatNumber(most.birds) })}</p>
+          {enough ? null : <p className="text-copy-16">{t('land.cost.fewerBirds', { birds: formatNumber(most.birds) })}</p>}
           {answer.state === 'done' ? (
             <>
               <Left profit={answer.profit} />

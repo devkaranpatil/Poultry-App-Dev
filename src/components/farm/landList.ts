@@ -26,3 +26,15 @@ export function areaMeant(sqm: number, landSqm: number, others: LandPart[], unit
   const room = Math.floor((landSqm - areaTotal(others)) * 100 + 1e-6) / 100;
   return sqm > room && inUnit(sqm, unit) <= inUnit(room, unit) ? room : sqm;
 }
+
+/**
+ * What a row holds but the farm does not (a half-filled loan), moved along when pieces move: it follows its piece, and
+ * where that cannot be told from another alike, it is dropped. It never goes to a different piece.
+ */
+export function carried<T>(held: T[], before: LandPart[], now: LandPart[]): Array<T | undefined> {
+  return now.map((piece, i) => {
+    const alike = (list: LandPart[]) => list.flatMap((each, n) => (samePiece(each, piece) ? [n] : []));
+    const [were, are] = [alike(before), alike(now)];
+    return were.length === are.length ? held[were[are.indexOf(i)]] : undefined;
+  });
+}

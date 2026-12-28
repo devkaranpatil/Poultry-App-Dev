@@ -10,7 +10,7 @@ import type { LandPart } from '@/types/land';
 /** The instalments of a year after the months before repaying starts. */
 const normalYear = (plan: LoanPlan) => plan.installment * Math.min(plan.periodsPerYear, plan.terms.tenureYears * plan.periodsPerYear - plan.moratoriumPeriods);
 
-/** The farm's money against both loans, in its weakest year; null when no year both earns and pays. */
+/** The farm's money against both loans, in the weakest year in which either asks for money: a year without sales is one. */
 function bothCover(shed: LoanPlan, land: LoanPlan[], yearCash: number): number | null {
   const plans = [shed, ...land];
   const count = Math.max(...plans.map((plan) => plan.years.length));
@@ -18,7 +18,7 @@ function bothCover(shed: LoanPlan, land: LoanPlan[], yearCash: number): number |
   for (let year = 0; year < count; year += 1) {
     const paid = plans.reduce((sum, plan) => sum + (plan.years[year]?.debtService ?? 0), 0);
     const cash = shed.years[year]?.farmCash ?? yearCash;
-    if (paid > 0.005 && cash !== 0) covers.push(cash / paid);
+    if (paid > 0.005) covers.push(cash / paid);
   }
   return covers.length ? Math.round(Math.min(...covers) * 100) / 100 : null;
 }
@@ -41,7 +41,7 @@ export function LandLoan({ parts, returns, shedTerms }: { parts: LandPart[]; ret
       {bought.map(({ part, n, plan }) =>
         !plan || plan.loanAmount === 0 ? (
           <p key={n} className="text-copy-15">
-            {part.kind === 'buy' && part.priceInr
+            {part.kind === 'buy' && part.priceInr !== undefined
               ? t('land.cost.loan.cash', { n, money: formatINR(part.priceInr) })
               : t(part.kind === 'buy' && part.loan ? 'land.cost.loan.needsPrice' : 'land.cost.loan.noPrice', { n })}
           </p>

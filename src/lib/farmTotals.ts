@@ -1,5 +1,6 @@
 import type { CalculationResult, KindFigures, MoneyYear } from '@/types/farm';
 import type { LandMoney } from '@/types/land';
+import type { PoultryReturns } from './poultryFinance';
 
 /** The money and the birds of the whole farm, whichever sheds are open. */
 export interface FarmTotals {
@@ -30,4 +31,22 @@ export function landBreakEven(result: CalculationResult): number | null {
   const units = product === 'eggs' ? eggsPerYear : kgSoldPerYear;
   if (own === null || !land || kinds.length > 0 || !(units > 0)) return own;
   return Math.max(0, own - (land.cropProfitInrPerYear - land.manureKeptInrPerYear - land.rentInrPerYear) / units);
+}
+
+/**
+ * The year the money pages work from: the open house's. A farm of one house with money in its land has that money in
+ * the same year, so its profit, payback, break-even price and cash chart are the farm's. Several houses keep their own.
+ */
+export function farmFinancials(result: CalculationResult): PoultryReturns {
+  const { returns, kinds, land } = farmTotals(result);
+  if (!land || kinds.length > 0) return result.returns;
+  const { netInvestment, annualProfit } = returns;
+  const years = result.returns.cumulativeCashflow.length - 1;
+  return {
+    ...result.returns,
+    ...returns,
+    breakEvenPrice: landBreakEven(result),
+    roi: netInvestment > 0 ? (annualProfit * years - netInvestment) / netInvestment : null,
+    cumulativeCashflow: result.returns.cumulativeCashflow.map((_, year) => -netInvestment + annualProfit * year),
+  };
 }

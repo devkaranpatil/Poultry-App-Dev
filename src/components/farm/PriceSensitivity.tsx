@@ -101,7 +101,8 @@ function PriceSlider({
   const range = priceRange(lever, base, breakEven);
   const profit = profitAt(returns, base, price, lever);
   const firstBatchFeedKg = feed && firstBatchFeedCost && base > 0 ? firstBatchFeedCost / base : 0;
-  const payback = paybackAt(returns, profit, (price - base) * firstBatchFeedKg);
+  const dearerFeed = (price - base) * firstBatchFeedKg;
+  const payback = paybackAt(returns, profit, dearerFeed);
   const priceText = (value: number) => t(PRICE_KEY[lever], { price: formatNumber(value) });
   const at = (value: number) => `${Math.min(100, Math.max(0, ((value - range.min) / (range.max - range.min)) * 100))}%`;
   const changed = Math.abs(price - base) >= step / 2;
@@ -163,7 +164,7 @@ function PriceSlider({
           </dd>
           {landPriceInr > 0 && payback !== null ? (
             <dd className="mt-1 text-copy-14">
-              {t('land.cost.paybackWithLand', { years: yearsWords(formatNumber((returns.netInvestment + landPriceInr) / profit), t) })}
+              {t('land.cost.paybackWithLand', { years: yearsWords(formatNumber((returns.netInvestment + dearerFeed + landPriceInr) / profit), t) })}
             </dd>
           ) : null}
         </div>

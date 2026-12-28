@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '@/context/I18nContext';
 import { Button } from '@/app/ui/Button';
 import { Choices } from '@/app/ui/Choices';
@@ -8,49 +8,55 @@ import type { LoanTerms } from '@/lib/loan';
 import type { LandPart } from '@/types/land';
 import { FigureField } from './FigureField';
 import { LoanFields, type LoanDraft } from './LoanFields';
-import { UNITS, inUnit, type Unit } from './landFigures';
+import { UNITS, areaRange, inUnit, type Unit } from './landFigures';
+
+/** What is typed for a loan that is not yet whole. The land's section keeps it, as rows are drawn afresh. */
+export interface HeldLoan {
+  wantsLoan: boolean;
+  draft: LoanDraft;
+}
 
 /** One leased or bought piece: its area and the farmer's own money for it. */
 export function LandPiece({
   n,
   part,
   unit,
+  held,
+  onHeld,
   onChange,
   onRemove,
 }: {
   n: number;
   part: LandPart;
   unit: Unit;
+  held: HeldLoan | undefined;
+  onHeld: (next: HeldLoan | undefined) => void;
   onChange: (next: LandPart) => string | null;
   onRemove: () => string | null;
 }) {
   const { t } = useI18n();
   const id = `land-piece-${n}`;
   const terms = part.kind === 'buy' ? part.loan : undefined;
-  const [wantsLoan, setWantsLoan] = useState(Boolean(terms));
-  const [draft, setDraft] = useState<LoanDraft>({});
-  const withLoan = wantsLoan || Boolean(terms);
+  const draft = held?.draft ?? {};
+  const withLoan = Boolean(held?.wantsLoan) || Boolean(terms);
   const [problem, setProblem] = useState<string | null>(null);
   // A loan that went away by undo or elsewhere takes what was typed for it; one emptied here keeps the other figures.
-  const [had, setHad] = useState(Boolean(terms));
-  const [removedHere, setRemovedHere] = useState(false);
-  if (had !== Boolean(terms)) {
-    setHad(Boolean(terms));
-    if (!terms && !removedHere) {
-      setDraft({});
-      setWantsLoan(false);
-    }
-    setRemovedHere(false);
-  }
+  const had = useRef(Boolean(terms));
+  const removedHere = useRef(false);
+  useEffect(() => {
+    if (had.current && !terms && !removedHere.current) onHeld(undefined);
+    had.current = Boolean(terms);
+    removedHere.current = false;
+  });
 
   /** A loan is counted only once its share, interest and years are all typed: none of them is filled in. */
   const setLoan = (next: LoanDraft) => {
     if (part.kind !== 'buy') return null;
     const { loanSharePct, interestPct, tenureYears, moratoriumMonths = 0, frequency = 'half-yearly' } = next;
-    setDraft(next);
+    onHeld({ wantsLoan: true, draft: next });
     if (loanSharePct === undefined || interestPct === undefined || tenureYears === undefined) {
       if (!part.loan) return null;
-      setRemovedHere(true);
+      removedHere.current = true;
       return onChange({ ...part, loan: undefined });
     }
     const loan: LoanTerms = { loanSharePct, interestPct, tenureYears, moratoriumMonths, frequency };
@@ -66,8 +72,8 @@ export function LandPiece({
         id={`${id}-area`}
         label={t('land.cost.pieceArea', { unit: t(`start.land.${unit}`) })}
         value={inUnit(part.areaSqm, unit)}
-        range={{ min: 0.01, max: Number.MAX_SAFE_INTEGER }}
-        onFinish={(figure) => (figure === null ? t('land.cost.giveArea') : onChange({ ...part, areaSqm: figure * UNITS[unit] }))}
+        range={areaRange(unit)}
+        onFinish={(figure) => (!figure ? t('land.cost.giveArea') : onChange({ ...part, areaSqm: figure * UNITS[unit] }))}
       />
       {part.kind === 'lease' ? (
         <>
@@ -91,9 +97,8 @@ export function LandPiece({
             label={t('land.cost.payHow')}
             value={withLoan ? 'loan' : 'own'}
             onChange={(value) => {
-              setWantsLoan(value === 'loan');
+              onHeld(value === 'loan' ? { wantsLoan: true, draft } : undefined);
               if (value === 'own') {
-                setDraft({});
                 if (part.loan) setProblem(onChange({ ...part, loan: undefined }));
               }
             }}

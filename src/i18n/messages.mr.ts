@@ -2396,7 +2396,6 @@ export const mr: Record<string, string> = {
   "land.cost.buyAsk": "किती द्यावे लागेल ते पाहण्यासाठी भाव लिहा.",
   "land.cost.payStart": "सुरुवातीला {money} द्यावे लागतील.",
   "land.cost.paysBack": "जमिनीच्या भावासह {years} मध्ये पैसे परत.",
-  "land.cost.noPayback": "पैसे परत येत नाहीत.",
   "land.cost.addThis": "हे माझ्या फार्ममध्ये जोडा",
   "land.cost.highest": "तुम्ही जास्तीत जास्त किती भाडे देऊ शकता",
   "land.cost.highestLine": "भाड्याच्या एका {unit} जमिनीसाठी वर्षाला जास्तीत जास्त {money}.",
@@ -2491,5 +2490,10 @@ export const mr: Record<string, string> = {
   "land.cost.months.one": "1 महिना",
   "land.cost.months.many": "{n} महिने",
   "land.cost.refused": "हे जतन झाले नाही. आकडा तपासा.",
+    "land.cost.anotherSize": "तुमचे पक्षी येथे दुसऱ्या मापाच्या शेडमध्ये बसतात",
+    "land.cost.loanWholeYears": "पूर्ण वर्षे लिहा, जसे 7 किंवा 8.",
+    "land.cost.loanWholeMonths": "पूर्ण महिने लिहा.",
+    "land.cost.loanHolidayStep": "या हप्त्यांसाठी 0, {n}, {twice} किंवा {n} महिन्यांची दुसरी पट लिहा.",
+    "land.cost.loanHolidayLong": "{years} मध्ये फेडायचे असेल, तर हप्ते {months} महिन्यांच्या आत सुरू झाले पाहिजेत.",
   // landcost: cost screen (end)
 };

@@ -5,12 +5,15 @@ import type { FarmTotals } from '@/lib/farmTotals';
 
 type Translate = (key: string, vars?: Record<string, string | number>) => string;
 
+/** What the birds bring in a year: the revenue without what the crops add to it. */
+export const birdSales = (revenue: number, land: FarmTotals['land']) => revenue - (land?.cropProfitInrPerYear ?? 0);
+
 export function yearLines({ returns, land }: FarmTotals, t: Translate): MoneyLine[] {
   const crops = land?.cropProfitInrPerYear ?? 0;
   const rent = land?.rentInrPerYear ?? 0;
   // Manure kept for the crops is already out of the sales: it is told beside the table, not taken off twice.
   return [
-    { key: 'sales', label: t('pay.sales'), amount: returns.annualRevenue - crops },
+    { key: 'sales', label: t('pay.sales'), amount: birdSales(returns.annualRevenue, land) },
     ...(crops > 0 ? [{ key: 'crops', label: t('land.cost.cropLine'), amount: crops }] : []),
     { key: 'running', label: t('pay.running'), amount: -(returns.annualOperatingCost - rent) },
     ...(rent > 0 ? [{ key: 'rent', label: t('land.cost.rentLine'), amount: -rent }] : []),

@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import { useI18n } from '@/context/I18nContext';
 import { Choices } from '@/app/ui/Choices';
 import type { LoanTerms, RepaymentFrequency } from '@/lib/loan';
 import { FigureField } from './FigureField';
+import { termsProblem } from './landFigures';
 
 export type LoanDraft = Partial<LoanTerms>;
 
@@ -16,15 +18,27 @@ export function LoanFields({ id, value, onChange }: { id: string; value: LoanDra
     { field: 'tenureYears', label: 'land.cost.loanYears', range: { min: 1, max: 15 } },
     { field: 'moratoriumMonths', label: 'land.cost.loanHoliday', range: { min: 0, max: 36 } },
   ] as const;
+  const [refused, setRefused] = useState<string | null>(null);
+  /** Years, months and how often must go together; what does not is refused, never changed for the farmer. */
+  const take = (next: LoanDraft) => {
+    setRefused(null);
+    return onChange(next);
+  };
+  const timed = (next: LoanDraft) => termsProblem(next, t) ?? take(next);
   return (
     <div className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-2">
         {fields.map(({ field, label, range }) => (
-          <FigureField key={field} id={`${id}-${field}`} label={t(label)} value={value[field]} range={range} onFinish={(figure) => onChange({ ...value, [field]: figure ?? undefined })} />
+          <FigureField key={field} id={`${id}-${field}`} label={t(label)} value={value[field]} range={range} onFinish={(figure) => (field === 'tenureYears' || field === 'moratoriumMonths' ? timed : take)({ ...value, [field]: figure ?? undefined })} />
         ))}
       </div>
       <p className="text-copy-15 font-semibold">{t('land.cost.loanOften')}</p>
-      <Choices compact label={t('land.cost.loanOften')} value={value.frequency ?? 'half-yearly'} onChange={(frequency) => onChange({ ...value, frequency })} options={FREQUENCIES.map((each) => ({ value: each, label: t(`loan.freq.${each}`) }))} />
+      <Choices compact label={t('land.cost.loanOften')} value={value.frequency ?? 'half-yearly'} onChange={(frequency) => setRefused(timed({ ...value, frequency }))} options={FREQUENCIES.map((each) => ({ value: each, label: t(`loan.freq.${each}`) }))} />
+      {refused ? (
+        <p role="alert" className="text-copy-15 font-semibold text-destructive">
+          {refused}
+        </p>
+      ) : null}
     </div>
   );
 }

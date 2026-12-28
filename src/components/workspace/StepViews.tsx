@@ -23,7 +23,7 @@ import { LoanPanel } from '@/components/farm/LoanPanel';
 import { LandMoney } from '@/components/farm/LandMoney';
 import { LandLoan } from '@/components/farm/LandLoan';
 import { LandNotes } from '@/app/ui/LandNotes';
-import { yearLines } from '@/app/ui/landYear';
+import { birdSales, yearLines } from '@/app/ui/landYear';
 import { MoneyTable } from '@/app/ui/MoneyTable';
 import { RiskPanel } from '@/components/farm/RiskPanel';
 import { paybackChance, useRiskSimulation } from '@/hooks/useRiskSimulation';
@@ -305,7 +305,7 @@ function EarningsPage({ onOpenHouse, step, onNavigate, config, result, financial
   const { land } = totals;
   // With one house the land's money is in its year; with several it is in the whole farm's table above.
   const inYear = totals.kinds.length === 0 ? land : null;
-  const sales = financials.annualRevenue - (inYear?.cropProfitInrPerYear ?? 0);
+  const sales = birdSales(financials.annualRevenue, inYear);
   const hasYearMoney = Boolean(land && (land.rentInrPerYear > 0 || land.cropProfitInrPerYear > 0 || land.manureKeptInrPerYear > 0));
   const inShort = profitable ? (
     <>

@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from '@/components/ui/sonner';
 import { useI18n } from '@/context/I18nContext';
+import { LandMissingNote } from '@/app/ui/LandMissingNote';
 import {
   addFarm,
   deleteConfiguration,
@@ -207,6 +208,7 @@ export function SavedSetupsDialog({
                 {rows.map((row) => (
                   <th key={row.item.id} scope="col" className="p-2.5 text-left font-semibold text-foreground">
                     {row.item.name}
+                    <LandMissingNote land={row.config.land} className="mt-1" />
                   </th>
                 ))}
               </tr>

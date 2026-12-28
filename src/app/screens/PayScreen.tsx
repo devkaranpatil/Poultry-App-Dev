@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { useFarm } from '@/context/FarmWorkspaceContext';
 import { useI18n } from '@/context/I18nContext';
 import { LandNotes } from '@/app/ui/LandNotes';
-import { yearLines } from '@/app/ui/landYear';
+import { birdSales, yearLines } from '@/app/ui/landYear';
 import { isCalculationErrorKey } from '@/hooks/useFarmCalculations';
 import { houseTitle } from '@/lib/farmLand';
 import { farmTotals } from '@/lib/farmTotals';
@@ -66,7 +66,7 @@ export default function PayScreen({ farmPath, detailBase }: { farmPath: string; 
         {totals.land?.priceInr ? <span className="block">{t('land.cost.priceExtra', { money: formatINR(totals.land.priceInr) })}</span> : null}
       </>
     ) },
-    { id: 'earnings', question: t('pay.earnQuestion'), answer: formatINRCompact(year.annualRevenue), note: t('pay.earnAnswer') },
+    { id: 'earnings', question: t('pay.earnQuestion'), answer: formatINRCompact(birdSales(year.annualRevenue, totals.land)), note: t('pay.earnAnswer') },
     { id: 'risk', question: t('home.q4'), answer: null, note: t('pay.riskAnswer') },
   ];
 

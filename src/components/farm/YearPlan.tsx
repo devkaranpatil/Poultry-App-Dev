@@ -24,12 +24,16 @@ export function YearPlan({ calendar, returns, birdType, land, note }: YearPlanPr
   const { t, language } = useI18n();
   const [startMonth, setStartMonth] = useState(() => new Date().getMonth());
   const rent = land?.rentInrPerYear ?? 0;
-  // Crops in, manure kept for them out of the sales. When they are paid is not known, so each month takes its share.
-  const fields = (land?.cropProfitInrPerYear ?? 0) - (land?.manureKeptInrPerYear ?? 0);
-  const months = useMemo(
-    () => buildYearPlan(calendar, returns, birdType).map((month) => ({ ...month, cashIn: month.cashIn + fields / 12, cashOut: month.cashOut + rent / 12 })),
-    [calendar, returns, birdType, rent, fields]
-  );
+  // When crop money is paid is not known, so each month takes its share. The manure kept for the crops is not sold, so
+  // it comes off the sales, each month's in its share of them, and no month's money in goes below nothing.
+  const crops = land?.cropProfitInrPerYear ?? 0;
+  const kept = land?.manureKeptInrPerYear ?? 0;
+  const months = useMemo(() => {
+    const plan = buildYearPlan(calendar, returns, birdType);
+    const sales = plan.reduce((sum, month) => sum + month.cashIn, 0);
+    const left = sales > 0 ? Math.max(0, 1 - kept / sales) : 0;
+    return plan.map((month) => ({ ...month, cashIn: month.cashIn * left + crops / 12, cashOut: month.cashOut + rent / 12 }));
+  }, [calendar, returns, birdType, rent, crops, kept]);
   const schedule = vaccinationScheduleFor(birdType);
   const source = schedule ? sourceById(schedule.source) : null;
   const lowest = lowestBalance(months);
@@ -100,7 +104,7 @@ export function YearPlan({ calendar, returns, birdType, land, note }: YearPlanPr
         })}
       </ol>
       <p className="text-label-13 text-muted-foreground">{t('yearPlan.estimate')}</p>
-      {rent || fields ? <p className="text-label-13 text-muted-foreground">{t('land.cost.evenSpread')}</p> : null}
+      {rent || crops ? <p className="text-label-13 text-muted-foreground">{t('land.cost.evenSpread')}</p> : null}
 
       <div className="space-y-2">
         <h3 className="text-copy-15 font-bold text-foreground">{t('yearPlan.scheduleTitle')}</h3>

@@ -15,41 +15,34 @@ import type { CalculationResult, FarmConfig } from '@/types/farm';
 import type { LandPart } from '@/types/land';
 import { FigureField } from './FigureField';
 import { LandCompare } from './LandCompare';
-import { LandPiece } from './LandPiece';
+import { LandPiece, type HeldLoan } from './LandPiece';
 import { LandWarnings } from './LandWarnings';
 import { LandWays } from './LandWays';
-import { areaMeant, rowsHold, stillThere } from './landList';
-import { UNITS, figureProblem, inUnit, typedFigure, type Unit } from './landFigures';
+import { areaMeant, carried, rowsHold, stillThere } from './landList';
+import { UNITS, areaRange, figureProblem, inUnit, typedFigure, type Unit } from './landFigures';
 
 export const MAX_PIECES = 3;
 const ANY_AREA = { min: 0, max: Number.MAX_SAFE_INTEGER };
-
-/** Null outside a farm (a page drawn on its own), where there is nothing to change. */
-function useFarmIfAny() {
-  try {
-    return useFarm();
-  } catch {
-    return null;
-  }
-}
 
 type Adding = { kind: LandPart['kind']; text: string; where: 'inside' | 'more' | null; problem: string | null };
 type Cut = { kind: 'cut' | 'reserveCut'; from: number; to: number };
 
 /** The farm's land on the Cost page: what is own, leased or bought, what is short, and what each way out costs. */
 export function LandMoney({ result }: { result: CalculationResult }) {
-  const farm = useFarmIfAny();
-  return farm ? <LandSection result={result} farm={farm} /> : null;
-}
-
-function LandSection({ result, farm }: { result: CalculationResult; farm: ReturnType<typeof useFarm> }) {
+  const farm = useFarm();
   const { t } = useI18n();
   const { config, assumptions, loanTerms, act } = farm;
   const { land } = config;
   const parts = useMemo(() => land?.parts ?? [], [land]);
   // Rows speak of pieces by their place: when pieces move, the rows are drawn afresh.
   const [rows, setRows] = useState({ parts, epoch: 0 });
-  if (rows.parts !== parts) setRows({ parts, epoch: rows.epoch + (rowsHold(rows.parts, parts) ? 0 : 1) });
+  // Half-filled loans stay here, by the place of their piece: a row drawn afresh takes its own back.
+  const [loans, setLoans] = useState<Array<HeldLoan | undefined>>([]);
+  if (rows.parts !== parts) {
+    const inPlace = rowsHold(rows.parts, parts);
+    if (!inPlace) setLoans(carried(loans, rows.parts, parts));
+    setRows({ parts, epoch: rows.epoch + (inPlace ? 0 : 1) });
+  }
   // A button that goes away hands the keyboard on to what took its place.
   const [focus, setFocus] = useState<string | null>(null);
   useEffect(() => {
@@ -64,12 +57,13 @@ function LandSection({ result, farm }: { result: CalculationResult; farm: Return
   const unitName = t(`start.land.${unit}`);
 
   const fit = useMemo(() => (land ? fitOnLand(land, houseFootprints(config)) : null), [land, config]);
-  // The smallest ground that surely holds the sheds, else what the placing rule says is short.
-  const missing = useMemo(() => {
-    if (!land || !fit || fit.fits) return 0;
+  // The smallest ground that surely holds the sheds, else what the placing rule says is short. Ground that would hold
+  // them as a square is enough: then only its shape is in the way, and more of it is not asked for.
+  const { missing, shape } = useMemo(() => {
+    if (!land || !fit || fit.fits) return { missing: 0, shape: false };
     const square = squarePlotSqm(config);
-    if (square !== null && square > land.areaSqm) return Math.ceil(square - land.areaSqm);
-    return Math.ceil(fit.shortSqm);
+    if (square === null) return { missing: Math.ceil(fit.shortSqm), shape: false };
+    return square > land.areaSqm ? { missing: Math.ceil(square - land.areaSqm), shape: false } : { missing: 0, shape: true };
   }, [land, fit, config]);
 
   /** The farm as it is this moment, which a row or a field being closed may not have been drawn with. */
@@ -144,7 +138,7 @@ function LandSection({ result, farm }: { result: CalculationResult; farm: Return
   const submitPiece = () => {
     if (!adding) return;
     const figure = typedFigure(adding.text);
-    let problem = figureProblem(adding.text, ANY_AREA, t);
+    let problem = figureProblem(adding.text, areaRange(unit), t);
     if (!problem && !figure) problem = t('land.cost.giveArea');
     if (!problem && !adding.where) problem = t('land.cost.sayWhich');
     if (!problem) problem = addPiece(adding.kind, figure! * UNITS[unit], adding.where === 'more');
@@ -188,6 +182,11 @@ function LandSection({ result, farm }: { result: CalculationResult; farm: Return
               n={index + 1}
               part={part}
               unit={unit}
+              held={loans[index]}
+              onHeld={(next) => {
+                // A row that is closing speaks only if its piece is still where it was.
+                if (stillThere(piecesNow(), parts, index)) setLoans((all) => Object.assign([...all], { [index]: next }));
+              }}
               onChange={(next) => changePiece(index, next)}
               onRemove={() => removePiece(index)}
             />
@@ -223,7 +222,7 @@ function LandSection({ result, farm }: { result: CalculationResult; farm: Return
             </div>
           )}
 
-          <LandWays result={result} missingSqm={missing} unit={unit} onAddPiece={addPiece} apply={apply} config={config} assumptions={assumptions} loanTerms={loanTerms} />
+          <LandWays result={result} missingSqm={missing} shape={shape} unit={unit} onAddPiece={addPiece} apply={apply} config={config} assumptions={assumptions} loanTerms={loanTerms} />
           <LandWarnings result={result} parts={parts} state={config.state} shedLoanYears={loanTerms.tenureYears} />
           {parts.length > 0 || missing > 0 ? <LandCompare parts={parts} missingSqm={missing} unit={unit} /> : null}
         </>

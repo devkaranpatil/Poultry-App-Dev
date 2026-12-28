@@ -11,7 +11,7 @@ import { newChat, useAiAssistant, type AiAssistant } from '@/hooks/useAiAssistan
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useFarmAutosave, type FarmAutosave } from '@/hooks/useFarmAutosave';
 import { closeOpenFarm, sendLeftover } from '@/lib/farmSync';
-import { loadOpenFarm, type OpenFarm } from '@/lib/openFarm';
+import { loadOpenFarm, ownLoan, ownPrices, type OpenFarm } from '@/lib/openFarm';
 import { clearGuestFarm, loadGuestFarm, numbersOnly, saveGuestFarm, type GuestWelcome } from '@/lib/guestFarm';
 import { SHARE_PARAM, buildShareUrl, clearDraft, decodeShareParam, loadDraft, saveDraft } from '@/lib/configPersistence';
 import { DEMO_FARM } from '@/lib/demoFarm';
@@ -19,7 +19,7 @@ import { buildShareMessage, whatsappUrl } from '@/lib/shareText';
 import { clearEstimateHandoff, peekEstimateHandoff } from '@/lib/estimateHandoff';
 import { defaultPoultryAssumptions, type PoultryAssumptions, type PoultryReturns } from '@/lib/poultryFinance';
 import { isMixed } from '@/lib/shedGroups';
-import { farmTotals, landBreakEven } from '@/lib/farmTotals';
+import { farmFinancials, farmTotals } from '@/lib/farmTotals';
 import { poultryLoanTerms, type LoanTerms } from '@/lib/loan';
 import { clampAssumptions } from '@/lib/inputLimits';
 import { applyActions, patchActions, type ActionResult, type FarmAction } from '@/lib/farmActions';
@@ -163,22 +163,14 @@ export interface FarmWorkspace {
   flushSave: () => void;
 }
 
-/**
- * The year the money pages work from: the open house's. A farm of one house with money in its land has that money in
- * the same year, so its profit, payback, break-even price and cash chart are the farm's. Several houses keep their own.
- */
-export function farmFinancials(result: CalculationResult): PoultryReturns {
-  const { returns, kinds, land } = farmTotals(result);
-  if (!land || kinds.length > 0) return result.returns;
-  const { netInvestment, annualProfit } = returns;
-  const years = result.returns.cumulativeCashflow.length - 1;
-  return {
-    ...result.returns,
-    ...returns,
-    breakEvenPrice: landBreakEven(result),
-    roi: netInvestment > 0 ? (annualProfit * years - netInvestment) / netInvestment : null,
-    cumulativeCashflow: result.returns.cumulativeCashflow.map((_, year) => -netInvestment + annualProfit * year),
-  };
+/** Whether the farm has money of its land, or prices or loan terms of its own. */
+function holdsOwnFigures({ config, assumptions, loanTerms }: FarmState): boolean {
+  const { parts = [], uses = [] } = config.land ?? {};
+  const landMoney =
+    parts.some((part) => (part.kind === 'lease' ? part.rentInrPerYear !== undefined : part.priceInr !== undefined || Boolean(part.loan))) ||
+    uses.some((use) => use.kind === 'crop' && use.profitInrPerYear !== undefined);
+  const prices = Object.keys(ownPrices(config, assumptions)).length > 0 || (config.others ?? []).some((shed) => Object.keys(shed.prices).length > 0);
+  return landMoney || prices || ownLoan(config, loanTerms) !== null;
 }
 
 /**
@@ -389,21 +381,31 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
     const message = buildShareMessage({ t, config, result: activeResult, url });
     const sendOnWhatsApp = { label: t('share.whatsapp'), onClick: () => window.open(whatsappUrl(message), '_blank', 'noopener') };
     // On a phone, hand it to the phone's own share sheet (WhatsApp, SMS, email); elsewhere copy the link.
-    if (isMobile && typeof navigator.share === 'function') {
+    const copy = async () => {
+      try {
+        await navigator.clipboard.writeText(url);
+        toast.success(t('app.linkCopied'), { description: t('app.shareHint'), action: sendOnWhatsApp });
+      } catch {
+        toast.error(t('app.linkCopyFailed'), { description: url, action: sendOnWhatsApp });
+      }
+    };
+    if (!isMobile || typeof navigator.share !== 'function') return copy();
+    // The browser opens the sheet only from a tap: nothing may be awaited before this call.
+    const openSheet = async () => {
       try {
         await navigator.share({ title: t('app.shareTitle'), text: message.slice(0, message.lastIndexOf(url)).trim(), url });
-        return;
       } catch (error) {
-        if ((error as Error)?.name === 'AbortError') return;
+        if ((error as Error)?.name !== 'AbortError') await copy();
       }
-    }
-    try {
-      await navigator.clipboard.writeText(url);
-      toast.success(t('app.linkCopied'), { description: t('app.shareHint'), action: sendOnWhatsApp });
-    } catch {
-      toast.error(t('app.linkCopyFailed'), { description: url, action: sendOnWhatsApp });
-    }
-  }, [config, t, isMobile, activeResult]);
+    };
+    // The phone's sheet does not say what the link holds, so a farm with figures of its own is told first.
+    if (!holdsOwnFigures(current())) return openSheet();
+    toast(t('app.shareHint'), {
+      duration: 30_000,
+      action: { label: t('app.share'), onClick: () => void openSheet() },
+      actionButtonStyle: { minHeight: 44, minWidth: 44 },
+    });
+  }, [config, t, isMobile, activeResult, current]);
 
   const patchConfig = useCallback(
     (patch: Partial<FarmConfig>) => {
