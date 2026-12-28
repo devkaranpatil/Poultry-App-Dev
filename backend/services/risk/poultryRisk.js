@@ -74,6 +74,7 @@ function kindModel({ birdType, flockSize, assumptions: planned }, options) {
  * @param {number} input.projectCost          what the farmer finances (production.js projectCost)
  * @param {object} input.assumptions          production.js assumptions as planned
  * @param {Array<{ birdType: string, flockSize: number, projectCost: number, assumptions: object }>} [input.others]  the farm's other houses
+ * @param {number} [input.landPerYearInr]     what the land adds to every year: crops, less rent and manure not sold
  * @param {number} [input.outbreakChancePct]  yearly chance of losing a batch (default 2)
  * @param {number} [input.salePriceSigmaLog]  spread of the log sale price (default by product)
  * @param {number} [input.feedPriceBandPct]   +/- band of the feed price (default 10)
@@ -107,7 +108,7 @@ function simulatePoultryRisk(input) {
     let total = 0;
     for (let year = 1; year <= years; year += 1) {
       const drawn = yearDraws(year);
-      const profit = kinds.reduce((sum, kind, i) => sum + kind.yearProfit(drawn[i].draws, drawn[i].outbreak), 0);
+      const profit = kinds.reduce((sum, kind, i) => sum + kind.yearProfit(drawn[i].draws, drawn[i].outbreak), input.landPerYearInr ?? 0);
       total += profit;
       if (payback === Number.POSITIVE_INFINITY && cash + profit >= 0 && profit > 0) payback = year - 1 + -cash / profit;
       cash += profit;

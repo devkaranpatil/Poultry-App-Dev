@@ -92,8 +92,16 @@ function sectionQuantities(result, config) {
       orientation: orientationFor(result.climate.climateGroup),
       orientationSource: CARE.orientation.source,
     },
-    money: { projectCostInr: result.cost.projectCost, monthlyProfitInr: Math.round(result.returns.annualProfit / 12) },
+    money: { projectCostInr: result.cost.projectCost, monthlyProfitInr: monthlyProfit(result) },
   };
+}
+
+/**
+ * A month's share of the year shown beside the open house's cost. On a farm of one house the farm's year, which counts
+ * the land, is that house's; with several, rent is no one house's.
+ */
+function monthlyProfit(result) {
+  return Math.round((result.farm?.kinds.length === 0 ? result.farm : result).returns.annualProfit / 12);
 }
 
 function buildSections(result, config) {
@@ -107,4 +115,4 @@ function buildSections(result, config) {
   }));
 }
 
-module.exports = { SECTION_IDS, sectionCosts, sectionQuantities, buildSections };
+module.exports = { SECTION_IDS, sectionCosts, sectionQuantities, buildSections, monthlyProfit };

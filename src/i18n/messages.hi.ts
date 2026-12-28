@@ -2340,4 +2340,10 @@ export const hi: Record<string, string> = {
   "report.tight.effect": "गर्मी, बीमारी और मौतें बढ़ने की संभावना है। इस रिपोर्ट के आंकड़ों में इन्हें नहीं गिना गया है।",
   "report.land.unprintable": "* यह नाम ऐसे अक्षरों में है जो इस अंग्रेज़ी PDF में नहीं दिख सकते। देखने के लिए प्रिंट करें।",
   // land: report (end)
+  // landcost: money (start)
+  "assumption.parts": "पट्टे पर ली और खरीदी ज़मीन",
+  "assumption.uses": "रखी हुई ज़मीन के उपयोग",
+  "assumption.manureToCropsPct": "अपने खेत में लगने वाली खाद",
+  "assumption.waterLitresPerHour": "पंप या कुएँ का पानी",
+  // landcost: money (end)
 };

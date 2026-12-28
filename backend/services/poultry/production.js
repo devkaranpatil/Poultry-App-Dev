@@ -87,6 +87,20 @@ function meatBatch(flock, a) {
   return { sold, kgSold, feedKg, eggs: 0, revenue: kgSold * nonNegative(a.saleInrPerKg) + byProducts, cost };
 }
 
+/** The manure of one layer flock from chick to cull. */
+function layerManureKg(flock, a) {
+  const housed = nonNegative(flock);
+  const chicks = housed * nonNegative(a.chicksPerLayerHoused);
+  return chicks * nonNegative(a.growerManureKgPerWeek) * nonNegative(a.growerWeeks) + housed * nonNegative(a.layerManureKgPerWeek) * nonNegative(a.layingWeeks);
+}
+
+/** What a year's manure brings in, as computePoultryReturns counts it in the revenue. */
+function manureIncomePerYear({ birdType, flockSize, assumptions: a }) {
+  const cycleDays = cycleDaysFor(birdType, a);
+  const perCycle = isLayer(birdType) ? (layerManureKg(flockSize, a) / 1000) * nonNegative(a.manureInrPerTonne) : nonNegative(flockSize) * nonNegative(a.manureInrPerBird);
+  return cycleDays > 0 ? perCycle * (DAYS_PER_YEAR / cycleDays) : 0;
+}
+
 /** One layer flock from chick to cull: eggs over the laying weeks (half the mortality on average), culls and manure. */
 function layerCycle(flock, a, cycleDays) {
   const housed = nonNegative(flock);
@@ -95,9 +109,7 @@ function layerCycle(flock, a, cycleDays) {
   const eggs = housed * (1 - mortality / 2) * nonNegative(a.eggsPerHen);
   const culled = housed * (1 - mortality);
   const feedKg = chicks * nonNegative(a.growerFeedKgPerBird) + housed * nonNegative(a.layingFeedKgPerBird);
-  const manureKg =
-    chicks * nonNegative(a.growerManureKgPerWeek) * nonNegative(a.growerWeeks) +
-    housed * nonNegative(a.layerManureKgPerWeek) * nonNegative(a.layingWeeks);
+  const manureKg = layerManureKg(housed, a);
   const revenue = eggs * nonNegative(a.eggInr) + culled * nonNegative(a.culledBirdInr) + (manureKg / 1000) * nonNegative(a.manureInrPerTonne);
   const chickCost = chicks * nonNegative(a.chickInr);
   const workers = a.labourBirdsPerWorker > 0 ? housed / a.labourBirdsPerWorker : 0;
@@ -191,4 +203,4 @@ function batchCalendar({ birdType, assumptions, days = DAYS_PER_YEAR }) {
   return batches;
 }
 
-module.exports = { PROJECTION_YEARS, RUNNING_COST_CYCLE_DAYS, defaultAssumptions, cycleDaysFor, computePoultryReturns, batchCalendar };
+module.exports = { PROJECTION_YEARS, RUNNING_COST_CYCLE_DAYS, defaultAssumptions, cycleDaysFor, computePoultryReturns, batchCalendar, manureIncomePerYear };

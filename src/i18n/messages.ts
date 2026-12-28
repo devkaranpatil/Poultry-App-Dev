@@ -2346,6 +2346,12 @@ export const messages: Record<Locale, Record<string, string>> = {
     "report.tight.effect": "More heat, disease and deaths are likely. The figures in this report do not count them.",
     "report.land.unprintable": "* This name is in letters that this English PDF cannot show. Use Print to see it.",
     // land: report (end)
+    // landcost: money (start)
+    "assumption.parts": "Leased and bought land",
+    "assumption.uses": "Uses of the kept ground",
+    "assumption.manureToCropsPct": "Manure used on your own fields",
+    "assumption.waterLitresPerHour": "Water from the pump or well",
+    // landcost: money (end)
     "start.result.lengthDefault": "Sheds are kept to {max} m long, so a big flock is split into more sheds. This is a planner default, not an official norm.",
     "start.result.invalid": "Some of your answers need checking.",
     "start.chip.lakh": "₹{n} L",
