@@ -1,13 +1,16 @@
 // What every form of the report says about leased and bought ground, the uses beside the sheds, water and the land
-// loan, and the lines of the farm's year when the land has money. One place, so print, the bank page and the PDF say
-// the same; the Excel sheet takes its words from here too.
+// loan, and the lines of the farm's year when the land has money. One place, so print, the bank page, the PDF, Excel
+// and the share message say the same.
+import cropNorms from '../../../shared/crop-norms.json';
 import norms from '../../../shared/poultry-norms.json';
 import { cropWater, pumpHours } from '@/lib/cropPlan';
 import { areaWords } from '@/lib/farmLand';
 import { farmTotals, type FarmTotals } from '@/lib/farmTotals';
 import { formatINR } from '@/lib/format';
 import { LAND_RULES, landLoan, landWarnings } from '@/lib/landCost';
+import { landMissing } from '@/lib/landMissing';
 import { PERIODS_PER_YEAR, type LoanPlan } from '@/lib/loan';
+import { sourceById } from '@/lib/poultrySources';
 import type { CalculationResult, FarmConfig } from '@/types/farm';
 import type { LandPart } from '@/types/land';
 
@@ -25,16 +28,56 @@ export interface LandMoneyReport {
   notes: string[];
   /** What to check about leased land, each with its source. */
   warnings: string[];
+  /** The bank page: the ground and the money, without water and farming advice. */
+  bank: { uses: Row[]; notes: string[] };
+  /** The Excel Land sheet: no money and no sentence that an edit there would make false. */
+  sheet: { tenure: Row[]; uses: Row[]; water: Row[]; warnings: string[] };
 }
 
 const num = (value: number, digits = 0) => value.toLocaleString('en-IN', { maximumFractionDigits: digits });
-const waterRates = norms.care.water as unknown as Record<string, { litresPerBirdPerDay: number }>;
+const waterCare = norms.care.water as unknown as Record<string, { litresPerBirdPerDay: number; source: string }>;
+const cropSources = cropNorms.sources as unknown as Record<string, { document: string; verified: boolean }>;
+
+/** A rent or a price that was not given, in words: it is in no figure, and this is said beside every year. */
+export function missingWords(config: FarmConfig, tr: Translate): string[] {
+  const { rents, prices } = landMissing(config.land);
+  return [
+    rents ? tr(rents === 1 ? 'land.report.missingRent' : 'land.report.missingRents', { n: rents }) : '',
+    prices ? tr(prices === 1 ? 'land.report.missingPrice' : 'land.report.missingPrices', { n: prices }) : '',
+  ].filter(Boolean);
+}
+
+export const priceNotGiven = (n: number, tr: Translate) => tr(n === 1 ? 'land.report.paybackNoPrice' : 'land.report.paybackNoPrices', { n });
+
+/**
+ * The payback with the bought ground: null when no ground is bought, `missing` when a price is not given (no number is
+ * then true), else the years (null: never).
+ */
+export function boughtPayback(config: FarmConfig, { land }: FarmTotals): { missing: number } | { missing: 0; years: number | null } | null {
+  const { prices } = landMissing(config.land);
+  if (prices > 0) return { missing: prices };
+  return land && land.priceInr > 0 ? { missing: 0, years: land.paybackYearsWithLand } : null;
+}
+
+/** Ground is leased or bought, so a losing farm is told that more of it will not help. */
+export const losingWithLand = (config: FarmConfig, { returns }: FarmTotals) => Boolean(config.land?.parts?.length) && returns.annualProfit <= 0;
+
+/** What the break-even price leaves out; empty when it leaves nothing of the land out. */
+export function breakEvenNote({ land }: FarmTotals, landCounted: boolean, tr: Translate): string {
+  if (!land || landCounted) return '';
+  if (land.rentInrPerYear > 0) return tr('land.report.breakEvenNote');
+  return land.cropProfitInrPerYear > 0 || land.manureKeptInrPerYear > 0 ? tr('land.report.breakEvenLand') : '';
+}
+
+/** "Bought ground", with its number among the pieces when there are several. */
+export const pieceLabel = (parts: LandPart[], index: number, tr: Translate) =>
+  `${tr(`land.uses.${parts[index].kind}`)}${parts.length > 1 ? ` ${index + 1}` : ''}`;
 
 /** The land loan of each bought piece that has a price and terms. */
-export const landLoans = (config: FarmConfig): Array<{ part: Extract<LandPart, { kind: 'buy' }>; plan: LoanPlan }> =>
-  (config.land?.parts ?? []).flatMap((part) => {
+export const landLoans = (config: FarmConfig): Array<{ index: number; plan: LoanPlan }> =>
+  (config.land?.parts ?? []).flatMap((part, index) => {
     const plan = landLoan(part);
-    return plan && part.kind === 'buy' ? [{ part, plan }] : [];
+    return plan ? [{ index, plan }] : [];
   });
 
 /** What a loan asks in a year after its interest-only months. */
@@ -48,27 +91,35 @@ export function buildLandMoneyReport(config: FarmConfig, result: CalculationResu
   const uses = land.uses ?? [];
   const totals = farmTotals(result);
   const join = (...words: string[]) => words.filter(Boolean).join(' · ');
+  const verify = (verified: boolean) => (verified ? '' : ` ${tr('report.tight.verify')}`);
 
   const own = land.areaSqm - parts.reduce((sum, part) => sum + part.areaSqm, 0);
-  const tenure: Row[] = parts.map((part): Row => {
-    if (part.kind === 'lease') {
-      const years = part.leaseYears === undefined ? tr('land.report.yearsMissing') : tr(part.leaseYears === 1 ? 'land.report.yearsOne' : 'land.report.years', { n: num(part.leaseYears) });
-      const rent = part.rentInrPerYear === undefined ? tr('land.report.rentMissing') : tr('land.report.rentAYear', { money: formatINR(part.rentInrPerYear) });
-      return [tr('land.uses.lease'), join(areaWords(part.areaSqm, tr), rent, years)];
-    }
-    const price = part.priceInr === undefined ? tr('land.report.priceMissing') : tr('land.report.price', { money: formatINR(part.priceInr) });
-    return [tr('land.uses.buy'), join(areaWords(part.areaSqm, tr), price, landLoan(part) ? '' : tr('land.report.noLoan'))];
-  });
-  if (parts.length > 0 && own >= 1) tenure.unshift([tr('land.uses.own'), areaWords(own, tr)]);
+  const ownRow: Row[] = parts.length > 0 && own >= 1 ? [[tr('land.uses.own'), areaWords(own, tr)]] : [];
+  /** `money` false leaves out rent and price, for the sheet, where they are cells of their own. */
+  const tenureRows = (money: boolean): Row[] => [
+    ...ownRow,
+    ...parts.map((part, index): Row => {
+      const label = pieceLabel(parts, index, tr);
+      if (part.kind === 'lease') {
+        const years = part.leaseYears === undefined ? tr('land.report.yearsMissing') : tr(part.leaseYears === 1 ? 'land.report.yearsOne' : 'land.report.years', { n: num(part.leaseYears) });
+        const rent = part.rentInrPerYear === undefined ? tr('land.report.rentMissing') : tr('land.report.rentAYear', { money: formatINR(part.rentInrPerYear) });
+        return [label, join(areaWords(part.areaSqm, tr), money ? rent : '', years)];
+      }
+      const price = part.priceInr === undefined ? tr('land.report.priceMissing') : tr('land.report.price', { money: formatINR(part.priceInr) });
+      const loan = !part.loan ? tr('land.report.noLoan') : money && !landLoan(part) && !part.priceInr ? tr('land.report.loanNeedsPrice') : '';
+      return [label, join(areaWords(part.areaSqm, tr), money ? price : '', loan)];
+    }),
+  ];
 
   const loans = landLoans(config);
-  const loan: Row[] = loans.flatMap(({ plan }, index): Row[] => {
+  const loan: Row[] = loans.flatMap(({ index, plan }): Row[] => {
     const often = tr(`land.report.freq.${plan.terms.frequency}`);
-    const name = loans.length > 1 ? tr('land.report.loanNumbered', { n: index + 1 }) : tr('land.report.loan');
+    const name = loans.length > 1 ? `${tr('land.report.loan')}, ${pieceLabel(parts, index, tr)}` : tr('land.report.loan');
+    const terms = { share: num(plan.terms.loanSharePct, 1), rate: num(plan.terms.interestPct, 2), years: num(plan.terms.tenureYears), months: num(plan.terms.moratoriumMonths) };
     return [
       [name, formatINR(plan.loanAmount)],
       [tr('land.report.margin'), formatINR(plan.margin)],
-      [tr('land.report.terms'), tr('land.report.termsValue', { share: num(plan.terms.loanSharePct, 1), rate: num(plan.terms.interestPct, 2), years: num(plan.terms.tenureYears), months: num(plan.terms.moratoriumMonths) })],
+      [tr('land.report.terms'), tr(plan.terms.moratoriumMonths > 0 ? 'land.report.termsValue' : 'land.report.termsNoHoliday', terms)],
       [tr('land.report.instalment'), `${formatINR(plan.installment)} ${often}`],
       [tr('report.print.totalInterest'), formatINR(plan.totalInterest)],
     ];
@@ -79,53 +130,93 @@ export function buildLandMoneyReport(config: FarmConfig, result: CalculationResu
     loan.push([tr('land.report.bothLoans'), tr('land.report.bothValue', { shed: formatINR(shed), land: formatINR(ofLand), sum: formatINR(shed + ofLand) })]);
   }
 
-  let cropLitres = 0;
-  const useRows: Row[] = uses.map((use): Row => {
-    if (use.kind !== 'crop') return [tr(`land.uses.${use.kind}`), areaWords(use.areaSqm, tr)];
-    const water = cropWater(use);
-    cropLitres += water?.litresPerDay ?? 0;
-    const profit = use.profitInrPerYear === undefined ? tr('land.report.profitMissing') : tr('land.report.profitAYear', { money: formatINR(use.profitInrPerYear) });
-    return [
-      use.crop ? tr(`land.crop.${use.crop}`) : tr('land.uses.crop'),
-      join(areaWords(use.areaSqm, tr), use.irrigation ? tr(`land.uses.${use.irrigation}`) : '', water ? tr('land.report.useWater', { n: num(water.litresPerDay) }) : '', profit),
-    ];
-  });
-  const undecided = (land.reservedSqm ?? 0) - uses.reduce((sum, use) => sum + use.areaSqm, 0);
-  if (uses.length > 0 && undecided >= 1) useRows.push([tr('land.uses.undecided'), areaWords(undecided, tr)]);
+  // A crop without a name has no figure for water: it is said, and the sums say that it is left out.
+  const crops = uses.filter((use) => use.kind === 'crop');
+  const waters = crops.map(cropWater);
+  const cropLitres = waters.reduce((sum, water) => sum + (water?.litresPerDay ?? 0), 0);
+  const leftOut = waters.some((water) => !water) ? tr('land.report.cropLeftOut') : '';
+  const noCropKnown = leftOut !== '' && !waters.some(Boolean);
+
+  const rowsOfUses = (bank: boolean, money: boolean): Row[] => {
+    const rows = uses.map((use): Row => {
+      if (use.kind !== 'crop') return [tr(`land.uses.${use.kind}`), areaWords(use.areaSqm, tr)];
+      const water = cropWater(use);
+      const profit = use.profitInrPerYear === undefined ? tr('land.report.profitMissing') : tr('land.report.profitAYear', { money: formatINR(use.profitInrPerYear) });
+      return [
+        use.crop ? tr(`land.crop.${use.crop}`) : tr('land.uses.crop'),
+        join(
+          areaWords(use.areaSqm, tr),
+          !bank && use.irrigation ? tr(`land.uses.${use.irrigation}`) : '',
+          bank ? '' : water ? tr('land.report.useWater', { n: num(water.litresPerDay) }) : tr('land.report.useWaterUnknown'),
+          money ? profit : ''
+        ),
+      ];
+    });
+    const undecided = (land.reservedSqm ?? 0) - uses.reduce((sum, use) => sum + use.areaSqm, 0);
+    if (uses.length > 0 && undecided >= 1) rows.push([tr('land.uses.undecided'), areaWords(undecided, tr)]);
+    return rows;
+  };
 
   const water: Row[] = [];
-  const hasCrop = uses.some((use) => use.kind === 'crop');
-  if (hasCrop || land.waterLitresPerHour) {
+  const sources: string[] = [];
+  if (crops.length > 0 || land.waterLitresPerHour) {
     const kinds = totals.kinds.length > 0 ? totals.kinds : [{ birdType: config.birdType, birds: result.flock.birds }];
-    const birdLitres = kinds.reduce((sum, kind) => sum + kind.birds * (waterRates[kind.birdType]?.litresPerBirdPerDay ?? 0), 0);
+    const birdLitres = kinds.reduce((sum, kind) => sum + kind.birds * (waterCare[kind.birdType]?.litresPerBirdPerDay ?? 0), 0);
     const litres = (n: number) => tr('land.report.litres', { n: num(n) });
-    water.push([tr('land.report.waterCrops'), litres(cropLitres)], [tr('land.report.waterBirds'), litres(birdLitres)], [tr('land.report.waterBoth'), litres(cropLitres + birdLitres)]);
+    water.push(
+      [tr('land.report.waterCrops'), noCropKnown ? tr('land.report.cropUnknown') : join(litres(cropLitres), leftOut)],
+      [tr('land.report.waterBirds'), litres(birdLitres)],
+      [tr('land.report.waterBoth'), join(litres(cropLitres + birdLitres), leftOut)]
+    );
     const hours = land.waterLitresPerHour ? pumpHours(cropLitres + birdLitres, land.waterLitresPerHour) : null;
-    if (hours !== null) water.push([tr('land.report.pump'), tr(hours > 24 ? 'land.report.pumpShort' : 'land.report.pumpHours', { l: num(land.waterLitresPerHour!), h: num(hours, 1) })]);
+    if (hours !== null) {
+      water.push([tr('land.report.pump'), join(tr(hours > 24 ? 'land.report.pumpShort' : 'land.report.pumpHours', { l: num(land.waterLitresPerHour!), h: num(hours, 1) }), leftOut)]);
+    }
+    const crop = cropSources['tnau-water'];
+    if (crops.length > 0) sources.push(`${tr('land.report.cropWaterSource', { source: crop.document })}${verify(crop.verified)}`);
+    for (const id of new Set(kinds.map((kind) => waterCare[kind.birdType]?.source))) {
+      const birds = sourceById(id);
+      if (birds) sources.push(`${tr('land.report.birdWaterSource', { source: birds.document })}${verify(birds.verified)}`);
+    }
   }
+  const sheetWater = [...water];
   if (land.manureToCropsPct) {
     water.push([tr('land.report.manureShare'), tr('land.report.manureValue', { pct: num(land.manureToCropsPct, 1), money: formatINR(totals.land?.manureKeptInrPerYear ?? 0) })]);
   }
 
-  const notes = [
-    parts.length > 0 ? tr('land.uses.where') : '',
+  const bankNotes = [
     parts.some((part) => part.kind === 'buy') ? tr('land.report.priceNote') : '',
     loans.length > 0 ? `${tr('land.report.loanNote')} ${tr('land.report.dscrNote')}` : '',
-    hasCrop ? tr('land.report.rain') : '',
-    uses.some((use) => use.kind === 'crop' && use.irrigation && use.irrigation !== 'surface') ? tr('land.report.noMethod') : '',
+  ].filter(Boolean);
+  const notes = [
+    ...bankNotes,
+    ...sources,
+    crops.length > 0 ? tr('land.report.rain') : '',
+    crops.some((use) => use.irrigation && use.irrigation !== 'surface') ? tr('land.report.noMethod') : '',
     uses.some((use) => use.kind === 'pond') ? tr('land.report.pond') : '',
     land.manureToCropsPct ? tr('land.report.rawManure') : '',
   ].filter(Boolean);
 
-  const warnings = landWarnings({ parts, state: config.state, shedLoanYears: shedLoan.terms.tenureYears, schemes: result.schemes.schemes }).map(({ id, vars }) => {
-    const scheme = result.schemes.schemes.find((each) => each.id === vars.scheme)?.name ?? vars.scheme;
-    const words = tr(`land.report.warn.${id}`, { ...vars, ...(vars.scheme ? { scheme } : {}) });
+  const found = landWarnings({ parts, state: config.state, shedLoanYears: shedLoan.terms.tenureYears, schemes: result.schemes.schemes });
+  const warned = found.map(({ id, vars }) => {
+    const scheme = result.schemes.schemes.find((each) => each.id === vars.scheme);
+    const words = tr(`land.report.warn.${id}`, { ...vars, ...(vars.scheme ? { scheme: scheme?.name ?? vars.scheme } : {}) });
     const rule = LAND_RULES.find((each) => each.id === vars.rule);
-    if (!rule) return words;
-    return `${words} ${tr('land.report.source', { source: rule.source.document })}${rule.source.verified ? '' : ` ${tr('report.tight.verify')}`}`;
+    const from = rule ? { document: rule.source.document, verified: rule.source.verified } : scheme ? { document: scheme.source.document, verified: scheme.verified } : null;
+    return { id, words: from ? `${words} ${tr('land.report.source', { source: from.document })}${verify(from.verified)}` : words };
   });
 
-  return { tenure, loan, uses: useRows, water, notes, warnings };
+  return {
+    tenure: tenureRows(true),
+    loan,
+    uses: rowsOfUses(false, true),
+    water,
+    notes,
+    warnings: warned.map((each) => each.words),
+    bank: { uses: rowsOfUses(true, true), notes: bankNotes },
+    // The sheds' loan can be changed in the workbook, so that warning is a formula there.
+    sheet: { tenure: tenureRows(false), uses: rowsOfUses(false, false), water: sheetWater, warnings: warned.filter((each) => each.id !== 'lease-shorter-than-loan').map((each) => each.words) },
+  };
 }
 
 /**
@@ -135,7 +226,7 @@ export function buildLandMoneyReport(config: FarmConfig, result: CalculationResu
 export function farmYearLines({ returns, land }: FarmTotals, tr: Translate): Array<[string, number]> {
   if (!land) return [];
   const { rentInrPerYear: rent, cropProfitInrPerYear: crops, manureKeptInrPerYear: kept } = land;
-  const lines: Array<[string, number]> = [[tr('report.print.revenueYear'), returns.annualRevenue - crops + kept]];
+  const lines: Array<[string, number]> = [[tr('land.report.shedSales'), returns.annualRevenue - crops + kept]];
   if (crops > 0) lines.push([tr('land.report.cropProfit'), crops]);
   if (kept > 0) lines.push([tr('land.report.manureKept'), -kept]);
   lines.push([tr('report.print.runningYear'), returns.annualOperatingCost - rent]);

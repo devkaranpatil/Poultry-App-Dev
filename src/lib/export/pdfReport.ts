@@ -5,7 +5,7 @@ import { downloadBlob, reportFileName, type ReportData } from './reportData';
 import { APP_NAME } from '@/config/app';
 import { translate } from '@/context/I18nContext';
 import { buildLandReport, houseLines, landHeading, shedsText } from './landReport';
-import { farmYearLines, landAdjustments } from './landMoneyReport';
+import { boughtPayback, breakEvenNote, farmYearLines, landAdjustments, losingWithLand, priceNotGiven } from './landMoneyReport';
 
 type Rgb = [number, number, number];
 
@@ -143,10 +143,13 @@ export async function buildPdfReport(data: ReportData): Promise<JsPdf> {
   const figures = data.assumptions as unknown as Record<string, number>;
   const layer = financials.product === 'eggs';
   const contract = config.farmingModel === 'contract';
-  const money = (value: number) => formatINRPlain(value);
-  // For the land's lines, where a taking-away is written -Rs.
-  const signed = (value: number) => (value < 0 ? `-${money(-value)}` : money(value));
+  // With the land's lines, a taking-away is written -Rs everywhere.
+  const money = (value: number) => (landMoney && value < 0 ? `-${formatINRPlain(-value)}` : formatINRPlain(value));
   const paybackWords = (years: number | null) => (years === null ? 'Does not pay back' : `${formatNumber(years)} years`);
+  const bought = boughtPayback(config, totals);
+  const boughtWords = bought && ('years' in bought ? paybackWords(bought.years) : priceNotGiven(bought.missing, en));
+  // A rent or price not given is said beside every year, payback and cash.
+  const sayMissing = () => data.missing.forEach((words) => paragraph(words, 9, WARN));
   // A name in letters jsPDF cannot draw (Hindi, Marathi) is shown by the house's number, and the page says so.
   const report = buildLandReport(config, result, en, (name) => toPdfText(name).printable);
   const unshown = report.houses.some((house) => house.unshown);
@@ -177,7 +180,7 @@ export async function buildPdfReport(data: ReportData): Promise<JsPdf> {
     ['Capital cost', money(totals.capitalCost)],
     ['Birds housed', formatNumber(totals.birds)],
     ['Profit a year', money(totals.returns.annualProfit)],
-    [totals.land && totals.land.priceInr > 0 ? 'Payback, sheds only' : 'Payback', paybackWords(totals.returns.paybackYears)],
+    [bought ? en('land.report.paybackSheds') : 'Payback', paybackWords(totals.returns.paybackYears)],
   ];
   const gap = 4;
   const boxWidth = (contentWidth - gap * (metrics.length - 1)) / metrics.length;
@@ -189,11 +192,13 @@ export async function buildPdfReport(data: ReportData): Promise<JsPdf> {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.5);
     setColor(MUTED);
-    doc.text(label.toUpperCase(), x + 3, y + 6.5);
+    // A long label takes a second line inside its box.
+    const said = doc.splitTextToSize(label.toUpperCase(), boxWidth - 6) as string[];
+    said.forEach((line, at) => doc.text(line, x + 3, y + (said.length > 1 ? 5 + at * 3 : 6.5)));
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(11.5);
     setColor(index === 0 ? BRAND : INK);
-    doc.text(pdfText(value), x + 3, y + 14.5);
+    doc.text(pdfText(value), x + 3, y + (said.length > 1 ? 16 : 14.5));
   });
   y += 28;
 
@@ -227,8 +232,9 @@ export async function buildPdfReport(data: ReportData): Promise<JsPdf> {
       `${openRules > 0 ? `${openRules} siting or registration item(s) still to confirm (see Compliance).` : 'All siting and registration items confirmed.'}`).trim(),
     9.5
   );
-  if (totals.land && totals.land.priceInr > 0) paragraph(`${en('land.report.paybackLand')}: ${paybackWords(totals.land.paybackYearsWithLand)}.`, 9.5);
-  if (totals.land && totals.returns.annualProfit <= 0 && config.land?.parts?.length) paragraph(en('land.report.losing'), 9.5, DANGER);
+  if (boughtWords) paragraph(`${en('land.report.paybackLand')}: ${boughtWords}.`, 9.5);
+  sayMissing();
+  if (losingWithLand(config, totals)) paragraph(en('land.report.losing'), 9.5, DANGER);
   if (report.warnings.length > 0) {
     sectionHeading(en('report.tight.title'));
     bullets(report.warnings, WARN);
@@ -269,7 +275,7 @@ export async function buildPdfReport(data: ReportData): Promise<JsPdf> {
           figure(house.annualRevenue),
           figure(house.annualProfit),
         ]),
-        ...landAdjustments(totals, en).map((line) => ['', pdfText(line.label), '', '', '', '', line.revenue === null ? '' : signed(line.revenue), signed(line.profit)]),
+        ...landAdjustments(totals, en).map((line) => ['', pdfText(line.label), '', '', '', '', line.revenue === null ? '' : money(line.revenue), money(line.profit)]),
       ],
       ...(whole || totals.land
         ? {
@@ -282,6 +288,7 @@ export async function buildPdfReport(data: ReportData): Promise<JsPdf> {
     });
     y = lastTableY();
     if (unshown) paragraph(en('report.land.unprintable'), 8, MUTED);
+    sayMissing();
   }
   if (landMoney) {
     ensureSpace(40);
@@ -485,6 +492,7 @@ export async function buildPdfReport(data: ReportData): Promise<JsPdf> {
   sectionHeading('Returns', `Planning estimate over ${PROJECTION_YEARS} years.${totals.land ? ` ${en('land.report.wholeYear')}` : ''}`);
   const roi = farm.roi === null ? '-' : `${formatNumber(farm.roi * 100)}%`;
   const { price } = data.breakEven;
+  const leftOut = breakEvenNote(totals, data.breakEven.landCounted, en);
   const breakEven = price === null ? '-' : `Rs ${formatNumber(price)} ${layer ? 'an egg' : contract ? 'a kg (growing charge)' : 'a kg live'}`;
   autoTable(doc, {
     ...tableStyles,
@@ -493,17 +501,14 @@ export async function buildPdfReport(data: ReportData): Promise<JsPdf> {
       ? {
           head: [['Figure', 'Value']],
           body: [
-            ...farmYearLines(totals, en).map(([label, value]) => [pdfText(label), signed(value)]),
+            ...farmYearLines(totals, en).map(([label, value]) => [pdfText(label), money(value)]),
             ['Subsidy counted', money(farm.subsidyAmount)],
             ['Net investment', money(farm.netInvestment)],
             [`${PROJECTION_YEARS}-year ROI`, roi],
-            ...(totals.land.priceInr > 0
-              ? [
-                  [en('land.report.paybackSheds'), paybackWords(farm.paybackYears)],
-                  [en('land.report.paybackLand'), paybackWords(totals.land.paybackYearsWithLand)],
-                ]
-              : [['Payback', paybackWords(farm.paybackYears)]]),
-            [data.breakEven.landCounted ? 'Break-even price' : pdfText(`Break-even price, ${data.openName} (${en('land.report.breakEvenNote')})`), breakEven],
+            [bought ? en('land.report.paybackSheds') : 'Payback', paybackWords(farm.paybackYears)],
+            ...(boughtWords ? [[en('land.report.paybackLand'), boughtWords]] : []),
+            // The open house by a name this PDF can draw.
+            [data.breakEven.landCounted ? 'Break-even price' : pdfText(`Break-even price, ${whole && open ? `${open.title}, ${open.bird}` : labels.bird}${leftOut ? ` (${leftOut})` : ''}`), breakEven],
           ],
           columnStyles: { 0: { textColor: MUTED }, 1: { halign: 'right' as const } },
         }
@@ -514,6 +519,7 @@ export async function buildPdfReport(data: ReportData): Promise<JsPdf> {
             ['Running cost a year', money(farm.annualOperatingCost), 'Net investment', money(farm.netInvestment)],
             ['Profit a year', money(farm.annualProfit), `${PROJECTION_YEARS}-year ROI`, roi],
             ['Break-even price', breakEven, 'Margin a bird a batch', money(financials.marginPerBird)],
+            ...(boughtWords ? [[en('land.report.paybackLand'), boughtWords, '', '']] : []),
           ],
           columnStyles: { 0: { textColor: MUTED }, 1: { halign: 'right' as const }, 2: { textColor: MUTED }, 3: { halign: 'right' as const } },
         }),
@@ -534,6 +540,8 @@ export async function buildPdfReport(data: ReportData): Promise<JsPdf> {
     },
   });
   y = lastTableY();
+
+  sayMissing();
 
   const { loan } = data;
   const perPeriod = { monthly: 'a month', quarterly: 'a quarter', 'half-yearly': 'every 6 months' }[loan.terms.frequency];
@@ -581,6 +589,7 @@ export async function buildPdfReport(data: ReportData): Promise<JsPdf> {
   });
   y = lastTableY();
   paragraph('DSCR = farm cash / loan payments in the year; below 1.0 the farm does not earn enough that year to pay the bank. Default terms: NABARD model bank projects for poultry.', 8, MUTED);
+  sayMissing();
 
   if (landMoney && landMoney.loan.length > 0) {
     ensureSpace(45);

@@ -3,7 +3,7 @@ import { formatINR } from '@/lib/format';
 import { PROJECTION_YEARS } from '@/lib/poultryFinance';
 import { priceFieldOf, type PriceField } from '@/lib/priceSensitivity';
 import { houseLines, landHeading, placedText, sizeText } from './landReport';
-import { farmYearLines, landAdjustments, type Row } from './landMoneyReport';
+import { boughtPayback, breakEvenNote, farmYearLines, landAdjustments, losingWithLand, priceNotGiven, type Row } from './landMoneyReport';
 import type { ReportData, ReportTranslate } from './reportData';
 
 /**
@@ -92,9 +92,11 @@ const landRows = (rows: Row[]) =>
   rows.length ? `<table class="land long"><tbody>${rows.map(([label, value]) => `<tr><td>${esc(label)}</td><td>${esc(value)}</td></tr>`).join('')}</tbody></table>` : '';
 
 /** Leased and bought ground, the land loan, the uses beside the sheds, water, and what to check. */
-function landMoneyHtml({ landMoney }: ReportData, t: ReportTranslate): string {
+function landMoneyHtml({ landMoney }: ReportData, t: ReportTranslate, onBankPage = false): string {
   if (!landMoney) return '';
-  const { tenure, loan, uses, water, notes, warnings } = landMoney;
+  const { tenure, loan, warnings } = landMoney;
+  const { uses, notes } = onBankPage ? landMoney.bank : landMoney;
+  const water = onBankPage ? [] : landMoney.water;
   const list = (items: string[]) => `<ul>${items.map((item) => `<li>${esc(item)}</li>`).join('')}</ul>`;
   return `
 <h2>${esc(t('land.report.title'))}</h2>
@@ -107,21 +109,27 @@ function yearRows({ totals }: ReportData, t: ReportTranslate): Array<[string, st
   return farmYearLines(totals, t).map(([label, value]) => [label, rupees(value)]);
 }
 
-/** Payback told twice when land is bought: without the land and with it. */
-function paybackRows({ totals }: ReportData, t: ReportTranslate): Array<[string, string]> {
-  const said = (years: number | null) => (years === null ? t('report.print.noPayback') : t('report.print.years', { n: num(years) }));
-  if (!totals.land || !(totals.land.priceInr > 0)) return [[t('report.print.payback'), said(totals.returns.paybackYears)]];
-  return [
-    [t('land.report.paybackSheds'), said(totals.returns.paybackYears)],
-    [t('land.report.paybackLand'), said(totals.land.paybackYearsWithLand)],
-  ];
+const paybackSaid = (years: number | null, t: ReportTranslate) => (years === null ? t('report.print.noPayback') : t('report.print.years', { n: num(years) }));
+
+/** The payback with the bought land as its own row; nothing when no land is bought. */
+function boughtRows({ config, totals }: ReportData, t: ReportTranslate): Array<[string, string]> {
+  const bought = boughtPayback(config, totals);
+  if (!bought) return [];
+  return [[t('land.report.paybackLand'), 'years' in bought ? paybackSaid(bought.years, t) : priceNotGiven(bought.missing, t)]];
 }
 
-/** The first page's payback leaves the price of bought land out, and says so. */
-const paybackTile = ({ totals }: ReportData, t: ReportTranslate) => t(totals.land && totals.land.priceInr > 0 ? 'land.report.paybackSheds' : 'report.print.payback');
+/** Payback told twice when land is bought: without the land and with it. */
+function paybackRows(data: ReportData, t: ReportTranslate): Array<[string, string]> {
+  return [[paybackTile(data, t), paybackSaid(data.totals.returns.paybackYears, t)], ...boughtRows(data, t)];
+}
 
-const losingNote = ({ totals, config }: ReportData, t: ReportTranslate) =>
-  totals.land && totals.returns.annualProfit <= 0 && config.land?.parts?.length ? `<p class="note">${esc(t('land.report.losing'))}</p>` : '';
+/** A rent or price that is not given, beside a year, a payback or a loan's cover. */
+const missingHtml = ({ missing }: ReportData) => (missing.length ? `<p class="note">${missing.map(esc).join('<br>')}</p>` : '');
+
+/** The first page's payback leaves the price of bought land out, and says so. */
+const paybackTile = ({ config, totals }: ReportData, t: ReportTranslate) => t(boughtPayback(config, totals) ? 'land.report.paybackSheds' : 'report.print.payback');
+
+const losingNote = ({ totals, config }: ReportData, t: ReportTranslate) => (losingWithLand(config, totals) ? `<p class="note">${esc(t('land.report.losing'))}</p>` : '');
 
 /** Houses kept tighter than the official figure, told in words at the top of the page. */
 function tightHtml({ landReport }: ReportData, t: ReportTranslate): string {
@@ -175,7 +183,8 @@ export function renderReportHtml(data: ReportData, { t, locale }: { t: ReportTra
     [t('report.print.subsidy'), rupees(year.subsidyAmount)],
     [t('report.print.netInvestment'), rupees(year.netInvestment)],
     [t('report.print.roi', { years: PROJECTION_YEARS }), year.roi === null ? '–' : `${num(year.roi * 100)}%`],
-    ...(totals.land ? paybackRows(data, t) : ([[t('report.print.payback'), payback]] as Array<[string, string]>)),
+    // With no money from the land this table is the open house's; the row for bought land can only say what is missing.
+    ...(totals.land ? paybackRows(data, t) : ([[t('report.print.payback'), payback], ...boughtRows(data, t)] as Array<[string, string]>)),
   ]);
 
   const loanTable = table([
@@ -211,7 +220,7 @@ export function renderReportHtml(data: ReportData, { t, locale }: { t: ReportTra
 <p class="meta">${esc(data.location || t('report.print.noLocation'))} · ${esc(date)}</p>
 ${review}
 <div class="keys">${keys}</div>
-${losingNote(data, t)}${tightHtml(data, t)}${landHousesHtml(data, t)}${landMoneyHtml(data, t)}
+${missingHtml(data)}${losingNote(data, t)}${tightHtml(data, t)}${landHousesHtml(data, t)}${landMoneyHtml(data, t)}
 <h2>${esc(t('report.print.shed'))}</h2>
 ${shed}
 <h2>${esc(t('report.print.capitalCost'))}</h2>
@@ -220,9 +229,9 @@ ${capital}
 ${working}
 <h2>${esc(t('report.print.returns'))}</h2>
 <p class="meta">${esc(t('report.print.estimateNote', { years: PROJECTION_YEARS }))}${totals.land ? ` ${esc(t('land.report.wholeYear'))}` : ''}</p>
-${returns}
+${returns}${missingHtml(data)}
 <h2>${esc(t('report.print.loan'))}</h2>
-${loanTable}
+${loanTable}${missingHtml(data)}
 ${siting ? `<h2>${esc(t('report.print.siting'))}</h2>${siting}` : ''}
 <h2>${esc(t('report.print.biosecurity'))}</h2>
 <ul>${data.biosecurity.map((item) => `<li>${esc(item)}</li>`).join('')}</ul>
@@ -288,7 +297,8 @@ export function renderBankSummaryHtml(data: ReportData, { t, locale }: { t: Repo
   const planPrice = Number((assumptions as unknown as Record<string, number>)[field]);
   const priceText = (value: number) => t(PRICE_KEY[field], { price: num(value, 2) });
   const breakEven = data.breakEven.price;
-  const landOut = totals.land && !data.breakEven.landCounted ? ` (${t('land.report.breakEvenNote')})` : '';
+  const leftOut = breakEvenNote(totals, data.breakEven.landCounted, t);
+  const landOut = leftOut ? ` (${leftOut})` : '';
   const earnings = table([
     ...(totals.land
       ? yearRows(data, t)
@@ -309,7 +319,7 @@ export function renderBankSummaryHtml(data: ReportData, { t, locale }: { t: Repo
   ]);
 
   const risks: string[] = [];
-  if (totals.land && totals.returns.annualProfit <= 0) {
+  if ((totals.land || config.land?.parts?.length) && totals.returns.annualProfit <= 0) {
     // No room for the price to fall is told on a farm whose year, with its land, already loses.
     risks.push(t('land.report.losingFarm'));
   } else if (breakEven !== null && Number.isFinite(planPrice) && planPrice > 0) {
@@ -343,17 +353,17 @@ export function renderBankSummaryHtml(data: ReportData, { t, locale }: { t: Repo
 <p class="meta">${about}</p>
 ${review}
 <div class="keys">${keys}</div>
-${losingNote(data, t)}${tightHtml(data, t)}
+${missingHtml(data)}${losingNote(data, t)}${tightHtml(data, t)}
 <h2>${esc(t('bank.finance'))}</h2>
 ${finance}
 ${schemeLine}
 <h2>${esc(t('bank.earnings'))}</h2>
 <p class="meta">${esc(t('report.print.estimateNote', { years: PROJECTION_YEARS }))}</p>
-${earnings}
+${earnings}${missingHtml(data)}
 <h2>${esc(t('report.print.loan'))}</h2>
-${repayment}
+${repayment}${missingHtml(data)}
 <h2>${esc(t('bank.risk'))}</h2>
-<ul>${risks.map((item) => `<li>${esc(item)}</li>`).join('')}</ul>${landMoneyHtml(data, t)}${data.landReport.houses.length ? `\n${landHousesHtml(data, t, true)}` : ''}
+<ul>${risks.map((item) => `<li>${esc(item)}</li>`).join('')}</ul>${landMoneyHtml(data, t, true)}${data.landReport.houses.length ? `\n${landHousesHtml(data, t, true)}` : ''}
 <footer>${esc(t('report.print.disclaimer'))}</footer>
 </body>
 </html>`;

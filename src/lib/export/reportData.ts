@@ -2,7 +2,7 @@ import { translate } from '@/context/I18nContext';
 import { farmTotals, type FarmTotals } from '@/lib/farmTotals';
 import { computeLoanPlan, poultryLoanTerms, type LoanPlan, type LoanTerms } from '@/lib/loan';
 import { buildLandReport, type LandReport } from './landReport';
-import { buildLandMoneyReport, type LandMoneyReport } from './landMoneyReport';
+import { buildLandMoneyReport, missingWords, type LandMoneyReport } from './landMoneyReport';
 import { PROJECTION_YEARS, type PoultryAssumptions, type PoultryReturns } from '@/lib/poultryFinance';
 import { assumptionSource } from '@/lib/poultrySources';
 import { sectionCostLabel } from '@/lib/sectionCosts';
@@ -60,6 +60,8 @@ export interface ReportData {
   breakEven: { price: number | null; landCounted: boolean };
   /** Leased and bought ground, uses, water and the land loan; null on a farm without them. */
   landMoney: LandMoneyReport | null;
+  /** A rent or price not given: said beside every year, payback and cash. */
+  missing: string[];
   /**
    * All the sheds of a farm with several houses, or null; everything else in the report but the loan is about the open
    * sheds. `names` follow `kinds`, each house by its number, name and bird.
@@ -167,6 +169,7 @@ export function buildReportData(input: BuildReportInput): ReportData {
     // Orchestrator: for a farm of one house this becomes `landBreakEven` of Task 7, with `landCounted` true.
     breakEven: { price: financials.breakEvenPrice, landCounted: false },
     landMoney: buildLandMoneyReport(config, result, loan, tr),
+    missing: missingWords(config, tr),
     whole: totals.kinds.length > 0 ? { ...totals, names: totals.kinds.map((kind) => {
       const house = houseOf(kind.id);
       return house ? `${house.title} (${house.bird})` : tr(optionKey('bird', kind.birdType));

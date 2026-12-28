@@ -86,15 +86,14 @@ describe.each(EVERY_FORM)('the %s', { timeout: 30_000 }, (_form, render) => {
     ['several houses', SEVERAL],
   ])('tells the land of %s: pieces, land loan, warnings with sources, uses and water', async (_label, config) => {
     const text = await render(config);
-    for (const words of ['Leased ground', 'Bought ground', 'Your own ground', 'Land loan', 'Maize', 'drip lines', 'Pond', 'Road', 'Not decided yet']) expect(text).toContain(words);
+    for (const words of ['Leased ground', 'Bought ground', 'Your own ground', 'Land loan', 'Maize', 'Pond', 'Road', 'Not decided yet']) expect(text).toContain(words);
     expect(text).toContain('Maharashtra Agricultural Land Leasing Act');
     expect(text).toContain('(verify)');
     expect(text).toContain('Scheduled Tribe');
     expect(text).toContain('Scheduled Areas');
     expect(text).toContain('lease is for 4 years');
-    expect(text).toContain('Rain is not taken off');
-    expect(text).toContain('wild birds');
-    expect(text).toContain('eaten raw');
+    // The bank page leaves out watering and farming advice.
+    if (_form !== 'bank page') for (const words of ['drip lines', 'Rain is not taken off', 'wild birds', 'eaten raw']) expect(text).toContain(words);
     expect(text).toContain('separate from the loan for the sheds');
     expect(text).not.toMatch(/land\.(report|uses|crop)\.|\{\w+\}|undefined|NaN|\[object/);
   });
@@ -219,7 +218,8 @@ describe('Excel with land money', { timeout: 30_000 }, () => {
 
   it('writes no formula from the farm’s land', async () => {
     const workbook = await book(ONE);
-    for (const cell of cellsOf(workbook)) if (isFormula(cell.value)) expect(cell.value.formula).not.toMatch(/maize|lease|pond/i);
+    // The only words in a formula are the report's own sentences, in quotes.
+    for (const cell of cellsOf(workbook)) if (isFormula(cell.value)) expect(cell.value.formula.replace(/"[^"]*"/g, '')).not.toMatch(/maize|lease|pond/i);
   });
 });
 

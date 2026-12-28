@@ -5,13 +5,14 @@ import type { Workbook } from 'exceljs';
  * ROUND and arithmetic), so a test can check the live formulas give the app's own figures.
  */
 export function evaluator(workbook: Workbook) {
-  const cache = new Map<string, number | string>();
-  const valueOf = (sheetName: string, ref: string): number | string => {
+  const cache = new Map<string, number | string | null>();
+  // An empty cell is null: it adds up as nothing and COUNT does not count it.
+  const valueOf = (sheetName: string, ref: string): number | string | null => {
     const key = `${sheetName}!${ref}`;
-    if (cache.has(key)) return cache.get(key) as number | string;
+    if (cache.has(key)) return cache.get(key) as number | string | null;
     const cell = workbook.getWorksheet(sheetName)!.getCell(ref.replace(/\$/g, ''));
     const raw = cell.value as unknown;
-    const value = raw && typeof raw === 'object' && 'formula' in (raw as object) ? run(sheetName, (raw as { formula: string }).formula) : (raw as number | string) ?? 0;
+    const value = raw && typeof raw === 'object' && 'formula' in (raw as object) ? run(sheetName, (raw as { formula: string }).formula) : (raw as number | string | null) ?? null;
     cache.set(key, value);
     return value;
   };
@@ -27,16 +28,17 @@ export function evaluator(workbook: Workbook) {
       `[${range(quoted ?? plain ?? sheetName, `${c1}${r1}`, `${c2}${r2}`).join(',')}]`
     );
     js = js.replace(/(?:'([^']+)'|\b([A-Za-z][A-Za-z ]*?))!\$?([A-Z]+)\$?(\d+)/g, (_, quoted, plain, col, row) => JSON.stringify(valueOf(quoted ?? plain, `${col}${row}`)));
-    js = js.replace(/\$?\b([A-Z]{1,2})\$?(\d+)\b/g, (match, col, row) => (/^(IF|MIN|PMT|SUM|ROUND|AND)$/.test(col) ? match : JSON.stringify(valueOf(sheetName, `${col}${row}`))));
+    js = js.replace(/\$?\b([A-Z]{1,2})\$?(\d+)\b/g, (match, col, row) => (/^(IF|MIN|PMT|SUM|ROUND|AND|COUNT)$/.test(col) ? match : JSON.stringify(valueOf(sheetName, `${col}${row}`))));
     js = js.replace(/(?<![<>!=])=(?!=)/g, '==').replace(/<>/g, '!=');
     const IF = (c: unknown, a: unknown, b: unknown) => (c ? a : b);
     const MIN = (...xs: number[]) => Math.min(...xs);
     // As a spreadsheet sums: ranges and single cells alike, text counting for nothing.
     const SUM = (...xs: unknown[]) => xs.flat().reduce<number>((s, x) => s + (Number(x) || 0), 0);
+    const COUNT = (...xs: unknown[]) => xs.filter((x) => typeof x === 'number').length;
     const ROUND = (x: number, d: number) => Math.round(x * 10 ** d) / 10 ** d;
     const AND = (...xs: unknown[]) => xs.every(Boolean);
     const PMT = (rate: number, n: number, pv: number) => (rate === 0 ? -pv / n : (-pv * rate) / (1 - (1 + rate) ** -n));
-    return new Function('IF', 'MIN', 'SUM', 'ROUND', 'AND', 'PMT', `return (${js});`)(IF, MIN, SUM, ROUND, AND, PMT) as number | string;
+    return new Function('IF', 'MIN', 'SUM', 'ROUND', 'AND', 'PMT', 'COUNT', `return (${js});`)(IF, MIN, SUM, ROUND, AND, PMT, COUNT) as number | string;
   };
   return { value: valueOf };
 }
