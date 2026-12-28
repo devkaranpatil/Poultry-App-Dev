@@ -141,6 +141,19 @@ describe('fitOnLand', () => {
     expect(fitOnLand(sides(100, 100), [house()]).shedSqm).toBeCloseTo(2 * 30 * 7.6, 6);
   });
 
+  // Rows one bird after another cannot do these: each was refused while there was room.
+  it.each([
+    ['the broilers one behind the other and the desi shed beside them', 63.6, [['broiler', 14, 7], ['broiler', 14, 7], ['desi', 14, 7]]],
+    ['a longer desi shed beside two broiler sheds', 60, [['broiler', 14, 7], ['desi', 20, 7], ['broiler', 14, 7]]],
+    ['the other bird placed first', 63.6, [['broiler', 8, 7], ['desi', 30, 5], ['desi', 14, 7]]],
+  ] as const)('finds room for two kinds of bird: %s', (_, side, sizes) => {
+    const houses = sizes.map(([birdType, length, width], at) => house({ id: `h${at + 1}`, birdType, length, width, shedCount: 1, birds: 1000 }));
+    const found = fitOnLand({ areaSqm: side * side }, houses);
+    expect(found).toMatchObject({ fits: true, unplaced: 0 });
+    expectClear(found, houses);
+    expect(browser.fitOnLand({ areaSqm: side * side }, houses)).toEqual(found);
+  });
+
   it('places 10 houses of 50 sheds in under 200 ms', () => {
     const houses = Array.from({ length: 10 }, (_, at) => house({ id: `h${at + 1}`, birdType: at % 2 ? 'broiler' : 'layer-floor', length: 20, width: 5, shedCount: 50, birds: 5000 }));
     for (const land of [sides(2000, 1000), sides(200, 100)]) {
