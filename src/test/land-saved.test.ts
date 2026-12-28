@@ -114,7 +114,10 @@ const BAD: Array<[string, Record<string, unknown>]> = [
 describe('nothing a link holds can break the page', { timeout: 60_000 }, () => {
   it.each(BAD)('%s', async (_label, patch) => {
     const value = Buffer.from(JSON.stringify({ ...SAMPLE_CONFIG, ...patch })).toString('base64url');
-    const config = decodeShareParam(value)!;
+    // A link too long to be a farm is refused unread; a saved farm of that size still opens through the same check.
+    const tooLong = value.length > 20_000;
+    if (tooLong) expect(decodeShareParam(value)).toBeNull();
+    const config = tooLong ? normalizeFarmConfig({ ...SAMPLE_CONFIG, ...patch } as Partial<FarmConfig>) : decodeShareParam(value)!;
     expect(config).not.toBeNull();
     expect(houses(config).length).toBeLessThanOrEqual(10);
     if (config.land) expect(() => fitOnLand(config.land!, houseFootprints(config))).not.toThrow();

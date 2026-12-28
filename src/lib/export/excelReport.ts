@@ -2,6 +2,7 @@ import type { Workbook, Worksheet } from 'exceljs';
 import { PROJECTION_YEARS, RUNNING_COST_CYCLE_DAYS } from '@/lib/poultryFinance';
 import { translate } from '@/context/I18nContext';
 import { landHeading, shedsText } from './landReport';
+import { sheetAdjustments, writeLandSheet } from './excelLandSheet';
 import { downloadBlob, reportFileName, type ReportData } from './reportData';
 import { APP_NAME } from '@/config/app';
 
@@ -72,6 +73,7 @@ export async function buildExcelWorkbook(data: ReportData): Promise<Workbook> {
   const wholeSheet = data.whole ? workbook.addWorksheet('Whole farm') : null;
   const { landReport } = data;
   const houseSheet = landReport.houses.length > 0 ? workbook.addWorksheet('Land and houses') : null;
+  const landSheet = data.landMoney ? workbook.addWorksheet('Land') : null;
   const loanSheet = workbook.addWorksheet('Bank loan');
   const compliance = workbook.addWorksheet('Schemes & compliance');
   const climate = workbook.addWorksheet('Climate');
@@ -177,7 +179,11 @@ export async function buildExcelWorkbook(data: ReportData): Promise<Workbook> {
 
   /* -------------------------- Production & returns -------------------------- */
   // The same arithmetic as src/lib/poultryFinance.ts, as live formulas: change a yellow cell and everything follows.
-  sheetTitle(returns, 'Production and returns', 'Yellow cells are assumptions; change them to model other scenarios.');
+  // With money from the land, this sheet is the open house's year and the Land sheet the farm's.
+  const ofLand = data.landMoney ? ' (these sheds, without land)' : '';
+  // Where the farm's year stands in the same workbook, the sheds' revenue is called their sales.
+  const revenueWord = data.landMoney ? 'Sheds’ sales a year' : 'Revenue a year';
+  sheetTitle(returns, 'Production and returns', `Yellow cells are assumptions; change them to model other scenarios.${ofLand ? ' Rent, crops and kept manure are on the Land sheet.' : ''}`);
   returns.columns = [{ width: 40 }, { width: 18 }, { width: 4 }, { width: 10 }, { width: 22 }];
   returns.getRow(4).values = ['Assumption', 'Value'];
   styleHeaderRow(returns, 4);
@@ -242,9 +248,9 @@ export async function buildExcelWorkbook(data: ReportData): Promise<Workbook> {
       financials.costPerCycle,
       INR_FORMAT
     );
-    add('revenue', 'Revenue a year', '@revenueCycle*@cycles', financials.annualRevenue, INR_FORMAT);
+    add('revenue', revenueWord, '@revenueCycle*@cycles', financials.annualRevenue, INR_FORMAT);
     add('cost', 'Running cost a year', '@costCycle*@cycles', financials.annualOperatingCost, INR_FORMAT);
-    add('profit', 'Profit a year', '@revenue-@cost', financials.annualProfit, INR_FORMAT);
+    add('profit', `Profit a year${ofLand}`, '@revenue-@cost', financials.annualProfit, INR_FORMAT);
     add('net', 'Net investment', '@financed-MIN(@subsidy,@financed)', financials.netInvestment, INR_FORMAT);
     add('payback', 'Payback (years)', 'IF(@profit>0,@net/@profit,"No payback")', financials.paybackYears ?? 'No payback', '0.0');
     add('roi', `${PROJECTION_YEARS}-year ROI`, `IF(@net>0,(@profit*${PROJECTION_YEARS}-@net)/@net,"-")`, financials.roi ?? '-', PCT_FORMAT);
@@ -283,7 +289,26 @@ export async function buildExcelWorkbook(data: ReportData): Promise<Workbook> {
       { key: 'other', label: 'Litter, power and other costs a bird a batch (₹)', value: a.otherCostInrPerBird, format: DECIMAL_FORMAT, input: true },
       { key: 'byProducts', label: 'Manure and empty bags a bird (₹)', value: a.manureInrPerBird + a.gunnyBagsInrPerBird, format: DECIMAL_FORMAT, input: true },
     ]);
-    const start = 5 + Object.keys(inp).length + 2;
+    // With money from the land, the manure price has a cell of its own, so that the Land sheet can follow it.
+    let apart = 0;
+    if (data.landMoney) {
+      const head = 5 + Object.keys(inp).length;
+      returns.getCell(`A${head}`).value = 'Manure and empty bags apart (type here)';
+      returns.getCell(`A${head}`).font = { bold: true };
+      Object.assign(
+        inp,
+        writeRows(returns, head + 1, [
+          { key: 'manureBird', label: 'Manure a bird (₹)', value: a.manureInrPerBird, format: DECIMAL_FORMAT, input: true },
+          { key: 'bags', label: 'Empty bags a bird (₹)', value: a.gunnyBagsInrPerBird, format: DECIMAL_FORMAT, input: true },
+        ])
+      );
+      returns.getCell(`A${inp.byProducts}`).value = 'Manure and empty bags a bird (₹): type in the two cells below';
+      const both = returns.getCell(`B${inp.byProducts}`);
+      both.value = { formula: `${ref('manureBird')}+${ref('bags')}`, result: a.manureInrPerBird + a.gunnyBagsInrPerBird };
+      both.fill = { type: 'pattern', pattern: 'none' };
+      apart = 3;
+    }
+    const start = 5 + Object.keys(inp).length - (apart ? 2 : 0) + apart + 2;
     returns.getRow(start - 1).values = ['Result', 'Value'];
     styleHeaderRow(returns, start - 1);
     out = {};
@@ -302,9 +327,9 @@ export async function buildExcelWorkbook(data: ReportData): Promise<Workbook> {
       financials.costPerCycle,
       INR_FORMAT
     );
-    add('revenue', 'Revenue a year', '@revenueCycle*@cycles', financials.annualRevenue, INR_FORMAT);
+    add('revenue', revenueWord, '@revenueCycle*@cycles', financials.annualRevenue, INR_FORMAT);
     add('cost', 'Running cost a year', '@costCycle*@cycles', financials.annualOperatingCost, INR_FORMAT);
-    add('profit', 'Profit a year', '@revenue-@cost', financials.annualProfit, INR_FORMAT);
+    add('profit', `Profit a year${ofLand}`, '@revenue-@cost', financials.annualProfit, INR_FORMAT);
     add('net', 'Net investment', '@financed-MIN(@subsidy,@financed)', financials.netInvestment, INR_FORMAT);
     add('payback', 'Payback (years)', 'IF(@profit>0,@net/@profit,"No payback")', financials.paybackYears ?? 'No payback', '0.0');
     add('roi', `${PROJECTION_YEARS}-year ROI`, `IF(@net>0,(@profit*${PROJECTION_YEARS}-@net)/@net,"-")`, financials.roi ?? '-', PCT_FORMAT);
@@ -326,7 +351,7 @@ export async function buildExcelWorkbook(data: ReportData): Promise<Workbook> {
   const sheetRef = (key: string) => `'Production & returns'!$B$${inp[key] ?? out[key]}`;
 
   returns.getRow(4).getCell(4).value = 'Year';
-  returns.getRow(4).getCell(5).value = 'Cumulative cash';
+  returns.getRow(4).getCell(5).value = `Cumulative cash${ofLand}`;
   financials.cumulativeCashflow.forEach((value, year) => {
     const r = 5 + year;
     returns.getCell(`D${r}`).value = year;
@@ -338,12 +363,25 @@ export async function buildExcelWorkbook(data: ReportData): Promise<Workbook> {
   // The open sheds follow the sheets before this one; the other sheds are figures from the planner.
   const WHOLE_COLUMNS = ['birds', 'capitalCost', 'projectCost', 'financedCost', 'annualRevenue', 'annualOperatingCost', 'annualProfit'] as const;
   const { whole, totals } = data;
-  const wholeTotalRow = 5 + (whole?.kinds.length ?? 0);
+  // Under the houses, a row each for what the land adds or takes, so that the columns add up to the farm.
+  const adjustments = sheetAdjustments(data);
+  const lastKindRow = 4 + (whole?.kinds.length ?? 0);
+  const wholeTotalRow = lastKindRow + adjustments.length + 1;
   const wholeRef = (key: (typeof WHOLE_COLUMNS)[number]) => `'Whole farm'!$${'BCDEFGH'[WHOLE_COLUMNS.indexOf(key)]}$${wholeTotalRow}`;
   // The open house's figures are those the other sheets work out, so they follow a price changed in the workbook.
   const live = { birds: sheetRef('birds'), capitalCost: `Cost!$B$${capitalRow}`, projectCost: `Cost!$B$${projectRow}`, financedCost: sheetRef('financed'), annualRevenue: sheetRef('revenue'), annualOperatingCost: sheetRef('cost'), annualProfit: sheetRef('profit') };
+  // The Land sheet first: the rows below point at its cells.
+  const lands = landSheet
+    ? writeLandSheet(landSheet, data, {
+        sales: whole ? `SUM('Whole farm'!F5:F${lastKindRow})` : sheetRef('revenue'),
+        running: whole ? `SUM('Whole farm'!G5:G${lastKindRow})` : sheetRef('cost'),
+        financed: whole ? wholeRef('financedCost') : sheetRef('financed'),
+        subsidy: sheetRef('subsidy'),
+        manure: layer ? `${sheetRef('manureKg')}/1000*${sheetRef('manure')}*${sheetRef('cycles')}` : `${sheetRef('birds')}*${sheetRef('manureBird')}*${sheetRef('cycles')}`,
+      })
+    : null;
   if (whole && wholeSheet) {
-    sheetTitle(wholeSheet, 'The whole farm', `The other sheets, except the bank loan, are for these sheds only: ${data.openName}.`);
+    sheetTitle(wholeSheet, 'The whole farm', `The other sheets, except the bank loan${data.landMoney ? ' and Land' : ''}, are for these sheds only: ${data.openName}.`);
     wholeSheet.columns = [{ width: 40 }, { width: 12 }, ...WHOLE_COLUMNS.slice(1).map(() => ({ width: 18 }))];
     wholeSheet.getRow(4).values = ['Birds', 'Housed', 'Capital cost', 'Cost to start', 'Financed cost', 'Revenue a year', 'Running cost a year', 'Profit a year'];
     styleHeaderRow(wholeSheet, 4);
@@ -356,11 +394,29 @@ export async function buildExcelWorkbook(data: ReportData): Promise<Workbook> {
         cell.numFmt = key === 'birds' ? NUMBER_FORMAT : INR_FORMAT;
       });
     });
+    adjustments.forEach(({ label, revenue, profit }, index) => {
+      const r = lastKindRow + 1 + index;
+      wholeSheet.getCell(`A${r}`).value = label;
+      const set = (column: string, formula: string, result: number) => {
+        wholeSheet.getCell(`${column}${r}`).value = { formula, result };
+        wholeSheet.getCell(`${column}${r}`).numFmt = INR_FORMAT;
+      };
+      // Rent is a running cost; the other two change what is sold.
+      const from = lands!.lineOf(label);
+      if (revenue === null) {
+        set('G', from, -profit);
+        set('H', `-${from}`, profit);
+      } else {
+        set('F', from, revenue);
+        set('H', from, profit);
+      }
+    });
     wholeSheet.getCell(`A${wholeTotalRow}`).value = 'The whole farm';
     WHOLE_COLUMNS.forEach((key, column) => {
       const letter = 'BCDEFGH'[column];
       const cell = wholeSheet.getCell(`${letter}${wholeTotalRow}`);
-      cell.value = { formula: `SUM(${letter}5:${letter}${wholeTotalRow - 1})`, result: whole.kinds.reduce((sum, kind) => sum + kind[key], 0) };
+      const result = key === 'annualRevenue' || key === 'annualOperatingCost' || key === 'annualProfit' ? whole.returns[key] : whole.kinds.reduce((sum, kind) => sum + kind[key], 0);
+      cell.value = { formula: `SUM(${letter}5:${letter}${wholeTotalRow - 1})`, result };
       cell.numFmt = key === 'birds' ? NUMBER_FORMAT : INR_FORMAT;
     });
     wholeSheet.getRow(wholeTotalRow).font = { bold: true };
@@ -396,11 +452,20 @@ export async function buildExcelWorkbook(data: ReportData): Promise<Workbook> {
       at.getCell(5).numFmt = NUMBER_FORMAT;
       [6, 7, 8].forEach((column) => (at.getCell(column).numFmt = INR_FORMAT));
     }
-    if (whole) {
-      const totals = [whole.birds, whole.projectCost, whole.returns.annualRevenue, whole.returns.annualProfit];
+    for (const { label, revenue, profit } of adjustments) {
+      row += 1;
+      const at = houseSheet.getRow(row);
+      at.getCell(2).value = label;
+      const from = lands!.lineOf(label);
+      if (revenue !== null) at.getCell(7).value = { formula: from, result: revenue };
+      at.getCell(8).value = { formula: revenue === null ? `-${from}` : from, result: profit };
+      [7, 8].forEach((column) => (at.getCell(column).numFmt = INR_FORMAT));
+    }
+    if (whole || lands) {
+      const figures = [totals.birds, totals.projectCost, totals.returns.annualRevenue, totals.returns.annualProfit];
       const at = houseSheet.getRow(row + 1);
       at.getCell(2).value = 'The whole farm';
-      totals.forEach((result, index) => {
+      figures.forEach((result, index) => {
         const letter = 'EFGH'[index];
         const cell = at.getCell(5 + index);
         cell.value = { formula: `SUM(${letter}${first}:${letter}${row})`, result };
@@ -499,6 +564,13 @@ export async function buildExcelWorkbook(data: ReportData): Promise<Workbook> {
   loanSheet.getCell(`A${totalsRow + 3}`).font = { italic: true, color: { argb: MUTED } };
 
   /* ------------------------------ Summary ------------------------------ */
+  // With money from the land, one house's year is worked out on the Land sheet; several add up on Whole farm.
+  const own = !whole && lands ? lands.refs : null;
+  // A rent or price not given, said beside every sheet's year by the Land sheet's own words.
+  const saidAt = (sheet: Worksheet, column: string, from: number) =>
+    lands?.missing.forEach(({ ref, words }, index) => {
+      sheet.getCell(`${column}${from + index}`).value = { formula: ref, result: words };
+    });
   sheetTitle(summary, data.title, `${data.location || 'Location not set'} · ${data.generatedAt.toLocaleDateString('en-IN')}`);
   summary.columns = [{ width: 32 }, { width: 24 }];
   summary.getRow(4).values = ['Metric', 'Value'];
@@ -507,12 +579,31 @@ export async function buildExcelWorkbook(data: ReportData): Promise<Workbook> {
     { key: 'bird', label: 'Birds', value: whole ? whole.kinds.map((kind, index) => `${whole.names[index]}: ${kind.birds.toLocaleString('en-IN')}`).join(', ') : `${labels.bird}: ${birds.toLocaleString('en-IN')}` },
     { key: 'capital', label: 'Capital cost', value: { formula: whole ? wholeRef('capitalCost') : `Cost!$B$${capitalRow}`, result: totals.capitalCost }, format: INR_FORMAT },
     { key: 'project', label: 'Project cost (with the first batch)', value: { formula: whole ? wholeRef('projectCost') : `Cost!$B$${projectRow}`, result: totals.projectCost }, format: INR_FORMAT },
-    { key: 'net', label: 'Net investment', value: { formula: whole ? `${wholeRef('financedCost')}-MIN(${sheetRef('subsidy')},${wholeRef('financedCost')})` : sheetRef('net'), result: totals.returns.netInvestment }, format: INR_FORMAT },
-    { key: 'profit', label: 'Profit a year', value: { formula: whole ? wholeRef('annualProfit') : sheetRef('profit'), result: totals.returns.annualProfit }, format: INR_FORMAT },
-    { key: 'payback', label: 'Payback (years)', value: { formula: whole ? 'IF(B9>0,B8/B9,"No payback")' : sheetRef('payback'), result: totals.returns.paybackYears ?? 'No payback' }, format: '0.0' },
+    { key: 'net', label: 'Net investment', value: { formula: whole ? `${wholeRef('financedCost')}-MIN(${sheetRef('subsidy')},${wholeRef('financedCost')})` : (own?.net ?? sheetRef('net')), result: totals.returns.netInvestment }, format: INR_FORMAT },
+    { key: 'profit', label: 'Profit a year', value: { formula: whole ? wholeRef('annualProfit') : (own?.profit ?? sheetRef('profit')), result: totals.returns.annualProfit }, format: INR_FORMAT },
+    { key: 'payback', label: 'Payback (years)', value: { formula: whole ? 'IF(B9>0,B8/B9,"No payback")' : (own?.payback ?? sheetRef('payback')), result: totals.returns.paybackYears ?? 'No payback' }, format: '0.0' },
     { key: 'schemes', label: 'Schemes', value: result.schemes.noneApplies ? 'None applies: bank loan only' : `Up to Rs ${result.schemes.bestAmountInr.toLocaleString('en-IN')} (check the verdicts)` },
     { key: 'siting', label: 'Siting items not confirmed', value: data.siting.filter((rule) => !rule.ticked).length, format: '0' },
   ]);
+  // Also for a price of 0: the row is there to follow a price typed in later.
+  if (lands && config.land?.parts?.some((part) => part.kind === 'buy')) {
+    writeRows(summary, 13, [{ key: 'paybackLand', label: translate('en', 'land.report.paybackLand'), value: { formula: lands.refs.paybackWithLand, result: lands.paybackWithLand }, format: '0.0' }]);
+    summary.getCell('A10').value = `${translate('en', 'land.report.paybackSheds')} (years)`;
+  }
+  saidAt(summary, 'C', 9);
+  if (wholeSheet) saidAt(wholeSheet, 'A', wholeTotalRow + 2);
+  if (houseSheet) saidAt(houseSheet, 'B', houseSheet.rowCount + 2);
+  saidAt(loanSheet, 'A', loanSheet.rowCount + 2);
+  // The sentences beside the Summary's year are wrapped, and the sheet is printed one page wide, so that none is cut.
+  if (lands?.missing.length) {
+    summary.getColumn(3).width = 30;
+    lands.missing.forEach((_, index) => {
+      summary.getCell(`C${9 + index}`).alignment = { wrapText: true, vertical: 'top' };
+      ['A', 'B'].forEach((column) => (summary.getCell(`${column}${9 + index}`).alignment = { vertical: 'top' }));
+      summary.getRow(9 + index).height = 48;
+    });
+    summary.pageSetup = { ...summary.pageSetup, fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
+  }
   summary.getCell('A14').value = 'Planning estimate, not a quotation. Confirm prices, schemes and siting locally.';
   summary.getCell('A14').font = { italic: true, color: { argb: MUTED } };
   if (data.whole) summary.getCell('B5').alignment = { wrapText: true, vertical: 'top' };

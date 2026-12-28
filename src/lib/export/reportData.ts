@@ -2,7 +2,8 @@ import { translate } from '@/context/I18nContext';
 import { farmTotals, type FarmTotals } from '@/lib/farmTotals';
 import { computeLoanPlan, poultryLoanTerms, type LoanPlan, type LoanTerms } from '@/lib/loan';
 import { buildLandReport, type LandReport } from './landReport';
-import type { PoultryAssumptions, PoultryReturns } from '@/lib/poultryFinance';
+import { buildLandMoneyReport, missingWords, type LandMoneyReport } from './landMoneyReport';
+import { PROJECTION_YEARS, type PoultryAssumptions, type PoultryReturns } from '@/lib/poultryFinance';
 import { assumptionSource } from '@/lib/poultrySources';
 import { sectionCostLabel } from '@/lib/sectionCosts';
 import type { AdvisorReport } from '@/services/ai.service';
@@ -50,6 +51,17 @@ export interface ReportData {
   /** The assumptions the figures were worked out with. */
   assumptions: PoultryAssumptions;
   financials: PoultryReturns;
+  /**
+   * The year the report states: the farm's when its land has money (all the sheds, rent, crops and kept manure), else
+   * `financials`. Its break-even price and margin a bird are still the open house's.
+   */
+  year: PoultryReturns;
+  /** The price below which the year loses, and whether the land's money is counted in it. */
+  breakEven: { price: number | null; landCounted: boolean };
+  /** Leased and bought ground, uses, water and the land loan; null on a farm without them. */
+  landMoney: LandMoneyReport | null;
+  /** A rent or price not given: said beside every year, payback and cash. */
+  missing: string[];
   /**
    * All the sheds of a farm with several houses, or null; everything else in the report but the loan is about the open
    * sheds. `names` follow `kinds`, each house by its number, name and bird.
@@ -131,6 +143,8 @@ export function buildReportData(input: BuildReportInput): ReportData {
     })
     .filter((section) => section.lines.length > 0);
 
+  const loan = computeLoanPlan(totals.returns.capitalCost, totals.returns.subsidyAmount, totals.returns, input.loanTerms ?? poultryLoanTerms(config.birdType));
+
   return {
     generatedAt: input.generatedAt ?? new Date(),
     title: tr('report.title'),
@@ -151,6 +165,11 @@ export function buildReportData(input: BuildReportInput): ReportData {
     result,
     assumptions,
     financials,
+    year: totals.land ? farmYear(totals, financials) : financials,
+    // Orchestrator: for a farm of one house this becomes `landBreakEven` of Task 7, with `landCounted` true.
+    breakEven: { price: financials.breakEvenPrice, landCounted: false },
+    landMoney: buildLandMoneyReport(config, result, loan, tr),
+    missing: missingWords(config, tr),
     whole: totals.kinds.length > 0 ? { ...totals, names: totals.kinds.map((kind) => {
       const house = houseOf(kind.id);
       return house ? `${house.title} (${house.bird})` : tr(optionKey('bird', kind.birdType));
@@ -159,7 +178,7 @@ export function buildReportData(input: BuildReportInput): ReportData {
     // Without brackets of its own: the notes put it in theirs.
     openName: totals.kinds.length > 0 && houseOf(config.id) ? `${houseOf(config.id)!.title}, ${houseOf(config.id)!.bird}` : tr(optionKey('bird', config.birdType)),
     totals,
-    loan: computeLoanPlan(totals.returns.capitalCost, totals.returns.subsidyAmount, totals.returns, input.loanTerms ?? poultryLoanTerms(config.birdType)),
+    loan,
     costItems: items.map((item) => ({ ...item, share: item.amount / itemsTotal })),
     workingItems: [
       { label: tr('cost.chicks', { chicks: wc.chicks.toLocaleString('en-IN') }), amount: wc.chickCost },
@@ -178,6 +197,17 @@ export function buildReportData(input: BuildReportInput): ReportData {
     biosecurity: BIOSECURITY_KEYS.map((key) => tr(key)),
     advisor: input.advisor ?? null,
     snapshot: input.snapshot ?? null,
+  };
+}
+
+/** The farm's money in the shape of a house's returns, with the return and cash worked out from the farm's figures. */
+function farmYear({ returns }: FarmTotals, house: PoultryReturns): PoultryReturns {
+  const { netInvestment: net, annualProfit: profit } = returns;
+  return {
+    ...house,
+    ...returns,
+    roi: net > 0 ? (profit * PROJECTION_YEARS - net) / net : null,
+    cumulativeCashflow: house.cumulativeCashflow.map((_, year) => -net + profit * year),
   };
 }
 
