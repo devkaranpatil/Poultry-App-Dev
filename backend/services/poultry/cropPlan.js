@@ -1,0 +1,75 @@
+// Water, manure and drip help for crops beside the sheds (shared/crop-norms.json). The same arithmetic as
+// src/lib/cropPlan.ts (a test keeps the two equal). Anything missing or unusable gives null or 0, never NaN.
+
+const NORMS = require("../../../shared/crop-norms.json");
+
+const SQM_PER_ACRE = 4046.86;
+const CROPS = NORMS.crops;
+
+const amount = (n) => typeof n === "number" && Number.isFinite(n) && n >= 0;
+const positive = (n) => amount(n) && n > 0;
+const cropById = (id) => CROPS.find((c) => c.id === id);
+
+/**
+ * 1 mm on 1 sq m is 1 litre; rain is not taken off. The only depths known are for surface irrigation, so drip and
+ * sprinkler show the same figure and `noFigureForMethod` says so.
+ */
+function cropWater(use) {
+  const crop = use && use.kind === "crop" ? cropById(use.crop) : undefined;
+  if (!crop || !positive(use.areaSqm)) return null;
+  const litresPerSeason = use.areaSqm * crop.waterMm;
+  if (!Number.isFinite(litresPerSeason)) return null;
+  const noFigureForMethod = use.irrigation === "drip" || use.irrigation === "sprinkler";
+  return { litresPerSeason, litresPerDay: litresPerSeason / crop.days, noFigureForMethod };
+}
+
+/** Hours a day the pump or well must run. */
+function pumpHours(litresPerDay, litresPerHour) {
+  if (!amount(litresPerDay) || !positive(litresPerHour)) return null;
+  const hours = litresPerDay / litresPerHour;
+  return Number.isFinite(hours) ? hours : null;
+}
+
+/** Kg of nutrients in the manure. P and K are the page's own figures, not converted (see the note in the data). */
+function manureNutrients(kgPerYear, housing) {
+  const shares = housing === "litter" || housing === "cage" ? NORMS.manure[housing] : null;
+  if (!shares || !positive(kgPerYear)) return { n: 0, p2o5: 0, k2o: 0 };
+  const kg = (pct) => (kgPerYear / 100) * pct;
+  return { n: kg(shares.nitrogenPct), p2o5: kg(shares.phosphorousPct), k2o: kg(shares.potassiumPct) };
+}
+
+/**
+ * Acres the manure can go on: as more is put on a field, stop at the nutrient whose dose is reached first, so none is
+ * given above its dose. That nutrient gives the most acres; the others are short there. Null without a dose.
+ */
+function acresFed(nutrients, cropId) {
+  const crop = cropById(cropId);
+  if (!crop || !crop.dose || !nutrients) return null;
+  let hectares = 0;
+  let limitedBy = null;
+  for (const key of ["n", "p2o5", "k2o"]) {
+    if (!amount(nutrients[key])) return null;
+    const ha = nutrients[key] / crop.dose[key];
+    if (ha > hectares) {
+      hectares = ha;
+      limitedBy = key;
+    }
+  }
+  const acres = (hectares * 10000) / SQM_PER_ACRE;
+  return limitedBy && Number.isFinite(acres) ? { acres, limitedBy } : null;
+}
+
+/** The share of the official unit cost that drip or sprinkler help pays. `leaseYears` is given only for leased land. */
+function dripHelp(farm) {
+  const { small, areaSqm, leaseYears } = farm || {};
+  if (typeof small !== "boolean" || !positive(areaSqm)) return { percent: 0, coveredSqm: 0, blockedBy: null };
+  const help = NORMS.dripHelp;
+  const shortLease = leaseYears !== undefined && leaseYears !== null && !(amount(leaseYears) && leaseYears >= help.minLeaseYears);
+  return {
+    percent: small ? help.smallPct : help.otherPct,
+    coveredSqm: Math.min(areaSqm, help.maxSqm),
+    blockedBy: shortLease ? "lease" : null,
+  };
+}
+
+module.exports = { CROPS, cropWater, pumpHours, manureNutrients, acresFed, dripHelp };
