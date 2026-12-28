@@ -1,10 +1,11 @@
 // Reads what a farmer says about paying for land and farming beside the sheds ("lease 1 acre at 40,000 a year",
 // "क्या जमीन के लिए लोन मिलेगा", "put maize on 2 acres") into one wish. Rules only: no calculator, no farm, no AI. Every
 // word of the sentence is looked up, one at a time, and one that is not known means null: "maize feed price", "I leased
-// 1 acre". So nothing here is slow, and what belongs to another reader is left to it.
+// 1 acre". So nothing here is slow, and what belongs to another reader is left to it. The one thing asked of another
+// reader: what landWords.js reads as short of land is `not-enough` here too.
 
-const { MAX_CHARS } = require("./landWords");
-const { landAreaSqm } = require("./poultry/shedLayout");
+const { MAX_CHARS, readLandWish } = require("./landWords");
+const { landAreaSqm, SQM_PER_ACRE } = require("./poultry/shedLayout");
 const { fold, readNumbers, tidy } = require("./spokenNumbers");
 const { readLand } = require("./talk");
 
@@ -16,7 +17,9 @@ const means = (tag, ...lists) => {
   for (const word of fold(lists.join(" ")).split(/\s+/).filter(Boolean)) lexicon.set(word, tag);
 };
 
-means("land", "land lands plot ground space zameen jameen jamin zamin jamini jaga jagah", "शेतजमीन शेतजमिनी जमीन जमीने जमीनें जमीनों जमिन जमिनी जमिनीत जमिनीवर जमिनीचे जमिनीची जमिनीचा जमिनीसाठी जमिनीला जमिनीमध्ये जागा जगह प्लॉट");
+/** Room may be the shed's as well as the ground's. */
+means("room", "space jaga jagah", "जागा जगह");
+means("land", "land lands plot ground zameen jameen jamin zamin jamini", "शेतजमीन शेतजमिनी जमीन जमीने जमीनें जमीनों जमिन जमिनी जमिनीत जमिनीवर जमिनीचे जमिनीची जमिनीचा जमिनीसाठी जमिनीला जमिनीमध्ये प्लॉट");
 means("field", "field fields khet khette shet shetat shetala farmland", "खेत खेतों खेतो शेत शेतात शेताला शेतासाठी शेतीसाठी शेतातील");
 means("farming", "farming kheti sheti cultivation cultivate", "खेती शेती लागवड");
 means("farm", "farm");
@@ -26,6 +29,8 @@ means("u:guntha", "guntha gunthas gunthe gunta guntas", "गुंठा गु�
 means("u:hectares", "hectare hectares hector", "हेक्टर हेक्टेयर हेक्टरात हेक्टरवर");
 means("u:sqft", "sqft");
 means("peracre", "ekri", "एकरी");
+means("perguntha", "गुंठ्याला गुंठ्यामागे");
+means("perhectare", "hektari", "हेक्टरी");
 
 means("lease", "lease leasing rent rental kiraya kiraye kiraaya kiraaye bhada bhade bhaada bhadyane bhadyani bhadyavar bhadyachi theka theke patta", "लीज लीझ रेंट किराया किराये किराए भाड़ा भाड़े भाडे भाडं भाड्याने भाड्यानी भाड्याची भाड्याचा भाड्यावर ठेका ठेके पट्टा पट्टे खंड");
 means("buy", "buy buying purchase purchasing kharid kharidna kharidni kharidne khareedna khareedni khareed kharidun kharedi kharidi vikat", "खरीद खरीदना खरीदनी खरीदने खरीदें खरीदूं खरीदूँ खरीदी खरीदो खरीदकर खरेदी विकत");
@@ -34,8 +39,8 @@ means("loan", "loan loans karz karza karj karja", "लोन कर्ज कर
 means("high", "highest maximum max most adhiktam", "अधिकतम कमाल");
 means("afford", "afford bear pay paying bhar bharu parvadel parvadnar chukau", "चुका चुकाऊं भर भरू भरू भरता परवडेल परवडणार परवडतील");
 means("give", "give de dena doon du deu deun dega dete", "द्यावे द्यावं दे देना दूं दूँ देऊ देता देगा देते देईल");
-means("how", "how much many what which kitna kitni kitne kiti kaise kase kasa kashi kay kya kaunsa kaunsi konte konti konta", "कितना कितनी कितने किती कैसे कसे कसा कशी काय क्या कौन कौनसा कौनसी कोणते कोणती कोणता");
-means("can", "can could should shall would may will sakta sakti sakte sakta shakto shakte shakta shaktil milega milegi mil milel milu", "येईल येतील सकता सकती सकते शकतो शकते शकतात शकता मिलेगा मिलेगी मिल मिळेल मिळू मिळतो मिळते");
+means("how", "how much many what which kaisa kaisi kaise kitna kitni kitne kiti kaise kase kasa kashi kay kya kaunsa kaunsi konte konti konta", "कितना कितनी कितने किती कैसे कसे कसा कशी काय कैसा कैसी कसं क्या कौन कौनसा कौनसी कोणते कोणती कोणता");
+means("can", "can could should shall would may will milti milta milte milenge milnar miltil sakta sakti sakte sakta shakto shakte shakta shaktil milega milegi mil milel milu", "येईल येतील मिलती मिलता मिलते मिलेंगे मिळतील मिळणार मिळेना सकता सकती सकते शकतो शकते शकतात शकता मिलेगा मिलेगी मिल मिळेल मिळू मिळतो मिळते");
 means("wonder", "lu loon karu ghevu gheu ghyavi better behtar kharidu khareedu sahi rahega", "लूं लूँ करूं करूँ करू घेऊ घ्यावी घ्यावे बेहतर बरे बर चांगले चांगलं सही रहेगा");
 means("or", "or ya kinva", "या किंवा अथवा");
 
@@ -48,10 +53,10 @@ means("short", "pad pada padti padta padat", "पड़ पड पड़ती �
 means("have", "have has is are hai hain he ahe ahet aahe hota", "है हैं आहे आहेत हो");
 means("mine", "my our mera meri mere hamara hamari apna apni apne majha majhi majhe mazya majhya amchi amcha paas kade kadey", "मेरा मेरी मेरे हमारा हमारी अपना अपनी अपने माझा माझी माझे माझ्या आमची आमचा आमचे माझ्याकडे आमच्याकडे पास कडे");
 
-means("grow", "grow growing plant planting sow put lagao laga lagana lagani lagau lagaun lagane lagaye lagaen ugao ugana ugau ugaun boo bona boye lava lavu lavaychi lavaychay lavaychaya perni pera peru", "लगाओ लगा लगाना लगानी लगाऊं लगाऊँ लगाएं लगाए उगाओ उगाना उगाऊं उगाऊँ उगाएं बोना बोओ बोएं बोऊं लगाने पेरायचे पेरायची पेरावे लावा लावू लावायची लावायचा लावायचे पेरा पेरू पेरणी घेता");
+means("grow", "grow growing plant planting sow put uga laga lagao laga lagana lagani lagau lagaun lagane lagaye lagaen ugao ugana ugau ugaun boo bona boye lava lavu lavaychi lavaychay lavaychaya perni pera peru", "लगाओ लगा लगाना लगानी लगाऊं लगाऊँ लगाएं लगाए उगा उगाओ उगाना उगाऊं उगाऊँ उगाएं बोना बोओ बोएं बोऊं लगाने पेरायचे पेरायची पेरावे लावा लावू लावायची लावायचा लावायचे पेरा पेरू पेरणी घेता");
 means("irrigate", "irrigate irrigating");
 means("water", "water pani paani irrigation sinchai sinchan", "पानी पाणी पाण्याची सिंचाई सिंचन सिंचनासाठी सिंचनाला सिंचनाचे");
-means("drip", "drip sprinkler sprinklers tapak thibak tushar", "ड्रिप स्प्रिंकलर टपक ठिबक तुषार ठिबकसाठी ड्रिपसाठी");
+means("drip", "drip sprinkler sprinklers tapak thibak tushar", "ड्रिप स्प्रिंकलर टपक ठिबक तुषार ठिबकसाठी ठिबकला ड्रिपसाठी ड्रिपला");
 means("help", "subsidy subsidies subsidi sabsidi anudan help scheme schemes yojana madad sahayata", "सब्सिडी सबसिडी अनुदान योजना मदद सहायता मदत");
 
 means("manure", "manure khad khaad khat litter compost", "खाद खत खताचा खताची खताचे खतासाठी");
@@ -76,7 +81,7 @@ means("cur", "rs rupees rupee rupaye rupiya rupye inr", "रुपये रु�
 // Words that carry nothing by themselves. "Out" is not one: "rent out my land" is the other way round.
 means(
   "filler",
-  "i we me you the to on of in it this that there some any and if with from as get take taking want wants wanted like please kindly is be am do does done",
+  "i we me you the to on of in it this that there some any and if with from as get take taking want wants wanted like please kindly is be am do does done else given",
   "le lo lena leni lene lelo ghya ghyaycha ghyaychi ghyayche ghyaychay ghene gheun karna karni karne karo kare karen kar kara karaycha karaychi karayche karun",
   "hu hun hoon main mai mujhe mujhko hum hume humko mi mala amhala aamhala pe par var sathich liye wale wala bhi pan toh to",
   "ले लो लें लेना लेनी लेने घ्या घ्यायचा घ्यायची घ्यायचे घेणे घेऊन घे करना करनी करने करो करें करा करायचा करायची करायचे करून कर",
@@ -118,6 +123,26 @@ for (const [id, names] of Object.entries(OTHER_CROP_WORDS)) means(`other:${id}`,
 
 /* ------------------------------ the sentence ------------------------------ */
 
+/** "What do I do?" after anything: it makes a question of it, and says nothing else. */
+const WHAT_NOW = new RegExp(
+  fold(
+    "(?:(?:^| )(?:so|to|toh|tar|now|ab|अब|तो|तर))?(?:^| )(?:what (?:should|can|do|shall) (?:i|we) do|what to do|k(?:y|)a kar(?:u|un|e|en|na|oon)|kay kar(?:u|ava|ave)|क्या कर(?:ूं|ूँ|ें|े|ना)|काय कर(?:ू|ावे|ावं|ायचे))(?: now| ab| अब)?[ ?.!।]*$"
+  )
+);
+/** "For this farm": whose ground it is, said again. Left out, so "a loan for my farm" names no land and is not read. */
+const THIS_FARM = new RegExp(
+  fold(
+    [
+      "(?<![a-z])(?:for|on|in|at) (?:this|my|our|the) (?:poultry )?farm(?![a-z])",
+      "(?<![a-z])(?:is|mere|hamare|apne) (?:poultry )?farm (?:ke liye|mein|me|par|pe)(?![a-z])",
+      "(?<![a-z])(?:ya|majhya|mazya|amchya) (?:poultry )?farm ?(?:sathi|var|madhe)(?![a-z])",
+      "(?:इस|मेरे|हमारे|अपने) (?:पोल्ट्री )?फार्म (?:के लिए|के लिये|में|पर)",
+      "(?:या|माझ्या|आमच्या) (?:पोल्ट्री )?फार्म ?(?:साठी|वर|मध्ये|मधे)",
+    ].join("|")
+  ),
+  "g"
+);
+
 /** Said in two or three words, made one before the words are looked up. */
 const PHRASES = [
   [/[’‘′]/g, "'"],
@@ -133,6 +158,10 @@ const PHRASES = [
   [/(?<![a-z])(?:zyada|jyada) se (?:zyada|jyada)(?![a-z])|(?<![a-z])jast(?:it)? jast(?![a-z])/g, " maximum "],
   [/(?:ज्यादा|अधिक) से (?:ज्यादा|अधिक)|जास्तीत जास्त/g, " maximum "],
   // "Do acre", "don lakh": two. Anywhere else "do" is the English word or "please".
+  // Money from the bank is a loan.
+  [/(?<![a-z])bank (?:give|lend) (?:(?:me|us) )?(?:(?:some|any) )?money(?![a-z])/, "bank loan"],
+  [/(?<![a-z])(?:money from (?:(?:the|a) )?bank|bank (?:se|kadun) (?:paisa|paise))(?![a-z])/, "bank loan"],
+  [/(?:बैंक से|बँकेकडून) (?:पैसा|पैसे)/, "bank loan"],
   [/(?<![a-z])(?:do|don)(?= (?:acres?|ekar|ekad|guntha|gunthe|hectares?|lakh|lac|crore|karod|hazaar|hazar|hajar|sau|saal|sal|varsh|mahine)(?![a-z]))/g, "2"],
 ].map(([pattern, by]) => [new RegExp(fold(pattern.source), "g"), by]);
 /** readNumbers knows lakh and crore, not every way of saying them. */
@@ -146,11 +175,16 @@ const ARTICLE_ONE = new RegExp(fold("^(?:one|ek|एक)$"));
 const MINUS = /(?:^|\s)[-−]\s*\d/;
 const ODD_COMMA = (text) => (text.match(/\d[\d,]*,\d+/g) ?? []).some((number) => !/^\d{1,3}(?:,\d{2,3})*,\d{3}$/.test(number));
 
-/** The sentence as words with their meanings, numbers as one word each; null when a word is not known. */
+/**
+ * The sentence as words with their meanings, numbers as one word each; null when a word is not known. `isUnsure` when
+ * it ended by asking what to do.
+ */
 function wordsIn(text) {
   let whole = tidy(text);
   if (MINUS.test(whole)) return null;
   for (const [pattern, by] of [...PHRASES, ...SPELT]) whole = whole.replace(pattern, by);
+  const isUnsure = WHAT_NOW.test(whole);
+  whole = whole.replace(WHAT_NOW, "").replace(THIS_FARM, " ").replace(/\s+/g, " ").trim();
   const numbers = readNumbers(whole);
   const said = [];
   const read = (part) => {
@@ -168,14 +202,14 @@ function wordsIn(text) {
     said.push({ word: spoken, tag: "number", value: number.value, isSum: number.big || THOUSANDS.test(spoken) });
     from = number.end;
   }
-  return read(whole.slice(from)) ? said : null;
+  return read(whole.slice(from)) ? { said, whole, isUnsure } : null;
 }
 
 const POLITE = /(?<![a-z])(?:please|kindly|can you|could you|will you)(?![a-z])|कृपया/;
 const OPENS_A_QUESTION = /^(?:can|could|should|shall|would|will|may|is|are|does|how|what|which|do (?:i|we|you|my|the))(?![a-z])/;
 
-function isAsked(text, said) {
-  const whole = tidy(text);
+/** `whole` is the sentence as it was read: "is farm ke liye" is no English "is". */
+function isAsked(whole, said) {
   if (POLITE.test(whole)) return false;
   if (whole.includes("?") || OPENS_A_QUESTION.test(whole)) return true;
   const last = said[said.length - 1]?.word;
@@ -189,16 +223,24 @@ function isAsked(text, said) {
 
 const UNIT_NAMES = { acres: "acres", guntha: "guntha", hectares: "hectares", sqft: "sq ft" };
 
+const RATE_WORDS = { peracre: "acres", perguntha: "guntha", perhectare: "hectares" };
+/** How many of each make an acre's price: 40 guntha, and a hectare of 10,000 square metres. A square foot is not asked. */
+const ACRE_PRICE = { acres: 1, guntha: 40, hectares: SQM_PER_ACRE / 10000 };
+
 /**
- * The land named and what one of it costs: `{ areaSqm, isOneAcre, per, used }`. `per` is "acre", "other" (a guntha, a
- * hectare: not a way the wish can say) or null. Null when the amounts cannot be told apart.
+ * The land named and what one of it costs: `{ areaSqm, isOneAcre, per, used }`. `per` is the unit the price is said for, or
+ * null. Null when the amounts cannot be told apart.
  */
 function areaIn(said) {
   const used = new Set();
   const parts = [];
   let per = null;
   for (const [i, each] of said.entries()) {
-    if (each.tag === "peracre") per = "acre";
+    const rated = RATE_WORDS[each.tag];
+    if (rated) {
+      if (per && per !== rated) return null;
+      per = rated;
+    }
     if (!each.tag.startsWith("u:")) continue;
     const unit = each.tag.slice(2);
     let at = i - 1;
@@ -214,8 +256,8 @@ function areaIn(said) {
     const isRate = after?.tag === "at" && said[i - 1]?.tag !== "article" && (said[i - 1]?.tag === "cur" || said[i - 1]?.isSum);
     if (!isRate && before?.tag === "number" && before.isSum && unit !== "sqft") return null;
     if (isPer || isAfterSum || isRate) {
-      if (per && per !== "acre") return null;
-      per = unit === "acres" ? "acre" : "other";
+      if (per && per !== unit) return null;
+      per = unit;
     } else if (before?.tag === "number") {
       used.add(at);
       parts.push({ unit, amount: before.value });
@@ -279,10 +321,11 @@ function orderFor(kind, said) {
   const wish = { kind, ...(area.areaSqm === undefined ? {} : { areaSqm: area.areaSqm }) };
   // With years and no "a year", a sum may be for all of them: it is asked.
   const isTotalPerhaps = years !== null && !isYearly && !isMonthly;
-  if (sum && area.per !== "other" && !isTotalPerhaps) {
-    const per = area.per === "acre" ? "acre" : isForAll(said, area, sum.at) ? "whole" : null;
+  const forAcre = area.per ? ACRE_PRICE[area.per] : 1;
+  if (sum && forAcre && !isTotalPerhaps) {
+    const per = area.per ? "acre" : isForAll(said, area, sum.at) ? "whole" : null;
     const [amount, perKey] = kind === "lease" ? ["rentInrPerYear", "rentPer"] : ["priceInr", "pricePer"];
-    wish[amount] = sum.value * (isMonthly ? 12 : 1);
+    wish[amount] = Math.round(sum.value * (isMonthly ? 12 : 1) * forAcre);
     if (per) wish[perKey] = per;
   }
   if (years >= 1) wish.leaseYears = years;
@@ -291,22 +334,26 @@ function orderFor(kind, said) {
 
 /* ------------------------------ the wishes ------------------------------ */
 
+const HOW_MANY = new RegExp(fold("^(?:much|many|kitna|kitni|kitne|kiti|कितना|कितनी|कितने|किती)$"));
 const MAKE_IT = new RegExp(fold("^(?:kar|karo|kare|karen|kara|do|karna|karni|करो|करें|करा|कर|करना|करनी)$"));
 
 /** What may stand in any of them. */
 const ANY = ["filler", "article", "for", "mine", "have", "how", "can", "wonder", "need", "number", "at"];
-const UNITS = ["u:acres", "u:guntha", "u:hectares", "u:sqft", "peracre"];
-const GROUND = ["land", "field", ...UNITS];
+const UNITS = ["u:acres", "u:guntha", "u:hectares", "u:sqft", "peracre", "perguntha", "perhectare"];
+const GROUND = ["land", "field", "room", ...UNITS];
 
 /**
  * @param {string} text  what was said
  * @returns {object | null}  the wish (Wish in docs/superpowers/plans/2026-12-28-land-cost-and-crops.md), or null.
- *   A question is never an order: it is `lease-or-buy`, `land-loan` or `farm-beside`. Areas are in square metres.
+ *   A question is never an order: it is `lease-or-buy`, `land-loan`, `farm-beside`, or
+ *   the crop with `asked`. Areas are in square metres.
  */
 function readLandCostWish(text) {
   if (typeof text !== "string" || text.length > MAX_CHARS || ODD_COMMA(text)) return null;
-  const said = wordsIn(text);
-  if (!said || said.length === 0) return null;
+  if (readLandWish(text)?.kind === "land-short") return { kind: "not-enough" };
+  const found = wordsIn(text);
+  if (!found || found.said.length === 0) return null;
+  const { said, whole, isUnsure } = found;
   const tags = new Set(said.map((each) => each.tag));
   const has = (...names) => names.some((name) => tags.has(name));
   const only = (...names) => {
@@ -318,18 +365,20 @@ function readLandCostWish(text) {
   const onGround = has(...GROUND);
   /** A number that is no amount of anything here: "2 subsidy". */
   const isLoose = () => said.some((each, i) => each.tag === "number" && !said[i + 1]?.tag.startsWith("u:") && !(each.value === 1 && ARTICLE_ONE.test(each.word)));
-  const asked = isAsked(text, said);
+  const asked = isUnsure || isAsked(whole, said);
 
+  // Too little land, beyond what landWords.js reads. The land must be named, no shed beside it (it may be the shed
+  // that is short), and a bare question ("is my land small?") is not taken.
+  const isAboutLand = has("land", "field") && !has("shed") && (!asked || isUnsure);
+  const isShortOnly = () => only("neg", "land", "field", "room", "enough", "short", "less", "more") && !isLoose();
   if (has("neg")) {
-    // Only "there is not enough land" is a wish among what says no.
-    const isShort = has("land", "field") && (has("enough", "short") || (has("have") && !has("need"))) && only("neg", "land", "field", "enough", "short", "less", "more", "shed");
-    return isShort && !isLoose() ? { kind: "not-enough" } : null;
+    // Only "there is not enough land" is a wish among what says no. "Zameen kam nahi hai" says there is enough.
+    const isShort = isAboutLand && !has("less") && (has("enough", "short") || (has("have") && !has("need")));
+    return isShort && isShortOnly() ? { kind: "not-enough" } : null;
   }
   // "Zameen kam karo" and "kam zameen chahiye" ask for less land, which is no shortage of it.
   const isLessWanted = has("less") && ((has("need") && !has("more")) || said.some((each) => MAKE_IT.test(each.word)));
-  if (!isLessWanted && has("land", "field") && !has("lease", "buy", "loan") && (has("less", "short") || (has("need") && has("more")))) {
-    return only("land", "field", "less", "short", "more", "enough", "shed") && !isLoose() && !(has("how") && !has("need")) ? { kind: "not-enough" } : null;
-  }
+  if (isAboutLand && !isLessWanted && (has("less", "short") || (has("need") && has("more"))) && isShortOnly()) return { kind: "not-enough" };
 
   if (has("drip")) {
     return has("help") && only("drip", "help", "water", "grow", "cropword", ...cropTags, "farming", ...GROUND) && !isLoose() ? { kind: "drip-help" } : null;
@@ -354,7 +403,7 @@ function readLandCostWish(text) {
     if (!only("lease", "buy", "or", ...GROUND, "year", "month", "per", "cur", "whole", "more", "afford", "give")) return null;
     if (has("lease") && has("buy")) return { kind: "lease-or-buy" };
     // "What is the rent" asks for a price, which is nobody's to guess.
-    if (asked) return onGround && !said.some((each) => each.tag === "how" && /^(?:kitna|kitni|kitne|kiti|कितना|कितनी|कितने|किती)$/.test(each.word)) && !/^what (?:is|are)(?![a-z])/.test(tidy(text)) ? { kind: "lease-or-buy" } : null;
+    if (asked) return onGround && !said.some((each) => HOW_MANY.test(each.word)) && !/^what (?:is|are)(?![a-z])/.test(tidy(text)) ? { kind: "lease-or-buy" } : null;
     if (!onGround || has("or", "afford", "give")) return null;
     return orderFor(has("lease") ? "lease" : "buy", said);
   }
@@ -362,12 +411,14 @@ function readLandCostWish(text) {
   if (crops.length > 0) {
     if (cropTags.length !== 1 || !only(...cropTags, "grow", "farming", "cropword", ...GROUND, "beside", "spare", "shed", "more", "use")) return null;
     if (!has("grow", "farming", "cropword", ...UNITS)) return null;
-    if (asked) return { kind: "farm-beside" };
+    // "How much maize from 2 acres" asks for a yield, and "how is my maize crop" after the crop's health.
+    if (asked && (said.some((each) => HOW_MANY.test(each.word)) || !has("grow", "farming", ...UNITS))) return null;
     const area = areaIn(said);
     if (!area || area.per || said.some((each, i) => each.tag === "number" && !area.used.has(i) && !ARTICLE_ONE.test(each.word))) return null;
     const [type, id] = cropTags[0].split(":");
     const ground = area.areaSqm === undefined ? {} : { areaSqm: area.areaSqm };
-    return type === "crop" ? { kind: "crop", crop: id, ...ground } : { kind: "crop", crop: null, said: id, ...ground };
+    const named = type === "crop" ? { crop: id } : { crop: null, said: id };
+    return { kind: "crop", ...named, ...ground, ...(asked ? { asked: true } : {}) };
   }
 
   // "Farm" is a thing after "my" or "the", and something done otherwise.

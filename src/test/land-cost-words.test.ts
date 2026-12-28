@@ -59,7 +59,7 @@ const UNDERSTOOD: Record<string, Array<[string, object]>> = {
     ['how do I farm beside the sheds', BESIDE],
     ['how do I irrigate and farm beside the sheds?', BESIDE],
     ['what can I grow on the remaining land', BESIDE],
-    ['can I grow maize on 2 acres', BESIDE],
+    ['can I grow maize on 2 acres', { ...crop('maize', TWO), asked: true }],
     ['put maize on 2 acres', crop('maize', TWO)],
     ['grow sugarcane on 1 acre', crop('sugarcane', ONE)],
     ['plant cotton', crop('cotton')],
@@ -218,6 +218,90 @@ const MISSED_AT_FIRST: Array<[string, object]> = [
 
 it.each(MISSED_AT_FIRST)('"%s"', (text, wish) => expect(readLandCostWish(text)).toEqual(wish));
 
+/* ------------------------------ fix round 1: the causes, each in the four ways of speaking ------------------------------ */
+
+const asked = (id: string, areaSqm?: number) => ({ ...crop(id, areaSqm), asked: true });
+/** English, Hindi, Marathi, Hinglish. */
+const FOUR: Record<string, Array<[string, object]>> = {
+  'ends by asking what to do': [
+    ['my land is too small what should I do', SHORT],
+    ['जमीन कम है क्या करूं', SHORT],
+    ['जमीन कमी आहे काय करू', SHORT],
+    ['zameen kam hai kya karu', SHORT],
+    ['lease or buy land what do I do', EITHER],
+    ['1 एकड़ जमीन किराये पर लूं क्या करें', EITHER],
+    ['1 एकर जमीन भाड्याने घेऊ काय करावे', EITHER],
+    ['2 acre zameen kharidni hai kya kare', EITHER],
+    ['maize on 2 acres what should I do', asked('maize', TWO)],
+    ['2 एकड़ में मक्का लगाऊं क्या करूं', asked('maize', TWO)],
+  ],
+  'a tail that names the farm': [
+    ['my land is too small for this farm', SHORT],
+    ['इस फार्म के लिए जमीन कम है', SHORT],
+    ['या फार्मसाठी जमीन कमी आहे', SHORT],
+    ['is farm ke liye zameen kam hai', SHORT],
+    ['can I get a loan for land for my farm', LOAN],
+    ['मेरे फार्म के लिए जमीन का लोन मिलेगा क्या', LOAN],
+    ['माझ्या फार्मसाठी जमीन भाड्याने घ्यायची आहे', lease()],
+    ['mere farm ke liye zameen kharidni hai', buy()],
+  ],
+  'money from the bank': [
+    ['will a bank give me money to buy land', LOAN],
+    ['क्या जमीन खरीदने के लिए बैंक से पैसा मिलेगा', LOAN],
+    ['जमीन घेण्यासाठी बँकेकडून पैसे मिळतील का', LOAN],
+    ['zameen kharidne ke liye bank se paise milenge kya', LOAN],
+  ],
+  'is it given': [
+    ['how much subsidy is given on drip', DRIP],
+    ['ड्रिप पर कितनी सब्सिडी मिलती है', DRIP],
+    ['ठिबकला किती अनुदान मिळते', DRIP],
+    ['drip par kitni subsidy milti hai', DRIP],
+  ],
+  'a question about a crop keeps it': [
+    ['can I grow maize?', asked('maize')],
+    ['can I grow maize on 2 acres', asked('maize', TWO)],
+    ['क्या मैं गन्ना उगा सकता हूं', asked('sugarcane')],
+    ['मी 1 एकर कापूस लावू शकतो का', asked('cotton', ONE)],
+    ['maize on 2 acres kaisa rahega', asked('maize', TWO)],
+    ['can I grow wheat on 1 acre', { ...other('wheat', ONE), asked: true }],
+  ],
+  'and the other new words': [
+    ['what else can I grow next to the sheds', BESIDE],
+    ['शेड के बगल में और क्या उगा सकते हैं', BESIDE],
+    ['शेडच्या बाजूला आणखी काय लावू', BESIDE],
+    ['shed ke bagal mein aur kya uga sakte hai', BESIDE],
+  ],
+  'a rate for a guntha or a hectare is the rate for an acre': [
+    ['lease 1 acre at 1000 per guntha per year', lease({ ...on(ONE), ...rent(40000, 'acre') })],
+    ['2 एकड़ जमीन 25000 रुपये गुंठा के भाव से खरीदनी है', buy({ ...on(TWO), ...price(1000000, 'acre') })],
+    ['2 एकर जमीन भाड्याने घ्यायची आहे हेक्टरी 1 लाख वार्षिक', lease({ ...on(TWO), ...rent(40469, 'acre') })],
+    ['zameen kharidni hai 30 lakh per hectare', buy(price(1214058, 'acre'))],
+    ['buy 20 guntha at 50000 a guntha', buy({ ...on(2023), ...price(2000000, 'acre') })],
+    ['lease land at 500 rupees per guntha per month', lease(rent(240000, 'acre'))],
+  ],
+};
+
+describe.each(Object.entries(FOUR))('%s', (_, rows) => {
+  it.each(rows)('"%s"', (text, wish) => expect(readLandCostWish(text)).toEqual(wish));
+});
+
+/** Near what was added, and still not read. */
+const STILL_NOT: string[] = [
+  // The shed is short, not the land.
+  'not enough space in the shed', 'not enough space in the shed on my land', 'shed me jagah nahi hai', 'शेड में जगह नहीं है', 'small shed on my land', 'the shed on my land is too small',
+  'मेरी जमीन पर शेड छोटा है', 'माझ्या जमिनीवर शेड कमी आहेत', 'my land has not enough sheds',
+  // There is no shortage.
+  'जमीन की कमी नहीं है', 'मेरी जमीन कम नहीं है', 'मेरी जमीन छोटी नहीं है', 'zameen kam nahi hai', 'जमीन कमी नाही',
+  // A bare question.
+  'is my land too small', 'is my land small', 'क्या मेरी जमीन पर जगह नहीं है',
+  'what should I do', 'क्या करूं', 'काय करू', 'kya karu', 'my birds are dying what should I do', 'मुर्गियां मर रही हैं क्या करूं',
+  'shed is too small what should I do', 'my farm is too small', 'loan for this farm', 'इस फार्म के लिए लोन चाहिए',
+  'will a bank give me money', 'bank se paise milenge kya', 'मेरे पैसे बैंक में हैं', 'money in the bank to buy chicks',
+  'कितनी सब्सिडी मिलती है', 'how much maize from 2 acres', 'how is my maize crop', 'can I grow broilers', 'can I grow maize or wheat', 'is maize feed milti hai',
+  'मक्का कितने में मिलता है', 'lease 1 acre at 1000 per bird', 'ek guntha ka kiraya kitna hai',
+];
+it.each(STILL_NOT)('"%s" is still not read', (text) => expect(readLandCostWish(text)).toBeNull());
+
 describe.each(Object.entries(UNDERSTOOD))('%s', (_, rows) => {
   it('has at least 25 sentences', () => expect(rows.length).toBeGreaterThanOrEqual(25));
   it.each(rows)('"%s"', (text, wish) => expect(readLandCostWish(text)).toEqual(wish));
@@ -248,6 +332,48 @@ describe('speed', () => {
       readLandCostWish(text.slice(0, 500));
       expect(performance.now() - from).toBeLessThan(50);
     }
+  });
+});
+
+/**
+ * Task 6 answers `land-short` with the choices, so the two must agree: whatever landWords reads as short of land is
+ * `not-enough` here, over every sentence of the order set and of the land tests. The other way, this reader knows more:
+ * those are listed, and are for Task 6 to send to the same answer.
+ */
+describe('not-enough and land-short', () => {
+  const texts = () => {
+    const literals = ['land-words', 'land-guide', 'land-guide-fix', 'land-guide-last', 'farm-talk', 'farm-orders'].flatMap((name) =>
+      [...readFileSync(`src/test/${name}.test.ts`, 'utf8').matchAll(/'((?:\\.|[^'\\\n])*)'|"((?:\\.|[^"\\\n])*)"/g)].map((match) => (match[1] ?? match[2]).replace(/\\(.)/g, '$1'))
+    );
+    const mine = [...Object.values(UNDERSTOOD).flat(), ...Object.values(FOUR).flat()].map(([text]) => text);
+    return [...new Set([...literals, ...[...ORDERS.requests, ...ORDERS.harder].map((each) => each.say), ...mine])];
+  };
+
+  it('everything land-short is not-enough', () => {
+    const short = texts().filter((text) => readLandWish(text)?.kind === 'land-short');
+    expect(short.length).toBeGreaterThan(20);
+    expect(short.filter((text) => readLandCostWish(text)?.kind !== 'not-enough')).toEqual([]);
+  });
+
+  it('not-enough that land-short does not read', () => {
+    const more = texts().filter((text) => readLandCostWish(text)?.kind === 'not-enough' && readLandWish(text)?.kind !== 'land-short');
+    expect(more.sort()).toEqual(
+      [
+        'I have no land',
+        'i have no more land',
+        'I need more land',
+        'aur zameen chahiye',
+        'और जमीन चाहिए',
+        'आणखी जमीन पाहिजे',
+        'जमीन ज्यादा नहीं है',
+        'मेरे पास ज्यादा जमीन नहीं है',
+        'is farm ke liye zameen kam hai',
+        'is my land small what should I do',
+        'इस फार्म के लिए जमीन कम है',
+        'या फार्मसाठी जमीन कमी आहे',
+        'land-short',
+      ].sort()
+    );
   });
 });
 
