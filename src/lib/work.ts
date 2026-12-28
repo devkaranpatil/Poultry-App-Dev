@@ -26,12 +26,20 @@ export interface ShedAlerts {
   level: FarmAlert['level'];
 }
 
-/** The alerts over each kind of shed. Those about the stock stand over the open shed. */
-export function alertsByBird(alerts: FarmAlert[], open: BirdType): Partial<Record<BirdType, ShedAlerts>> {
-  const marks: Partial<Record<BirdType, ShedAlerts>> = {};
-  for (const { birdType = open, level } of alerts) {
-    const mark = marks[birdType];
-    marks[birdType] = { count: (mark?.count ?? 0) + 1, level: level === 'now' ? 'now' : mark?.level ?? 'soon' };
+/**
+ * The alerts over each house, by its id. `houses` come in the order of their ids: the farm manager numbers the sheds of
+ * one bird through its houses in that order. Stock, and an alert that names no shed, stand over the open house.
+ */
+export function alertsByHouse(alerts: readonly FarmAlert[], houses: ReadonlyArray<{ id: string; birdType: BirdType; shedCount: number }>, openId: string): Map<string, ShedAlerts> {
+  const marks = new Map<string, ShedAlerts>();
+  const open = houses.find((house) => house.id === openId);
+  for (const { birdType = open?.birdType, shedNo, level } of alerts) {
+    const same = houses.filter((house) => house.birdType === birdType);
+    let last = 0;
+    const own = shedNo ? (same.find((house) => shedNo <= (last += house.shedCount)) ?? same[same.length - 1]) : (same.find((house) => house.id === openId) ?? same[0]);
+    if (!own) continue;
+    const mark = marks.get(own.id);
+    marks.set(own.id, { count: (mark?.count ?? 0) + 1, level: level === 'now' ? 'now' : (mark?.level ?? 'soon') });
   }
   return marks;
 }

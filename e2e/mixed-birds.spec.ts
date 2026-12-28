@@ -12,7 +12,8 @@ const line = (page: Page) => page.getByTestId("guide-line");
 const shedsIn3D = (page: Page) =>
   page.evaluate(() => {
     const scene = (window as unknown as { __farmScene?: { getObjectByName: (name: string) => { position: { x: number } } | undefined } }).__farmScene;
-    return ["broiler", "layer-cage"].map((bird) => scene?.getObjectByName(`other-shed-${bird}`)?.position.x ?? null);
+    // The broilers' house is h1, the layers' h2.
+    return ["h1", "h2"].map((house) => scene?.getObjectByName(`other-shed-${house}`)?.position.x ?? null);
   });
 
 test("layers get their own shed by voice, are saved with the farm, and are paid for in every figure", async ({ page }) => {

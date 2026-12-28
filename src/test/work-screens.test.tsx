@@ -8,7 +8,7 @@ import { JoinScreen, WorkerScreen } from '@/app/screens/work/WorkerScreens';
 import { I18nProvider } from '@/context/I18nContext';
 import { saveDraft } from '@/lib/configPersistence';
 import { saveOpenFarm } from '@/lib/openFarm';
-import { alertsByBird, dayName, openDays } from '@/lib/work';
+import { alertsByHouse, dayName, openDays } from '@/lib/work';
 import { readPlace } from '@/lib/spokenAnswers';
 import type { ManagedFarm, WorkerDay } from '@/services/manager.service';
 import { SAMPLE_CONFIG, sampleResult } from './helpers/poultryResult';
@@ -229,7 +229,27 @@ describe('small rules', () => {
     expect(dayName('2026-12-24', 'hi')).toMatch(/^24 /);
   });
   it('puts the alerts over the sheds they are about', () => {
-    expect(alertsByBird([...farm.alerts, { id: 'ready', level: 'soon', birdType: 'desi', vars: {} }], 'layer-cage')).toEqual({ 'layer-cage': { count: 1, level: 'now' }, broiler: { count: 1, level: 'soon' }, desi: { count: 1, level: 'soon' } });
+    const houses = [{ id: 'h1', birdType: 'layer-cage', shedCount: 2 }, { id: 'h2', birdType: 'broiler', shedCount: 1 }, { id: 'h3', birdType: 'desi', shedCount: 1 }] as const;
+    const marks = alertsByHouse([...farm.alerts, { id: 'ready', level: 'soon', birdType: 'desi', vars: {} }], houses, 'h1');
+    expect([...marks]).toEqual([['h1', { count: 1, level: 'now' }], ['h2', { count: 1, level: 'soon' }], ['h3', { count: 1, level: 'soon' }]]);
+  });
+
+  it('gives two houses of one bird their own alerts, by the numbers their sheds have through both', () => {
+    // Sheds 1 and 2 are h2's, 3 to 5 are h10's, whichever is open. h2 stands before h10.
+    const houses = [{ id: 'h2', birdType: 'broiler', shedCount: 2 }, { id: 'h10', birdType: 'broiler', shedCount: 3 }] as const;
+    const about = (shedNo: number | undefined, level: 'now' | 'soon') => ({ id: 'ready' as const, level, birdType: 'broiler' as const, shedNo, vars: {} });
+    const marks = alertsByHouse([about(1, 'soon'), about(2, 'soon'), about(3, 'now'), about(9, 'soon')], houses, 'h10');
+    expect(marks.get('h2')).toEqual({ count: 2, level: 'soon' });
+    expect(marks.get('h10')).toEqual({ count: 2, level: 'now' });
+    // Stock, and an alert with no shed, stand over the open house (of that bird).
+    const loose = alertsByHouse([{ id: 'stock-low', level: 'now', stockId: 's', vars: {} }, about(undefined, 'soon')], houses, 'h10');
+    expect([...loose]).toEqual([['h10', { count: 2, level: 'now' }]]);
+  });
+
+  it('keeps a house whose id is a word of the language apart, and drops alerts about birds no house keeps', () => {
+    const houses = [{ id: 'valueOf', birdType: 'broiler', shedCount: 1 }] as const;
+    const marks = alertsByHouse([{ id: 'ready', level: 'soon', birdType: 'broiler', shedNo: 1, vars: {} }, { id: 'ready', level: 'now', birdType: 'desi', vars: {} }], houses, 'valueOf');
+    expect([...marks]).toEqual([['valueOf', { count: 1, level: 'soon' }]]);
   });
   it('is opened by voice in every language', () => {
     for (const said of ['Show today', 'open the stock', 'आज का काम दिखाओ', 'स्टॉक दिखाओ', 'आजचे काम दाखव', 'लसी दाखवा']) expect(readPlace(said), said).toBe('today');
