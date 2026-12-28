@@ -17,17 +17,11 @@ import { LandUsesForm } from './LandUsesForm';
 import { TextEntry } from './TextEntry';
 import { UNIT_SQM as UNITS, useAmounts, usualUnit, type LandUnit as Unit } from './landWords';
 import { moreThanANumber, typedNumber } from './typedNumber';
-import { useDraft, useFinishOnClose } from './useDraft';
+import { SAME, finishDraft, useDraft, useFinishOnClose, type Verdict } from './useDraft';
 
-type Cuts = Pick<Extract<ActionResult, { ok: true }>, 'reserveCut' | 'partsCut'>;
+/** What the last change cut. `byHand`: the farmer made the kept ground smaller; `profit`: a use that was cut had one. */
+type Cuts = Pick<Extract<ActionResult, { ok: true }>, 'reserveCut' | 'partsCut'> & { byHand?: boolean; profit?: boolean };
 type Field = 'area' | 'reserved' | 'sides';
-
-/**
- * What a typed figure would do to the farm as it is now, in the unit shown: nothing (the field shows what the farm
- * has), refused and why, or a change, with the words of the button that makes it.
- */
-type Verdict = { kind: 'same' } | { kind: 'refused'; words: string } | { kind: 'change'; actions: FarmAction[]; offer: string };
-const SAME: Verdict = { kind: 'same' };
 
 const CUT_BOX = 'rounded-xl border border-warning/50 bg-warning/10 p-3 text-copy-15';
 
@@ -42,6 +36,7 @@ export function LandPart() {
   const [unit, setUnit] = useState<Unit>(usualUnit);
   const [cut, setCut] = useState<Cuts>({});
   const unitName = t(`start.land.${unit}`);
+  const amounts = useAmounts(unit);
   const inUnit = (sqm: number) => Math.round((sqm / UNITS[unit]) * 100) / 100;
   const shown = (sqm?: number) => (sqm === undefined ? '' : String(inUnit(sqm)));
   const metres = (value?: number) => (value === undefined ? '' : String(value));
@@ -96,27 +91,23 @@ export function LandPart() {
   };
 
   const make = (actions: FarmAction[]) => {
+    const before = config.land?.uses ?? [];
     const result = act(actions);
     if (!result.ok) return;
     const [{ action }] = actions;
     const { reserveCut, partsCut } = result;
-    // The farmer's own smaller kept ground needs no word, but the uses it cut do.
-    setCut({ reserveCut: action !== 'landReserved' || reserveCut?.uses ? reserveCut : undefined, partsCut });
+    // Uses are cut from the last one: each keeps its place.
+    const after = result.farm.config.land?.uses ?? [];
+    const profit = before.some((use, i) => Boolean(use.profitInrPerYear) && (after[i]?.areaSqm ?? 0) < use.areaSqm - 0.001);
+    setCut({ reserveCut, partsCut, byHand: action === 'landReserved', profit });
     // A new area takes the place of a refused pair of sides, and the other way about.
     if (action === 'landArea') sides.drop();
     if (action === 'landLength') area.drop();
   };
   /** The farmer is done with a field: its figure is taken, or kept in the field with why not. */
-  const finish = <T,>(field: ReturnType<typeof useDraft<T>>, judge: (typed: T) => Verdict) => {
-    if (!field.draft || field.draft.done) return;
-    const verdict = judge(field.draft.typed);
-    if (verdict.kind === 'refused') return field.hold(field.draft.typed);
-    field.drop();
-    if (verdict.kind === 'change') make(verdict.actions);
-  };
-  const finishArea = () => finish(area, judgeArea);
-  const finishReserved = () => finish(reserved, judgeReserved);
-  const finishSides = () => finish(sides, judgeSides);
+  const finishArea = () => finishDraft(area, judgeArea, make);
+  const finishReserved = () => finishDraft(reserved, judgeReserved, make);
+  const finishSides = () => finishDraft(sides, judgeSides, make);
   useFinishOnClose(() => {
     finishArea();
     finishSides();
@@ -150,7 +141,6 @@ export function LandPart() {
   const square = useMemo(() => (fit && !fit.fits ? squarePlotSqm(config) : null), [fit, config]);
   // Only ground with a use or a tenure is drawn piece by piece; a farm without is drawn as before.
   const pieces = useMemo(() => (fit && land && (land.uses || land.parts) ? piecesOf(fit, land) : undefined), [fit, land]);
-  const amounts = useAmounts(unit);
   const { reserveCut, partsCut } = cut;
   const list = houses(config);
   const sheds = list.reduce((sum, house) => sum + house.shedCount, 0);
@@ -220,14 +210,15 @@ export function LandPart() {
         <TextEntry numeric id="land-reserved" label={t('land.screen.reserved', { unit: unitName })} draft={reserved.draft?.typed ?? shown(land?.reservedSqm)} onType={reserved.type} onDone={finishReserved} {...tie('reserved')} />
         {about('reserved')}
       </div>
-      {reserveCut && reserveCut.to < reserveCut.from && (land?.reservedSqm ?? 0) === reserveCut.to ? (
+      {reserveCut && !cut.byHand && reserveCut.to < reserveCut.from && (land?.reservedSqm ?? 0) === reserveCut.to ? (
         <p role="status" data-testid="land-cut" className={CUT_BOX}>
           {t('land.screen.cut', { from: formatNumber(inUnit(reserveCut.from)), to: formatNumber(inUnit(reserveCut.to)), unit: unitName })}
         </p>
       ) : null}
       {reserveCut?.uses && (land?.reservedSqm ?? 0) === reserveCut.to ? (
         <p role="status" data-testid="land-uses-cut" className={CUT_BOX}>
-          {t('land.beside.usesCut', { from: amounts.words(reserveCut.uses.from), to: amounts.words(reserveCut.uses.to) })}
+          {reserveCut.uses.to > 0 ? t('land.beside.usesCut', { from: amounts.words(reserveCut.uses.from), to: amounts.words(reserveCut.uses.to) }) : t('land.beside.usesRemoved')}
+          {cut.profit ? ` ${t(reserveCut.uses.to > 0 ? 'land.beside.profitCut' : 'land.beside.profitGone')}` : null}
         </p>
       ) : null}
       {partsCut && (land?.parts ?? []).reduce((sum, part) => sum + part.areaSqm, 0) <= partsCut.to + 0.5 ? (

@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useFarm, useFarmBase } from '@/context/FarmWorkspaceContext';
 import { useI18n } from '@/context/I18nContext';
-import type { FarmAction } from '@/lib/farmActions';
 import { formatINR, formatNumber } from '@/lib/format';
-import type { LandUse, LandUseKind } from '@/types/land';
+import { MAX_USES, SLACK_SQM, areaTotal } from '@/lib/houseRules';
+import type { FarmLand, LandUse, LandUseKind } from '@/types/land';
 import { Button } from '../../ui/Button';
 import { Choices } from '../../ui/Choices';
 import { VerifyMark } from '../../ui/Marks';
@@ -12,29 +12,50 @@ import { TextEntry } from './TextEntry';
 import { UseRow } from './UseRow';
 import { UNIT_SQM, useAmounts, type LandUnit } from './landWords';
 import { moreThanANumber, typedNumber } from './typedNumber';
+import { useFarmNow } from './useFarmNow';
 
 const KINDS: LandUseKind[] = ['crop', 'pond', 'road', 'home'];
-const MOST_USES = 6;
+
+/** The kept ground no use has, on the farm as it is now. */
+const leftOf = (land?: FarmLand) => Math.max(0, (land?.reservedSqm ?? 0) - areaTotal(land?.uses ?? []));
 
 /** A new use: its kind and area are the farmer's to give, and nothing happens until Add is pressed. */
-function AddUse({ unit, left, add }: { unit: LandUnit; left: number; add: (use: LandUse) => void }) {
+function AddUse({ unit, add }: { unit: LandUnit; add: (use: LandUse) => boolean }) {
   const { t } = useI18n();
   const { inUnit, words } = useAmounts(unit);
+  const farmNow = useFarmNow();
   const [kind, setKind] = useState<LandUseKind | null>(null);
   const [area, setArea] = useState('');
-  const [why, setWhy] = useState('');
-  const submit = () => {
+  const [tried, setTried] = useState(false);
+  const [farmRefused, setFarmRefused] = useState(false);
+
+  /** What Add would do now: the ground to add, or what is missing and where. Worded anew at each drawing. */
+  const judge = (): { use: LandUse } | { at: 'kind' | 'area'; why: string } => {
+    if (!kind) return { at: 'kind', why: t('land.beside.kindNeeded') };
     const value = typedNumber(area);
-    if (!kind) return setWhy(t('land.beside.kindNeeded'));
-    if (value === null) return setWhy(t('land.beside.areaNeeded'));
-    if (Number.isNaN(value)) return setWhy(t(moreThanANumber(area) ? 'land.screen.numberOnly' : 'land.screen.notNumber'));
+    if (value === null) return { at: 'area', why: t('land.beside.areaNeeded') };
+    if (Number.isNaN(value)) return { at: 'area', why: t(moreThanANumber(area) ? 'land.screen.numberOnly' : 'land.screen.notNumber') };
+    const left = leftOf(farmNow().land);
     const sqm = value === inUnit(left) ? left : value * UNIT_SQM[unit];
-    if (sqm > left + 0.5) return setWhy(t('land.beside.tooMuch', { amount: words(left) }));
+    if (sqm > left + SLACK_SQM) return { at: 'area', why: t('land.beside.tooMuch', { amount: words(left) }) };
+    return { use: { kind, areaSqm: sqm } };
+  };
+  const submit = () => {
+    const verdict = judge();
+    setFarmRefused(false);
+    if (!('use' in verdict)) return setTried(true);
+    if (!add(verdict.use)) return setFarmRefused(true);
     setKind(null);
     setArea('');
-    setWhy('');
-    add({ kind, areaSqm: sqm });
+    setTried(false);
   };
+  const verdict = tried ? judge() : null;
+  const wrong = verdict && !('use' in verdict) ? verdict : farmRefused ? { at: 'area' as const, why: t('land.beside.refused') } : null;
+  const said = wrong ? (
+    <p id="land-use-new-problem" role="alert" className="text-copy-15 font-semibold text-destructive">
+      {wrong.why}
+    </p>
+  ) : null;
   return (
     <form
       className="space-y-2"
@@ -45,13 +66,12 @@ function AddUse({ unit, left, add }: { unit: LandUnit; left: number; add: (use: 
       }}
     >
       <p className="text-copy-17 font-semibold">{t('land.beside.addTitle')}</p>
-      <Choices compact label={t('land.beside.addKind')} value={kind} onChange={setKind} options={KINDS.map((value) => ({ value, label: t(`land.uses.${value}`) }))} />
-      <TextEntry numeric id="land-use-new" label={t('land.beside.addArea', { unit: t(`start.land.${unit}`) })} draft={area} onType={setArea} invalid={Boolean(why)} describedBy={why ? 'land-use-new-problem' : undefined} />
-      {why ? (
-        <p id="land-use-new-problem" role="alert" className="text-copy-15 font-semibold text-destructive">
-          {why}
-        </p>
-      ) : null}
+      <div role="group" aria-label={t('land.beside.addKind')} aria-describedby={wrong?.at === 'kind' ? 'land-use-new-problem' : undefined} className={wrong?.at === 'kind' ? 'rounded-2xl ring-2 ring-destructive' : undefined}>
+        <Choices compact label={t('land.beside.addKind')} value={kind} onChange={setKind} options={KINDS.map((value) => ({ value, label: t(`land.uses.${value}`) }))} />
+      </div>
+      {wrong?.at === 'kind' ? said : null}
+      <TextEntry numeric id="land-use-new" label={t('land.beside.addArea', { unit: t(`start.land.${unit}`) })} draft={area} onType={setArea} invalid={wrong?.at === 'area'} describedBy={wrong?.at === 'area' ? 'land-use-new-problem' : undefined} />
+      {wrong?.at === 'area' ? said : null}
       <Button kind="plain" type="submit" className="w-full">
         {t('land.beside.add')}
       </Button>
@@ -76,7 +96,7 @@ function Tenure({ unit }: { unit: LandUnit }) {
                 {[
                   `${t(`land.uses.${part.kind}`)}: ${words(part.areaSqm)}`,
                   part.kind === 'lease' && part.rentInrPerYear !== undefined ? t('land.beside.rent', { money: formatINR(part.rentInrPerYear) }) : null,
-                  part.kind === 'lease' && part.leaseYears !== undefined ? t('land.beside.years', { n: formatNumber(part.leaseYears) }) : null,
+                  part.kind === 'lease' && part.leaseYears !== undefined ? t(part.leaseYears === 1 ? 'land.beside.yearOne' : 'land.beside.years', { n: formatNumber(part.leaseYears) }) : null,
                   part.kind === 'buy' && part.priceInr !== undefined ? t('land.beside.price', { money: formatINR(part.priceInr) }) : null,
                 ]
                   .filter(Boolean)
@@ -97,18 +117,43 @@ function Tenure({ unit }: { unit: LandUnit }) {
 export function LandUsesForm({ unit }: { unit: LandUnit }) {
   const { t } = useI18n();
   const { config, act } = useFarm();
+  const farmNow = useFarmNow();
   const { words } = useAmounts(unit);
+  // Where the keyboard goes once the list is drawn again: a button or a form that had it is gone.
+  const [focus, setFocus] = useState<string | null>(null);
+  const [refused, setRefused] = useState(false);
+  useEffect(() => {
+    if (!focus) return;
+    (document.getElementById(focus) ?? document.getElementById('land-uses-title'))?.focus();
+    setFocus(null);
+  }, [focus]);
   const land = config.land;
   if (!land) return null;
   const kept = land.reservedSqm ?? 0;
   const uses = land.uses ?? [];
-  const left = Math.max(0, kept - uses.reduce((sum, use) => sum + use.areaSqm, 0));
+  const left = leftOf(land);
   // A speck left by rounding is no ground.
   const hasLeft = left >= 1;
-  const listed = (next: LandUse[]): FarmAction[] => [{ action: 'landUses', to: next.length > 0 ? next : null }];
+  const listed = (next: LandUse[]) => act([{ action: 'landUses', to: next.length > 0 ? next : null }]).ok;
+  const remove = (index: number) => {
+    const now = farmNow().land?.uses ?? [];
+    // Only the use the row shows: never another that has taken its place.
+    if (JSON.stringify(now[index]) !== JSON.stringify(uses[index])) return;
+    const done = listed(now.filter((_, i) => i !== index));
+    setRefused(!done);
+    if (done) setFocus(`use-${index}-name`);
+  };
+  const add = (use: LandUse) => {
+    const now = farmNow().land;
+    const next = [...(now?.uses ?? []), use];
+    const done = listed(next);
+    // With the ground full or six uses, the form is gone.
+    if (done && (next.length >= MAX_USES || leftOf({ ...now!, uses: next }) < 1)) setFocus('land-uses-title');
+    return done;
+  };
   return (
     <section aria-labelledby="land-uses-title" className="space-y-3 border-t border-border pt-3">
-      <h3 id="land-uses-title" className="font-display text-xl font-bold">
+      <h3 id="land-uses-title" tabIndex={-1} className="rounded-md font-display text-xl font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
         {t('land.beside.title')}
       </h3>
       {kept > 0 ? (
@@ -119,25 +164,21 @@ export function LandUsesForm({ unit }: { unit: LandUnit }) {
           {uses.length > 0 ? (
             <ul className="space-y-3">
               {uses.map((use, index) => (
-                <UseRow
-                  // With one more or one fewer, every row starts afresh: no typed figure moves to another use.
-                  key={`${uses.length}-${index}`}
-                  index={index}
-                  use={use}
-                  unit={unit}
-                  left={left}
-                  save={(next) => listed(uses.map((each, i) => (i === index ? next : each)))}
-                  remove={() => act(listed(uses.filter((_, i) => i !== index)))}
-                />
+                <UseRow key={index} index={index} use={use} unit={unit} remove={() => remove(index)} />
               ))}
             </ul>
+          ) : null}
+          {refused ? (
+            <p role="alert" className="text-copy-15 font-semibold text-destructive">
+              {t('land.beside.refused')}
+            </p>
           ) : null}
           {uses.some((use) => use.kind === 'pond') ? (
             <p role="note" className="rounded-xl border border-warning/50 bg-warning/10 p-3 text-copy-15">
               {t('land.beside.pond')} <VerifyMark />
             </p>
           ) : null}
-          {uses.length >= MOST_USES ? <p className="text-copy-15">{t('land.beside.full')}</p> : hasLeft ? <AddUse unit={unit} left={left} add={(use) => act(listed([...uses, use]))} /> : <p className="text-copy-15">{t('land.beside.noneLeft')}</p>}
+          {uses.length >= MAX_USES ? <p className="text-copy-15">{t('land.beside.full')}</p> : hasLeft ? <AddUse unit={unit} add={add} /> : <p className="text-copy-15">{t('land.beside.noneLeft')}</p>}
         </>
       ) : (
         <>

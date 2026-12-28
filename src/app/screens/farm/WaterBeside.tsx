@@ -3,16 +3,17 @@ import { useFarm, useFarmBase } from '@/context/FarmWorkspaceContext';
 import { useI18n } from '@/context/I18nContext';
 import { CROPS, cropWater, dripHelp, pumpHours } from '@/lib/cropPlan';
 import { formatNumber } from '@/lib/format';
-import { LAND_RANGES } from '@/lib/houseRules';
+import { LAND_RANGES, areaTotal } from '@/lib/houseRules';
 import { sourceById } from '@/lib/poultrySources';
 import type { FarmLand, LandPart } from '@/types/land';
 import cropNorms from '../../../../shared/crop-norms.json';
 import poultryNorms from '../../../../shared/poultry-norms.json';
 import { Button } from '../../ui/Button';
 import { SourceNote, VerifyMark } from '../../ui/Marks';
-import { TypedField, type Judged } from './TypedField';
+import { TypedField } from './TypedField';
 import { birdsWater } from './farmGround';
 import { typedNumber } from './typedNumber';
+import { SAME, type Verdict } from './useDraft';
 
 const cropSource = (id: keyof typeof cropNorms.sources) => ({ id, ...cropNorms.sources[id] });
 const HELP = cropNorms.dripHelp;
@@ -28,11 +29,16 @@ function DripHelp({ land, areaSqm }: { land: FarmLand; areaSqm: number }) {
   const blocked = leases.map((part) => dripHelp({ small: true, areaSqm, lease: { years: part.leaseYears } })?.blockedBy ?? null);
   const unknown = blocked.includes('lease-unknown');
   const short = blocked.includes('lease');
-  const own = land.areaSqm - (land.parts ?? []).filter((part) => part.kind === 'lease').reduce((sum, part) => sum + part.areaSqm, 0);
+  const long = blocked.includes(null);
+  // Bought ground is the farmer's own.
+  const own = land.areaSqm - areaTotal(leases) >= 1;
+  const years = { years: HELP.minLeaseYears };
+  // Which ground the shares are for, when not all of it.
+  const where = !leases.length ? null : own && long ? t('land.beside.dripWhereBoth', years) : own ? t('land.beside.dripOwn') : long && short ? t('land.beside.dripWhereLong', years) : null;
   const share = t('land.beside.dripShare', {
     small: formatNumber(dripHelp({ small: true, areaSqm })?.percent ?? 0),
     other: formatNumber(dripHelp({ small: false, areaSqm })?.percent ?? 0),
-    acres: formatNumber(HELP.maxSqm / 10000),
+    hectares: formatNumber(HELP.maxSqm / 10000),
   });
   return (
     <section aria-labelledby="drip-title" data-testid="drip-help" className="space-y-2">
@@ -48,11 +54,13 @@ function DripHelp({ land, areaSqm }: { land: FarmLand; areaSqm: number }) {
         </>
       ) : (
         <>
-          {leases.length > 0 ? <p className="text-copy-16">{t('land.beside.dripLease', { years: HELP.minLeaseYears })}</p> : null}
-          {!short ? <p className="text-copy-16">{share}</p> : own >= 1 ? <p className="text-copy-16">{`${t('land.beside.dripOwn')} ${share}`}</p> : null}
-          <p className="text-copy-16">
-            {t('land.beside.dripAgain', { years: HELP.notAgainForYears })} <VerifyMark />
-          </p>
+          {leases.length > 0 ? (
+            <p className="text-copy-16">
+              {t('land.beside.dripLease', years)} {HELP.minLeaseYearsVerify ? <VerifyMark /> : null}
+            </p>
+          ) : null}
+          {own || long ? <p className="text-copy-16">{where ? `${where} ${share}` : share}</p> : null}
+          <p className="text-copy-16">{t('land.beside.dripAgain', { years: HELP.notAgainForYears })}</p>
           <SourceNote source={cropSource('pdmc-2023')} />
         </>
       )}
@@ -86,14 +94,17 @@ export function WaterBeside() {
   const usual = hours(birds.usual + crops);
   const hot = hours(birds.hot + crops);
   // To one place, rounded up: 24.01 hours is not said to be 24.
-  const said = (value: number) => formatNumber(Math.ceil(value * 10 - 1e-9) / 10);
+  const said = (value: number) => {
+    const n = Math.ceil(value * 10 - 1e-9) / 10;
+    return t(n === 1 ? 'land.beside.hourOne' : 'land.beside.hourMany', { n: formatNumber(n) });
+  };
 
-  const judge = (text: string): Judged => {
+  const judge = (text: string): Verdict => {
     const value = text.trim() === '' ? null : (typedNumber(text) ?? NaN);
-    if (value === (perHour ?? null)) return null;
+    if (value === (perHour ?? null)) return SAME;
     const { min, max } = LAND_RANGES.waterLitresPerHour;
-    if (value !== null && !(value >= min && value <= max)) return { refused: t('land.beside.pumpBad') };
-    return { actions: [{ action: 'landWater', to: value }] };
+    if (value !== null && !(value >= min && value <= max)) return { kind: 'refused', words: t('land.beside.pumpBad') };
+    return { kind: 'change', actions: [{ action: 'landWater', to: value }], offer: t('land.beside.apply', { n: text.trim() }) };
   };
 
   return (
@@ -116,7 +127,7 @@ export function WaterBeside() {
         label={t('land.beside.pump')}
         shown={perHour === undefined ? '' : perHour.toLocaleString('en-IN')}
         judge={judge}
-        apply={(actions) => void act(actions)}
+        apply={(actions) => act(actions).ok}
         hint={perHour === undefined ? t('land.beside.pumpHint') : undefined}
       />
       <div data-testid="pump-hours" role="status" className="space-y-1 text-copy-16">

@@ -8,10 +8,11 @@ import { SQM_PER_ACRE } from '@/lib/startAnswers';
 import { optionKey } from '@/types/farm';
 import cropNorms from '../../../../shared/crop-norms.json';
 import { SourceNote, VerifyMark } from '../../ui/Marks';
-import { TypedField, type Judged } from './TypedField';
+import { TypedField } from './TypedField';
 import { manureYear } from './farmGround';
 import { useAmounts } from './landWords';
 import { typedNumber } from './typedNumber';
+import { SAME, type Verdict } from './useDraft';
 
 const source = (id: keyof typeof cropNorms.sources) => ({ id, ...cropNorms.sources[id] });
 /** The one crop whose fertiliser dose has been read. */
@@ -34,13 +35,14 @@ export function ManureBeside() {
   const lost = result ? (farmTotals(result).land?.manureKeptInrPerYear ?? 0) : 0;
   const birdWords = without.map((bird) => t(optionKey('bird', bird))).join(', ');
 
-  const judge = (text: string): Judged => {
+  const judge = (text: string): Verdict => {
     const value = text.trim() === '' ? 0 : (typedNumber(text, true) ?? NaN);
-    if (value === pct) return null;
+    if (value === pct) return SAME;
     const { min, max } = LAND_RANGES.percent;
-    if (!(value >= min && value <= max)) return { refused: t('land.beside.pctBad') };
-    return { actions: [{ action: 'manureToCrops', to: value }] };
+    if (!(value >= min && value <= max)) return { kind: 'refused', words: t('land.beside.pctBad') };
+    return { kind: 'change', actions: [{ action: 'manureToCrops', to: value }], offer: t('land.beside.apply', { n: text.trim() }) };
   };
+  const tonnes = Math.round(kg / 100) / 10;
 
   return (
     <section aria-labelledby="manure-beside-title" className="space-y-3 border-t border-border pt-3">
@@ -49,14 +51,15 @@ export function ManureBeside() {
       </h3>
       {all ? (
         <div data-testid="manure-year" className="space-y-1 text-copy-16">
-          <p className="font-semibold">{t('land.beside.tonnes', { t: formatNumber(Math.round(kg / 100) / 10) })}</p>
+          <p className="font-semibold">{t(tonnes === 1 ? 'land.beside.tonneOne' : 'land.beside.tonnes', { t: formatNumber(tonnes) })}</p>
+          <p className="text-copy-14 leading-snug text-muted-foreground">{t('land.beside.tonnesNote')}</p>
           <p>
             {t('land.beside.npk', { n: formatNumber(Math.round(all.n)), p: formatNumber(Math.round(all.p2o5)), k: formatNumber(Math.round(all.k2o)) })} <VerifyMark />
           </p>
         </div>
       ) : null}
       {without.length > 0 ? <p className="text-copy-15">{t(all ? 'land.beside.someTonnes' : 'land.beside.noTonnes', { birds: birdWords })}</p> : null}
-      <TypedField id="land-manure-pct" label={t('land.beside.pct')} shown={String(pct)} judge={judge} apply={(actions) => void act(actions)} />
+      <TypedField id="land-manure-pct" label={t('land.beside.pct')} shown={String(pct)} judge={judge} apply={(actions) => act(actions).ok} />
       <p data-testid="manure-money" role="status" className="text-copy-16 font-semibold">
         {pct === 0
           ? t('land.beside.allSold')

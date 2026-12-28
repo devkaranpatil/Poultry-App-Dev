@@ -1,9 +1,12 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { createRequire } from 'module';
+import { act as tick, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { manureYear } from '@/app/screens/farm/farmGround';
 import { translate } from '@/context/I18nContext';
 import { saveDraft } from '@/lib/configPersistence';
 import { cropWater } from '@/lib/cropPlan';
 import { clearGuestFarm } from '@/lib/guestFarm';
+import { defaultPoultryAssumptions, type PoultryAssumptions } from '@/lib/poultryFinance';
 import { normalizeFarmConfig, type FarmConfig } from '@/types/farm';
 import type { FarmLand } from '@/types/land';
 import { sampleResult } from './helpers/poultryResult';
@@ -188,5 +191,202 @@ describe('manure for the farmer’s own crops', () => {
     calc.mockRejectedValue(new Error('offline'));
     await open('Manure & waste', withLand({ manureToCropsPct: 40 }, LAYERS));
     expect(await inside().findByText(en('land.beside.moneyFailed'), {}, { timeout: 3000 })).toBeInTheDocument();
+  });
+});
+
+const road = (areaSqm: number) => ({ kind: 'road' as const, areaSqm });
+const maizeUse = (areaSqm: number) => ({ kind: 'crop' as const, crop: 'maize', areaSqm });
+/** Typed, with the keyboard still in the field: no blur. */
+const half = (name: RegExp, value: string) => {
+  const input = field(name);
+  // Really focused, so that moving the keyboard away blurs it as a browser does.
+  tick(() => input.focus());
+  fireEvent.change(input, { target: { value } });
+  return input;
+};
+const removeUse = (letter: string) => fireEvent.click(inside().getByRole('button', { name: new RegExp(`Remove ${letter}\\.`) }));
+const close = () => fireEvent.click(inside().getByRole('button', { name: en('farm3d.close') }));
+const farmDoes = (actions: Parameters<NonNullable<typeof middle.act>>[0]) => tick(() => void middle.act!(actions));
+const areas = () => (uses() ?? []).map((use) => Math.round(use.areaSqm));
+
+/** The next case starts as the first did: nothing left of the farm before. */
+const fresh = () => {
+  cleanup();
+  window.localStorage.clear();
+  clearGuestFarm();
+};
+
+describe('a figure being typed while the uses change', () => {
+  it('a use added by the guide stays, and the typed figure still goes to its own use', async () => {
+    await open('Land', withLand({ uses: [road(1000)] }));
+    const input = half(/Area of A/, '0.2');
+    farmDoes([{ action: 'landUses', to: [road(1000), maizeUse(800)] }]);
+    fireEvent.blur(input);
+    expect(areas()).toEqual([809, 800]);
+  });
+
+  it('a removed use never comes back: the other, the typed one itself, and on closing', async () => {
+    await open('Land', withLand({ uses: [road(1000), maizeUse(500)] }));
+    half(/Area of A/, '0.1');
+    removeUse('B');
+    // Leaving the field for the next use finishes A, as a tap on Remove does in a browser.
+    expect(areas()).toEqual([405]);
+    close();
+    expect(areas()).toEqual([405]);
+    fresh();
+    await open('Land', withLand({ uses: [road(1000), maizeUse(500)] }));
+    half(/Area of A/, '0.1');
+    removeUse('A');
+    expect(areas()).toEqual([500]);
+    expect(field(/Area of A/)).toHaveValue('0.12');
+    close();
+    expect(areas()).toEqual([500]);
+  });
+
+  it('an undone use stays undone, and taken-away ground takes the typed figure with it', async () => {
+    await open('Land', withLand({ uses: [road(1000)] }));
+    add('Pond', '0.1');
+    half(/Area of A/, '0.2');
+    undo();
+    close();
+    expect(areas()).toEqual([809]);
+    fresh();
+    await open('Land', withLand({ uses: [road(1000)] }));
+    half(/Area of A/, '0.2');
+    farmDoes([{ action: 'landReserved', to: null }]);
+    expect(uses()).toBeUndefined();
+  });
+
+  it('closing the part applies a finished figure once', async () => {
+    await open('Land', withLand({ uses: [road(1000)] }));
+    half(/Area of A/, '0.2');
+    close();
+    expect(areas()).toEqual([809]);
+    undo();
+    expect(areas()).toEqual([1000]);
+  });
+});
+
+describe('refusals and cuts', () => {
+  it('says why when a little too much is typed in square feet', async () => {
+    await open('Land', withLand({ reservedSqm: 92.9 }));
+    fireEvent.click(inside().getByRole('radio', { name: 'Square feet' }));
+    add('Road', '1004');
+    expect(uses()).toBeUndefined();
+    expect(field(/Area to add/)).toHaveValue('1004');
+    expect(inside().getByRole('alert')).toHaveTextContent('999.97');
+    // The words follow the unit.
+    fireEvent.click(inside().getByRole('radio', { name: 'Acres' }));
+    expect(inside().getByRole('alert')).not.toHaveTextContent('999.97');
+  });
+
+  it('a refused figure that has become right can be applied, by its button or Enter', async () => {
+    await open('Land', withLand({ uses: [road(1000)] }));
+    enter(field(/Area of A/), '2');
+    enter(field(/Ground kept/), '2.5');
+    expect(uses()![0].areaSqm).toBe(1000);
+    fireEvent.click(inside().getByRole('button', { name: en('land.beside.apply', { n: '2' }) }));
+    expect(areas()).toEqual([8094]);
+    fresh();
+    await open('Land', withLand({ uses: [road(1000)] }));
+    enter(field(/Area of A/), '2');
+    enter(field(/Ground kept/), '2.5');
+    fireEvent.keyDown(field(/Area of A/), { key: 'Enter' });
+    expect(areas()).toEqual([8094]);
+  });
+
+  it('the farmer’s own smaller kept ground says nothing of smaller land, and says when uses are removed', async () => {
+    await open('Land', withLand({ uses: [road(3000)] }));
+    enter(field(/Ground kept/), '0.5');
+    expect(inside().queryByTestId('land-cut')).toBeNull();
+    expect(inside().getByTestId('land-uses-cut')).not.toHaveTextContent(en('land.beside.profitCut'));
+    enter(field(/Ground kept/), '');
+    expect(inside().getByTestId('land-uses-cut')).toHaveTextContent(en('land.beside.usesRemoved'));
+    expect(inside().queryByTestId('land-cut')).toBeNull();
+  });
+
+  it('speaks of profit only when a cut use had one', async () => {
+    await open('Land', withLand({ uses: [{ ...maizeUse(3000), profitInrPerYear: 100 }] }));
+    enter(field(/Ground kept/), '0.5');
+    expect(inside().getByTestId('land-uses-cut')).toHaveTextContent(en('land.beside.profitCut'));
+  });
+
+  it('keeps the keyboard in the list after a remove and after the Add that fills the ground', async () => {
+    await open('Land', withLand({ uses: [road(1000), maizeUse(500)] }));
+    removeUse('A');
+    expect(document.activeElement).toHaveTextContent('A. Maize');
+    removeUse('A');
+    expect(document.activeElement?.id).toBe('land-uses-title');
+    add('Road', '1');
+    expect(document.activeElement?.id).toBe('land-uses-title');
+  });
+
+  it('marks the choice, not the area, when no kind is chosen; rows are list items', async () => {
+    await open('Land', withLand({ uses: [road(1000)] }));
+    fireEvent.change(field(/Area to add/), { target: { value: '0.1' } });
+    fireEvent.click(inside().getByRole('button', { name: en('land.beside.add') }));
+    expect(inside().getByRole('alert')).toHaveTextContent(en('land.beside.kindNeeded'));
+    expect(field(/Area to add/)).not.toHaveAttribute('aria-invalid');
+    expect(inside().getByRole('group', { name: 'A. Road' }).parentElement!.tagName).toBe('LI');
+  });
+
+  it('never shows a small area as 0, and offers watering with a capital', async () => {
+    await open('Land', withLand({ uses: [{ kind: 'crop', areaSqm: 4 }] }));
+    expect(field(/Area of A/)).toHaveValue('0.00099');
+    expect(inside().getByRole('option', { name: 'Drip lines' })).toBeInTheDocument();
+  });
+});
+
+describe('words of water, help and manure', () => {
+  const help = () => inside().getByTestId('drip-help');
+  const lease = (leaseYears: number) => ({ kind: 'lease' as const, areaSqm: ACRE, leaseYears });
+
+  it('marks the lease years to be verified', async () => {
+    await open('Water', withLand({ uses: [maizeUse(1000)], parts: [lease(7)] }));
+    expect(within(help()).getByText(en('land.beside.dripLease', { years: 7 }), { exact: false })).toHaveTextContent('Verify');
+    expect(help()).toHaveTextContent(en('land.beside.dripWhereBoth', { years: 7 }));
+    expect(help()).toHaveTextContent('5 hectares');
+  });
+
+  it('shows the shares when one of several leases is long enough, and says for which ground', async () => {
+    await open('Water', withLand({ uses: [maizeUse(1000)], parts: [lease(3), { ...lease(10), areaSqm: 2 * ACRE }] }));
+    expect(help()).toHaveTextContent(en('land.beside.dripWhereLong', { years: 7 }));
+    expect(help()).toHaveTextContent('55%');
+  });
+
+  it('says 1 hour and 1 year', async () => {
+    await open('Water', withLand({ uses: [road(10)] }));
+    enter(field(/pump or well/), '495');
+    expect(inside().getByTestId('pump-hours')).toHaveTextContent('1 hour a day');
+    fresh();
+    await open('Land', withLand({ parts: [lease(1)] }));
+    expect(inside().getByTestId('land-tenure')).toHaveTextContent('Lease of 1 year');
+    expect(inside().getByTestId('land-tenure')).not.toHaveTextContent('1 years');
+  });
+
+  it('says why the yearly manure is not 52 weeks', async () => {
+    await open('Manure & waste', withLand({}, LAYERS));
+    expect(editor()).toHaveTextContent(en('land.beside.tonnesNote'));
+  });
+});
+
+describe('the manure of the year', () => {
+  const req = createRequire(import.meta.url);
+  const { runPoultryCalculation } = req('../../backend/services/poultry/calculator');
+
+  it('is what the calculator counts, over three houses with their own prices and a contract farm', () => {
+    const { land: _land, ...shed } = withLand({}, LAYERS);
+    const house = (id: string, birdType: string, prices: object) => ({ ...shed, others: undefined, id, birdType, housingSystem: 'open-sided', prices });
+    for (const [birdType, others] of [
+      ['layer-floor', []],
+      ['layer-floor', [house('h2', 'layer-cage', { manureInrPerTonne: 1000, layerManureKgPerWeek: 1.5, layingWeeks: 60 }), house('h3', 'broiler', { manureInrPerBird: 0 })]],
+      ['broiler', [house('h2', 'layer-cage', { manureInrPerTonne: 1000 })]],
+    ] as const) {
+      const config = withLand({ manureToCropsPct: 100 }, { birdType, housingSystem: 'open-sided', others: others as never, ...(birdType === 'broiler' ? { farmingModel: 'contract' as const } : {}) });
+      const assumptions = { ...defaultPoultryAssumptions(config.birdType, config.farmingModel, config.state), ...(birdType === 'broiler' ? { manureInrPerBird: 0 } : { manureInrPerTonne: 1000 }) } as PoultryAssumptions;
+      // At Rs 1,000 a tonne, the rupees kept back are the kilos.
+      const { result } = runPoultryCalculation({ ...config, stateName: config.state }, assumptions);
+      expect(manureYear(config, assumptions).kg).toBeCloseTo(result.farm.land.manureKeptInrPerYear, 4);
+    }
   });
 });
