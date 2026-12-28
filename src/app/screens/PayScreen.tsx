@@ -60,7 +60,12 @@ export default function PayScreen({ farmPath, detailBase }: { farmPath: string; 
   const loses = year.annualProfit < 0;
   const [before, after] = t(loses ? 'pay.loss' : 'pay.profit', { amount: '\u0000' }).split('\u0000');
   const details = [
-    { id: 'cost', question: t('home.q1'), answer: formatINRCompact(totals.projectCost), note: totals.land?.priceInr ? `${t('pay.costAnswer')} ${t('land.cost.priceExtra', { money: formatINR(totals.land.priceInr) })}` : t('pay.costAnswer') },
+    { id: 'cost', question: t('home.q1'), answer: formatINRCompact(totals.projectCost), note: (
+      <>
+        {t('pay.costAnswer')}
+        {totals.land?.priceInr ? <span className="block">{t('land.cost.priceExtra', { money: formatINR(totals.land.priceInr) })}</span> : null}
+      </>
+    ) },
     { id: 'earnings', question: t('pay.earnQuestion'), answer: formatINRCompact(year.annualRevenue), note: t('pay.earnAnswer') },
     { id: 'risk', question: t('home.q4'), answer: null, note: t('pay.riskAnswer') },
   ];
