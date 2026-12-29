@@ -143,6 +143,9 @@ export function bankFit(
   return { problems, notChecked };
 }
 
+/** The years a lease must outlast for the sheds' loan; undefined when nothing is borrowed. */
+export const shedLoanYears = ({ loanSharePct, tenureYears }: Pick<LoanTerms, 'loanSharePct' | 'tenureYears'>) => (loanSharePct > 0 ? tenureYears : undefined);
+
 /**
  * Leasing and buying the same ground over the same years. With a loan those are the loan's years, so that every
  * instalment is in the sum; without one, the years asked. The bought land is still owned at the end: its value is

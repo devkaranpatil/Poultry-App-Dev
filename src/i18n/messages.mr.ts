@@ -2717,6 +2717,7 @@ export const mr: Record<string, string> = {
   "land.cost.loan.bothYear": "नेहमीच्या वर्षात: शेड {shed} + जमीन {land} = {sum}",
   "land.cost.loan.bothCover": "सर्वात कमकुवत वर्षात फार्मचा पैसा दोन्ही कर्जांच्या हप्त्यांच्या {times} पट आहे.",
   "land.cost.loan.bothShort": "किमान एका वर्षी फार्मचा पैसा दोन्ही कर्जे फेडू शकत नाही.",
+  "land.cost.loan.beforeSales": "फार्मची विक्री सुरू होण्यापूर्वी दोन्ही कर्जांचे {money} भरावे लागतील: तेवढे पैसे स्वतःजवळ तयार ठेवा.",
   "land.cost.loan.shedOnly": "वर दाखवलेले कर्ज-कव्हर फक्त शेड कर्जाचे आहे.",
   "land.cost.bank.title": "शेतजमीन खरेदीसाठी कर्ज देणाऱ्या बँका",
   "land.cost.bank.piece": "तुकडा {n} साठी",

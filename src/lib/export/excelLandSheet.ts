@@ -2,6 +2,7 @@
 // live formulas, and the land loan. Yellow cells are the farmer's figures; an empty one is a figure not given.
 import type { Worksheet } from 'exceljs';
 import { translate } from '@/context/I18nContext';
+import { shedLoanYears } from '@/lib/landCost';
 import { isLoanTerms, computeLoanPlan } from '@/lib/loan';
 import { computePoultryReturns, defaultPoultryAssumptions, type PoultryAssumptions } from '@/lib/poultryFinance';
 import type { BirdType } from '@/types/poultry';
@@ -226,7 +227,7 @@ export function writeLandSheet(sheet: Worksheet, data: ReportData, from: { sales
     if (leases.length > 0) {
       const years = Math.min(...leases);
       const said = en('land.report.warn.lease-shorter-than-loan-sheet', { leaseYears: years });
-      note({ formula: `IF(${years}<'Bank loan'!$B$8,"${said}","")`, result: years < loan.terms.tenureYears ? said : '' }, said.length);
+      note({ formula: `IF(AND('Bank loan'!$B$6>0,${years}<'Bank loan'!$B$8),"${said}","")`, result: years < (shedLoanYears(loan.terms) ?? 0) ? said : '' }, said.length);
     }
   }
 

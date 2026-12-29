@@ -9,6 +9,7 @@ import type { FarmAction, Refusal } from '@/lib/farmActions';
 import { areaWords, squarePlotSqm } from '@/lib/farmLand';
 import { formatNumber } from '@/lib/format';
 import { LAND_LIMITS, SLACK_SQM, areaTotal } from '@/lib/houseRules';
+import { shedLoanYears } from '@/lib/landCost';
 import { fitOnLand } from '@/lib/landFit';
 import { houseFootprints } from '@/lib/shedGroups';
 import { SQM_PER_ACRE, loadStartAnswers } from '@/lib/startAnswers';
@@ -226,7 +227,7 @@ export function LandMoney({ result }: { result: CalculationResult }) {
           )}
 
           <LandWays result={result} missingSqm={missing} shape={shape} unit={unit} onAddPiece={addPiece} apply={apply} config={config} assumptions={assumptions} loanTerms={loanTerms} />
-          <LandWarnings result={result} parts={parts} state={config.state} shedLoanYears={loanTerms.tenureYears} />
+          <LandWarnings result={result} parts={parts} state={config.state} shedLoanYears={shedLoanYears(loanTerms)} />
           {parts.length > 0 || missing > 0 ? <LandCompare parts={parts} missingSqm={missing} unit={unit} /> : null}
         </>
       ) : null}

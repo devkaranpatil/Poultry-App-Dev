@@ -159,4 +159,16 @@ function landWarnings(input) {
   return warnings;
 }
 
-module.exports = { LAND_RULES, LAND_LOAN_BANKS, landLoan, highestRent, bankFit, leaseOrBuy, landWarnings };
+/**
+ * The price a kg or an egg must fetch, as src/lib/farmTotals.ts landBreakEven has it: with one house the money of the
+ * land is in it, never below 0; with several it is the open house's own.
+ */
+function landBreakEven({ returns, farm }) {
+  const { breakEvenPrice: own, product, eggsPerYear, kgSoldPerYear } = returns;
+  const units = product === "eggs" ? eggsPerYear : kgSoldPerYear;
+  if (own === null || !farm?.land || farm.kinds.length > 0 || !(units > 0)) return own;
+  const { cropProfitInrPerYear, manureKeptInrPerYear, rentInrPerYear } = farm.land;
+  return Math.max(0, own - (cropProfitInrPerYear - manureKeptInrPerYear - rentInrPerYear) / units);
+}
+
+module.exports = { landBreakEven, LAND_RULES, LAND_LOAN_BANKS, landLoan, highestRent, bankFit, leaseOrBuy, landWarnings };

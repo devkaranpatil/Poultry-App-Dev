@@ -2730,6 +2730,7 @@ export const hi: Record<string, string> = {
   "land.cost.loan.bothYear": "आम साल में: शेड {shed} + ज़मीन {land} = {sum}",
   "land.cost.loan.bothCover": "सबसे कमज़ोर साल में फार्म का पैसा दोनों कर्ज़ों की किस्तों का {times} गुना है।",
   "land.cost.loan.bothShort": "कम से कम एक साल फार्म का पैसा दोनों कर्ज़ नहीं चुका पाता।",
+  "land.cost.loan.beforeSales": "फार्म की बिक्री शुरू होने से पहले दोनों कर्ज़ों पर {money} देने होंगे: इतना पैसा अपने पास तैयार रखिए।",
   "land.cost.loan.shedOnly": "ऊपर दिखाया कर्ज़-कवर सिर्फ़ शेड कर्ज़ का है।",
   "land.cost.bank.title": "खेती की ज़मीन खरीदने का कर्ज़ देने वाले बैंक",
   "land.cost.bank.piece": "टुकड़ा {n} के लिए",

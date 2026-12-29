@@ -9,7 +9,7 @@ import { FigureField } from './FigureField';
 import { LoanFields, type LoanDraft } from './LoanFields';
 import { UNITS, areaRange, inUnit, type Unit } from './landFigures';
 
-/** A price of 0 is a price: nothing is paid. */
+/** A price or a rent of 0 is one: nothing is paid. */
 const FREE: LandSide = { atStart: 0, perYear: 0, inAll: 0 };
 
 /** Leasing and buying the same ground, side by side, from typed figures. Nothing here changes the farm. */
@@ -18,7 +18,11 @@ export function LandCompare({ parts, missingSqm, unit }: { parts: LandPart[]; mi
   const leases = parts.filter((part) => part.kind === 'lease');
   // The farm's own figures to begin with: the leased ground and its rent. No price is carried over to other ground.
   const [areaSqm, setAreaSqm] = useState<number | undefined>(() => areaTotal(leases) || missingSqm || parts[0]?.areaSqm);
-  const [rent, setRent] = useState<number | undefined>(() => (leases.length ? leases.reduce((sum, part) => sum + ((part.kind === 'lease' && part.rentInrPerYear) || 0), 0) || undefined : undefined));
+  // A lease without its rent would make the sum too low for all the ground, so none is carried over then.
+  const [rent, setRent] = useState<number | undefined>(() => {
+    const rents = leases.map((part) => part.rentInrPerYear);
+    return rents.length && rents.every((each) => each !== undefined) ? rents.reduce<number>((sum, each) => sum + each!, 0) : undefined;
+  });
   const [price, setPrice] = useState<number | undefined>();
   const [years, setYears] = useState<number | undefined>();
   const [draft, setDraft] = useState<LoanDraft>({});
@@ -70,7 +74,7 @@ export function LandCompare({ parts, missingSqm, unit }: { parts: LandPart[]; mi
         <div role="status">
           {both.years > 0 ? (
             <div className="grid grid-cols-2 gap-2">
-              {side(t('land.cost.leaseSide'), both.lease, t('land.cost.needRent'))}
+              {side(t('land.cost.leaseSide'), rent === 0 ? FREE : both.lease, t('land.cost.needRent'))}
               {side(t('land.cost.buySide'), price === 0 ? FREE : both.buy, t('land.cost.needPrice'))}
             </div>
           ) : (

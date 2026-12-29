@@ -8,7 +8,8 @@ import { buildExcelWorkbook } from '@/lib/export/excelReport';
 import { buildPdfReport } from '@/lib/export/pdfReport';
 import { renderBankSummaryHtml, renderReportHtml } from '@/lib/export/printReport';
 import { buildReportData } from '@/lib/export/reportData';
-import { farmTotals } from '@/lib/farmTotals';
+import { farmTotals, landBreakEven } from '@/lib/farmTotals';
+import { poultryLoanTerms } from '@/lib/loan';
 import { defaultPoultryAssumptions } from '@/lib/poultryFinance';
 import { buildShareMessage } from '@/lib/shareText';
 import { loadLocale, type Locale } from '@/i18n/messages';
@@ -339,6 +340,31 @@ describe('Excel after an edit', { timeout: 60_000 }, () => {
     const value = (row: RegExp) => evaluator(workbook).value('Land', at2(workbook, 'Land', row));
     for (const row of [/^Loan amount/, /^Your own money/, /^Instalment \(|^Instalment$/, /^Instalments in a full year/, /^Both loans/]) expect(value(row)).toBe('not given');
     expect(shown(workbook)).not.toMatch(/NaN|Infinity/);
+  });
+
+  it('raises the break-even price when an empty rent is typed, and gives today’s price until then', async () => {
+    const config = farmOf({ land: landOf({ parts: [NO_RENT] }) });
+    const workbook = await book(config);
+    const name = 'Production & returns';
+    const price = () => Number(evaluator(workbook).value(name, at2(workbook, name, /^Break-even live-bird price/)));
+    expect(price()).toBeCloseTo(sampleResult(config, PRICES).returns.breakEvenPrice!, 6);
+    set(workbook, 'Land', /^Rent a year/, 100_000);
+    const rented = sampleResult(farmOf({ land: landOf({ parts: [{ ...NO_RENT, rentInrPerYear: 100_000 } as LandPart] }) }), PRICES);
+    expect(price()).toBeCloseTo(landBreakEven(rented)!, 6);
+  });
+
+  it('warns of a lease shorter than the shed loan only when there is one, in the reports and in Excel', async () => {
+    const config = farmOf({ land: landOf({ parts: [LEASE] }) });
+    const said = /sheds?’? loan/i;
+    const none = buildReportData({ config, result: sampleResult(config, PRICES), translate: t, generatedAt: at, loanTerms: { ...poultryLoanTerms('broiler'), loanSharePct: 0 } });
+    const warned = (data: typeof none) => JSON.stringify(data.landMoney!.warnings);
+    expect(warned(dataOf(config))).toMatch(said);
+    expect(warned(none)).not.toMatch(said);
+    const workbook = await buildExcelWorkbook(none);
+    const notes = () => cells(workbook).filter((cell) => cell.sheet === 'Land' && typeof cell.value === 'object' && /lease/i.test(JSON.stringify(cell.value))).map((cell) => String(evaluator(workbook).value('Land', cell.address)));
+    expect(notes().join('')).toBe('');
+    set(workbook, 'Bank loan', /^Loan share/, 0.7);
+    expect(notes().join('')).not.toBe('');
   });
 
   it('takes a price of 0 as given, and keeps the payback row to follow a price typed later', async () => {

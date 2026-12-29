@@ -1,5 +1,6 @@
 // What the assistant's model reads: its rules, the project's facts and the numbered sources.
 const { APP_NAME } = require("../../config/app");
+const { landBreakEven } = require("../poultry/landCost");
 const { compareHouseIds } = require("../../validators/houseRules");
 const { CPCB_THRESHOLD_BIRDS, SITING_RULES } = require("../../data/poultry/siting");
 
@@ -17,6 +18,7 @@ const round = (value) => (value === null || value === undefined ? null : Math.ro
 /** Everything the model may quote about this project, all computed by the planner. */
 function buildProjectFacts(config, result) {
   const r = result.returns;
+  const breakEvenPrice = landBreakEven(result);
   // A farm of one house has `farm` only for the money of its land: its year is the farm's.
   const isOneHouse = result.farm?.kinds.length === 0;
   const year = isOneHouse ? result.farm.returns : r;
@@ -116,7 +118,7 @@ function buildProjectFacts(config, result) {
       subsidyCountedInr: round(r.subsidyAmount),
       netInvestmentInr: round(r.netInvestment),
       paybackYears: year.paybackYears === null ? null : Math.round(year.paybackYears * 10) / 10,
-      breakEvenPrice: r.breakEvenPrice === null ? null : Math.round(r.breakEvenPrice * 100) / 100,
+      breakEvenPrice: breakEvenPrice === null ? null : Math.round(breakEvenPrice * 100) / 100,
       breakEvenUnit: r.product === "eggs" ? "Rs per egg" : config.farmingModel === "contract" ? "Rs per kg growing charge" : "Rs per kg live weight",
     },
     assumptions: result.assumptions,
@@ -129,7 +131,7 @@ function buildProjectFacts(config, result) {
 /** The money of the land: figures only, never a word the farmer typed. */
 function landFacts(land, isOneHouse) {
   return {
-    note: `The yearly profit and payback ${isOneHouse ? "in yearlyFigures" : "in wholeFarm"} are after the rent for land and the manure kept for crops, and with the profit from crops. The break-even price counts none of these. The price of bought land is in no cost or loan figure here.`,
+    note: `The yearly profit and payback ${isOneHouse ? "in yearlyFigures" : "in wholeFarm"} are after the rent for land and the manure kept for crops, and with the profit from crops. The break-even price counts ${isOneHouse ? "them too" : "none of these"}. The price of bought land is in no cost or loan figure here.`,
     rentInrPerYear: round(land.rentInrPerYear),
     cropProfitInrPerYear: round(land.cropProfitInrPerYear),
     manureKeptNotSoldInrPerYear: round(land.manureKeptInrPerYear),

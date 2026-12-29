@@ -381,7 +381,8 @@ export async function buildExcelWorkbook(data: ReportData): Promise<Workbook> {
       })
     : null;
   // With one house the land's money is in its break-even price too: what the Land sheet adds and takes, over the units.
-  if (lands && data.breakEven.landCounted && data.breakEven.price !== null) {
+  // Also before any is given: a rent typed into its empty cell later changes the year, and so this price.
+  if (lands && !whole && data.breakEven.price !== null) {
     const cell = returns.getCell(`B${out.breakEven}`);
     const land = `${lands.lineOf(translate('en', 'land.report.cropProfit'))}+${lands.lineOf(translate('en', 'land.report.manureKept'))}-${lands.lineOf(translate('en', 'land.report.rent'))}`;
     // The cells of this sheet, so named without it.

@@ -7,7 +7,7 @@ import { cropWater, pumpHours } from '@/lib/cropPlan';
 import { areaWords } from '@/lib/farmLand';
 import { farmTotals, type FarmTotals } from '@/lib/farmTotals';
 import { formatINR } from '@/lib/format';
-import { LAND_RULES, landLoan, landWarnings } from '@/lib/landCost';
+import { LAND_RULES, landLoan, landWarnings, shedLoanYears } from '@/lib/landCost';
 import { landMissing } from '@/lib/landMissing';
 import { PERIODS_PER_YEAR, type LoanPlan } from '@/lib/loan';
 import { sourceById } from '@/lib/poultrySources';
@@ -197,7 +197,7 @@ export function buildLandMoneyReport(config: FarmConfig, result: CalculationResu
     land.manureToCropsPct ? tr('land.report.rawManure') : '',
   ].filter(Boolean);
 
-  const found = landWarnings({ parts, state: config.state, shedLoanYears: shedLoan.terms.tenureYears, schemes: result.schemes.schemes });
+  const found = landWarnings({ parts, state: config.state, shedLoanYears: shedLoanYears(shedLoan.terms), schemes: result.schemes.schemes });
   const warned = found.map(({ id, vars }) => {
     const scheme = result.schemes.schemes.find((each) => each.id === vars.scheme);
     const words = tr(`land.report.warn.${id}`, { ...vars, ...(vars.scheme ? { scheme: scheme?.name ?? vars.scheme } : {}) });

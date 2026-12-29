@@ -2736,6 +2736,7 @@ export const messages: Record<Locale, Record<string, string>> = {
     "land.cost.loan.bothYear": "In a normal year: shed {shed} + land {land} = {sum}",
     "land.cost.loan.bothCover": "In the weakest year the farm's money is {times} times the two loans' payments.",
     "land.cost.loan.bothShort": "In at least one year the farm's money does not pay both loans.",
+    "land.cost.loan.beforeSales": "Before the farm sells anything, {money} falls due on the two loans: keep it ready from your own money.",
     "land.cost.loan.shedOnly": "The debt cover above is for the shed loan alone.",
     "land.cost.bank.title": "Banks that lend to buy farm land",
     "land.cost.bank.piece": "For piece {n}",
