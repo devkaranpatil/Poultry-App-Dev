@@ -244,3 +244,16 @@ describe('O6: own ground on rent is asked about', () => {
     expect(ids(hear('माझ्याकडे 1 एकर जमीन 40 हजार वर्षाला भाड्याने आहे'))).toContain('cost-had-part');
   });
 });
+
+describe('every spelling of a guntha is a guntha', () => {
+  const { readMoney, readPer } = createRequire(import.meta.url)('../../backend/services/landCostReplies');
+  it.each(['per guntha', 'each gunthas', 'per gunthe', 'per guntas', 'गुंठ्याचे', 'गुंठ्याचा', 'गुंठ्याची', 'गुंठ्याचा भाव'])('%s', (said) => {
+    expect(readPer(said, 8094)).toBe('guntha');
+  });
+  it.each(['50000 ek gunthe ka', '50,000 ek guntha ka', '50000 एका गुंठ्याचे', '50000 one guntha', '50 hazar ek gunta ka'])('%s is 50,000 a guntha', (said) => {
+    expect(readMoney('buy', said)).toEqual({ amount: 50000, per: 'guntha' });
+  });
+  it('and one acre after a sum is that acre', () => {
+    expect(readMoney('buy', '50000 for 1 acre')).toMatchObject({ amount: 50000, forSqm: expect.any(Number) });
+  });
+});

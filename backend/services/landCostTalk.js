@@ -337,10 +337,10 @@ function withWaysOut(about, base, land) {
   return { ...base, facts: facts.filter(Boolean) };
 }
 
-/** Compares leasing and buying. A figure the farm does not have is asked for, one at a time; nothing is added. */
 /** The ground a comparison is of: what the sheds still lack, else an acre. */
 const comparedSqm = (about, given) => missingSqm(about, landNow(about, given)) ?? SQM_PER_ACRE;
 
+/** Compares leasing and buying. A figure the farm does not have is asked for, one at a time; nothing is added. */
 function leaseOrBuyAnswer(about, sentence, given) {
   const areaSqm = comparedSqm(about, given);
   // A figure said to compare is an acre's, unless it was said to be for all of it.

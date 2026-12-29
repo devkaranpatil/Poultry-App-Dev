@@ -73,11 +73,13 @@ function askAgain(question, text) {
 
 const set = (...lists) => new Set(fold(lists.join(" ")).split(/\s+/).filter(Boolean));
 
-const UNITS = set("acre acres ekar ekad ekkar akar एकड़ एकड एकर एकरला एकराला एकराचे एकराचा एकराची एकरासाठी guntha gunthas gunthe gunta guntas गुंठा गुंठे गुंठ्याला गुंठ्याचे hectare hectares हेक्टर हेक्टेयर sqft sq ft feet foot square meter metre meters metres वर्ग फुट चौरस");
+const UNITS = set("acre acres ekar ekad ekkar akar एकड़ एकड एकर एकरला एकराला एकराचे एकराचा एकराची एकरासाठी guntha gunthas gunthe gunta guntas गुंठा गुंठे गुंठ्याला गुंठ्याचे गुंठ्याचा गुंठ्याची hectare hectares हेक्टर हेक्टेयर sqft sq ft feet foot square meter metre meters metres वर्ग फुट चौरस");
 const CURRENCY = set("rs rupees rupee rupaye rupiya rupye inr रुपये रुपया रुपए रुपयांना रुपयांत");
 const SCALE = set("k thousand lakh lakhs lac lacs laakh crore crores hazar hazaar hajar karod हजार लाख करोड करोड़ कोटी");
 const RATE = set("per each every har prati प्रति हर दर प्रत्येक एका");
 const RATE_UNIT = set("ekri एकरी hektari हेक्टरी एकराला गुंठ्याला");
+/** "The rate of a guntha": what is asked, and which unit decides. */
+const RATE_NAME = set("rate bhav bhaav भाव");
 const YEAR = set("year years yearly annual annually annum saal sal salana varsh varshala varshe varshi साल सालाना वर्ष वर्षे वर्षाला वर्षाचे वर्षाचा वर्षी वर्षांसाठी वर्षांचा बरस सालों");
 const MONTH = set("month months monthly mahina mahine महीना महीने महिना महिने महिन्याला");
 const LEASE_WORDS = set("rent rental lease leasing kiraya kiraye kiraaya bhada bhade bhaada theka patta किराया किराये किराए भाड़ा भाडे भाडं भाड्याने पट्टा पट्टे लीज");
@@ -93,7 +95,7 @@ const HAVE = set("i we have got my our mera meri mere hamara apna paas pas majha
 const ACRES = set("acre acres एकड़ एकड एकर एकरला एकराला एकरी ekri");
 const MINUS = /(?:^|\s)[-−]\s*\d/;
 
-const GUNTHAS = set("guntha गुंठा गुंठे गुंठ्याला गुंठ्याचे");
+const GUNTHAS = set("guntha gunthas gunthe gunta guntas गुंठा गुंठे गुंठ्याला गुंठ्याचे गुंठ्याचा गुंठ्याची");
 const HECTARES = set("hectare hectares हेक्टर हेक्टेयर hektari हेक्टरी");
 const SQUARE = set("sq square वर्ग चौरस");
 const FEET = set("sqft ft feet foot फुट");
@@ -127,7 +129,7 @@ function unitsIn(areaSqm, per) {
 
 /** A rate turned into an acre's, which is what the comparison works in. */
 const perAcre = (amount, per) => Math.round(amount * (UNIT_SQM.acre / UNIT_SQM[per]));
-const ONE_OF_A_UNIT = new RegExp(fold("(lakhs?|lacs?|crores?|thousand|hazaar|hazar|hajar|लाख|हजार|करोड|कोटी|रुपये|rupees|rs) (?:ek|one|एक) (?=(?:acre|ekar|guntha|gunthe|hectare|एकड|एकर|गुंठ|हेक्ट))"), "g");
+const ONE_OF_A_UNIT = new RegExp(fold("([\\d,]{4,}|lakhs?|lacs?|crores?|thousand|hazaar|hazar|hajar|लाख|हजार|करोड|कोटी|रुपये|rupees|rs) (?:ek|one|एक) (?=(?:acre|ekar|gunth?[ae]|hectare|एकड|एकर|गुंठ|हेक्ट))"), "g");
 /** The words of an answer, tidied: "do acre" is two acres, "rs." and "/-" are rupees. Null when it is too long. */
 function plain(text) {
   if (typeof text !== "string" || text.length > MAX_ANSWER) return null;
@@ -235,7 +237,7 @@ function readPer(text, areaSqm) {
   if (said === undefined) return null;
   if (said === "per-acre" || said === "in-all") return said === "per-acre" ? "acre" : "whole";
   const found = pieces(said);
-  if (!allIn(found, UNITS, CURRENCY, RATE, RATE_UNIT, WHOLE, SMALL)) return null;
+  if (!allIn(found, UNITS, CURRENCY, RATE, RATE_UNIT, RATE_NAME, WHOLE, SMALL)) return null;
   const isWhole = found.some((each, i) => WHOLE.has(each.word) || (each.value !== undefined && each.value !== 1 && UNITS.has(found[i + 1]?.word) && isThisArea(each.value, found[i + 1].word, areaSqm)));
   const isRate = found.some((each, i) => RATE.has(each.word) || RATE_UNIT.has(each.word) || (UNITS.has(each.word) && (found[i - 1] === undefined || found[i - 1].value === 1 || /^(?:one|a|an|ek|एक)$/.test(found[i - 1].word ?? ""))));
   // "एकराचे", "acre ka": of one acre. A number that is not one and not this ground says nothing.
