@@ -89,6 +89,9 @@ export function piecesOf(fit: LandFit, land: FarmLand): LandPieces {
   return found;
 }
 
+/** A, B and so on: the letter of the use at this place in `LandPieces.uses`, on the plan, in 3D and in the key. */
+export const letterOf = (index: number) => String.fromCharCode(65 + index);
+
 /** The ground a piece covers. */
 export const pieceGround = ({ x, z, widthM, lengthM }: Piece): Ground => ({ x0: x - widthM / 2, x1: x + widthM / 2, z0: z - lengthM / 2, z1: z + lengthM / 2 });
 

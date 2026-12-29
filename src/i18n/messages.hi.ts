@@ -2295,6 +2295,9 @@ export const hi: Record<string, string> = {
   "land.beside.dripWhereBoth": "आपकी अपनी ज़मीन, और {years} साल या ज़्यादा के ठेके वाली ज़मीन के लिए:",
   "land.beside.dripWhereLong": "सिर्फ़ {years} साल या ज़्यादा के ठेके वाली ज़मीन के लिए:",
   // landcost: beside (end)
+  // landcost: scene (start)
+  "land.view.key": "कौन-सा क्या है",
+  // landcost: scene (end)
   // land: guide (start)
   // Waits for a native reader.
   "land.area.acre": "1 एकड़",

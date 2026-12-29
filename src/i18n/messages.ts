@@ -2302,6 +2302,9 @@ export const messages: Record<Locale, Record<string, string>> = {
     "land.beside.dripWhereBoth": "For your own ground, and leased ground with a lease of {years} years or more:",
     "land.beside.dripWhereLong": "Only for the leased ground with a lease of {years} years or more:",
     // landcost: beside (end)
+    // landcost: scene (start)
+    "land.view.key": "What is what",
+    // landcost: scene (end)
     // land: guide (start)
     "land.area.acre": "1 acre",
     "land.area.acres": "{n} acres",

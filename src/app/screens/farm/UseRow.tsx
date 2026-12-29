@@ -5,6 +5,7 @@ import { useI18n } from '@/context/I18nContext';
 import { CROPS } from '@/lib/cropPlan';
 import type { FarmAction } from '@/lib/farmActions';
 import { LAND_RANGES, SLACK_SQM, areaTotal } from '@/lib/houseRules';
+import { letterOf } from '@/lib/landPieces';
 import type { LandUse } from '@/types/land';
 import { Button } from '../../ui/Button';
 import { LandPick } from './LandPick';
@@ -35,7 +36,7 @@ export function UseRow({
 }) {
   const { t } = useI18n();
   const { inUnit, words } = useAmounts(unit);
-  const letter = String.fromCharCode(65 + index);
+  const letter = letterOf(index);
   const name = t(use.kind === 'crop' && use.crop ? `land.crop.${use.crop}` : `land.uses.${use.kind}`);
   const id = `use-${index}`;
   const { act } = useFarm();

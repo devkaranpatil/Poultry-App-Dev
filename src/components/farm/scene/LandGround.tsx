@@ -6,7 +6,7 @@ import { useI18n } from '@/context/I18nContext';
 import { clearOfUses, pieceGround, pieceSpots, type LandPieces } from '@/lib/landPieces';
 import type { LandFit } from '@/types/land';
 import { plotInScene, plotParts, type Ground } from './birdSpace';
-import { groundSpots } from './groundSpots';
+import { GROUND, groundSpots } from './groundSpots';
 import { InstanceSet } from './instanceSet';
 import { InstancedPart } from './instancing';
 import { SpreadLabels } from './LandSheds';
@@ -19,11 +19,6 @@ const EDGE = '#fff6dc';
 const STRIP = '#e8dcb4';
 const RESERVED = '#7d9a5b';
 const FURROW = '#4d6b35';
-/** Ground kept but not yet decided, where other uses are drawn: bare and hatched, so it is not taken for a crop. */
-const BARE = '#c9c4b6';
-const HATCH = '#6c6e68';
-/** Leased ground is striped and bought ground dotted, so they are known apart by more than their colours. */
-const PART_LOOK = { lease: { tint: '#e3a82b', mark: '#8a5a00' }, buy: { tint: '#3f7fc4', mark: '#12477f' } };
 /** The most dashes along one side and the most furrows, so a plot of 500 acres costs no more than a small one. */
 const MARKS: Record<RenderQuality, number> = { high: 60, balanced: 40, lite: 16 };
 /** A picture narrower than this (px) is a phone's, as in SceneNames. */
@@ -51,7 +46,8 @@ function marked(pieces: LandPieces | undefined, line: number, most: number) {
   const marks = new InstanceSet();
   const lines = new InstanceSet();
   for (const piece of pieces?.parts ?? []) {
-    const { tint, mark } = PART_LOOK[piece.kind === 'buy' ? 'buy' : 'lease'];
+    // Leased ground is striped and bought ground dotted, so they are known apart by more than their colours.
+    const { tint, mark } = GROUND[piece.kind === 'buy' ? 'buy' : 'lease'];
     const lease = piece.kind !== 'buy';
     const g = pieceGround(piece);
     const wide = Math.min(line, piece.widthM / 4, piece.lengthM / 4);
@@ -84,14 +80,14 @@ function hatched(ground: Ground | null, most: number) {
   if (!ground) return set;
   const { x0, x1, z0, z1 } = ground;
   const [w, l] = [x1 - x0, z1 - z0];
-  set.add([(x0 + x1) / 2, -0.015, (z0 + z1) / 2], [w, 0.02, l], BARE);
+  set.add([(x0 + x1) / 2, -0.015, (z0 + z1) / 2], [w, 0.02, l], GROUND.bare);
   const apart = Math.max(Math.min(3, Math.min(w, l) / 2), (w + l) / most);
   const wide = apart * 0.25;
   // Each stripe runs where x + z is the same.
   for (let at = x0 + z0 + apart / 2; at < x1 + z1; at += apart) {
     const [from, to] = [Math.max(x0, at - z1), Math.min(x1, at - z0)];
     const long = (to - from) * Math.SQRT2 - wide;
-    if (long > 0) set.add([(from + to) / 2, 0.005, at - (from + to) / 2], [long, 0.02, wide], HATCH, Math.PI / 4);
+    if (long > 0) set.add([(from + to) / 2, 0.005, at - (from + to) / 2], [long, 0.02, wide], GROUND.hatch, Math.PI / 4);
   }
   return set;
 }
@@ -180,7 +176,7 @@ export function LandGround({ fit, openHouseId, quality, labels = true, pieces }:
   if (!parts) return null;
   // The pieces say what their ground is, so the one name for all the kept ground would only lie on theirs.
   const named = labels && pieces ? pieceSpots(pieces, t) : [];
-  const ground = labels && !(narrow && named.length > 0) ? groundSpots(fit, t).filter((spot) => !uses || spot.id !== 'land-reserved') : [];
+  const ground = labels && !(narrow && named.length > 0) ? groundSpots(fit, t, Boolean(uses)) : [];
   return (
     <group name="land-ground" position={[place.x, 0, place.z]}>
       <InstancedPart name="land-fill" set={built.fill} geometry={geo.box()} material={materials.fill} receiveShadow={quality !== 'lite'} />
