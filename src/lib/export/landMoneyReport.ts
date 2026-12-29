@@ -11,7 +11,7 @@ import { LAND_RULES, landLoan, landWarnings, shedLoanYears } from '@/lib/landCos
 import { landMissing } from '@/lib/landMissing';
 import { PERIODS_PER_YEAR, type LoanPlan } from '@/lib/loan';
 import { sourceById } from '@/lib/poultrySources';
-import { SQM_PER_ACRE } from '@/lib/startAnswers';
+import { SQM_PER_ACRE, SQM_PER_SQFT } from '@/lib/startAnswers';
 import type { CalculationResult, FarmConfig } from '@/types/farm';
 import type { LandPart } from '@/types/land';
 
@@ -154,7 +154,9 @@ export function buildLandMoneyReport(config: FarmConfig, result: CalculationResu
   const leftOut = waters.some((water) => !water) ? tr('land.report.cropLeftOut') : '';
   const noCropKnown = leftOut !== '' && !waters.some(Boolean);
 
+  // Ground too little for two places of an acre is said in square feet: it is never called 0 acres.
   const acresOnly = (sqm: number) => {
+    if (sqm < 0.1 * SQM_PER_ACRE) return tr('land.area.sqft', { n: num(Math.max(1, Math.round(sqm / SQM_PER_SQFT)), 0) });
     const n = Math.round((sqm / SQM_PER_ACRE) * 100) / 100;
     return n === 1 ? tr('land.area.acre') : tr('land.area.acres', { n: num(n, 2) });
   };
