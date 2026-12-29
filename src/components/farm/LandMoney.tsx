@@ -6,11 +6,10 @@ import { Choices } from '@/app/ui/Choices';
 import { TextEntry } from '@/app/screens/farm/TextEntry';
 import { useFarmNow } from '@/app/screens/farm/useFarmNow';
 import type { FarmAction, Refusal } from '@/lib/farmActions';
-import { areaWords, squarePlotSqm } from '@/lib/farmLand';
+import { areaWords, landShortage } from '@/lib/farmLand';
 import { formatNumber } from '@/lib/format';
 import { LAND_LIMITS, SLACK_SQM, areaTotal } from '@/lib/houseRules';
-import { fitOnLand } from '@/lib/landFit';
-import { houseFootprints } from '@/lib/shedGroups';
+import { shedLoanYears } from '@/lib/landCost';
 import { SQM_PER_ACRE, loadStartAnswers } from '@/lib/startAnswers';
 import type { CalculationResult } from '@/types/farm';
 import type { LandPart } from '@/types/land';
@@ -19,6 +18,8 @@ import { LandCompare } from './LandCompare';
 import { LandPiece, type HeldLoan } from './LandPiece';
 import { LandWarnings } from './LandWarnings';
 import { LandWays } from './LandWays';
+import { UsesLost } from '@/app/screens/farm/UsesLost';
+import { usesLost, type LostUse } from '@/lib/usesLost';
 import { areaMeant, carried, rowsHold, sameList, samePiece, stillThere } from './landList';
 import { UNITS, areaRange, figureProblem, inUnit, typedFigure, type Unit } from './landFigures';
 
@@ -26,7 +27,7 @@ export const MAX_PIECES = 3;
 const ANY_AREA = { min: 0, max: Number.MAX_SAFE_INTEGER };
 
 type Adding = { kind: LandPart['kind']; text: string; where: 'inside' | 'more' | null; problem: string | null };
-type Cut = { kind: 'cut' | 'reserveCut'; from: number; to: number };
+type Cut = { kind: 'cut' | 'reserveCut'; from: number; to: number; lost?: LostUse[] };
 
 /** The farm's land on the Cost page: what is own, leased or bought, what is short, and what each way out costs. */
 export function LandMoney({ result }: { result: CalculationResult }) {
@@ -61,15 +62,7 @@ export function LandMoney({ result }: { result: CalculationResult }) {
   const [sidesGone, setSidesGone] = useState(false);
   const unitName = t(`start.land.${unit}`);
 
-  const fit = useMemo(() => (land ? fitOnLand(land, houseFootprints(config)) : null), [land, config]);
-  // The smallest ground that surely holds the sheds, else what the placing rule says is short. Ground that would hold
-  // them as a square is enough: then only its shape is in the way, and more of it is not asked for.
-  const { missing, shape } = useMemo(() => {
-    if (!land || !fit || fit.fits) return { missing: 0, shape: false };
-    const square = squarePlotSqm(config);
-    if (square === null) return { missing: Math.ceil(fit.shortSqm), shape: false };
-    return square > land.areaSqm ? { missing: Math.ceil(square - land.areaSqm), shape: false } : { missing: 0, shape: true };
-  }, [land, fit, config]);
+  const { missing, shape } = useMemo(() => landShortage(config), [config]);
 
   // The farm as it is this moment, which a row or a field being closed may not have been drawn with.
   const now = useFarmNow();
@@ -93,7 +86,7 @@ export function LandMoney({ result }: { result: CalculationResult }) {
     if (!done.ok) return refusedBy(done.refusal);
     setCuts([
       ...(done.partsCut ? [{ kind: 'cut' as const, ...done.partsCut }] : []),
-      ...(done.reserveCut ? [{ kind: 'reserveCut' as const, ...done.reserveCut }] : []),
+      ...(done.reserveCut ? [{ kind: 'reserveCut' as const, ...done.reserveCut, lost: usesLost(had?.uses ?? [], done.farm.config.land?.uses ?? []) }] : []),
     ]);
     setSidesGone((had?.lengthM !== undefined || had?.widthM !== undefined) && actions.some((each) => each.action === 'landArea'));
     return null;
@@ -109,11 +102,17 @@ export function LandMoney({ result }: { result: CalculationResult }) {
     asked.current = to;
     return apply([{ action: 'landParts', to }]);
   };
-  const removePiece = (index: number): string | null => {
+  const removePiece = (index: number, off: boolean): string | null => {
     const list = piecesNow();
     if (!stillThere(list, parts, index)) return null;
     const rest = list.filter((_, i) => i !== index);
-    const refused = apply([{ action: 'landParts', to: rest.length ? rest : null }]);
+    const actions: FarmAction[] = [{ action: 'landParts', to: rest.length ? rest : null }];
+    if (off) {
+      const left = now().land!.areaSqm - list[index].areaSqm;
+      if (left < LAND_LIMITS.areaSqm.min) return t('land.cost.nothingLeft');
+      actions.push({ action: 'landArea', to: left });
+    }
+    const refused = apply(actions);
     if (!refused) setFocus(rest.length ? `land-piece-${Math.min(index + 1, rest.length)}-title` : 'land-add-lease');
     return refused;
   };
@@ -167,9 +166,10 @@ export function LandMoney({ result }: { result: CalculationResult }) {
       {cuts
         .filter((cut) => Math.abs((cut.kind === 'cut' ? areaTotal(parts) : (land?.reservedSqm ?? 0)) - cut.to) <= SLACK_SQM)
         .map((cut) => (
-        <p key={cut.kind} role="status" className="rounded-xl border border-warning/50 bg-warning/10 p-3 text-copy-15">
-          {t(`land.cost.${cut.kind}`, { from: formatNumber(inUnit(cut.from, unit)), to: formatNumber(inUnit(cut.to, unit)), unit: unitName })}
-        </p>
+        <div key={cut.kind} role="status" className="rounded-xl border border-warning/50 bg-warning/10 p-3 text-copy-15">
+          <p>{t(`land.cost.${cut.kind}`, { from: formatNumber(inUnit(cut.from, unit)), to: formatNumber(inUnit(cut.to, unit)), unit: unitName })}</p>
+          {cut.lost?.length ? <UsesLost lost={cut.lost} unit={unit} /> : null}
+        </div>
       ))}
 
       {land ? (
@@ -191,7 +191,7 @@ export function LandMoney({ result }: { result: CalculationResult }) {
                 if (stillThere(piecesNow(), parts, index)) setLoans((all) => Object.assign([...all], { [index]: next }));
               }}
               onChange={(next) => changePiece(index, next)}
-              onRemove={() => removePiece(index)}
+              onRemove={(off) => removePiece(index, off)}
             />
           ))}
 
@@ -218,7 +218,11 @@ export function LandMoney({ result }: { result: CalculationResult }) {
           ) : (
             <div className="flex flex-wrap gap-2">
               {(['lease', 'buy'] as const).map((kind) => (
-                <Button key={kind} id={`land-add-${kind}`} kind="plain" onClick={() => setAdding({ kind, text: '', where: null, problem: null })}>
+                <Button key={kind} id={`land-add-${kind}`} kind="plain" onClick={() => {
+                    setAdding({ kind, text: '', where: null, problem: null });
+                    setFocus('land-new-area');
+                  }}
+                >
                   {t(kind === 'lease' ? 'land.cost.addLease' : 'land.cost.addBuy')}
                 </Button>
               ))}
@@ -226,7 +230,7 @@ export function LandMoney({ result }: { result: CalculationResult }) {
           )}
 
           <LandWays result={result} missingSqm={missing} shape={shape} unit={unit} onAddPiece={addPiece} apply={apply} config={config} assumptions={assumptions} loanTerms={loanTerms} />
-          <LandWarnings result={result} parts={parts} state={config.state} shedLoanYears={loanTerms.tenureYears} />
+          <LandWarnings result={result} parts={parts} state={config.state} shedLoanYears={shedLoanYears(loanTerms)} />
           {parts.length > 0 || missing > 0 ? <LandCompare parts={parts} missingSqm={missing} unit={unit} /> : null}
         </>
       ) : null}

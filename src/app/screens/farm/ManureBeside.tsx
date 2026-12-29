@@ -10,7 +10,7 @@ import cropNorms from '../../../../shared/crop-norms.json';
 import { SourceNote, VerifyMark } from '../../ui/Marks';
 import { TypedField } from './TypedField';
 import { manureYear } from './farmGround';
-import { useAmounts } from './landWords';
+import { UNIT_SQM, useAmounts } from './landWords';
 import { typedNumber } from './typedNumber';
 import { SAME, type Verdict } from './useDraft';
 
@@ -23,7 +23,13 @@ export function ManureBeside() {
   const { t } = useI18n();
   const farm = useFarm();
   const { config, assumptions, act } = farm;
-  const { words } = useAmounts();
+  const { words, unit } = useAmounts();
+  // The ground the manure feeds is an estimate: one place below ten of the unit, whole ones from there.
+  const about = (sqm: number) => {
+    const n = sqm / UNIT_SQM[unit];
+    const rounded = n < 10 ? Math.round(n * 10) / 10 : Math.round(n);
+    return words(rounded > 0 ? rounded * UNIT_SQM[unit] : sqm);
+  };
   const { land } = config;
   if (!land) return null;
   const pct = land.manureToCropsPct ?? 0;
@@ -71,7 +77,7 @@ export function ManureBeside() {
       </p>
       {fed ? (
         <div data-testid="manure-acres" className="space-y-1 text-copy-16">
-          <p>{t(pct > 0 ? 'land.beside.acresShare' : 'land.beside.acresAll', { amount: words(fed.acres * SQM_PER_ACRE) })}</p>
+          <p>{t(pct > 0 ? 'land.beside.acresShare' : 'land.beside.acresAll', { amount: about(fed.acres * SQM_PER_ACRE) })}</p>
           {fed.short.length > 0 ? <p>{t('land.beside.short', { names: fed.short.map((each: Nutrient) => t(`land.beside.nutrient.${each}`)).join(', ') })}</p> : null}
           <p>{t('land.beside.asIs')}</p>
           <SourceNote what={t('land.beside.sourceDose')} source={source('tnau-maize-fertilizer')} />

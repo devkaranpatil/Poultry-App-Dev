@@ -7,7 +7,7 @@ import type { CalculationResult } from '@/types/farm';
 import type { LandPart } from '@/types/land';
 
 /** What to watch for on leased ground, each rule with where it was read. */
-export function LandWarnings({ result, parts, state, shedLoanYears }: { result: CalculationResult; parts: LandPart[]; state: string; shedLoanYears: number }) {
+export function LandWarnings({ result, parts, state, shedLoanYears }: { result: CalculationResult; parts: LandPart[]; state: string; shedLoanYears: number | undefined }) {
   const { t } = useI18n();
   const schemes = result.schemes.schemes;
   const warnings = landWarnings({ parts, state, shedLoanYears, schemes });

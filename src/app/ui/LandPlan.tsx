@@ -258,19 +258,26 @@ function Picture({ view, badges = [], land, inner, reserved, houses, mark, label
   const bar = roundLength(small ? view.width / 1.8 : view.width / 3);
   const phone = onPhone(view);
   const stripe = view.width / (small ? 20 : 45);
-  // A letter where its piece has room for it on a phone and no house's number lies there.
-  const letters = small
-    ? []
-    : uses.flatMap(({ letter, box }) => {
-        const a = edges(box);
-        const b = edges(view);
-        const [x0, x1] = [Math.max(a.x0, b.x0), Math.min(a.x1, b.x1)];
-        const [y0, y1] = [Math.max(a.y0, b.y0), Math.min(a.y1, b.y1)];
-        if (!letter || (x1 - x0) * phone.scale < 18 || (y1 - y0) * phone.scale < 18) return [];
-        const x = ((x0 + x1) / 2 - view.x) * phone.scale;
-        const y = ((y0 + y1) / 2 - view.y) * phone.scale;
-        return badges.some((badge) => Math.abs(badge.x - x) < 24 && Math.abs(badge.y - y) < 24) ? [] : [{ letter, x, y }];
-      });
+  // A letter where its piece has room for it on a phone and no house's number lies there. A strip thinner than the
+  // letter (a home, a road) still carries it, a little along from its middle where that is taken.
+  const letters: Array<{ letter: string; x: number; y: number }> = [];
+  for (const { letter, box } of small ? [] : uses) {
+    const a = edges(box);
+    const b = edges(view);
+    const [x0, x1] = [Math.max(a.x0, b.x0), Math.min(a.x1, b.x1)];
+    const [y0, y1] = [Math.max(a.y0, b.y0), Math.min(a.y1, b.y1)];
+    const [wide, high] = [(x1 - x0) * phone.scale, (y1 - y0) * phone.scale];
+    if (!letter || Math.max(wide, high) < 18) continue;
+    const thin = Math.min(wide, high) < 18;
+    for (const shift of thin ? [0, -0.3, 0.3] : [0]) {
+      const x = ((x0 + x1) / 2 - view.x) * phone.scale + (wide >= high ? shift * wide : 0);
+      const y = ((y0 + y1) / 2 - view.y) * phone.scale + (wide >= high ? 0 : shift * high);
+      if (badges.some((badge) => Math.abs(badge.x - x) < 24 && Math.abs(badge.y - y) < 24)) continue;
+      if (letters.some((other) => Math.abs(other.x - x) < 20 && Math.abs(other.y - y) < 20)) continue;
+      letters.push({ letter, x, y });
+      break;
+    }
+  }
   return (
     // Never taller than a phone's screen leaves room for: a plot deeper than it is wide gets a narrower picture.
     <div className={small ? undefined : 'mx-auto'} style={{ width: `min(100%, ${(((small ? 7 : 26) * view.width) / view.height).toFixed(2)}rem)` }}>

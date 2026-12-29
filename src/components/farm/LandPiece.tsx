@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useAmounts } from '@/app/screens/farm/landWords';
 import { useI18n } from '@/context/I18nContext';
 import { Button } from '@/app/ui/Button';
 import { Choices } from '@/app/ui/Choices';
@@ -32,7 +33,8 @@ export function LandPiece({
   held: HeldLoan | undefined;
   onHeld: (next: HeldLoan | undefined) => void;
   onChange: (next: LandPart) => string | null;
-  onRemove: () => string | null;
+  /** `off`: its ground leaves the farm too; else it stays, as the farmer's own. */
+  onRemove: (off: boolean) => string | null;
 }) {
   const { t } = useI18n();
   const id = `land-piece-${n}`;
@@ -40,6 +42,15 @@ export function LandPiece({
   const draft = held?.draft ?? {};
   const withLoan = Boolean(held?.wantsLoan) || Boolean(terms);
   const [problem, setProblem] = useState<string | null>(null);
+  // Removing a piece asks what becomes of its ground; nothing is saved of how it came, so only the farmer knows.
+  const [asking, setAsking] = useState(false);
+  const asked = useRef(false);
+  useEffect(() => {
+    if (asking) document.getElementById(`${id}-cancel`)?.focus();
+    else if (asked.current) document.getElementById(`${id}-remove`)?.focus();
+    asked.current = asking;
+  }, [asking, id]);
+  const amounts = useAmounts(unit);
   // A loan that went away by undo or elsewhere takes what was typed for it; one emptied here keeps the other figures.
   const had = useRef(Boolean(terms));
   const removedHere = useRef(false);
@@ -117,9 +128,27 @@ export function LandPiece({
           {problem}
         </p>
       ) : null}
-      <Button kind="quiet" onClick={() => setProblem(onRemove())}>
-        {t('land.cost.removePiece', { n })}
-      </Button>
+      {asking ? (
+        <div role="group" aria-labelledby={`${id}-ground`} className="space-y-2 rounded-xl border border-warning/50 bg-warning/10 p-3">
+          <p id={`${id}-ground`} className="text-copy-15 font-semibold">{t('land.cost.groundQ', { area: amounts.words(part.areaSqm) })}</p>
+          <div className="flex flex-wrap gap-2">
+            <Button id={`${id}-off`} kind="plain" onClick={() => setProblem(onRemove(true))}>{t('land.cost.groundOff')}</Button>
+            <Button kind="plain" onClick={() => setProblem(onRemove(false))}>{t('land.cost.groundKeep')}</Button>
+            <Button
+              id={`${id}-cancel`}
+              kind="quiet"
+              onClick={() => {
+                setProblem(null);
+                setAsking(false);
+              }}
+            >{t('land.cost.cancel')}</Button>
+          </div>
+        </div>
+      ) : (
+        <Button id={`${id}-remove`} kind="quiet" onClick={() => setAsking(true)}>
+          {t('land.cost.removePiece', { n })}
+        </Button>
+      )}
     </div>
   );
 }

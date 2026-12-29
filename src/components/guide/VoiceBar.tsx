@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
-import { ArrowUp, Mic, Square, Undo2, Volume2, VolumeX, X } from 'lucide-react';
+import { ArrowUp, ChevronDown, Mic, Square, Undo2, Volume2, VolumeX, X } from 'lucide-react';
 import { AdvisorAnswer } from '@/components/advisor/AdvisorAnswer';
 import { GUIDE, type VoiceGuide } from '@/components/assistant/useVoiceGuide';
 import { Button } from '@/components/ui/button';
@@ -128,6 +128,30 @@ export function VoiceBar({ guide, story, storyKey, leads = false, where, example
       }, 350);
   };
 
+  // A long answer and the card under it scroll together. While more is out of sight below, that is said.
+  const scroller = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState(false);
+  const moreButton = useRef<HTMLButtonElement>(null);
+  const measure = useCallback(() => {
+    const view = scroller.current;
+    const below = Boolean(view) && view!.scrollHeight - view!.scrollTop - view!.clientHeight > 8;
+    // The button goes once all has been seen: the keyboard goes to what it was scrolling.
+    if (!below && view && document.activeElement === moreButton.current) view.focus();
+    setMore(below);
+  }, []);
+  // A new answer is read from its top.
+  useEffect(() => {
+    if (scroller.current) scroller.current.scrollTop = 0;
+  }, [said, open]);
+  useEffect(measure);
+  useEffect(() => {
+    const view = scroller.current;
+    if (!view || typeof ResizeObserver === 'undefined') return;
+    const watch = new ResizeObserver(measure);
+    [view, ...view.children].forEach((each) => watch.observe(each));
+    return () => watch.disconnect();
+  }, [measure, open, guide.shown, guide.answer]);
+
   const name = t(`guide.${person}`);
   const doing = t(listening ? 'guide.listening' : busy ? 'guide.thinking' : voice.speaking === GUIDE ? 'guide.speaking' : 'guide.ready');
   const caption = listening ? draft || t('guide.listening') : busy ? guide.heard : voice.speaking === GUIDE ? <SpokenSentence line={said} /> : said;
@@ -185,15 +209,14 @@ export function VoiceBar({ guide, story, storyKey, leads = false, where, example
               <X className="h-5 w-5" />
             </Button>
           </div>
-          <div className="custom-scrollbar flex min-h-0 flex-col gap-2 overflow-y-auto overscroll-contain">
+          <div ref={scroller} tabIndex={-1} onScroll={measure} data-testid="guide-scroll" className="custom-scrollbar rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring flex min-h-0 flex-col gap-2 overflow-y-auto overscroll-contain">
             {guide.heard && !busy && !listening && (guide.undo || guide.question) ? (
               <p className="truncate px-1 text-label-13 text-muted-foreground" title={guide.heard} data-testid="guide-heard">“{guide.heard}”</p>
             ) : null}
             {problem ? (
               <p role="alert" className="px-1 text-copy-15 text-destructive">{problem}</p>
             ) : guide.answer?.content ? null : (
-              // Beside an offer the figures say most of it, and its buttons have to stay in sight.
-              <p className={cn('px-1 text-copy-16 leading-snug', guide.shown && 'custom-scrollbar max-h-[2.8em] shrink-0 overflow-y-auto')} data-testid="guide-line" aria-hidden>
+              <p className="shrink-0 px-1 text-copy-16 leading-snug" data-testid="guide-line" aria-hidden>
                 {caption}
               </p>
             )}
@@ -207,6 +230,12 @@ export function VoiceBar({ guide, story, storyKey, leads = false, where, example
               </div>
             ) : null}
           </div>
+          {more ? (
+            <Button ref={moreButton} type="button" variant="ghost" className="min-h-11 shrink-0 rounded-full border border-border" onClick={() => scroller.current?.scrollBy({ top: scroller.current.clientHeight * 0.8 })}>
+              <ChevronDown aria-hidden />
+              {t('guide.more')}
+            </Button>
+          ) : null}
           {guide.question && guide.question.choices.length > 0 ? (
             <ul className="custom-scrollbar flex min-h-24 flex-col gap-1.5 overflow-y-auto" aria-label={guide.question.text} data-testid="guide-choices">
               {guide.question.choices.map((choice) => (

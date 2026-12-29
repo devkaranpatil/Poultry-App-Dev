@@ -174,6 +174,7 @@ describe('Cost: the land', () => {
   it('removes a piece', async () => {
     await open('cost', RENTED);
     click(en('land.cost.removePiece', { n: 1 }), piece(1));
+    click(en('land.cost.groundKeep'), piece(1));
     await waitFor(() => expect(section()).toHaveTextContent(en('land.cost.allOwn')));
   });
 

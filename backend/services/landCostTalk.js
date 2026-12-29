@@ -207,7 +207,12 @@ function offerPiece(about, wish, sentence, given) {
   const next = { ...rest, ...(isNewArea ? {} : { lengthM, widthM }), areaSqm: areaAfter, parts: list };
   const after = withLand(about, next);
   if (!after) return tell([fact("cost-no-figure")]);
-  const offer = [...(isNewArea ? [{ action: "landArea", to: round2(areaAfter) }] : []), { action: "landParts", to: list }];
+  const offer = [
+    ...(isNewArea ? [{ action: "landArea", to: round2(areaAfter) }] : []),
+    // Ground said to be kept in a talk is not yet on the farm, so it is part of the offer.
+    ...(!about.config.land && rest.reservedSqm > 0 ? [{ action: "landReserved", to: rest.reservedSqm }] : []),
+    { action: "landParts", to: list },
+  ];
   return tell(
     [
       losing(about),

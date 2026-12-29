@@ -3,7 +3,7 @@ import { createRequire } from 'module';
 import { describe, expect, it } from 'vitest';
 import { changeText, questionText } from '@/components/assistant/orderText';
 import { factsSaid, factsText } from '@/components/assistant/landText';
-import type { FarmAction } from '@/lib/farmActions';
+import { applyActions, type FarmAction } from '@/lib/farmActions';
 import type { FarmState } from '@/lib/farmState';
 import { poultryLoanTerms } from '@/lib/loan';
 import { defaultPoultryAssumptions } from '@/lib/poultryFinance';
@@ -242,6 +242,19 @@ describe('O6: own ground on rent is asked about', () => {
   });
   it('is a lease the farm has where the words say it was taken', () => {
     expect(ids(hear('माझ्याकडे 1 एकर जमीन 40 हजार वर्षाला भाड्याने आहे'))).toContain('cost-had-part');
+  });
+});
+
+describe('ground kept in a talk', () => {
+  it('goes with the offer of a lease or a purchase on a farm without saved land', () => {
+    const bare = farmOf(null);
+    const talk = { goal: 'none', without: [], skipped: [], land: { areaSqm: 12141, reservedSqm: 4047 } };
+    for (const [said, kind] of [['lease 1 acre at 40000 a year', 'lease'], ['buy 1 acre for 10 lakh', 'buy']]) {
+      const { offer } = hear(said, bare, { talk });
+      expect(offer).toEqual([{ action: 'landArea', to: 16188 }, { action: 'landReserved', to: 4047 }, { action: 'landParts', to: [expect.objectContaining({ kind })] }]);
+      const done = applyActions(bare, offer!);
+      expect(done.ok && done.farm.config.land).toMatchObject({ areaSqm: 16188, reservedSqm: 4047 });
+    }
   });
 });
 

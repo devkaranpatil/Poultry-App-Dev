@@ -60,7 +60,10 @@ const halfType = (input: HTMLElement, value: string) => {
 };
 const rent = (n: number) => box(en('land.cost.rent'), piece(n));
 const click = (name: string, within_: HTMLElement) => fireEvent.click(within(within_).getByRole('button', { name }));
-const remove = (n: number) => click(en('land.cost.removePiece', { n }), piece(n));
+const remove = (n: number) => {
+  click(en('land.cost.removePiece', { n }), piece(n));
+  click(en('land.cost.groundKeep'), piece(n));
+};
 
 describe('a row never applies what was typed to another farm than the one it showed', () => {
   it('keeps a piece that was added while another was being typed', async () => {

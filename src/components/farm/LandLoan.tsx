@@ -11,17 +11,24 @@ import { termsProblem } from './landFigures';
 /** The instalments of a year after the months before repaying starts. */
 const normalYear = (plan: LoanPlan) => plan.installment * Math.min(plan.periodsPerYear, plan.terms.tenureYears * plan.periodsPerYear - plan.moratoriumPeriods);
 
-/** The farm's money against both loans, in the weakest year in which either asks for money: a year without sales is one. */
-function bothCover(shed: LoanPlan, land: LoanPlan[], yearCash: number): number | null {
+/**
+ * The farm's money against both loans in the weakest year that earns (null: nothing to pay), and what falls due in the
+ * years before the first sales, as a layer's first: no cover is worked out for those, the money itself is told.
+ */
+function bothCover(shed: LoanPlan, land: LoanPlan[], yearCash: number): { cover: number | null; beforeSales: number } {
   const plans = [shed, ...land];
   const count = Math.max(...plans.map((plan) => plan.years.length));
   const covers: number[] = [];
+  let beforeSales = 0;
   for (let year = 0; year < count; year += 1) {
     const paid = plans.reduce((sum, plan) => sum + (plan.years[year]?.debtService ?? 0), 0);
     const cash = shed.years[year]?.farmCash ?? yearCash;
-    if (paid > 0.005) covers.push(cash / paid);
+    if (!(paid > 0.005)) continue;
+    // A farm that earns nothing in any year has no such years: it is short.
+    if (cash === 0 && yearCash > 0) beforeSales += paid;
+    else covers.push(cash / paid);
   }
-  return covers.length ? Math.round(Math.min(...covers) * 100) / 100 : null;
+  return { cover: covers.length ? Math.round(Math.min(...covers) * 100) / 100 : null, beforeSales };
 }
 
 /** The loan for land under the sheds' loan: its instalments, both together, and what the banks ask. */
@@ -37,7 +44,7 @@ export function LandLoan({ parts, returns, shedTerms }: { parts: LandPart[]; ret
   const landYear = loans.reduce((sum, each) => sum + normalYear(each.plan), 0);
   const sameOften = loans.every((each) => each.plan.terms.frequency === shed.terms.frequency);
   const landOnce = loans.reduce((sum, each) => sum + each.plan.installment, 0);
-  const cover = loans.length ? bothCover(shed, loans.map((each) => each.plan), returns.annualRevenue - returns.annualOperatingCost) : null;
+  const { cover, beforeSales } = bothCover(shed, loans.map((each) => each.plan), returns.annualRevenue - returns.annualOperatingCost);
 
   return (
     <section data-testid="land-loan" aria-labelledby="land-loan-title" className="space-y-4">
@@ -85,7 +92,8 @@ export function LandLoan({ parts, returns, shedTerms }: { parts: LandPart[]; ret
                 {cover < 1 ? t('land.cost.loan.bothShort') : t('land.cost.loan.bothCover', { times: formatNumber(cover) })}
               </p>
             )}
-            <p className="text-copy-14 text-muted-foreground">{t('land.cost.loan.shedOnly')}</p>
+            {beforeSales > 0 ? <p>{t('land.cost.loan.beforeSales', { money: formatINR(beforeSales) })}</p> : null}
+            {shed.minDscr === null ? null : <p className="text-copy-14 text-muted-foreground">{t('land.cost.loan.shedOnly')}</p>}
           </div>
           <Banks loans={loans} />
         </>

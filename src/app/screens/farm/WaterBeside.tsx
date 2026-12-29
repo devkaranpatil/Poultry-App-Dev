@@ -59,7 +59,11 @@ function DripHelp({ land, areaSqm }: { land: FarmLand; areaSqm: number }) {
               {t('land.beside.dripLease', years)} {HELP.minLeaseYearsVerify ? <VerifyMark /> : null}
             </p>
           ) : null}
-          {own || long ? <p className="text-copy-16">{where ? `${where} ${share}` : share}</p> : null}
+          {own || long ? (
+            <p className="text-copy-16">
+              {where ? `${where} ${share}` : share} {leases.length === 0 ? <VerifyMark /> : null}
+            </p>
+          ) : null}
           <p className="text-copy-16">{t('land.beside.dripAgain', { years: HELP.notAgainForYears })}</p>
           <SourceNote source={cropSource('pdmc-2023')} />
         </>

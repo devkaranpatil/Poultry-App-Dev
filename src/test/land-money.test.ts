@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { applyActions, type FarmAction } from '@/lib/farmActions';
 import { change, startHistory, undo } from '@/lib/farmHistory';
 import type { FarmState } from '@/lib/farmState';
-import { farmTotals } from '@/lib/farmTotals';
+import { farmTotals, landBreakEven } from '@/lib/farmTotals';
 import { landKey, normalizeFarmLand } from '@/lib/houseRules';
 import { decodeShareParam, encodeShareParam } from '@/lib/configPersistence';
 import { poultryLoanTerms } from '@/lib/loan';
@@ -379,6 +379,16 @@ describe('what else reads the year', () => {
       expect(response.body.data.sections.find((each: { id: string }) => each.id === 'money').quantities.monthlyProfitInr).toBe(open);
       expect(buildSections(result, read).find((each: { id: string }) => each.id === 'money').quantities.monthlyProfitInr).toBe(open);
     }
+  });
+
+  it('has one break-even price: the what-if’s and the assistant’s are Pay’s', () => {
+    for (const [land, more] of [[FULL, {}], [undefined, {}], [FULL, { others: [{ ...config, id: 'h2', prices: {} }] }]] as Array<[FarmLand | undefined, object]>) {
+      const { result } = calc(land, more, PAYS);
+      const price = Math.round(landBreakEven(result as never)! * 100) / 100;
+      expect(figures(result).breakEvenPrice).toBe(price);
+      expect(buildProjectFacts(withLand(land, more), result).yearlyFigures.breakEvenPrice).toBe(price);
+    }
+    expect(figures(calc(FULL, {}, PAYS).result).breakEvenPrice).not.toBe(figures(calc(undefined, {}, PAYS).result).breakEvenPrice);
   });
 
   it('reaches the assistant as figures, without a word the farmer typed', () => {

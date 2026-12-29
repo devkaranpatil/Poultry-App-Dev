@@ -1,15 +1,17 @@
-import { useEffect, useMemo, useState, type FocusEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FocusEvent, type MouseEvent } from 'react';
 import { CheckCircle2, XCircle } from 'lucide-react';
 import { useFarm } from '@/context/FarmWorkspaceContext';
 import { useI18n } from '@/context/I18nContext';
 import { applyActions, type ActionResult, type FarmAction, type Refusal } from '@/lib/farmActions';
-import { areaWords, houseLabel, squarePlotSqm } from '@/lib/farmLand';
+import { areaWords, houseLabel, landShortage } from '@/lib/farmLand';
 import { formatNumber } from '@/lib/format';
 import { LAND_LIMITS } from '@/lib/houseRules';
 import { fitOnLand } from '@/lib/landFit';
 import { piecesOf } from '@/lib/landPieces';
 import { houseFootprints, houses } from '@/lib/shedGroups';
 import { SQM_PER_ACRE, SQM_PER_SQFT } from '@/lib/startAnswers';
+import { nameOfUse, usesLost, type LostUse } from '@/lib/usesLost';
+import { UsesLost } from './UsesLost';
 import { Button } from '../../ui/Button';
 import { Choices } from '../../ui/Choices';
 import { LandPlan } from '../../ui/LandPlan';
@@ -20,7 +22,7 @@ import { moreThanANumber, typedNumber } from './typedNumber';
 import { SAME, finishDraft, useDraft, useFinishOnClose, type Verdict } from './useDraft';
 
 /** What the last change cut. `byHand`: the farmer made the kept ground smaller; `profit`: a use that was cut had one. */
-type Cuts = Pick<Extract<ActionResult, { ok: true }>, 'reserveCut' | 'partsCut'> & { byHand?: boolean; profit?: boolean };
+type Cuts = Pick<Extract<ActionResult, { ok: true }>, 'reserveCut' | 'partsCut'> & { byHand?: boolean; profit?: boolean; lost?: LostUse[] };
 type Field = 'area' | 'reserved' | 'sides';
 
 const CUT_BOX = 'rounded-xl border border-warning/50 bg-warning/10 p-3 text-copy-15';
@@ -99,7 +101,7 @@ export function LandPart() {
     // Uses are cut from the last one: each keeps its place.
     const after = result.farm.config.land?.uses ?? [];
     const profit = before.some((use, i) => Boolean(use.profitInrPerYear) && (after[i]?.areaSqm ?? 0) < use.areaSqm - 0.001);
-    setCut({ reserveCut, partsCut, byHand: action === 'landReserved', profit });
+    setCut({ reserveCut, partsCut, byHand: action === 'landReserved', profit, lost: usesLost(before, after) });
     // A new area takes the place of a refused pair of sides, and the other way about.
     if (action === 'landArea') sides.drop();
     if (action === 'landLength') area.drop();
@@ -137,8 +139,28 @@ export function LandPart() {
     if (!event.currentTarget.contains(event.relatedTarget)) finishSides();
   };
 
+  // Leased and bought ground and the crops go with the land: that is said, by name, before it goes.
+  const [removing, setRemoving] = useState(false);
+  const askedRemove = useRef(false);
+  useEffect(() => {
+    if (removing) document.getElementById('land-remove-cancel')?.focus();
+    else if (askedRemove.current) document.getElementById('land-remove')?.focus();
+    askedRemove.current = removing;
+  }, [removing]);
+  const goesToo = [
+    ...(land?.parts ?? []).map((part) => `${t(`land.uses.${part.kind}`)} ${amounts.words(part.areaSqm)}`),
+    ...(land?.uses ?? []).map((use) => `${nameOfUse(use, t)} ${amounts.words(use.areaSqm)}`),
+  ];
+  const removeLand = (event: MouseEvent) => {
+    setRemoving(false);
+    askedRemove.current = false;
+    make([{ action: 'landArea', to: null }]);
+    // The button pressed goes with the land; a tap does not go to the field, which would open the keypad.
+    if (event.detail === 0) document.getElementById('land-area')?.focus();
+  };
+
   const fit = useMemo(() => (land ? fitOnLand(land, houseFootprints(config)) : null), [land, config]);
-  const square = useMemo(() => (fit && !fit.fits ? squarePlotSqm(config) : null), [fit, config]);
+  const { missing, squareSqm: square } = useMemo(() => landShortage(config), [config]);
   // Only ground with a use or a tenure is drawn piece by piece; a farm without is drawn as before.
   const pieces = useMemo(() => (fit && land && (land.uses || land.parts) ? piecesOf(fit, land) : undefined), [fit, land]);
   const { reserveCut, partsCut } = cut;
@@ -216,10 +238,13 @@ export function LandPart() {
         </p>
       ) : null}
       {reserveCut?.uses && (land?.reservedSqm ?? 0) === reserveCut.to ? (
-        <p role="status" data-testid="land-uses-cut" className={CUT_BOX}>
-          {reserveCut.uses.to > 0 ? t('land.beside.usesCut', { from: amounts.words(reserveCut.uses.from), to: amounts.words(reserveCut.uses.to) }) : t('land.beside.usesRemoved')}
-          {cut.profit ? ` ${t(reserveCut.uses.to > 0 ? 'land.beside.profitCut' : 'land.beside.profitGone')}` : null}
-        </p>
+        <div role="status" data-testid="land-uses-cut" className={CUT_BOX}>
+          <p>
+            {reserveCut.uses.to > 0 ? t('land.beside.usesCut', { from: amounts.words(reserveCut.uses.from), to: amounts.words(reserveCut.uses.to) }) : t('land.beside.usesRemoved')}
+            {cut.profit ? ` ${t(reserveCut.uses.to > 0 ? 'land.beside.profitCut' : 'land.beside.profitGone')}` : null}
+          </p>
+          {cut.lost?.length ? <UsesLost lost={cut.lost} unit={unit} /> : null}
+        </div>
       ) : null}
       {partsCut && (land?.parts ?? []).reduce((sum, part) => sum + part.areaSqm, 0) <= partsCut.to + 0.5 ? (
         <p role="status" data-testid="land-parts-cut" className={CUT_BOX}>
@@ -235,6 +260,7 @@ export function LandPart() {
               <span>{fit.fits ? (sheds === 1 ? t('land.screen.fitsOne') : t('land.screen.fits', { n: formatNumber(sheds) })) : t('land.screen.unfit', { k: formatNumber(fit.unplaced), n: formatNumber(sheds) })}</span>
             </p>
             {fit.fits ? null : <p className="text-copy-15">{t('land.screen.unfitDo')}</p>}
+            {missing > 0 ? <p className="text-copy-15 font-semibold">{t('land.screen.shortSquare', { area: areaWords(missing, t) })}</p> : null}
             {square !== null ? <p className="text-copy-15">{t('land.screen.squareHolds', { area: areaWords(square, t) })}</p> : null}
           </div>
           <LandPlan
@@ -244,9 +270,19 @@ export function LandPart() {
             openHouseId={config.id}
             onOpenHouse={(id) => act([{ action: 'openHouse', to: id }])}
           />
-          <Button kind="plain" onClick={() => make([{ action: 'landArea', to: null }])}>
-            {t('land.screen.removeLand')}
-          </Button>
+          {removing && goesToo.length > 0 ? (
+            <div role="group" aria-labelledby="land-remove-words" data-testid="land-remove-ask" className={`space-y-2 ${CUT_BOX}`}>
+              <p id="land-remove-words" className="break-words font-semibold">{t('land.screen.removeAlso', { list: goesToo.join(', ') })}</p>
+              <div className="flex flex-wrap gap-2">
+                <Button kind="plain" onClick={removeLand}>{t('land.screen.removeAll')}</Button>
+                <Button id="land-remove-cancel" kind="quiet" onClick={() => setRemoving(false)}>{t('land.cost.cancel')}</Button>
+              </div>
+            </div>
+          ) : (
+            <Button id="land-remove" kind="plain" onClick={(event) => (goesToo.length > 0 ? setRemoving(true) : removeLand(event))}>
+              {t('land.screen.removeLand')}
+            </Button>
+          )}
         </>
       ) : (
         <p className="rounded-2xl bg-secondary p-4 text-copy-16">{t('land.view.noLand')}</p>

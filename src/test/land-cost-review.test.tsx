@@ -13,7 +13,9 @@ import { SHARE_PARAM, decodeShareParam, saveDraft, loadDraft } from '@/lib/confi
 import { farmFinancials, farmTotals } from '@/lib/farmTotals';
 import { formatINR, formatINRCompact, formatNumber } from '@/lib/format';
 import { clearGuestFarm } from '@/lib/guestFarm';
-import { poultryLoanTerms } from '@/lib/loan';
+import { saveOpenFarm } from '@/lib/openFarm';
+import { landLoan } from '@/lib/landCost';
+import { computeLoanPlan, poultryLoanTerms } from '@/lib/loan';
 import { defaultPoultryAssumptions } from '@/lib/poultryFinance';
 import { birdsOnFarm } from '@/lib/shedGroups';
 import { buildYearPlan } from '@/lib/yearPlan';
@@ -61,11 +63,29 @@ const byId = (id: string) => document.getElementById(id) as HTMLInputElement;
 const piece = (n: number) => screen.getByTestId(`land-piece-${n}`);
 
 describe('the weakest year of both loans', () => {
-  it('counts a year in which the sheds earn nothing and money is due', () => {
+  it('tells the money due before the first sales, and judges a good farm by the years that earn', () => {
     const layer = farm(undefined, { birdType: 'layer-cage', housingSystem: 'open-sided', feedingSystem: 'trough' });
     const { returns } = sampleResult(layer);
     alone(<LandLoan parts={[{ ...BUY, loan: LOAN }]} returns={{ ...returns, annualRevenue: returns.annualOperatingCost + 9e7 }} shedTerms={poultryLoanTerms('layer-cage')} />);
-    expect(screen.getByTestId('both-loans')).toHaveTextContent(en('land.cost.loan.bothShort'));
+    const both = screen.getByTestId('both-loans');
+    expect(both).not.toHaveTextContent(en('land.cost.loan.bothShort'));
+    // The land loan's first two half-yearly payments, and the interest of the sheds' loan before its instalments.
+    const shed = computeLoanPlan(returns.capitalCost, returns.subsidyAmount, returns, poultryLoanTerms('layer-cage'));
+    const due = shed.years[0].debtService + landLoan({ ...BUY, loan: LOAN })!.years[0].debtService;
+    expect(shed.years[0].farmCash).toBe(0);
+    expect(due).toBeGreaterThan(0);
+    expect(both).toHaveTextContent(en('land.cost.loan.beforeSales', { money: formatINR(due) }));
+  });
+
+  it('still says a farm that earns too little does not pay both, with or without a year before sales', () => {
+    for (const birdType of ['layer-cage', 'broiler'] as const) {
+      const { returns } = sampleResult(farm(undefined, birdType === 'broiler' ? {} : { birdType, housingSystem: 'open-sided', feedingSystem: 'trough' }));
+      for (const more of [1000, 0, -5000]) {
+        const { unmount } = alone(<LandLoan parts={[{ ...BUY, loan: LOAN }]} returns={{ ...returns, annualRevenue: returns.annualOperatingCost + more }} shedTerms={poultryLoanTerms(birdType)} />);
+        expect(screen.getByTestId('both-loans')).toHaveTextContent(en('land.cost.loan.bothShort'));
+        unmount();
+      }
+    }
   });
 
   it('works out no loan whose terms are not whole, and says why', () => {
@@ -83,11 +103,39 @@ describe('the weakest year of both loans', () => {
     expect(screen.getByTestId('land-loan')).not.toHaveTextContent(en('land.cost.loan.needsPrice', { n: 1 }));
   });
 
+  it('starts with no rent when one of the leases has none, and takes a rent of 0 as a rent', () => {
+    const { unmount } = alone(<LandCompare parts={[{ ...LEASE, rentInrPerYear: 40000 }, { ...LEASE, areaSqm: 2 * ACRE }]} missingSqm={0} unit="acres" />);
+    expect(byId('compare-rent')).toHaveValue('');
+    unmount();
+    alone(<LandCompare parts={[{ ...LEASE, rentInrPerYear: 0 }]} missingSqm={0} unit="acres" />);
+    expect(byId('compare-rent')).toHaveValue('0');
+    enter(byId('compare-years'), '10');
+    expect(screen.getByTestId('land-compare')).not.toHaveTextContent(en('land.cost.needRent'));
+  });
+
   it('compares a price of 0 too', () => {
     alone(<LandCompare parts={[{ ...LEASE, rentInrPerYear: 100 }]} missingSqm={0} unit="acres" />);
     enter(byId('compare-years'), '10');
     enter(byId('compare-price'), '0');
     expect(screen.getByTestId('land-compare')).not.toHaveTextContent(en('land.cost.needPrice'));
+  });
+});
+
+describe('a lease and the shed loan', () => {
+  it('warns that the lease ends first only when there is a loan', async () => {
+    const short = farm({ areaSqm: 3 * ACRE, parts: [{ ...LEASE, leaseYears: 3, rentInrPerYear: 40000 }] });
+    const said = /shed loan is/;
+    for (const loanSharePct of [70, 0]) {
+      window.localStorage.clear();
+      window.localStorage.setItem('farm.locale', 'en');
+      saveDraft(short);
+      saveOpenFarm({ id: 'here', owner: 'u1', onServer: true, updatedAt: 'v1', dirty: false, name: 'Here', config: short, assumptions: {}, loanTerms: { ...poultryLoanTerms('broiler'), loanSharePct } });
+      const { unmount } = renderFarm('/farm/money/cost', { signedIn: true });
+      const section = await screen.findByTestId('land-money', {}, { timeout: 5000 });
+      if (loanSharePct) expect(section).toHaveTextContent(said);
+      else expect(section).not.toHaveTextContent(said);
+      unmount();
+    }
   });
 });
 
@@ -139,6 +187,7 @@ describe('the pieces', () => {
     fireEvent.click(within(screen.getByTestId('land-money')).getByRole('radio', { name: en('start.land.hectares') }));
     expect(byId('land-piece-1-loanSharePct').value).toBe('80');
     fireEvent.click(within(piece(2)).getByRole('button', { name: en('land.cost.removePiece', { n: 2 }) }));
+    fireEvent.click(within(piece(2)).getByRole('button', { name: en('land.cost.groundKeep') }));
     await waitFor(() => expect(screen.queryByTestId('land-piece-2')).toBeNull());
     expect(byId('land-piece-1-loanSharePct').value).toBe('80');
   });
@@ -147,6 +196,7 @@ describe('the pieces', () => {
     await open('cost', farm({ areaSqm: 5 * ACRE, parts: [BUY, { ...BUY, priceInr: 900000 }] }));
     halfLoan();
     fireEvent.click(within(piece(1)).getByRole('button', { name: en('land.cost.removePiece', { n: 1 }) }));
+    fireEvent.click(within(piece(1)).getByRole('button', { name: en('land.cost.groundKeep') }));
     await waitFor(() => expect(screen.queryByTestId('land-piece-2')).toBeNull());
     expect(byId('land-piece-1-loanSharePct')).toBeNull();
   });

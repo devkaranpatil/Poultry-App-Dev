@@ -30,6 +30,7 @@ import { paybackChance, useRiskSimulation } from '@/hooks/useRiskSimulation';
 import { ExportPanel } from '@/components/farm/ExportPanel';
 import { DistrictClimateCard, HeatStressCard, NabardCard, SchemesCard, SitingChecklist } from '@/components/farm/ReferenceCards';
 import { Block, Figures, FinishDesignFirst, StepError, StepPage } from './StepPage';
+import { WaitingForNet } from './waiting';
 import { Labelled } from './Explain';
 import { MoreDetails } from './MoreDetails';
 import { SummaryStep } from './SummaryStep';
@@ -45,6 +46,8 @@ export interface StepViewsProps {
   result: CalculationResult | null;
   isLoading: boolean;
   calculationError: string | null;
+  /** The figures shown are from before the last change, which waits for the internet. */
+  waiting?: boolean;
   onRetry: () => void;
   /** The design is complete enough to calculate. */
   ready: boolean;
@@ -91,7 +94,11 @@ export function StepViews(props: StepViewsProps) {
       </StepPage>
     );
   }
-  return <Page {...props} result={result as CalculationResult} financials={financials as PoultryReturns} />;
+  return (
+    <WaitingForNet.Provider value={props.waiting ? onRetry : null}>
+      <Page {...props} result={result as CalculationResult} financials={financials as PoultryReturns} />
+    </WaitingForNet.Provider>
+  );
 }
 
 type ReadyProps = StepViewsProps & { result: CalculationResult; financials: PoultryReturns };
