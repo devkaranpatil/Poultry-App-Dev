@@ -153,7 +153,10 @@ export function LandPart() {
   ];
   const removeLand = () => {
     setRemoving(false);
+    askedRemove.current = false;
     make([{ action: 'landArea', to: null }]);
+    // The button pressed goes with the land.
+    document.getElementById('land-area')?.focus();
   };
 
   const fit = useMemo(() => (land ? fitOnLand(land, houseFootprints(config)) : null), [land, config]);

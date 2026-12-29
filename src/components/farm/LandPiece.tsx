@@ -46,7 +46,7 @@ export function LandPiece({
   const [asking, setAsking] = useState(false);
   const asked = useRef(false);
   useEffect(() => {
-    if (asking) document.getElementById(`${id}-off`)?.focus();
+    if (asking) document.getElementById(`${id}-cancel`)?.focus();
     else if (asked.current) document.getElementById(`${id}-remove`)?.focus();
     asked.current = asking;
   }, [asking, id]);
@@ -135,6 +135,7 @@ export function LandPiece({
             <Button id={`${id}-off`} kind="plain" onClick={() => setProblem(onRemove(true))}>{t('land.cost.groundOff')}</Button>
             <Button kind="plain" onClick={() => setProblem(onRemove(false))}>{t('land.cost.groundKeep')}</Button>
             <Button
+              id={`${id}-cancel`}
               kind="quiet"
               onClick={() => {
                 setProblem(null);

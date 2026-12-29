@@ -131,9 +131,13 @@ export function VoiceBar({ guide, story, storyKey, leads = false, where, example
   // A long answer and the card under it scroll together. While more is out of sight below, that is said.
   const scroller = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState(false);
+  const moreButton = useRef<HTMLButtonElement>(null);
   const measure = useCallback(() => {
     const view = scroller.current;
-    setMore(Boolean(view) && view!.scrollHeight - view!.scrollTop - view!.clientHeight > 8);
+    const below = Boolean(view) && view!.scrollHeight - view!.scrollTop - view!.clientHeight > 8;
+    // The button goes once all has been seen: the keyboard goes to what it was scrolling.
+    if (!below && view && document.activeElement === moreButton.current) view.focus();
+    setMore(below);
   }, []);
   // A new answer is read from its top.
   useEffect(() => {
@@ -205,7 +209,7 @@ export function VoiceBar({ guide, story, storyKey, leads = false, where, example
               <X className="h-5 w-5" />
             </Button>
           </div>
-          <div ref={scroller} onScroll={measure} data-testid="guide-scroll" className="custom-scrollbar flex min-h-0 flex-col gap-2 overflow-y-auto overscroll-contain">
+          <div ref={scroller} tabIndex={-1} onScroll={measure} data-testid="guide-scroll" className="custom-scrollbar rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring flex min-h-0 flex-col gap-2 overflow-y-auto overscroll-contain">
             {guide.heard && !busy && !listening && (guide.undo || guide.question) ? (
               <p className="truncate px-1 text-label-13 text-muted-foreground" title={guide.heard} data-testid="guide-heard">“{guide.heard}”</p>
             ) : null}
@@ -227,7 +231,7 @@ export function VoiceBar({ guide, story, storyKey, leads = false, where, example
             ) : null}
           </div>
           {more ? (
-            <Button type="button" variant="ghost" className="min-h-11 shrink-0 rounded-full border border-border" onClick={() => scroller.current?.scrollBy({ top: scroller.current.clientHeight * 0.8 })}>
+            <Button ref={moreButton} type="button" variant="ghost" className="min-h-11 shrink-0 rounded-full border border-border" onClick={() => scroller.current?.scrollBy({ top: scroller.current.clientHeight * 0.8 })}>
               <ChevronDown aria-hidden />
               {t('guide.more')}
             </Button>

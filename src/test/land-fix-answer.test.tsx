@@ -64,4 +64,14 @@ describe('a long answer beside an offered farm', () => {
     act(() => void fireEvent.scroll(scroller));
     expect(screen.queryByRole('button', { name: translate('en', 'guide.more') })).toBeNull();
   });
+
+  it('hands the keyboard to the answer when the button goes', () => {
+    size(600, 200);
+    show();
+    const scroller = screen.getByTestId('guide-scroll');
+    screen.getByRole('button', { name: translate('en', 'guide.more') }).focus();
+    scroller.scrollTop = 400;
+    act(() => void fireEvent.scroll(scroller));
+    expect(document.activeElement).toBe(scroller);
+  });
 });
