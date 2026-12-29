@@ -174,7 +174,7 @@ describe('a crop is only offered', () => {
     const answer = hear('put maize on 10 guntha');
     expect(answer.offer).toEqual([{ action: 'landReserved', to: 1012 }, { action: 'landUses', to: [{ kind: 'crop', areaSqm: 1012, crop: 'maize' }] }]);
     expect(factOf(answer, 'cost-kept')).toMatchObject({ sqm: 1012, fromSqm: 0 });
-    expect(changeText(farmOf({ areaSqm: 4047 }), taken(oneAcre, answer.offer!), t)).toContain('Maize');
+    expect(changeText(farmOf({ areaSqm: 4047 }), taken(oneAcre, answer.offer!), t)).toContain('maize');
   });
 
   it('offers less when the sheds would no longer fit', () => {

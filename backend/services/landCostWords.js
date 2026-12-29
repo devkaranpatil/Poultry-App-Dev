@@ -83,7 +83,7 @@ means("spare", "remaining rest spare leftover left empty khali bachi bacha bachi
 means("shed", "shed sheds house houses coop", "शेड शेडच्या मुर्गीघर कोंबडीघर पोल्ट्री");
 means("bird", "bird birds chicken chickens hen hens broiler broilers layer layers poultry murgi murgiyon kombdi kombdya kombadi kombad kombdi", "पक्षी पक्ष्यांना पक्ष्यांचे मुर्गी मुर्गियों मुर्गियां कोंबडी कोंबडीचे कोंबडीचा कोंबडीची कोंबड्या कोंबड्यांचे कोंबड्यांना ब्रॉयलर लेयर");
 
-means("year", "year years yearly annual annually saal sal salana varsh varshala varshe varshi varshasathi varshancha", "साल सालाना वर्ष वर्षे वर्षाला वर्षांसाठी वर्षासाठी वर्षांचा वर्षांनी वर्षी दरवर्षी वार्षिक सालों बरस");
+means("year", "year years yearly annual annually annum saal sal salana varsh varshala varshe varshi varshasathi varshancha", "साल सालाना वर्ष वर्षे वर्षाला वर्षांसाठी वर्षासाठी वर्षांचा वर्षांनी वर्षी दरवर्षी वार्षिक सालों बरस");
 means("month", "month months monthly mahina mahine mahinyala masik", "महीना महीने महीनों महिना महिने महिन्याला महिन्याचे मासिक");
 means("per", "per prati har every each dar", "प्रति हर दर");
 means("article", "a an");
@@ -183,6 +183,8 @@ const PHRASES = [
   // "Do acre", "don lakh": two. Anywhere else "do" is the English word or "please".
   [/(?<![a-z])(?:do|don)(?= (?:acres?|ekar|ekad|guntha|gunthe|hectares?|lakh|lac|crore|karod|hazaar|hazar|hajar|sau|saal|sal|varsh|mahine)(?![a-z]))/g, "2"],
 ].map(([pattern, by]) => [new RegExp(fold(pattern.source), "g"), by]);
+/** "Actually, buy 1 acre": said to put oneself right, and nothing of the order. */
+const CORRECTING = new RegExp(fold("^(?:actually|asal (?:mein|me)|असल में|दरअसल|खरं तर|khar(?:a|e) tar) ?,? "));
 /** readNumbers knows lakh and crore, not every way of saying them. */
 const SPELT = [
   [/(?<![a-z])(?:karod|karor|carod|koti)(?![a-z])/g, "crore"],
@@ -203,6 +205,7 @@ const ODD_COMMA = (text) => (text.match(/\d[\d,]*,\d+/g) ?? []).some((number) =>
 function wordsIn(text) {
   let whole = tidy(text);
   if (MINUS.test(whole)) return null;
+  whole = whole.replace(CORRECTING, "");
   for (const [pattern, by] of [...PHRASES, ...SPELT]) whole = whole.replace(pattern, by);
   const isUnsure = WHAT_NOW.test(whole);
   whole = whole.replace(WHAT_NOW, "").replace(THIS_FARM, " ").replace(/\s+/g, " ").trim();
@@ -509,6 +512,13 @@ const isPutOnGround = (said) =>
 
 const isOnGround = (said) => isAreaThenCrop(said) || isPutOnGround(said);
 
+const IS = new RegExp(fold("^(?:is|hai|hain|है|हैं|aahe|ahe|आहे)$"));
+/** "My 1 acre land is on rent at 40,000 a year": the ground, how it is held, and "is". */
+function isOnRent(said) {
+  if (!isHeldByRent(said) || !said.some((each) => IS.test(each.word))) return false;
+  return said.every((each) => IS.test(each.word) || each.tag === "mine" || isSlot(each, "lease"));
+}
+
 /** "I have 2 acres on lease", never "for lease": that is ground to let. */
 function isHad(said, kind) {
   const line = lineOf(said);
@@ -670,6 +680,11 @@ function wishIn(text, said, whole, isUnsure) {
   if (!asked && HYPOTHETICAL.test(whole)) return null;
   if (has("lease", "buy")) {
     const kind = has("lease") ? "lease" : "buy";
+    // "My land is on rent" is ground taken as well as ground let: which, is asked.
+    if (kind === "lease" && isOwnGround && !isLetOut && !asked && !has("buy") && isOnRent(said)) {
+      const wish = orderFor("lease", said);
+      return wish && { ...wish, kind: "whose-lease" };
+    }
     // Ground of one's own is let or sold by these words, whoever would take it.
     if (isLetOut || isOwnGround) return null;
     if (kind === "lease" && !has("buy") && !asked && isHad(said, "lease")) {
@@ -715,6 +730,22 @@ function wishIn(text, said, whole, isUnsure) {
 /** What of a sentence can be read at all; null when a word of it is not known. */
 const readable = (text) => (typeof text === "string" && text.length <= MAX_CHARS && !ODD_COMMA(text) ? wordsIn(text) : null);
 
+/**
+ * A rent said with several years and no "a year" ("40,000 for 10 years"), which may be one year's: whether it is, is
+ * asked, so the sum is kept. `{ sum, per? }`, a rate turned into an acre's; null for any other sentence.
+ */
+function severalYears(text) {
+  const found = readable(text);
+  const area = found && areaIn(found.said);
+  const money = area && moneyIn(found.said, area.used);
+  if (!money?.sum || !(money.years > 1) || money.isYearly || money.isMonthly || money.isEveryFew) return null;
+  const forAcre = area.per ? ACRE_PRICE[area.per] : 1;
+  const sum = Math.round(money.sum.value * forAcre);
+  if (!forAcre || !(sum <= MAX_LAND_MONEY)) return null;
+  const per = area.per ? "acre" : isForAll(found.said, area, money.sum.at) ? "whole" : null;
+  return { sum, ...(per ? { per } : {}) };
+}
+
 /** The crops a sentence names, those the app has norms for apart from the others, and the area it says, if any. */
 function namedCrops(text) {
   const found = readable(text);
@@ -724,4 +755,4 @@ function namedCrops(text) {
   return { crops, others, ...(area?.areaSqm && !area.per ? { areaSqm: area.areaSqm } : {}) };
 }
 
-module.exports = { namedCrops, readLandCostWish };
+module.exports = { namedCrops, readLandCostWish, severalYears };

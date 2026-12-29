@@ -120,7 +120,7 @@ function piecesText(had: FarmConfig['land'], has: NonNullable<FarmConfig['land']
   if (JSON.stringify(uses) !== JSON.stringify(oldUses)) {
     const fresh = added(oldUses, uses);
     if (fresh.length > 0 && uses.length === oldUses.length + fresh.length) {
-      for (const use of fresh) said.push(t('land.talk.said.addedUse', { what: use.crop ? cropName(use.crop, t) : t(`land.uses.${use.kind}`), area: areaText(use.areaSqm, t, unit) }));
+      for (const use of fresh) said.push(t('land.talk.said.addedUse', { what: use.crop ? cropName(use.crop, t).toLowerCase() : t(`land.uses.${use.kind}`), area: areaText(use.areaSqm, t, unit) }));
     } else said.push(t('land.talk.said.uses', { area: areaText(areaOfAll(uses), t, unit) }));
   }
   return said;

@@ -26,18 +26,25 @@ export function missingText(land: FarmLand | null | undefined, t: TranslateFn): 
   return uncountedText(rents, prices, t);
 }
 
-/** Warnings that are read aloud; the other rules of leasing, with their Act, are on the screen only. */
-const SPOKEN_WARNINGS = new Set(['lease-years-missing', 'lease-shorter-than-loan', 'lease-shorter-than-scheme', 'lease-build-permission']);
-export const isShownOnly = (fact: FarmFact) => fact.id === 'cost-law-act' || (fact.id === 'cost-warn' && !SPOKEN_WARNINGS.has(String(fact.warn)));
+/** The server marks the warnings that are read aloud; the other rules of leasing, with their Act, are on the screen only. */
+export const isShownOnly = (fact: FarmFact) => fact.id === 'cost-law-act' || (fact.id === 'cost-warn' && !fact.spoken);
+
+/** A capital to begin with; Devanagari has none and is left as it is. */
+const capital = (said: string) => said.charAt(0).toUpperCase() + said.slice(1);
 
 export function costFactText(fact: FarmFact, t: TranslateFn, area: (sqm: number) => string): string {
+  return capital(wordsFor(fact, t, area));
+}
+
+function wordsFor(fact: FarmFact, t: TranslateFn, area: (sqm: number) => string): string {
   const say = (key: string, vars?: Record<string, string | number>) => t(`land.talk.${key}`, vars);
   const num = (key: string) => formatNumber(Number(fact[key]));
   const money = (key: string) => formatINR(Number(fact[key]));
   const ground = (key = 'areaSqm') => area(Number(fact[key]));
   const year = (key: string) => t(Number(fact[key]) < 0 ? 'assist.loss' : 'assist.profit', { amount: formatINR(Math.abs(Number(fact[key]))) });
-  const crop = () => cropName(fact.crop, t);
-  const join = (...said: string[]) => said.filter(Boolean).join(' ');
+  // A crop inside a sentence is small; a sentence that begins with it gets its capital back.
+  const crop = () => cropName(fact.crop, t).toLowerCase();
+  const join = (...said: string[]) => said.filter(Boolean).map(capital).join(' ');
   const list = (group: string, ids: unknown) => (ids as string[]).map((id) => say(`${group}.${id}`)).join(', ');
   const both = (group: string, ids: unknown) => (ids as string[]).map((id) => say(`${group}.${id}`)).join(` ${say('and')} `);
 
@@ -115,6 +122,8 @@ export function costFactText(fact: FarmFact, t: TranslateFn, area: (sqm: number)
       return say('needRent', { area: ground() });
     case 'cost-need-price':
       return say('needPrice', { area: ground() });
+    case 'cost-need-both':
+      return say('needBoth', { area: ground() });
     case 'cost-compare-lease':
       return say('compareLease', { area: ground(), years: num('years'), each: money('perYearInr'), all: money('inAllInr') });
     case 'cost-compare-buy':

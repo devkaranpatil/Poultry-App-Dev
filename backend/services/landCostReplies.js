@@ -8,7 +8,7 @@ const { landLimit } = require("./landTalk");
 const { readLandWish, readSides } = require("./landWords");
 const { readLand: spokenLand } = require("./talk");
 const { readLand } = require("./poultry/landFit");
-const { landAreaSqm } = require("./poultry/shedLayout");
+const { landAreaSqm, SQM_PER_ACRE } = require("./poultry/shedLayout");
 const { fold, readNumbers, tidy } = require("./spokenNumbers");
 
 /** The longest a question's words may be (validators/requestSchemas.js), and the longest answer read. */
@@ -17,7 +17,10 @@ const MAX_ANSWER = 120;
 
 /* ------------------------------ questions ------------------------------ */
 
-const CHOICES_OF = { "land-cost-per": ["per-acre", "in-all"] };
+const CHOICES_OF = { "land-cost-per": ["per-acre", "in-all"], "land-cost-yearly": ["one-year", "all-years"], "land-cost-whose": ["taken", "given"] };
+/** The square metres of one of each unit a rate is said for. */
+const UNIT_SQM = { acre: SQM_PER_ACRE, guntha: SQM_PER_ACRE / 40, hectare: 10000, sqft: 1 / 10.7639 };
+const PER = new Set([...Object.keys(UNIT_SQM), "whole"]);
 const tooLong = { kind: "tell", facts: [{ id: "cost-say-shorter" }] };
 
 function ask(id, sentence, given) {
@@ -37,7 +40,7 @@ function givenOf(line) {
   } catch {
     return {};
   }
-  const { areaSqm, ownSqm, ownLengthM, ownWidthM, rentInrPerYear, priceInr, leaseYears, per, rentWhole, priceWhole, again } = read ?? {};
+  const { areaSqm, ownSqm, ownLengthM, ownWidthM, rentInrPerYear, priceInr, leaseYears, per, rentWhole, priceWhole, again, sum, noLand, whose } = read ?? {};
   const { min, max } = LAND_LIMITS.areaSqm;
   const side = (value) => within(value, LAND_LIMITS.side.min, LAND_LIMITS.side.max);
   return {
@@ -47,7 +50,10 @@ function givenOf(line) {
     ...(within(rentInrPerYear, 0, LAND_MONEY.max) ? { rentInrPerYear } : {}),
     ...(within(priceInr, 0, LAND_MONEY.max) ? { priceInr } : {}),
     ...(within(leaseYears, 1, 99) ? { leaseYears } : {}),
-    ...(per === "acre" || per === "whole" ? { per } : {}),
+    ...(PER.has(per) ? { per } : {}),
+    ...(within(sum, 0, LAND_MONEY.max) ? { sum } : {}),
+    ...(noLand === true ? { noLand } : {}),
+    ...(whose === "taken" ? { whose } : {}),
     ...(rentWhole === true ? { rentWhole } : {}),
     ...(priceWhole === true ? { priceWhole } : {}),
     ...(again === true ? { again } : {}),
@@ -72,7 +78,7 @@ const CURRENCY = set("rs rupees rupee rupaye rupiya rupye inr रुपये �
 const SCALE = set("k thousand lakh lakhs lac lacs laakh crore crores hazar hazaar hajar karod हजार लाख करोड करोड़ कोटी");
 const RATE = set("per each every har prati प्रति हर दर प्रत्येक एका");
 const RATE_UNIT = set("ekri एकरी hektari हेक्टरी एकराला गुंठ्याला");
-const YEAR = set("year years yearly annual annually saal sal salana varsh varshala varshe varshi साल सालाना वर्ष वर्षे वर्षाला वर्षाचे वर्षाचा वर्षी वर्षांसाठी वर्षांचा बरस सालों");
+const YEAR = set("year years yearly annual annually annum saal sal salana varsh varshala varshe varshi साल सालाना वर्ष वर्षे वर्षाला वर्षाचे वर्षाचा वर्षी वर्षांसाठी वर्षांचा बरस सालों");
 const MONTH = set("month months monthly mahina mahine महीना महीने महिना महिने महिन्याला");
 const LEASE_WORDS = set("rent rental lease leasing kiraya kiraye kiraaya bhada bhade bhaada theka patta किराया किराये किराए भाड़ा भाडे भाडं भाड्याने पट्टा पट्टे लीज");
 const BUY_WORDS = set("price cost rate buy buying purchase kimat keemat kimmat daam dam kharidi vikat कीमत क़ीमत दाम किंमत भाव खरीद खरीदने विकत खरेदी");
@@ -86,11 +92,49 @@ const HAVE = set("i we have got my our mera meri mere hamara apna paas pas majha
 
 const ACRES = set("acre acres एकड़ एकड एकर एकरला एकराला एकरी ekri");
 const MINUS = /(?:^|\s)[-−]\s*\d/;
+
+const GUNTHAS = set("guntha गुंठा गुंठे गुंठ्याला गुंठ्याचे");
+const HECTARES = set("hectare hectares हेक्टर हेक्टेयर hektari हेक्टरी");
+const SQUARE = set("sq square वर्ग चौरस");
+const FEET = set("sqft ft feet foot फुट");
+const METRES = set("meter metre meters metres");
+/** The unit a word names: "other" for one no price is worked out for, null for no unit and for the "ft" of "sq ft". */
+function unitAt(found, i) {
+  const word = found[i]?.word;
+  if (word === undefined) return null;
+  if (ACRES.has(word)) return "acre";
+  if (GUNTHAS.has(word)) return "guntha";
+  if (HECTARES.has(word)) return "hectare";
+  if (SQUARE.has(word)) return FEET.has(found[i + 1]?.word) ? "sqft" : "other";
+  if (FEET.has(word)) return SQUARE.has(found[i - 1]?.word) ? null : "sqft";
+  return METRES.has(word) && !SQUARE.has(found[i - 1]?.word) ? "other" : null;
+}
+
+/**
+ * How many of a unit this ground is. The area is kept in whole square metres, so the roundest count that is within one
+ * of them is the one that was said: 20 guntha, and not 19.996.
+ */
+function unitsIn(areaSqm, per) {
+  // Acres as everywhere else, to three places.
+  if (per === "acre") return Math.round((areaSqm / SQM_PER_ACRE) * 1000) / 1000;
+  const exact = areaSqm / UNIT_SQM[per];
+  for (const step of [1000, 100, 10, 1]) {
+    const count = Math.round(exact / step) * step;
+    if (count > 0 && Math.abs(count * UNIT_SQM[per] - areaSqm) < 0.6) return count;
+  }
+  return Math.round(exact * 10000) / 10000;
+}
+
+/** A rate turned into an acre's, which is what the comparison works in. */
+const perAcre = (amount, per) => Math.round(amount * (UNIT_SQM.acre / UNIT_SQM[per]));
+const ONE_OF_A_UNIT = new RegExp(fold("(lakhs?|lacs?|crores?|thousand|hazaar|hazar|hajar|लाख|हजार|करोड|कोटी|रुपये|rupees|rs) (?:ek|one|एक) (?=(?:acre|ekar|guntha|gunthe|hectare|एकड|एकर|गुंठ|हेक्ट))"), "g");
 /** The words of an answer, tidied: "do acre" is two acres, "rs." and "/-" are rupees. Null when it is too long. */
 function plain(text) {
   if (typeof text !== "string" || text.length > MAX_ANSWER) return null;
   return tidy(text)
     .replace(/₹|(?<![a-z])rs\./g, " rs ")
+    // "5 lakh ek guntha ka": a sum and then one of a unit, not five lakh and one.
+    .replace(ONE_OF_A_UNIT, "$1 per ")
     .replace(/\/-/g, " ")
     .replace(/\//g, " per ")
     .replace(/(?<![a-z])(?:do|don)(?= (?:acres?|ekar|ekad|ekkar|guntha|gunthe|gunthas|gunta|hectares?|lakh|lac|hazar|hazaar|hajar|saal|sal|years?)(?![a-z]))/g, "2")
@@ -134,35 +178,61 @@ function readMoney(kind, text) {
   const has = (words) => found.some((each) => isWord(each) && words.has(each.word));
   let sum = null;
   let years = null;
-  let isForGround = false;
+  let sumAt = -1;
+  /** The ground the sum was said for, in square metres: "10 lakh for 2 acres". */
+  let forSqm = null;
   for (const [i, each] of found.entries()) {
     if (each.value === undefined) continue;
     const [before, after] = [found[i - 1]?.word, found[i + 1]?.word];
-    if (UNITS.has(after) && !each.isSum && each.value < 1000) isForGround = each.value !== 1 || before === "for";
+    if (UNITS.has(after) && !each.isSum && each.value < 1000) {
+      const unit = unitAt(found, i + 1);
+      // "Ek guntha ka" is a rate, taken below; "for 1 guntha" and "2 acres" name the ground.
+      if (each.value !== 1 || before === "for") forSqm = (forSqm ?? 0) + each.value * (UNIT_SQM[unit] ?? 0);
+    }
     else if (YEAR.has(after) && !each.isSum && Number.isInteger(each.value) && each.value >= 1 && each.value <= 99 && !RATE.has(before)) years = each.value;
     else if (sum) return { again: true };
-    else sum = { ...each, isMoney: each.isSum || CURRENCY.has(before) || CURRENCY.has(after) || each.value >= 1000 };
+    else [sum, sumAt] = [{ ...each, isMoney: each.isSum || CURRENCY.has(before) || CURRENCY.has(after) || each.value >= 1000 }, i];
   }
   if (!sum) return years ? { years } : null;
   if (!sum.isMoney) return { again: true };
   // With years and no "a year", a sum may be for all of them.
   const isYearly = has(YEAR) && (years === null || found.some((each, i) => YEAR.has(each.word) && found[i - 1]?.value === undefined));
   const isMonthly = has(MONTH);
-  if (kind === "lease" && years !== null && !isYearly && !isMonthly) return { again: true };
+  const isSeveral = kind === "lease" && years > 1 && !isYearly && !isMonthly;
+  if (kind === "lease" && years !== null && !isYearly && !isMonthly && !isSeveral) return { again: true };
   if (kind === "buy" && (isMonthly || (has(YEAR) && years === null))) return { again: true };
   const amount = Math.round(sum.value * (kind === "lease" && isMonthly ? 12 : 1));
   if (!(amount >= 0 && amount <= LAND_MONEY.max)) return { again: true };
-  const rate = found.some((each, i) => RATE_UNIT.has(each.word) || (UNITS.has(each.word) && (RATE.has(found[i - 1]?.word) || /^(?:a|an)$/.test(found[i - 1]?.word ?? ""))) || (RATE.has(each.word) && UNITS.has(found[i + 1]?.word)));
-  // Only an acre's rate can be taken: a price per guntha is another sum.
-  if (rate && !has(ACRES)) return { again: true };
-  const whole = has(WHOLE) || isForGround;
-  return { amount, ...(rate ? { per: "acre" } : whole ? { per: "whole" } : {}), ...(years ? { years } : {}) };
+  // A unit with "per", "a" or no count before it names a rate; an acre's only where the words make it one.
+  const rates = new Set();
+  for (const [i, each] of found.entries()) {
+    const unit = unitAt(found, i);
+    if (!unit) continue;
+    const before = found[i - 1];
+    const isMarked = RATE_UNIT.has(each.word) || RATE.has(before?.word) || /^(?:a|an)$/.test(before?.word ?? "");
+    // The sum itself counts nothing: "50000 गुंठ्याचे".
+    const isCounted = before?.value !== undefined && i - 1 !== sumAt && !(before.value === 1 && found[i - 2]?.word !== "for");
+    if (isMarked || (unit !== "acre" && !isCounted)) rates.add(unit);
+  }
+  if (rates.size > 1 || rates.has("other")) return { again: true };
+  const [rate] = rates;
+  const whole = has(WHOLE) || forSqm !== null;
+  const per = rate ?? (whole ? "whole" : undefined);
+  // Several years and no "a year": whether it is one year's is asked.
+  if (isSeveral) return { again: true, several: { sum: amount, years, ...(per ? { per } : {}) } };
+  return { amount, ...(per ? { per } : {}), ...(years ? { years } : {}), ...(forSqm === null || rate ? {} : { forSqm }) };
 }
 
-/** "Each acre, or all of it?": "acre", "whole", or null when the words do not say which. */
+/** Whether a sum said for some ground is said for this ground. */
+const isForOther = (money, areaSqm) => money.forSqm !== undefined && Math.abs(money.forSqm - areaSqm) >= 2;
+
+/** "No, per acre": the no puts us right and refuses nothing, when something is said after it. */
+const CORRECTION = new RegExp(fold("^(?:no|nahi|nahin|nako|नहीं|नाही|नको) ?[,.।] ?(?=\\S)"));
+
+/** "Each acre, or all of it?": the unit of the rate ("acre", "guntha"...), "whole", or null when the words do not say. */
 function readPer(text, areaSqm) {
-  const said = plain(text);
-  if (said === null) return null;
+  const said = plain(text)?.replace(CORRECTION, "");
+  if (said === undefined) return null;
   if (said === "per-acre" || said === "in-all") return said === "per-acre" ? "acre" : "whole";
   const found = pieces(said);
   if (!allIn(found, UNITS, CURRENCY, RATE, RATE_UNIT, WHOLE, SMALL)) return null;
@@ -171,7 +241,11 @@ function readPer(text, areaSqm) {
   // "एकराचे", "acre ka": of one acre. A number that is not one and not this ground says nothing.
   const isOdd = found.some((each, i) => each.value !== undefined && each.value !== 1 && !(UNITS.has(found[i + 1]?.word) && isThisArea(each.value, found[i + 1].word, areaSqm)));
   if (isOdd || isWhole === isRate) return isWhole && !isOdd && !found.some((each) => RATE.has(each.word)) ? "whole" : null;
-  return isRate ? "acre" : "whole";
+  if (!isRate) return "whole";
+  const rates = new Set(found.map((_, i) => unitAt(found, i)).filter(Boolean));
+  if (rates.size > 1 || rates.has("other")) return null;
+  const [rate = "acre"] = rates;
+  return rate;
 }
 
 function isThisArea(value, unit, areaSqm) {
@@ -224,9 +298,9 @@ function readArea(text) {
 
 /**
  * The rent, the price and the years said to compare, one or several at once ("40000 rent, 15 lakh price, 10 years").
- * `asked` is the figure the question was about. Null when any part is no such figure.
+ * `asked` is the figure the question was about, `areaSqm` the ground compared. Null when any part is no such figure.
  */
-function readCompare(asked, text) {
+function readCompare(asked, text, areaSqm) {
   if (typeof text !== "string" || text.length > MAX_ANSWER) return null;
   const parts = text.split(/[,;](?!\d)|(?<![\p{L}\p{M}])(?:and|ani|aur|और|आणि|व)(?![\p{L}\p{M}])/u).filter((part) => part.trim());
   const found = {};
@@ -242,15 +316,43 @@ function readCompare(asked, text) {
     if (!kind) return null;
     const money = readMoney(kind, part);
     if (!money) return null;
-    if (money.again) return { again: true };
+    if (money.again || isForOther(money, areaSqm)) return { again: true };
     if (money.years) found.leaseYears = money.years;
     if (money.amount === undefined) continue;
     const [amount, whole] = kind === "buy" ? ["priceInr", "priceWhole"] : ["rentInrPerYear", "rentWhole"];
     if (found[amount] !== undefined) return { again: true };
-    found[amount] = money.amount;
+    found[amount] = !money.per || money.per === "whole" ? money.amount : perAcre(money.amount, money.per);
+    if (found[amount] > LAND_MONEY.max) return { again: true };
     if (money.per === "whole") found[whole] = true;
   }
   return Object.keys(found).length > 0 ? found : null;
 }
 
-module.exports = { ask, askAgain, givenOf, readArea, readCompare, readMoney, readPer };
+/* ------------------------------ none, yes, whose ------------------------------ */
+
+/** The whole of what was said, without its last stop. */
+const closed = (...patterns) => {
+  const pattern = new RegExp(fold(`^(?:${patterns.join("|")})$`));
+  return (text) => typeof text === "string" && text.length <= MAX_ANSWER && pattern.test(tidy(text).replace(/[.!।]+$/, "").trim());
+};
+
+/** "None", "zero", "I have no land": the farmer has no land. A bare "no" is not one: that refuses the question. */
+const isNoLand = closed(
+  "none|nil|zero|nothing|0(?: acres?| guntha)?|no (?:own )?land(?: at all)?",
+  "(?:(?:i|we) )?(?:have|own|got) (?:no (?:own )?land|none|nothing)(?: at all)?",
+  "(?:i|we) (?:do not|don'?t) (?:have|own) (?:any )?(?:own )?land(?: at all)?",
+  "(?:(?:mere|hamare) (?:paas|pas) )?(?:(?:koi|bilkul|apni) )?(?:zameen|jameen|jamin|zamin|land) (?:nahi|nahin|nai)(?: hai| he)?",
+  "(?:(?:mere|hamare) (?:paas|pas) )?kuch (?:bhi )?(?:nahi|nahin)(?: hai)?",
+  "(?:(?:majhyakade|mazyakade|amchyakade) )?(?:(?:kahich|swatachi) )?(?:(?:zameen|jameen|jamin|zamin) )?(?:nahi|nahin)(?: aahe| ahe)? (?:zameen|jameen)",
+  "(?:majhyakade|mazyakade|amchyakade) (?:(?:zameen|jameen|jamin|zamin) )?(?:nahi|nahin)|(?:jameen|jamin) (?:nahi|nahin)|kahich nahi|shunya",
+  "(?:(?:मेरे|हमारे) पास )?(?:(?:कोई|बिल्कुल|अपनी) )?(?:जमीन )नहीं(?: है)?|(?:(?:मेरे|हमारे) पास )?कुछ (?:भी )?नहीं(?: है)?|शून्य",
+  "(?:(?:माझ्याकडे|आमच्याकडे) )?(?:(?:काहीच|अजिबात|स्वतःची) )?जमीन (?:नाही|नाहीये)|(?:(?:माझ्याकडे|आमच्याकडे) )?काहीच (?:नाही|नाहीये)"
+);
+/** "Is that for one year?": yes; and no, which is that it was for all the years. */
+const isOneYear = closed("one-year|yes|yeah|(?:for )?one year|(?:a|per) year|yearly", "haan|ha|ho|hoy|ek saal(?: ka)?|eka varshache|saal ka", "हां|हाँ|जी हां|एक साल(?: का)?|साल का|होय|हो|एका वर्षाचे|एक वर्षाचे|वर्षाचे");
+const isAllYears = closed("all-years|no|nahi|nahin|in all|total|all (?:the )?years|all of them", "kul|sab saal(?: ka)?|saglya varshanche", "नहीं|कुल|सभी सालों का|सब सालों का|पूरे सालों का|नाही|एकूण|सगळ्या वर्षांचे");
+/** "Have you taken this land on rent, or given your own?" */
+const isTaken = closed("taken|i (?:have )?(?:took|taken) it(?: on rent)?|i rented it", "(?:maine )?(?:liya|li)(?: hai)?|ghetli|ghetleli|ghetla(?: aahe| ahe)?|(?:ghetli|ghetleli) (?:aahe|ahe)", "(?:मैंने )?(?:लिया|ली)(?: है)?|(?:मी )?(?:घेतली|घेतलेली|घेतले)(?: आहे)?");
+const isGiven = closed("given|i (?:have )?(?:gave|given) it(?: on rent)?|i rented it out|rented out", "(?:maine )?(?:diya|di)(?: hai)?|(?:dili|dileli|dila)(?: aahe| ahe)?", "(?:मैंने )?(?:दिया|दी)(?: है)?|(?:मी )?(?:दिली|दिलेली|दिले)(?: आहे)?");
+
+module.exports = { ask, askAgain, givenOf, isAllYears, isForOther, isGiven, isNoLand, isOneYear, isTaken, readArea, readCompare, readMoney, readPer, unitsIn };

@@ -167,15 +167,13 @@ export function factsSaid(facts: FarmFact[] | undefined, t: TranslateFn, after =
   const unit = unitOf(facts, known);
   const spoken: string[] = [];
   const shown: string[] = [];
-  // The note on a long thin plot follows the size of the square one.
-  const shape = t('land.fact.shape');
   for (const fact of facts ?? []) {
-    const said = factText(fact, t, unit);
-    if (SHOWN_ONLY.has(fact.id) || isShownOnly(fact)) shown.push(said);
-    else if (said.endsWith(shape)) {
-      spoken.push(said.slice(0, -shape.length).trim());
-      shown.push(shape);
-    } else spoken.push(said);
+    // A section of the law is read on the screen, never aloud: said after the rest, with what it is the section of.
+    const section = fact.id === 'cost-warn' && fact.spoken && fact.section ? String(fact.section) : null;
+    const { section: _, ...bare } = fact;
+    const said = factText(section ? (bare as FarmFact) : fact, t, unit);
+    (SHOWN_ONLY.has(fact.id) || isShownOnly(fact) ? shown : spoken).push(said);
+    if (section) shown.push(t(`land.talk.sectionOf.${String(fact.warn)}`, { section }));
   }
   const aloud = [...spoken, after].filter(Boolean).join(' ');
   return { text: [aloud, ...shown].filter(Boolean).join(' '), aloud, unit };

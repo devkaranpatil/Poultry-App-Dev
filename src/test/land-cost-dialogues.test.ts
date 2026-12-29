@@ -203,6 +203,9 @@ describe('an answer to one of our questions', () => {
       expect(talk.question?.id, said).toBe('land-cost-money');
       const answer = talk.say(said);
       expect(factOf(answer, 'cost-add-part'), said).toBeUndefined();
+      // Nothing is offered on the land; only the farmer's own money or a wish for the farm brings farms to choose from.
+      expect(answer.offer, said).toBeUndefined();
+      if (!/have|paas|cheaper/.test(said)) expect([answer.kind === 'offer', answer.proposals], said).toEqual([false, undefined]);
     }
   });
 
@@ -305,7 +308,7 @@ describe('the other findings', () => {
     const farm = farmOf({ areaSqm: ACRE }, { birdType: 'layer-floor', housingSystem: 'open-sided' });
     expect([farm.config.birdType, farm.config.housingSystem]).toEqual(['layer-floor', 'open-sided']);
     const text = factsText(hear('can I use the manure on my crops', farm).facts, t);
-    expect(text).toMatch(/covers the phosphate of about .* of Maize\. nitrogen and potash must be added there\./);
+    expect(text).toMatch(/covers the phosphate of about .* of maize\. Nitrogen and potash must be added there\./);
     expect(text).not.toContain('enough for');
   });
 
