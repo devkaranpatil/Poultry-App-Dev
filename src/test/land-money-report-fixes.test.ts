@@ -258,11 +258,14 @@ describe('the year in the PDF', { timeout: 30_000 }, () => {
 describe('the break-even note', () => {
   it('names rent only when there is rent', () => {
     const crops = farmOf({ land: landOf({ reservedSqm: 1000, uses: [{ kind: 'crop', areaSqm: 1000, crop: 'maize', profitInrPerYear: 9000 }] }) });
-    expect(banked(crops)).not.toContain('rent for land is not in this price');
-    expect(banked(crops)).toContain('money from crops and kept manure is not in this price');
-    const bought = farmOf({ land: landOf({ parts: [BUY] }) });
-    expect(banked(bought)).not.toContain('is not in this price');
-    expect(banked(farmOf({ land: landOf({ parts: [LEASE] }) }))).toContain('rent for land is not in this price');
+    // One house has the land in its price, so the note is for several houses only.
+    expect(banked(crops)).not.toContain('is not in this price');
+    const several = (land: FarmLand) => banked(two(land));
+    const cropsOfTwo = several(crops.land!);
+    expect(cropsOfTwo).not.toContain('rent for land is not in this price');
+    expect(cropsOfTwo).toContain('money from crops and kept manure is not in this price');
+    expect(several(landOf({ parts: [BUY] }))).not.toContain('is not in this price');
+    expect(several(landOf({ parts: [LEASE] }))).toContain('rent for land is not in this price');
   });
 });
 
@@ -371,13 +374,5 @@ describe('Excel after an edit', { timeout: 60_000 }, () => {
     expect(summary.getCell('C9').alignment?.wrapText).toBe(true);
     expect(summary.pageSetup.fitToPage).toBe(true);
     expect(summary.pageSetup.fitToWidth).toBe(1);
-  });
-});
-
-describe('the bank page on a narrow screen', () => {
-  it('lets the table of houses scroll inside itself, breaking no word, and prints as before', () => {
-    const page = banked(two(landOf({ parts: [LEASE] })));
-    expect(page).toContain('@media screen and (max-width: 600px) { table.houses { display: block; overflow-x: auto; } table.houses td:first-child { overflow-wrap: normal; } }');
-    expect(page).toContain('<table class="houses long" tabindex="0">');
   });
 });

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Workbook } from 'exceljs';
 // First of the app's own, because it mocks the service the others use.
 import { calc, middle, renderFarm } from './helpers/renderFarm';
+import { WithFarm } from './helpers/withFarm';
 import { translate, I18nProvider } from '@/context/I18nContext';
 import { MemoryRouter } from 'react-router-dom';
 import { StepViews, type ResultStepId } from '@/components/workspace/StepViews';
@@ -80,7 +81,9 @@ describe('the money pages of a farm with different birds', () => {
     render(
       <MemoryRouter>
         <I18nProvider>
+          <WithFarm>
           <StepViews step={step} onNavigate={nothing} config={mixed.config} result={result} isLoading={false} calculationError={null} onRetry={nothing} ready missingItems={[]} assumptions={result.assumptions} onAssumptionsChange={nothing} financials={result.returns} sitingTicks={{}} onSitingTicksChange={nothing} loanTerms={loanTerms} onLoanTermsChange={nothing} onShare={nothing} includeAiSummary onIncludeAiSummaryChange={nothing} onOpenHouse={onOpenHouse} />
+          </WithFarm>
         </I18nProvider>
       </MemoryRouter>
     );

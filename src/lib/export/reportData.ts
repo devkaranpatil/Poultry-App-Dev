@@ -1,5 +1,5 @@
 import { translate } from '@/context/I18nContext';
-import { farmTotals, type FarmTotals } from '@/lib/farmTotals';
+import { farmTotals, landBreakEven, type FarmTotals } from '@/lib/farmTotals';
 import { computeLoanPlan, poultryLoanTerms, type LoanPlan, type LoanTerms } from '@/lib/loan';
 import { buildLandReport, type LandReport } from './landReport';
 import { buildLandMoneyReport, missingWords, type LandMoneyReport } from './landMoneyReport';
@@ -53,7 +53,7 @@ export interface ReportData {
   financials: PoultryReturns;
   /**
    * The year the report states: the farm's when its land has money (all the sheds, rent, crops and kept manure), else
-   * `financials`. Its break-even price and margin a bird are still the open house's.
+   * `financials`. Its margin a bird is still the open house's.
    */
   year: PoultryReturns;
   /** The price below which the year loses, and whether the land's money is counted in it. */
@@ -166,8 +166,8 @@ export function buildReportData(input: BuildReportInput): ReportData {
     assumptions,
     financials,
     year: totals.land ? farmYear(totals, financials) : financials,
-    // Orchestrator: for a farm of one house this becomes `landBreakEven` of Task 7, with `landCounted` true.
-    breakEven: { price: financials.breakEvenPrice, landCounted: false },
+    // With one house the land's money is that house's too, as Pay says it; several houses keep the open one's own.
+    breakEven: { price: landBreakEven(result), landCounted: Boolean(totals.land) && totals.kinds.length === 0 },
     landMoney: buildLandMoneyReport(config, result, loan, tr),
     missing: missingWords(config, tr),
     whole: totals.kinds.length > 0 ? { ...totals, names: totals.kinds.map((kind) => {

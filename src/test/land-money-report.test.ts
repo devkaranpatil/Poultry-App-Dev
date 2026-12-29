@@ -8,7 +8,7 @@ import { buildExcelWorkbook } from '@/lib/export/excelReport';
 import { buildPdfReport } from '@/lib/export/pdfReport';
 import { renderBankSummaryHtml, renderReportHtml } from '@/lib/export/printReport';
 import { buildReportData, type ReportData } from '@/lib/export/reportData';
-import { farmTotals } from '@/lib/farmTotals';
+import { farmTotals, landBreakEven } from '@/lib/farmTotals';
 import { landLoan } from '@/lib/landCost';
 import { buildShareMessage } from '@/lib/shareText';
 import { loadLocale, type Locale } from '@/i18n/messages';
@@ -118,8 +118,6 @@ describe('one profit a year', () => {
       expect(page).toContain('Rent for land');
       expect(page).toContain('Payback with the bought land');
     }
-    // Break-even is the open house's until the orchestrator gives it the land.
-    expect(banked(config)).toContain('rent for land is not in this price');
   });
 
   it('PDF returns are the farm’s', async () => {
@@ -127,7 +125,6 @@ describe('one profit a year', () => {
     const text = await pdfAll(ONE);
     expect(text).toContain(`Rs ${inr(returns.annualProfit)}`);
     expect(text).toContain(`Rs ${inr(land!.rentInrPerYear)}`);
-    expect(text).toContain('rent for land is not in this price');
   });
 
   it('tells the land loan’s instalment and both loans in a year', () => {
@@ -154,6 +151,55 @@ describe('one profit a year', () => {
     expect(page).toContain('rent not given');
     expect(page).toContain('price not given');
     expect(page).toContain('profit not given, not counted');
+  });
+});
+
+const RETURNS = 'Production & returns';
+describe('the break-even price with land', { timeout: 30_000 }, () => {
+  const num = (value: number) => value.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+  const addressOf = (workbook: Workbook, label: string) => cellsOf(workbook).find((cell) => cell.sheet === RETURNS && cell.value === label)!.address.replace('A', 'B');
+
+  it('is Pay’s for one house, in print, on the bank page, in the PDF and in Excel, with no note that leaves land out', async () => {
+    const result = sampleResult(ONE, PRICES);
+    const price = landBreakEven(result)!;
+    expect(price).not.toBeCloseTo(result.returns.breakEvenPrice!, 1);
+    expect(dataOf(ONE).breakEven).toEqual({ price, landCounted: true });
+    const pdf = await pdfAll(ONE);
+    // The printed report has no break-even price; the bank page and the PDF do.
+    for (const page of [banked(ONE), pdf]) {
+      expect(page).toContain(num(price));
+      expect(page).not.toContain('not in this price');
+    }
+    const workbook = await book(ONE);
+    const cell = beside(workbook, RETURNS, 'Break-even live-bird price (₹/kg), with the land');
+    expect(cell.result).toBeCloseTo(price, 6);
+    expect(cell.formula).toContain('Land!');
+    expect(Number(evaluator(workbook).value(RETURNS, addressOf(workbook, 'Break-even live-bird price (₹/kg), with the land')))).toBeCloseTo(price, 6);
+  });
+
+  it('follows a rent changed in the workbook', async () => {
+    const workbook = await book(ONE);
+    workbook.getWorksheet('Land')!.eachRow((row) => row.eachCell((cell) => void (cell.value === 40_000 && (cell.value = 90_000))));
+    const dearer = farmOf({ land: { ...FULL, parts: [{ ...FULL.parts![0], rentInrPerYear: 90_000 } as never, BUY] } });
+    const cell = beside(workbook, RETURNS, 'Break-even live-bird price (₹/kg), with the land');
+    expect(Number(evaluator(workbook).value(RETURNS, addressOf(workbook, 'Break-even live-bird price (₹/kg), with the land')))).toBeCloseTo(landBreakEven(sampleResult(dearer, PRICES))!, 6);
+  });
+
+  it('is the egg’s price for a layer house, the same in Excel after recalculation', async () => {
+    const layers = farmOf({ birdType: 'layer-cage', feedingSystem: 'trough', length: 40, width: 8, land: FULL });
+    const price = landBreakEven(sampleResult(layers, PRICES))!;
+    const workbook = await book(layers);
+    const label = 'Break-even egg price (₹), with the land';
+    expect(beside(workbook, RETURNS, label).result).toBeCloseTo(price, 6);
+    expect(Number(evaluator(workbook).value(RETURNS, addressOf(workbook, label)))).toBeCloseTo(price, 6);
+  });
+
+  it('stays the open house’s for several houses, and says what it leaves out', async () => {
+    const own = sampleResult(SEVERAL, PRICES).returns.breakEvenPrice!;
+    expect(dataOf(SEVERAL).breakEven).toEqual({ price: own, landCounted: false });
+    expect(banked(SEVERAL)).toContain('rent for land is not in this price');
+    const cell = beside(await book(SEVERAL), RETURNS, 'Break-even live-bird price (₹/kg)');
+    expect(cell.formula).not.toContain('Land!');
   });
 });
 

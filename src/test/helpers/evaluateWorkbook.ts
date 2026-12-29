@@ -28,17 +28,18 @@ export function evaluator(workbook: Workbook) {
       `[${range(quoted ?? plain ?? sheetName, `${c1}${r1}`, `${c2}${r2}`).join(',')}]`
     );
     js = js.replace(/(?:'([^']+)'|\b([A-Za-z][A-Za-z ]*?))!\$?([A-Z]+)\$?(\d+)/g, (_, quoted, plain, col, row) => JSON.stringify(valueOf(quoted ?? plain, `${col}${row}`)));
-    js = js.replace(/\$?\b([A-Z]{1,2})\$?(\d+)\b/g, (match, col, row) => (/^(IF|MIN|PMT|SUM|ROUND|AND|COUNT)$/.test(col) ? match : JSON.stringify(valueOf(sheetName, `${col}${row}`))));
+    js = js.replace(/\$?\b([A-Z]{1,2})\$?(\d+)\b/g, (match, col, row) => (/^(IF|MIN|MAX|PMT|SUM|ROUND|AND|COUNT)$/.test(col) ? match : JSON.stringify(valueOf(sheetName, `${col}${row}`))));
     js = js.replace(/(?<![<>!=])=(?!=)/g, '==').replace(/<>/g, '!=');
     const IF = (c: unknown, a: unknown, b: unknown) => (c ? a : b);
     const MIN = (...xs: number[]) => Math.min(...xs);
+    const MAX = (...xs: number[]) => Math.max(...xs);
     // As a spreadsheet sums: ranges and single cells alike, text counting for nothing.
     const SUM = (...xs: unknown[]) => xs.flat().reduce<number>((s, x) => s + (Number(x) || 0), 0);
     const COUNT = (...xs: unknown[]) => xs.filter((x) => typeof x === 'number').length;
     const ROUND = (x: number, d: number) => Math.round(x * 10 ** d) / 10 ** d;
     const AND = (...xs: unknown[]) => xs.every(Boolean);
     const PMT = (rate: number, n: number, pv: number) => (rate === 0 ? -pv / n : (-pv * rate) / (1 - (1 + rate) ** -n));
-    return new Function('IF', 'MIN', 'SUM', 'ROUND', 'AND', 'PMT', 'COUNT', `return (${js});`)(IF, MIN, SUM, ROUND, AND, PMT, COUNT) as number | string;
+    return new Function('IF', 'MIN', 'MAX', 'SUM', 'ROUND', 'AND', 'PMT', 'COUNT', `return (${js});`)(IF, MIN, MAX, SUM, ROUND, AND, PMT, COUNT) as number | string;
   };
   return { value: valueOf };
 }

@@ -4,6 +4,7 @@ import { useFarm } from '@/context/FarmWorkspaceContext';
 import { useI18n } from '@/context/I18nContext';
 import { isCalculationErrorKey } from '@/hooks/useFarmCalculations';
 import { farmTotals } from '@/lib/farmTotals';
+import { landMissing } from '@/lib/landMissing';
 import { formatINRCompact } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { Button } from '../../ui/Button';
@@ -40,6 +41,7 @@ export function MoneyCard({ payPath, small }: { payPath: string; small: boolean 
     );
   }
   const totals = farmTotals(result);
+  const missing = landMissing(farm.config.land);
   const year = totals.returns.annualProfit;
   const loses = year < 0;
   const change = farm.openedYear === null ? 0 : year - farm.openedYear;
@@ -81,6 +83,17 @@ export function MoneyCard({ payPath, small }: { payPath: string; small: boolean 
         <span data-testid="money-cost" className="font-semibold tabular-nums text-foreground">{formatINRCompact(totals.projectCost)}</span>{' '}
         <span className={cn(small && 'max-lg:sr-only')}>{t('farm3d.toBuild')}</span>
       </span>
+      {totals.land?.priceInr ? (
+        <span data-testid="money-land" className={cn('block text-copy-14 leading-tight text-muted-foreground', small && 'max-lg:sr-only')}>
+          {t('land.cost.cardPrice', { money: formatINRCompact(totals.land.priceInr) })}
+        </span>
+      ) : null}
+      {missing.rents || missing.prices ? (
+        <span data-testid="money-missing" className="block max-w-60 text-copy-14 font-semibold leading-tight text-foreground">
+          {missing.rents ? <span className="block">{missing.rents === 1 ? t('land.cost.missing.rentOne') : t('land.cost.missing.rentMany', { n: missing.rents })}</span> : null}
+          {missing.prices ? <span className="block">{missing.prices === 1 ? t('land.cost.missing.priceOne') : t('land.cost.missing.priceMany', { n: missing.prices })}</span> : null}
+        </span>
+      ) : null}
     </Link>
   );
 }

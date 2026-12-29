@@ -380,6 +380,18 @@ export async function buildExcelWorkbook(data: ReportData): Promise<Workbook> {
         manure: layer ? `${sheetRef('manureKg')}/1000*${sheetRef('manure')}*${sheetRef('cycles')}` : `${sheetRef('birds')}*${sheetRef('manureBird')}*${sheetRef('cycles')}`,
       })
     : null;
+  // With one house the land's money is in its break-even price too: what the Land sheet adds and takes, over the units.
+  if (lands && data.breakEven.landCounted && data.breakEven.price !== null) {
+    const cell = returns.getCell(`B${out.breakEven}`);
+    const land = `${lands.lineOf(translate('en', 'land.report.cropProfit'))}+${lands.lineOf(translate('en', 'land.report.manureKept'))}-${lands.lineOf(translate('en', 'land.report.rent'))}`;
+    // The cells of this sheet, so named without it.
+    const here = (key: string) => sheetRef(key).split('!')[1];
+    const units = `(${here(layer ? 'eggs' : 'kg')}*${here('cycles')})`;
+    const own = (cell.value as { formula: string }).formula.replace(/^IF\(([^,]+),(.*),"-"\)$/, (_, sells: string, price: string) => `IF(${sells},MAX(0,${price}-(${land})/${units}),"-")`);
+    cell.value = { formula: own, result: data.breakEven.price };
+    const label = returns.getCell(`A${out.breakEven}`);
+    label.value = `${label.value}, with the land`;
+  }
   if (whole && wholeSheet) {
     sheetTitle(wholeSheet, 'The whole farm', `The other sheets, except the bank loan${data.landMoney ? ' and Land' : ''}, are for these sheds only: ${data.openName}.`);
     wholeSheet.columns = [{ width: 40 }, { width: 12 }, ...WHOLE_COLUMNS.slice(1).map(() => ({ width: 18 }))];
