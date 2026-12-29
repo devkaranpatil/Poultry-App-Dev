@@ -7,7 +7,9 @@ import { changedFields, type FarmState } from '@/lib/farmState';
 import { flockSize } from '@/lib/flock';
 import { formatINR, formatNumber } from '@/lib/format';
 import type { ServerQuestion } from '@/services/calculation.service';
+import type { LandPart } from '@/types/land';
 import { optionKey, type FarmConfig } from '@/types/farm';
+import { cropName } from './landCostText';
 import { areaText, houseLabel, houseSpoken, type LandUnit } from './landText';
 import { compareHouseIds } from '@/lib/houseRules';
 import { rupees } from './words';
@@ -72,6 +74,58 @@ const flockOf = ({ length, width, birdType, housingSystem, stockingDensity, shed
 const partOf = (spec: ActionSpec) => (spec.group === 'price' ? 'assumptions' : spec.group === 'loan' ? 'loanTerms' : 'config');
 const read = (farm: FarmState, spec: ActionSpec) => (farm[partOf(spec)] as unknown as Record<string, unknown>)[spec.field];
 
+const areaOfAll = (items: Array<{ areaSqm: number }>) => items.reduce((sum, item) => sum + item.areaSqm, 0);
+
+/** The items of `list` that `had` does not hold, each counted once. */
+function added<T>(had: T[], list: T[]): T[] {
+  const left = had.map((each) => JSON.stringify(each));
+  return list.filter((each) => {
+    const at = left.indexOf(JSON.stringify(each));
+    if (at >= 0) left.splice(at, 1);
+    return at < 0;
+  });
+}
+
+/** The rent, price or lease years a piece did not have before, or has anew. */
+function filledText(had: LandPart, has: LandPart, t: TranslateFn, unit?: LandUnit): string[] {
+  const area = areaText(has.areaSqm, t, unit);
+  const said = (key: string, vars: Record<string, string>) => t(`land.talk.said.${key}`, { area, ...vars });
+  const [was, now] = [had, has] as Array<Partial<{ rentInrPerYear: number; priceInr: number; leaseYears: number }>>;
+  return [
+    now.rentInrPerYear !== undefined && now.rentInrPerYear !== was.rentInrPerYear ? said('rentSet', { amount: formatINR(now.rentInrPerYear) }) : '',
+    now.priceInr !== undefined && now.priceInr !== was.priceInr ? said('priceSet', { amount: formatINR(now.priceInr) }) : '',
+    now.leaseYears !== undefined && now.leaseYears !== was.leaseYears ? said('yearsSet', { n: formatNumber(now.leaseYears) }) : '',
+  ].filter(Boolean);
+}
+
+/** What changed in the leased and bought pieces and in what the kept ground is for. */
+function piecesText(had: FarmConfig['land'], has: NonNullable<FarmConfig['land']>, t: TranslateFn, unit?: LandUnit): string[] {
+  const said: string[] = [];
+  const [parts, uses] = [has.parts ?? [], has.uses ?? []];
+  const [oldParts, oldUses] = [had?.parts ?? [], had?.uses ?? []];
+  if (JSON.stringify(parts) !== JSON.stringify(oldParts)) {
+    const fresh = added(oldParts, parts);
+    // Pieces only added are named one by one; anything else (a cut, a removal) by what they come to.
+    if (fresh.length > 0 && parts.length === oldParts.length + fresh.length) {
+      for (const part of fresh) {
+        const money = part.kind === 'lease' ? part.rentInrPerYear : part.priceInr;
+        const key = `land.talk.said.added${part.kind === 'lease' ? 'Lease' : 'Buy'}${money === undefined ? (part.kind === 'lease' ? 'NoRent' : 'NoPrice') : ''}`;
+        said.push(t(key, { area: areaText(part.areaSqm, t, unit), amount: formatINR(money ?? 0) }));
+      }
+    } else if (parts.length === oldParts.length && parts.every((part, i) => part.kind === oldParts[i].kind && part.areaSqm === oldParts[i].areaSqm)) {
+      // A figure given to a piece that was there: what was filled in.
+      parts.forEach((part, i) => said.push(...filledText(oldParts[i], part, t, unit)));
+    } else said.push(t('land.talk.said.parts', { area: areaText(areaOfAll(parts), t, unit) }));
+  }
+  if (JSON.stringify(uses) !== JSON.stringify(oldUses)) {
+    const fresh = added(oldUses, uses);
+    if (fresh.length > 0 && uses.length === oldUses.length + fresh.length) {
+      for (const use of fresh) said.push(t('land.talk.said.addedUse', { what: use.crop ? cropName(use.crop, t).toLowerCase() : t(`land.uses.${use.kind}`), area: areaText(use.areaSqm, t, unit) }));
+    } else said.push(t('land.talk.said.uses', { area: areaText(areaOfAll(uses), t, unit) }));
+  }
+  return said;
+}
+
 /** What is said of the land when it changed. */
 function landText({ config: { land: had } }: FarmState, { config: { land } }: FarmState, t: TranslateFn, unit?: LandUnit): string {
   if (JSON.stringify(had) === JSON.stringify(land)) return '';
@@ -80,7 +134,11 @@ function landText({ config: { land: had } }: FarmState, { config: { land } }: Fa
   const size = land.lengthM && land.widthM
     ? t('land.said.sides', { length: formatNumber(land.lengthM), width: formatNumber(land.widthM) })
     : t('land.said.area', { area: areaText(land.areaSqm, t, unit) });
-  return [size, kept !== (had?.reservedSqm ?? 0) ? t('land.said.reserved', { area: areaText(kept, t, unit) }) : ''].filter(Boolean).join(' ');
+  const resized = !had || had.areaSqm !== land.areaSqm || had.lengthM !== land.lengthM || had.widthM !== land.widthM;
+  const reserved = kept !== (had?.reservedSqm ?? 0) ? t('land.said.reserved', { area: areaText(kept, t, unit) }) : '';
+  const pieces = piecesText(had, land, t, unit);
+  // Of a change of the pieces alone, the land's size is not said again.
+  return [resized || (!reserved && pieces.length === 0) ? size : '', reserved, ...pieces].filter(Boolean).join(' ');
 }
 
 /** What is different about the farm now, also what followed by itself (another bird brings its own feeding). */
@@ -166,6 +224,8 @@ export function refusalQuestion({ action, reason, limits, suits }: Refusal, acti
   /** The whole order with this one part put right, so nothing else that was said is lost. */
   const instead = (to: string | number) => (actions.includes(action) ? actions.map((each) => (each === action ? { action: id, to } : each)) : [...actions, { action: id, to }]);
   const spec = specOf(id);
+  // A list has no one value to put right.
+  if (id === 'landParts' || id === 'landUses') return { id: 'refused', text: t('land.talk.listRefused'), choices: [] };
   if (reason === 'outside-limits' && limits && spec) {
     const now = id === 'birds' ? flockOf(farm.config) : Number(read(farm, spec));
     const asked = typeof action.to === 'number' ? action.to : now + (action.by ?? 0);
@@ -203,7 +263,9 @@ const ACTION_CHOICES = new Set(['length', 'width', 'eavesHeight', 'ridgeHeight',
 
 /** The server's question in words. */
 export function questionText(question: ServerQuestion, t: TranslateFn, config?: FarmConfig): Asked {
+  const ofLand = question.id.startsWith('land-cost-');
   const label = (id: string) => {
+    if (ofLand) return t(`land.talk.choice.${id}`);
     if (question.id === 'which-state') return id;
     if (question.id === 'which-house' && config) return houseLabel(config, id, t);
     if (question.id === 'cage-or-floor' || question.id === 'land-layer') return t(optionKey('bird', id));
@@ -211,7 +273,7 @@ export function questionText(question: ServerQuestion, t: TranslateFn, config?: 
   };
   return {
     ...question,
-    text: t(`order.ask.${question.id}`, { what: question.expects ? nameOf(question.expects, t) : '' }),
+    text: ofLand ? t(`land.talk.ask.${question.id}`) : t(`order.ask.${question.id}`, { what: question.expects ? nameOf(question.expects, t) : '' }),
     choices: question.choices.map((each) => ({ ...each, label: label(each.id) })),
   };
 }

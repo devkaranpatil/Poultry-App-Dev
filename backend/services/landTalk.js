@@ -542,6 +542,9 @@ function answerWish(about, wish, words) {
   return fill(about, land, wish.kind === "land-short");
 }
 
+/** What is said of a land that is short (services/landCostTalk.js adds the ways of getting more ground to it). */
+const answerLandShort = (about, wish, words) => answer(about, wish ?? { kind: "land-short" }, words);
+
 /** "Remove my land", said as the whole sentence: the land the farm keeps is taken away; the order can be undone. */
 const REMOVE_LAND = /^(?:(?:please )?(?:remove|delete) (?:my |the )?land(?: please)?|(?:meri |majhi |mazi )?(?:zameen|zamin|jameen|jamin) (?:hata(?: ?d[oe]|o)|kadh(?:a|un taka))|(?:मेरी )?(?:ज़मीन|जमीन) (?:हटाओ|हटा दो|हटा दीजिए)|(?:माझी )?जमीन (?:काढा|काढून टाका|काढून टाक))$/;
 
@@ -627,4 +630,4 @@ function landBeyondLimit({ text, question }) {
   return problem?.id === "land-too-big" ? tell([problem]) : null;
 }
 
-module.exports = { answerLandAsked, answerLandWish, landBeyondLimit, refillLand };
+module.exports = { answerLandAsked, answerLandShort, answerLandWish, landBeyondLimit, landLimit, refillLand, squareNeeded };

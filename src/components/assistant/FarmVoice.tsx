@@ -16,6 +16,7 @@ import { birdNames } from '@/lib/shedGroups';
 import { sectionForPart } from '@/lib/farmParts';
 import { readPlace } from '@/lib/spokenAnswers';
 import { readPart } from '@/lib/spokenFarms';
+import { missingText } from './landCostText';
 import { useFarmSwitch } from './useFarmSwitch';
 import { useVoiceGuide } from './useVoiceGuide';
 import { rupees } from './words';
@@ -91,9 +92,11 @@ export function FarmVoice() {
     const { annualProfit } = totals.returns;
     const year = t(annualProfit < 0 ? 'assist.loss' : 'assist.profit', { amount: rupees(annualProfit, t) });
     const cost = rupees(totals.financedCost, t);
-    if (page === 'home') return t('voice.farm', { birds: formatNumber(totals.birds), bird: birdNames(config, t), place: config.district, cost, year });
+    // A year's profit is never said without what is not counted in it.
+    const withMissing = (said: string) => [said, missingText(config.land, t)].filter(Boolean).join(' ');
+    if (page === 'home') return withMissing(t('voice.farm', { birds: formatNumber(totals.birds), bird: birdNames(config, t), place: config.district, cost, year }));
     if (page === 'cost') return t('voice.cost', { cost });
-    if (page === 'earnings' || page === 'pay') return t('voice.earnings', { year });
+    if (page === 'earnings' || page === 'pay') return withMissing(t('voice.earnings', { year }));
     if (page === 'loan') return t('voice.loan', { own: rupees(ownMoneyAfterLoan(totals.returns, farm.loanTerms), t) });
     if (page === 'risk' || page === 'report') return t(`voice.${page}`);
     if (!isSectionId(page)) return null;

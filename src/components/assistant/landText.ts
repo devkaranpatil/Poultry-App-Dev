@@ -4,6 +4,7 @@ import { houses } from '@/lib/shedGroups';
 import { SQM_PER_GUNTHA, SQM_PER_SQFT } from '@/lib/startAnswers';
 import type { FarmFact } from '@/services/calculation.service';
 import { optionKey, type FarmConfig } from '@/types/farm';
+import { costFactText, isShownOnly } from './landCostText';
 import { rupees } from './words';
 
 /** The guide's words about land, space and houses: the server sends what it found (backend/services/landTalk.js). */
@@ -77,6 +78,7 @@ function factText(fact: FarmFact, t: TranslateFn, unit?: LandUnit): string {
   const n = (key: string) => formatNumber(Number(fact[key]));
   const bird = () => t(optionKey('bird', String(fact.bird)));
   const sizes = () => ({ sheds: n('sheds'), length: n('lengthM'), width: n('widthM') });
+  if (fact.id.startsWith('cost-')) return costFactText(fact, t, area);
   switch (fact.id) {
     case 'space': {
       const source = t(`land.source.${String(fact.source)}`);
@@ -165,15 +167,13 @@ export function factsSaid(facts: FarmFact[] | undefined, t: TranslateFn, after =
   const unit = unitOf(facts, known);
   const spoken: string[] = [];
   const shown: string[] = [];
-  // The note on a long thin plot follows the size of the square one.
-  const shape = t('land.fact.shape');
   for (const fact of facts ?? []) {
-    const said = factText(fact, t, unit);
-    if (SHOWN_ONLY.has(fact.id)) shown.push(said);
-    else if (said.endsWith(shape)) {
-      spoken.push(said.slice(0, -shape.length).trim());
-      shown.push(shape);
-    } else spoken.push(said);
+    // A section of the law is read on the screen, never aloud: said after the rest, with what it is the section of.
+    const section = fact.id === 'cost-warn' && fact.spoken && fact.section ? String(fact.section) : null;
+    const { section: _, ...bare } = fact;
+    const said = factText(section ? (bare as FarmFact) : fact, t, unit);
+    (SHOWN_ONLY.has(fact.id) || isShownOnly(fact) ? shown : spoken).push(said);
+    if (section) shown.push(t(`land.talk.sectionOf.${String(fact.warn)}`, { section }));
   }
   const aloud = [...spoken, after].filter(Boolean).join(' ');
   return { text: [aloud, ...shown].filter(Boolean).join(' '), aloud, unit };

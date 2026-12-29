@@ -275,7 +275,25 @@ const farmBargainRequest = z.object({
 });
 
 // The guide's open question goes back and forth with the browser, so nothing of the talk is stored here.
-const spokenAction = z.object({ action: z.string().max(40), to: z.union([z.string().max(80), z.number().finite()]).optional(), by: z.number().finite().optional() });
+/** The two actions that take a whole list of land, with the name the list has in the land. */
+const LAND_LISTS = { landParts: "parts", landUses: "uses" };
+const actionValue = z.union([z.string().max(80), z.number().finite()]);
+/** A list, or what is wrong with it: houseRules counts it before reading it, and keeps only its own fields. */
+function readLandList(field, list) {
+  const most = LAND_LIMITS.areaSqm.max;
+  const land = { areaSqm: most, reservedSqm: most, [field]: list };
+  return landProblem(land) ? null : (normalizeFarmLand(land)[field] ?? []);
+}
+const spokenAction = z
+  .object({ action: z.string().max(40), to: z.unknown().optional(), by: z.number().finite().optional() })
+  .transform((said, context) => {
+    const field = Object.prototype.hasOwnProperty.call(LAND_LISTS, said.action) ? LAND_LISTS[said.action] : null;
+    if (said.to === undefined || (!field && actionValue.safeParse(said.to).success) || (field && said.to === null)) return said;
+    const list = field && Array.isArray(said.to) ? readLandList(field, said.to) : null;
+    if (list) return { ...said, to: list };
+    context.addIssue({ code: "custom", message: "An action of the question has a value that cannot be" });
+    return z.NEVER;
+  });
 const openQuestion = z.object({
   id: z.string().max(40),
   expects: z.string().max(40).optional(),
