@@ -4,6 +4,7 @@ import { useI18n } from '@/context/I18nContext';
 import { Button } from '@/app/ui/Button';
 import { Choices } from '@/app/ui/Choices';
 import { TextEntry } from '@/app/screens/farm/TextEntry';
+import { useFarmNow } from '@/app/screens/farm/useFarmNow';
 import type { FarmAction, Refusal } from '@/lib/farmActions';
 import { areaWords, squarePlotSqm } from '@/lib/farmLand';
 import { formatNumber } from '@/lib/format';
@@ -11,7 +12,7 @@ import { LAND_LIMITS, SLACK_SQM, areaTotal } from '@/lib/houseRules';
 import { fitOnLand } from '@/lib/landFit';
 import { houseFootprints } from '@/lib/shedGroups';
 import { SQM_PER_ACRE, loadStartAnswers } from '@/lib/startAnswers';
-import type { CalculationResult, FarmConfig } from '@/types/farm';
+import type { CalculationResult } from '@/types/farm';
 import type { LandPart } from '@/types/land';
 import { FigureField } from './FigureField';
 import { LandCompare } from './LandCompare';
@@ -70,12 +71,8 @@ export function LandMoney({ result }: { result: CalculationResult }) {
     return square > land.areaSqm ? { missing: Math.ceil(square - land.areaSqm), shape: false } : { missing: 0, shape: true };
   }, [land, fit, config]);
 
-  /** The farm as it is this moment, which a row or a field being closed may not have been drawn with. */
-  const now = (): FarmConfig => {
-    // No action changes nothing and gives the farm back.
-    const held = act([]);
-    return held.ok ? held.farm.config : config;
-  };
+  // The farm as it is this moment, which a row or a field being closed may not have been drawn with.
+  const now = useFarmNow();
   const piecesNow = () => now().land?.parts ?? [];
 
   const refusedBy = ({ action, reason }: Refusal): string => {

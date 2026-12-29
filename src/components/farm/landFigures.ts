@@ -1,24 +1,20 @@
 // How a figure of the land is read and said, shared by the land's screens. Commas only between thousands ("20,000",
-// "1,00,000"), as the Land part of the farm reads them.
+// "1,00,000"), by the Land part's own number reader.
+import { typedNumber } from '@/app/screens/farm/typedNumber';
 import { formatNumber } from '@/lib/format';
 import { LAND_LIMITS } from '@/lib/houseRules';
 import { PERIODS_PER_YEAR, type LoanTerms } from '@/lib/loan';
-import { SQM_PER_ACRE, SQM_PER_GUNTHA, SQM_PER_HECTARE, SQM_PER_SQFT, readNumber, westernDigits, type StartAnswers } from '@/lib/startAnswers';
+import { SQM_PER_ACRE, SQM_PER_GUNTHA, SQM_PER_HECTARE, SQM_PER_SQFT, type StartAnswers } from '@/lib/startAnswers';
 
 export type Unit = StartAnswers['landUnit'];
 export const UNITS: Record<Unit, number> = { acres: SQM_PER_ACRE, guntha: SQM_PER_GUNTHA, hectares: SQM_PER_HECTARE, sqft: SQM_PER_SQFT };
 
 export type Translate = (key: string, vars?: Record<string, string | number>) => string;
 
-const THOUSANDS = /^\d{1,3}(,\d{2,3})*,\d{3}(\.\d*)?$/;
-
-/** The figure typed: null when the field is empty, NaN when it is not a number of 0 or more alone. */
+/** The figure typed: null when the field is empty, NaN when it is not a number of 0 or more alone. A ₹ may stand with it. */
 export function typedFigure(text: string): number | null {
-  const typed = westernDigits(text).replace(/[\s₹]/g, '');
-  if (typed === '') return null;
-  if (!/^[\d.,]+$/.test(typed) || (typed.includes(',') && !THOUSANDS.test(typed)) || typed.split('.').length > 2) return NaN;
-  const value = readNumber(typed);
-  return value !== null && Number.isFinite(value) ? value : NaN;
+  const typed = text.replace(/₹/g, '').trim();
+  return typed === '' ? null : (typedNumber(typed, true) ?? NaN);
 }
 
 export interface Range {

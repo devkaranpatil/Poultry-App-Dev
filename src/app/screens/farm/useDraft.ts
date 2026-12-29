@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { FarmAction } from '@/lib/farmActions';
 
 /**
  * What a field holds while it differs from the farm's figure: being typed, or finished (`done`) and not taken, which is
@@ -15,6 +16,23 @@ export function useDraft<T>() {
     hold: (typed: T) => setDraft({ typed, done: true }),
     drop,
   };
+}
+
+/**
+ * What a typed figure would do to the farm as it is now: nothing (the field shows what the farm has), refused and why,
+ * or a change, with the words of the button that makes it.
+ */
+export type Verdict = { kind: 'same' } | { kind: 'refused'; words: string } | { kind: 'change'; actions: FarmAction[]; offer: string };
+export const SAME: Verdict = { kind: 'same' };
+
+/** The farmer is done with a field: its figure is taken, or kept in the field when it is refused. */
+export function finishDraft<T>(field: ReturnType<typeof useDraft<T>>, judge: (typed: T) => Verdict, take: (actions: FarmAction[]) => boolean | void) {
+  if (!field.draft || field.draft.done) return;
+  const { typed } = field.draft;
+  const verdict = judge(typed);
+  if (verdict.kind === 'refused') return field.hold(typed);
+  field.drop();
+  if (verdict.kind === 'change' && take(verdict.actions) === false) field.hold(typed);
 }
 
 /** Finishes what is still being typed when the part closes without a blur. */
