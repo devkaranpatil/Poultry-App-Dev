@@ -120,4 +120,9 @@ describe('the other ground on the plan', () => {
     expect(keys.length).toBeGreaterThan(12);
     for (const dict of [hi, mr]) for (const key of keys) expect(dict[key] && blanks(dict[key]), key).toEqual(blanks(messages.en[key]));
   });
+  it('puts its letter on a home strip too thin to hold it', () => {
+    const thin = { areaSqm: 10000, uses: [{ kind: 'crop', crop: 'maize', areaSqm: 2500 }, { kind: 'pond', areaSqm: 700 }, { kind: 'road', areaSqm: 600 }, { kind: 'home', areaSqm: 200 }] } as FarmLand;
+    show({ pieces: piecesOf(fit, thin) });
+    for (const letter of 'ABCD') expect(screen.getByTestId(`plan-letter-${letter}`)).toBeInTheDocument();
+  });
 });

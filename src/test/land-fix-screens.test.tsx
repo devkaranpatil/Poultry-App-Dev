@@ -5,6 +5,8 @@ import { calc, middle, PUNE, renderFarm } from './helpers/renderFarm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
+import { LandLoan } from '@/components/farm/LandLoan';
+import { poultryLoanTerms } from '@/lib/loan';
 import { LandMoney } from '@/components/farm/LandMoney';
 import { AuthProvider } from '@/context/AuthContext';
 import { FarmWorkspaceProvider, useFarm } from '@/context/FarmWorkspaceContext';
@@ -215,5 +217,35 @@ describe('offline, a change on Cost', () => {
     calc.mockRejectedValue(new Error('boom'));
     change('2');
     expect(await screen.findByText(en('calc.error.server'), {}, { timeout: 5000 })).toBeInTheDocument();
+  });
+});
+
+describe('small things', () => {
+  it('takes the keyboard to the area of a piece being added', async () => {
+    await openCost(farm({ areaSqm: ACRE }));
+    click(en('land.cost.addLease'));
+    await waitFor(() => expect(document.activeElement?.id).toBe('land-new-area'));
+  });
+
+  it('marks the drip help for own ground "Verify"', async () => {
+    const editor = await openPart('Water', farm({ areaSqm: ACRES3, reservedSqm: ACRE, uses: [{ kind: 'crop', crop: 'maize', areaSqm: ACRE }] }));
+    expect(within(editor).getByTestId('drip-help')).toHaveTextContent('Verify');
+  });
+
+  it('says the acres the manure feeds in whole acres or guntha', async () => {
+    const editor = await openPart('Manure & waste', farm({ areaSqm: ACRES3 }, { birdType: 'layer-floor', housingSystem: 'open-sided', length: 60, width: 10, shedCount: 8 }));
+    expect(within(editor).getByTestId('manure-acres').querySelector('p')!.textContent).toMatch(/about [\d,]+ acres/);
+  });
+
+  it('speaks of the debt cover above only where one stands above', () => {
+    const parts = [{ kind: 'buy', areaSqm: ACRE, priceInr: 900000, loan: { loanSharePct: 80, interestPct: 10, tenureYears: 8, moratoriumMonths: 0, frequency: 'half-yearly' } }] as never;
+    const config = farm(undefined);
+    const { returns } = sampleResult(config);
+    const shed = poultryLoanTerms(config.birdType);
+    const none = render(<LandLoan parts={parts} returns={returns} shedTerms={{ ...shed, loanSharePct: 0 }} />, { wrapper: I18nProvider });
+    expect(screen.getByTestId('both-loans')).not.toHaveTextContent(en('land.cost.loan.shedOnly'));
+    none.unmount();
+    render(<LandLoan parts={parts} returns={returns} shedTerms={shed} />, { wrapper: I18nProvider });
+    expect(screen.getByTestId('both-loans')).toHaveTextContent(en('land.cost.loan.shedOnly'));
   });
 });

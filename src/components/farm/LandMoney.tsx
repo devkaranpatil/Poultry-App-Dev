@@ -217,7 +217,11 @@ export function LandMoney({ result }: { result: CalculationResult }) {
           ) : (
             <div className="flex flex-wrap gap-2">
               {(['lease', 'buy'] as const).map((kind) => (
-                <Button key={kind} id={`land-add-${kind}`} kind="plain" onClick={() => setAdding({ kind, text: '', where: null, problem: null })}>
+                <Button key={kind} id={`land-add-${kind}`} kind="plain" onClick={() => {
+                    setAdding({ kind, text: '', where: null, problem: null });
+                    setFocus('land-new-area');
+                  }}
+                >
                   {t(kind === 'lease' ? 'land.cost.addLease' : 'land.cost.addBuy')}
                 </Button>
               ))}

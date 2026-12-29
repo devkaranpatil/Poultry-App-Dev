@@ -93,7 +93,7 @@ export function LandLoan({ parts, returns, shedTerms }: { parts: LandPart[]; ret
               </p>
             )}
             {beforeSales > 0 ? <p>{t('land.cost.loan.beforeSales', { money: formatINR(beforeSales) })}</p> : null}
-            <p className="text-copy-14 text-muted-foreground">{t('land.cost.loan.shedOnly')}</p>
+            {shed.minDscr === null ? null : <p className="text-copy-14 text-muted-foreground">{t('land.cost.loan.shedOnly')}</p>}
           </div>
           <Banks loans={loans} />
         </>
