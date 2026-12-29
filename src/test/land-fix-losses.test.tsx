@@ -106,3 +106,22 @@ describe('the small faults in talk', () => {
     expect(text.startsWith(aloud)).toBe(true);
   });
 });
+
+describe('the words of what goes', () => {
+  const inLang = (language: 'en' | 'hi') => (key: string, vars?: Record<string, string | number>) => translate(language, key, vars);
+  const bare = normalizeFarmConfig({ ...config, land: { areaSqm: 4 * ACRE, reservedSqm: 2 * ACRE, uses: [{ kind: 'pond', areaSqm: ACRE }, { kind: 'crop', areaSqm: ACRE }] } } as FarmConfig);
+  const gone = normalizeFarmConfig({ ...config, land: { areaSqm: 4 * ACRE } } as FarmConfig);
+  it('has small letters in the middle of a sentence', () => {
+    const said = lossText(bare, gone, inLang('en'));
+    expect(said).toContain('The pond on');
+    expect(said).toContain('The crop on');
+    expect(changeText({ ...farm, config: gone }, { ...farm, config: bare }, inLang('en'))).toContain('Added pond on');
+  });
+  it('gives फसल its own gender', () => {
+    expect(lossText(bare, gone, inLang('hi'))).toContain('फसल अब आपके फार्म में नहीं रहेगी');
+    expect(lossText(bare, gone, inLang('hi'))).toContain('तालाब अब आपके फार्म में नहीं रहेगा');
+    const cut = normalizeFarmConfig({ ...bare, land: { ...bare.land!, uses: [bare.land!.uses![0], { kind: 'crop', areaSqm: ACRE / 2 }] } } as FarmConfig);
+    expect(lossText(bare, cut, inLang('hi'))).toMatch(/फसल .*घटकर .*होगी/);
+    expect(changeText({ ...farm, config: gone }, { ...farm, config: bare }, inLang('hi'))).toContain('फसल जोड़ी');
+  });
+});

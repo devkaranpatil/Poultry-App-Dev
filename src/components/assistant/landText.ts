@@ -172,6 +172,16 @@ export const marathiCases = (text: string) =>
     .replace(/(मका|भात|ऊस|भुईमूग|कापूस|उडीद|तीळ|रस्ता) जोडले/g, '$1 जोडला')
     .replace(/(ज्वारी|नाचणी) जोडले/g, '$1 जोडली');
 
+/** The Hindi verb takes the gender of the crop or use before it: "फसल ... नहीं रहेगी". */
+const FEMININE = '(फसल|मूंगफली|ज्वार|रागी|कपास)';
+const hindiGenders = (text: string) =>
+  text
+    .replace(new RegExp(`${FEMININE} जोड़ा।`, 'g'), '$1 जोड़ी।')
+    .replace(new RegExp(`${FEMININE} अब आपके फार्म में नहीं रहेगा`, 'g'), '$1 अब आपके फार्म में नहीं रहेगी')
+    .replace(new RegExp(`${FEMININE} ([^।]*घटकर [^।]*)होगा`, 'g'), '$1 $2होगी');
+
+export const mendGrammar = (text: string) => hindiGenders(marathiCases(text));
+
 /**
  * What was found, as it is shown and as it is read aloud. `after` (a question, say) is both. What is only shown comes
  * last, so what is spoken stays the start of what is written and the words light up where they are.
@@ -190,8 +200,8 @@ export function factsSaid(facts: FarmFact[] | undefined, t: TranslateFn, after =
   }
   // A question with rules shown after it stands on its own, not buried among them.
   const apart = after && shown.length > 0 ? '\n\n' : ' ';
-  const aloud = marathiCases([spoken.filter(Boolean).join(' '), after].filter(Boolean).join(apart));
-  return { text: [aloud, marathiCases(shown.filter(Boolean).join(' '))].filter(Boolean).join(apart), aloud, unit };
+  const aloud = mendGrammar([spoken.filter(Boolean).join(' '), after].filter(Boolean).join(apart));
+  return { text: [aloud, mendGrammar(shown.filter(Boolean).join(' '))].filter(Boolean).join(apart), aloud, unit };
 }
 
 /** Everything found, as it is shown. */

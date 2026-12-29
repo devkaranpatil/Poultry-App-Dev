@@ -48,8 +48,10 @@ function missingSqm(about, land) {
   if (!land) return null;
   const fit = fitOnLand(land, footprintsOf(about.config));
   if (fit.fits) return null;
-  const needSqm = squareNeeded(about.config, land, about.config);
-  return needSqm !== null && needSqm > land.areaSqm ? Math.ceil(needSqm - land.areaSqm) : null;
+  const needSqm = squareNeeded(about.config, land);
+  // As the Cost page: where no square holds them, what the placing rule says is short.
+  if (needSqm === null) return Math.ceil(fit.shortSqm) || null;
+  return needSqm > land.areaSqm ? Math.ceil(needSqm - land.areaSqm) : null;
 }
 
 /** What this much ground costs at the rate of the farm's own pieces of one kind; null when none has its figure. */
