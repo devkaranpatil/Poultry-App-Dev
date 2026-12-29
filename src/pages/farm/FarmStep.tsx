@@ -16,12 +16,11 @@ export default function FarmStep() {
   const step: ResultStepId | null = isMoneySubstep(param) ? param : null;
   if (!step) return <Navigate to={`${base}/money`} replace />;
 
-  // While figures are worked out the previous ones stay up, but never another farm's, house's or bird's (lastResult is
-  // only ever this one's).
-  const stillOurs = farm.displayedResult && (farm.displayedResult === farm.activeResult || farm.displayedResult === farm.lastResult);
-  const shown = stillOurs ? farm.displayedResult : null;
-  // A change with no connection is not yet worked out: the page keeps its form and last figures, and says so. The
-  // report is left out: it must not be made of figures from before the change.
+  // While figures are worked out the previous ones stay up, dimmed, so that the page, its place and a half-typed field stay.
+  const shown = farm.displayedResult;
+  // A change with no connection is not yet worked out: the page keeps its form and last figures, and says so. They are
+  // never another farm's, house's or bird's (lastResult is only ever this one's), as nothing newer may come. The report
+  // is left out: it must not be made of figures from before the change.
   const offline = farm.calculationError === CALC_ERROR.offline;
   const kept = step !== 'report' && !shown && farm.isVisualizerReady && (offline || !farm.calculationError) ? farm.lastResult : null;
   const result = kept ?? shown;

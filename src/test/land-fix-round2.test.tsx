@@ -91,11 +91,17 @@ describe('figures are shown only for the farm they were worked out for', () => {
     expect(note()).toBeNull();
   });
 
-  it.each(CHANGES)('while loading, after %s, none are shown', async (_name, change) => {
+  it('while loading, another house opened leaves the page and a half-typed piece where they are, marked as being worked out', async () => {
     await openCost(TWO());
-    calc.mockImplementation(() => new Promise(() => {}));
-    act(change);
-    expect(figures()).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: en('land.cost.addLease') }));
+    const area = document.getElementById('land-new-area') as HTMLInputElement;
+    fireEvent.change(area, { target: { value: '1.5' } });
+    act(() => void held.act([{ action: 'openHouse', to: 'h2' }]));
+    expect(figures()!.closest('.opacity-60')).not.toBeNull();
+    expect(document.getElementById('land-new-area')).toBe(area);
+    await waitFor(() => expect(figures()!.closest('.opacity-60')).toBeNull(), { timeout: 5000 });
+    expect(document.getElementById('land-new-area')).toBe(area);
+    expect(area).toHaveValue('1.5');
   });
 
   it('keeps the form through a change of the land area', async () => {
@@ -200,6 +206,13 @@ describe('focus is not lost', () => {
     }
   );
 
+  it('does not open the keypad when the land is removed by a tap', async () => {
+    const editor = await landPart(farm({ areaSqm: ACRE }));
+    fireEvent.click(within(editor).getByRole('button', { name: en('land.screen.removeLand') }), { detail: 1 });
+    expect(middle.config!.land).toBeUndefined();
+    expect(document.activeElement?.id).not.toBe('land-area');
+  });
+
   it('asks about a piece with the keyboard on Cancel', async () => {
     await openCost(farm({ areaSqm: 2 * ACRE, parts: [{ kind: 'lease', areaSqm: ACRE }] }));
     fireEvent.click(screen.getByRole('button', { name: en('land.cost.removePiece', { n: 1 }) }));
@@ -248,6 +261,13 @@ describe('the shortage is searched for once', () => {
     const first = landShortage(SHORT());
     expect(landShortage(SHORT())).toBe(first);
     expect(landShortage(farm({ areaSqm: 700 }, { length: 30, width: 9, shedCount: 2 })).missing).toBe(first.missing - 100);
+  });
+
+  it('is not searched for again when only a rent changes', () => {
+    const land = { areaSqm: 300, parts: [{ kind: 'lease' as const, areaSqm: 100, rentInrPerYear: 1000 }] };
+    const first = landShortage(farm(land, { length: 40 }));
+    expect(landShortage(farm({ ...land, parts: [{ ...land.parts[0], rentInrPerYear: 2000 }] }, { length: 40 }))).toBe(first);
+    expect(landShortage(farm({ ...land, reservedSqm: 50 }, { length: 40 }))).not.toBe(first);
   });
 
   it('puts the 3D box on screen first and the figure after', async () => {

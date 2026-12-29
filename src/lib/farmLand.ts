@@ -104,7 +104,8 @@ let lastShortage: { of: string; found: LandShortage } | null = null;
  */
 export function landShortage(config: FarmConfig): LandShortage {
   // The search takes up to a second on a big farm and Cost, the Land part and the 3D box each ask: the last answer is kept.
-  const of = JSON.stringify([config.land, houseFootprints(config)]);
+  const { areaSqm, lengthM, widthM, reservedSqm } = config.land ?? {};
+  const of = JSON.stringify([areaSqm, lengthM, widthM, reservedSqm, houseFootprints(config)]);
   if (lastShortage?.of !== of) lastShortage = { of, found: searchShortage(config) };
   return lastShortage.found;
 }

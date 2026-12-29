@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FocusEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FocusEvent, type MouseEvent } from 'react';
 import { CheckCircle2, XCircle } from 'lucide-react';
 import { useFarm } from '@/context/FarmWorkspaceContext';
 import { useI18n } from '@/context/I18nContext';
@@ -151,12 +151,12 @@ export function LandPart() {
     ...(land?.parts ?? []).map((part) => `${t(`land.uses.${part.kind}`)} ${amounts.words(part.areaSqm)}`),
     ...(land?.uses ?? []).map((use) => `${nameOfUse(use, t)} ${amounts.words(use.areaSqm)}`),
   ];
-  const removeLand = () => {
+  const removeLand = (event: MouseEvent) => {
     setRemoving(false);
     askedRemove.current = false;
     make([{ action: 'landArea', to: null }]);
-    // The button pressed goes with the land.
-    document.getElementById('land-area')?.focus();
+    // The button pressed goes with the land; a tap does not go to the field, which would open the keypad.
+    if (event.detail === 0) document.getElementById('land-area')?.focus();
   };
 
   const fit = useMemo(() => (land ? fitOnLand(land, houseFootprints(config)) : null), [land, config]);
@@ -279,7 +279,7 @@ export function LandPart() {
               </div>
             </div>
           ) : (
-            <Button id="land-remove" kind="plain" onClick={() => (goesToo.length > 0 ? setRemoving(true) : removeLand())}>
+            <Button id="land-remove" kind="plain" onClick={(event) => (goesToo.length > 0 ? setRemoving(true) : removeLand(event))}>
               {t('land.screen.removeLand')}
             </Button>
           )}
