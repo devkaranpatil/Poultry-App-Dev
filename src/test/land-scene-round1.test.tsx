@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import Farm3D from '@/app/screens/farm/Farm3D';
 import { LandKey } from '@/app/screens/farm/LandKey';
+import { ViewWords } from '@/components/farm/scene/ViewWords';
 import { SpreadLabels } from '@/components/farm/scene/LandSheds';
 import { useLandViews } from '@/components/farm/scene/useLandViews';
 import { I18nProvider } from '@/context/I18nContext';
@@ -73,6 +74,39 @@ describe('the pieces and what covers the picture, in one place', () => {
     reactAct(() => result.current.setKeyOpen(true));
     expect(result.current.clear.corner!.width).toBeGreaterThanOrEqual(268);
     expect(result.current.insets).toBe(camera);
+  });
+});
+
+describe('what lies at the bottom of a phone’s picture', () => {
+  it('ends the open card above the key’s button, and where it always did without a key', () => {
+    const place = (land: FarmLand) => {
+      function View() {
+        const views = useLandViews(farm(land), () => {}, 'high', true);
+        return (
+          <>
+            <button onClick={() => views.setScope('land')}>go</button>
+            <ViewWords land={views} onLook={() => {}} />
+          </>
+        );
+      }
+      const { unmount } = render(<View />, { wrapper: wrap });
+      fireEvent.click(screen.getByText('go'));
+      fireEvent.click(screen.getByRole('button', { name: 'Details' }));
+      const { className } = screen.getByTestId('land-words').parentElement!;
+      unmount();
+      return className.split(' ').filter((each) => each.startsWith('bottom-'));
+    };
+    expect(place({ areaSqm: 10000 })).toEqual(['bottom-20']);
+    expect(place(LAND)).toEqual(['bottom-28']);
+  });
+
+  it('stands the key’s button above the sheds’ chip', () => {
+    const config = farm(LAND);
+    const pieces = piecesOf(fitOnLand(config.land!, houseFootprints(config)), config.land!);
+    const { rerender } = render(<LandKey pieces={pieces} phone chip open={false} onOpen={() => {}} />, { wrapper: wrap });
+    expect(screen.getByTestId('land-key').parentElement).toHaveClass('bottom-14');
+    rerender(<LandKey pieces={pieces} phone open={false} onOpen={() => {}} />);
+    expect(screen.getByTestId('land-key').parentElement).toHaveClass('bottom-3');
   });
 });
 
