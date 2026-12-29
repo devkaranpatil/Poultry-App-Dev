@@ -1,13 +1,18 @@
 /** Fixes on the screens after the farmer test of 2026-12-30: one figure of missing ground, removing a piece, what is cut, and the rest. */
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 // First: it mocks the calculation service before anything else loads it.
 import { calc, middle, PUNE, renderFarm } from './helpers/renderFarm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router-dom';
+import { LandMoney } from '@/components/farm/LandMoney';
+import { AuthProvider } from '@/context/AuthContext';
+import { FarmWorkspaceProvider, useFarm } from '@/context/FarmWorkspaceContext';
 import { ViewMenu } from '@/app/screens/farm/ViewMenu';
 import { ViewWords } from '@/components/farm/scene/ViewWords';
 import { useSceneController } from '@/components/farm/scene/useSceneController';
 import { I18nProvider, translate } from '@/context/I18nContext';
-import { saveDraft } from '@/lib/configPersistence';
+import { loadDraft, saveDraft } from '@/lib/configPersistence';
 import { areaWords, landShortage, squarePlotSqm } from '@/lib/farmLand';
 import { clearGuestFarm } from '@/lib/guestFarm';
 import { normalizeFarmConfig, type FarmConfig } from '@/types/farm';
@@ -77,5 +82,104 @@ describe('one figure of missing ground', () => {
     fireEvent.click(screen.getByTestId('view-menu'));
     fireEvent.click(screen.getByTestId('view-land'));
     expect(screen.getByTestId('land-words')).toHaveTextContent(en('land.view.live.short', { area: areaWords(missing(), t) }));
+  });
+});
+
+const ACRES3 = 3 * ACRE;
+const PIECES = [{ kind: 'lease', areaSqm: ACRE, rentInrPerYear: 40000 }, { kind: 'buy', areaSqm: ACRE, priceInr: 900000 }] as const;
+const click = (name: string, inside: HTMLElement = document.body) => fireEvent.click(within(inside).getByRole('button', { name }));
+/** The farm's land as it was last saved. */
+const landNow = () => loadDraft()!.land;
+
+let held: ReturnType<typeof useFarm>;
+function Probe() {
+  held = useFarm();
+  return held.displayedResult ? <LandMoney result={held.displayedResult} /> : null;
+}
+
+describe('removing a piece asks what becomes of its ground', () => {
+  const ask = async (land: FarmConfig['land']) => {
+    saveDraft(farm(land));
+    render(
+      <MemoryRouter>
+        <QueryClientProvider client={new QueryClient()}>
+          <I18nProvider>
+            <AuthProvider>
+              <FarmWorkspaceProvider>
+                <Probe />
+              </FarmWorkspaceProvider>
+            </AuthProvider>
+          </I18nProvider>
+        </QueryClientProvider>
+      </MemoryRouter>
+    );
+    await screen.findByTestId('land-money', {}, { timeout: 5000 });
+    const piece = screen.getByTestId('land-piece-1');
+    click(en('land.cost.removePiece', { n: 1 }), piece);
+    expect(landNow()?.parts).toHaveLength(land!.parts!.length);
+    return screen.getByTestId('land-piece-1');
+  };
+
+  it('takes it off the farm: the area drops by the piece, in one step', async () => {
+    const piece = await ask({ areaSqm: ACRES3, parts: [...PIECES] });
+    click(en('land.cost.groundOff'), piece);
+    await waitFor(() => expect(landNow()?.areaSqm).toBeCloseTo(2 * ACRE, 0));
+    expect(landNow()?.parts).toEqual([PIECES[1]]);
+    act(() => void held.history.undo());
+    await waitFor(() => expect(landNow()?.areaSqm).toBeCloseTo(ACRES3, 0));
+    expect(landNow()?.parts).toHaveLength(2);
+  });
+
+  it('keeps it as own land', async () => {
+    const piece = await ask({ areaSqm: ACRES3, parts: [...PIECES] });
+    click(en('land.cost.groundKeep'), piece);
+    await waitFor(() => expect(landNow()?.parts).toEqual([PIECES[1]]));
+    expect(landNow()?.areaSqm).toBeCloseTo(ACRES3, 0);
+  });
+
+  it('cancels, and hands the keyboard back', async () => {
+    const piece = await ask({ areaSqm: ACRES3, parts: [...PIECES] });
+    click(en('land.cost.cancel'), piece);
+    expect(document.activeElement).toHaveTextContent(en('land.cost.removePiece', { n: 1 }));
+    expect(landNow()?.parts).toHaveLength(2);
+  });
+
+  it('does not leave a farm with no ground', async () => {
+    const piece = await ask({ areaSqm: ACRE, parts: [PIECES[0]] });
+    click(en('land.cost.groundOff'), piece);
+    expect(within(screen.getByTestId('land-piece-1')).getByRole('alert')).toHaveTextContent(en('land.cost.nothingLeft'));
+    expect(landNow()?.areaSqm).toBeCloseTo(ACRE, 0);
+  });
+});
+
+const BESIDE = () =>
+  farm({ areaSqm: ACRES3, reservedSqm: ACRE, parts: [...PIECES], uses: [{ kind: 'pond', areaSqm: ACRE / 2 }, { kind: 'crop', crop: 'maize', areaSqm: ACRE / 2 }] });
+
+describe('what is cut or removed is named', () => {
+  it('names each use the smaller kept ground cut, and what is left of it', async () => {
+    const editor = await openPart('Land', BESIDE());
+    const kept = within(editor).getByRole('textbox', { name: /Ground kept for other uses/ });
+    fireEvent.focus(kept);
+    fireEvent.change(kept, { target: { value: '0.25' } });
+    fireEvent.blur(kept);
+    const box = within(editor).getByTestId('land-uses-cut');
+    expect(box).toHaveTextContent('Pond: cut from 0.5 acre to 0.25 acre.');
+    expect(box).toHaveTextContent('Maize, 0.5 acre: removed.');
+  });
+
+  it('says that the lease, purchase and crops go with the land, before it goes', async () => {
+    const editor = await openPart('Land', BESIDE());
+    click(en('land.screen.removeLand'), editor);
+    const box = within(editor).getByTestId('land-remove-ask');
+    for (const name of ['Leased ground', 'Bought ground', 'Pond', 'Maize']) expect(box).toHaveTextContent(name);
+    expect(middle.config!.land).toBeDefined();
+    click(en('land.screen.removeAll'), box);
+    expect(middle.config!.land).toBeUndefined();
+  });
+
+  it('removes a land with nothing on it at once', async () => {
+    const editor = await openPart('Land', farm({ areaSqm: ACRE }));
+    click(en('land.screen.removeLand'), editor);
+    expect(middle.config!.land).toBeUndefined();
   });
 });

@@ -187,6 +187,7 @@ describe('the pieces', () => {
     fireEvent.click(within(screen.getByTestId('land-money')).getByRole('radio', { name: en('start.land.hectares') }));
     expect(byId('land-piece-1-loanSharePct').value).toBe('80');
     fireEvent.click(within(piece(2)).getByRole('button', { name: en('land.cost.removePiece', { n: 2 }) }));
+    fireEvent.click(within(piece(2)).getByRole('button', { name: en('land.cost.groundKeep') }));
     await waitFor(() => expect(screen.queryByTestId('land-piece-2')).toBeNull());
     expect(byId('land-piece-1-loanSharePct').value).toBe('80');
   });
@@ -195,6 +196,7 @@ describe('the pieces', () => {
     await open('cost', farm({ areaSqm: 5 * ACRE, parts: [BUY, { ...BUY, priceInr: 900000 }] }));
     halfLoan();
     fireEvent.click(within(piece(1)).getByRole('button', { name: en('land.cost.removePiece', { n: 1 }) }));
+    fireEvent.click(within(piece(1)).getByRole('button', { name: en('land.cost.groundKeep') }));
     await waitFor(() => expect(screen.queryByTestId('land-piece-2')).toBeNull());
     expect(byId('land-piece-1-loanSharePct')).toBeNull();
   });
