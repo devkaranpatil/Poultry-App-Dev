@@ -404,3 +404,38 @@ describe('an offer that drops something', () => {
     expect(line()).toMatch(/leased .* no longer counted/);
   });
 });
+
+describe('a yes while a price is being put right', () => {
+  const rent = () => (middle.config!.land?.parts?.[0] as { rentInrPerYear?: number } | undefined)?.rentInrPerYear;
+  const offer = async () => {
+    await open();
+    await type('I have 2 acres');
+    await type('lease 1 acre at 50000 a year');
+    expect(box().getByRole('button', { name: 'Yes, do it' })).toBeInTheDocument();
+  };
+  const pending = () => vi.mocked(calculationService.sayToFarm).mockImplementationOnce(() => new Promise(() => {}));
+
+  it('books nothing on a typed yes while the words are on their way', async () => {
+    await offer();
+    pending();
+    await type('per guntha');
+    await type('yes');
+    expect(rent()).toBeUndefined();
+  });
+  it('has nothing to tap while the words are on their way', async () => {
+    await offer();
+    pending();
+    await type('per guntha');
+    expect(box().queryByRole('button', { name: 'Yes, do it' })).toBeNull();
+    expect(rent()).toBeUndefined();
+  });
+  it('drops the offer and says so when the words could not be sent', async () => {
+    await offer();
+    vi.mocked(calculationService.sayToFarm).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await type('per guntha');
+    expect(line()).toContain('nothing is offered now');
+    expect(box().queryByRole('button', { name: 'Yes, do it' })).toBeNull();
+    await type('yes');
+    expect(rent()).toBeUndefined();
+  });
+});

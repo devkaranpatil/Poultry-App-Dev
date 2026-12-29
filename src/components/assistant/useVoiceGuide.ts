@@ -103,6 +103,8 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
   const [answerAt, setAnswerAt] = useState<number | null>(null);
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => request.current?.abort(), []);
+  /** A correction of an offer's price or area is on its way: the old offer can no longer be taken. */
+  const correcting = useRef(false);
 
   const base = baseOf(farm);
   // Land set on the farm since a talk named its own (by an order, a tap, a farm taken or an undo) is newer than that.
@@ -321,6 +323,8 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
     const wish = (narrows && choiceSaid(open, typed)?.id) || typed;
     // While the advisor writes, its own button stops it.
     if (!wish || ai.chatStreaming) return;
+    // A yes meant for the offer being put right waits for it: the words are not sent, and nothing is stopped.
+    if (correcting.current && readReply(wish) === 'yes') return;
     // A new wish takes the place of one still being worked out.
     request.current?.abort();
     setWorking(false);
@@ -330,6 +334,7 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
     listening.current = false;
     setHeard(typed);
     const reply = readReply(wish);
+    correcting.current = false;
     if (offer && reply === 'yes') return take();
     if (offer && reply === 'next') return void turn(1);
     if (offer && reply === 'back') return void turn(-1);
@@ -364,6 +369,10 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
       return setOffered(null);
     }
     setWorking(true);
+    if (open?.correct) {
+      correcting.current = true;
+      setQuestion(null);
+    }
     const controller = new AbortController();
     request.current = controller;
     const { signal } = controller;
@@ -404,10 +413,13 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
       else tell(t(!farm ? 'guide.noAdvisor' : isAuthenticated ? 'assist.unclearSignedIn' : 'assist.unclear'));
     } catch (err) {
       if (signal.aborted) return;
-      if (hands && err instanceof AiRequestError) tell(`${t(toErrorKey(err))} ${t('order.aiLater')}`);
-      else tell(t(hands && isOfflineFailure(err) ? 'order.offline' : 'assist.failed'));
+      const failed = hands && err instanceof AiRequestError ? `${t(toErrorKey(err))} ${t('order.aiLater')}` : t(hands && isOfflineFailure(err) ? 'order.offline' : 'assist.failed');
+      tell(open?.correct ? `${failed} ${t('land.offer.dropped')}` : failed);
     } finally {
-      if (!signal.aborted) setWorking(false);
+      if (!signal.aborted) {
+        correcting.current = false;
+        setWorking(false);
+      }
     }
   };
 
