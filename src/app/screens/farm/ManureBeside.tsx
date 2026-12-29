@@ -24,8 +24,12 @@ export function ManureBeside() {
   const farm = useFarm();
   const { config, assumptions, act } = farm;
   const { words, unit } = useAmounts();
-  // The ground the manure feeds is an estimate: whole acres or guntha where there is one or more.
-  const about = (sqm: number) => words(sqm >= UNIT_SQM[unit] ? Math.round(sqm / UNIT_SQM[unit]) * UNIT_SQM[unit] : sqm);
+  // The ground the manure feeds is an estimate: one place below ten of the unit, whole ones from there.
+  const about = (sqm: number) => {
+    const n = sqm / UNIT_SQM[unit];
+    const rounded = n < 10 ? Math.round(n * 10) / 10 : Math.round(n);
+    return words(rounded > 0 ? rounded * UNIT_SQM[unit] : sqm);
+  };
   const { land } = config;
   if (!land) return null;
   const pct = land.manureToCropsPct ?? 0;
