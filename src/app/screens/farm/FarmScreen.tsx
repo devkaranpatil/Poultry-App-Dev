@@ -15,6 +15,7 @@ import { PartPanel } from './PartPanel';
 import { SidePanel } from './SidePanel';
 import { UndoButtons } from './UndoButtons';
 import { useGuideCorner } from './useGuideCorner';
+import { canDraw3D } from '@/lib/renderCapability';
 
 const Farm3D = lazy(() => import('./Farm3D'));
 
@@ -82,7 +83,8 @@ export default function FarmScreen() {
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <section ref={picture} aria-label={t('app.tab3d')} data-testid="farm-picture" data-size={`${length}x${width}x${ridgeHeight}`} className="relative min-h-0 flex-1 overflow-hidden bg-daylight">
           {farm.isModelRenderable && !farm.isUnsized ? (
-            <ErrorBoundary fallback={() => still}>
+            // Without 3D the land has a drawn plan and a farm without land has not: what failed before is tried again.
+            <ErrorBoundary key={canDraw3D() || !farm.modelConfig.land ? 'picture' : 'plan'} fallback={() => still}>
               <Suspense fallback={still}>
                 <Farm3D part={part} onOpen={setPart} tools={<UndoButtons />} />
               </Suspense>

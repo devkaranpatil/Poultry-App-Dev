@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
+// Before the app's own: it mocks the account and the calculation that a farm around the page would call.
+import { WithFarm } from './helpers/withFarm';
 import { StepViews, type ResultStepId } from '@/components/workspace/StepViews';
 import { I18nProvider } from '@/context/I18nContext';
 import { CALC_ERROR, calculationErrorMessage } from '@/hooks/useFarmCalculations';
@@ -25,6 +27,7 @@ function renderStep(step: ResultStepId, overrides: Partial<Parameters<typeof Ste
   render(
     <MemoryRouter>
       <I18nProvider>
+        <WithFarm>
         <StepViews
           step={step}
           onNavigate={onNavigate}
@@ -48,6 +51,7 @@ function renderStep(step: ResultStepId, overrides: Partial<Parameters<typeof Ste
           onIncludeAiSummaryChange={vi.fn()}
           {...overrides}
         />
+        </WithFarm>
       </I18nProvider>
     </MemoryRouter>
   );

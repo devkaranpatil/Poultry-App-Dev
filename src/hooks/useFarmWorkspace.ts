@@ -11,7 +11,7 @@ import { newChat, useAiAssistant, type AiAssistant } from '@/hooks/useAiAssistan
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useFarmAutosave, type FarmAutosave } from '@/hooks/useFarmAutosave';
 import { closeOpenFarm, sendLeftover } from '@/lib/farmSync';
-import { loadOpenFarm, type OpenFarm } from '@/lib/openFarm';
+import { loadOpenFarm, ownLoan, ownPrices, type OpenFarm } from '@/lib/openFarm';
 import { clearGuestFarm, loadGuestFarm, numbersOnly, saveGuestFarm, type GuestWelcome } from '@/lib/guestFarm';
 import { SHARE_PARAM, buildShareUrl, clearDraft, decodeShareParam, loadDraft, saveDraft } from '@/lib/configPersistence';
 import { DEMO_FARM } from '@/lib/demoFarm';
@@ -19,7 +19,7 @@ import { buildShareMessage, whatsappUrl } from '@/lib/shareText';
 import { clearEstimateHandoff, peekEstimateHandoff } from '@/lib/estimateHandoff';
 import { defaultPoultryAssumptions, type PoultryAssumptions, type PoultryReturns } from '@/lib/poultryFinance';
 import { isMixed } from '@/lib/shedGroups';
-import { farmTotals } from '@/lib/farmTotals';
+import { farmFinancials, farmTotals } from '@/lib/farmTotals';
 import { poultryLoanTerms, type LoanTerms } from '@/lib/loan';
 import { clampAssumptions } from '@/lib/inputLimits';
 import { applyActions, patchActions, type ActionResult, type FarmAction } from '@/lib/farmActions';
@@ -161,6 +161,13 @@ export interface FarmWorkspace {
   autosave: FarmAutosave;
   /** Write a change still waiting to be saved now (before the hand-off to the account is stamped). */
   flushSave: () => void;
+}
+
+/** Whether the link holds, or the farm has, anything of the farmer's own: land, house names, prices or loan terms. */
+function holdsOwnFigures({ config, assumptions, loanTerms }: FarmState): boolean {
+  const named = [config, ...(config.others ?? [])].some((shed) => Boolean(shed.name));
+  const prices = Object.keys(ownPrices(config, assumptions)).length > 0 || (config.others ?? []).some((shed) => Object.keys(shed.prices).length > 0);
+  return config.land !== undefined || named || prices || ownLoan(config, loanTerms) !== null;
 }
 
 /**
@@ -365,27 +372,48 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentConfigKey, isVisualizerReady, hasFreshResult, calculate]);
 
+  // The figures shown and the farm they are of, read when a link is made: a tap may come after the farm has changed.
+  const figures = useRef({ result: activeResult, of: currentConfigKey });
+  figures.current = { result: activeResult, of: currentConfigKey };
   const share = useCallback(async () => {
-    const url = buildShareUrl(config);
-    // The key figures travel with the link, so the message makes sense in a WhatsApp chat on its own.
-    const message = buildShareMessage({ t, config, result: activeResult, url });
-    const sendOnWhatsApp = { label: t('share.whatsapp'), onClick: () => window.open(whatsappUrl(message), '_blank', 'noopener') };
+    /** The link and its message, from the farm as it is at this moment. Nothing is awaited here. */
+    const made = () => {
+      const { config: now, assumptions: prices } = current();
+      const url = buildShareUrl(now);
+      const result = calculationKey(now, prices) === figures.current.of ? figures.current.result : null;
+      // The key figures travel with the link, so the message makes sense in a WhatsApp chat on its own.
+      return { url, message: buildShareMessage({ t, config: now, result, url }) };
+    };
+    const copy = async () => {
+      const { url, message } = made();
+      const sendOnWhatsApp = { label: t('share.whatsapp'), onClick: () => window.open(whatsappUrl(message), '_blank', 'noopener') };
+      try {
+        await navigator.clipboard.writeText(url);
+        toast.success(t('app.linkCopied'), { description: t('app.shareHint'), action: sendOnWhatsApp });
+      } catch {
+        toast.error(t('app.linkCopyFailed'), { description: url, action: sendOnWhatsApp });
+      }
+    };
     // On a phone, hand it to the phone's own share sheet (WhatsApp, SMS, email); elsewhere copy the link.
-    if (isMobile && typeof navigator.share === 'function') {
+    if (!isMobile || typeof navigator.share !== 'function') return copy();
+    // The browser opens the sheet only from a tap: nothing may be awaited before this call.
+    const openSheet = async () => {
+      const { url, message } = made();
       try {
         await navigator.share({ title: t('app.shareTitle'), text: message.slice(0, message.lastIndexOf(url)).trim(), url });
-        return;
       } catch (error) {
-        if ((error as Error)?.name === 'AbortError') return;
+        if ((error as Error)?.name !== 'AbortError') await copy();
       }
-    }
-    try {
-      await navigator.clipboard.writeText(url);
-      toast.success(t('app.linkCopied'), { description: t('app.shareHint'), action: sendOnWhatsApp });
-    } catch {
-      toast.error(t('app.linkCopyFailed'), { description: url, action: sendOnWhatsApp });
-    }
-  }, [config, t, isMobile, activeResult]);
+    };
+    // The phone's sheet does not say what the link holds, so a farm with anything of its own is told first.
+    if (!holdsOwnFigures(current())) return openSheet();
+    toast(t('app.shareHint'), {
+      id: 'share-hint',
+      duration: 30_000,
+      action: { label: t('app.share'), onClick: () => void openSheet() },
+      actionButtonStyle: { minHeight: 44, minWidth: 44 },
+    });
+  }, [t, isMobile, current]);
 
   const patchConfig = useCallback(
     (patch: Partial<FarmConfig>) => {
@@ -433,7 +461,7 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
   const ai = useAiAssistant({ token, config, assumptions, locale: language, farmKey });
 
   // Every figure comes from the server's calculation for this setup and these assumptions.
-  const financials = displayedResult?.returns ?? null;
+  const financials = displayedResult ? farmFinancials(displayedResult) : null;
   const [openedYear, setOpenedYear] = useState<number | null>(null);
   const freshYear = activeResult ? farmTotals(activeResult).returns.annualProfit : null;
   if (openedYear === null && freshYear !== null) setOpenedYear(freshYear);

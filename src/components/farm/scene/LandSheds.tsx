@@ -153,14 +153,18 @@ export function SpreadLabels({ labels, zIndexRange, clear }: { labels: SceneLabe
     });
     const covered = insetsAt(clear, view.height, view.width);
     const [top, bottom, left] = [(covered?.top ?? 0) * view.height, (covered?.bottom ?? 0) * view.height, (covered?.left ?? 0) * view.width];
-    const key = `${view.width}|${view.height}|${top}|${bottom}|${left}|${lines.size}|${wanted.map((w) => `${w.id},${w.ahead},${w.x.toFixed(1)},${w.y.toFixed(1)},${w.width},${w.height},${w.area ? `${w.area.x0.toFixed(1)},${w.area.y0.toFixed(1)},${w.area.x1.toFixed(1)},${w.area.y1.toFixed(1)}` : ''}`).join('|')}`;
+    const corner = clear?.corner;
+    const key = `${view.width}|${view.height}|${top}|${bottom}|${left}|${corner?.width}|${corner?.height}|${lines.size}|${wanted.map((w) => `${w.id},${w.ahead},${w.x.toFixed(1)},${w.y.toFixed(1)},${w.width},${w.height},${w.area ? `${w.area.x0.toFixed(1)},${w.area.y0.toFixed(1)},${w.area.x1.toFixed(1)},${w.area.y1.toFixed(1)}` : ''}`).join('|')}`;
     if (key === placed.current.key) return;
     // A name that would be wholly out of sight stays there; one cut by the edge of the view is brought in.
     const pinned = wanted.filter((w) => w.ahead && w.area);
     const nailed = pinLabels(pinned.map((w) => w.area!));
     const seen = wanted.filter((w) => w.ahead && !w.area && Math.abs(w.x - view.width / 2) < (view.width + w.width) / 2 && Math.abs(w.y - view.height / 2) < (view.height + w.height) / 2);
     // Inside the part of the view that nothing else covers.
-    const moved = spreadLabels(seen.map((w) => ({ ...w, x: w.x - left, y: w.y - top })), { width: view.width - left, height: view.height - top - bottom }, nailed.map((at) => ({ x: at.x - left, y: at.y - top, width: NUMBER, height: NUMBER }))).map((spot) => ({ x: spot.x + left, y: spot.y + top }));
+    const moved = spreadLabels(seen.map((w) => ({ ...w, x: w.x - left, y: w.y - top })), { width: view.width - left, height: view.height - top - bottom }, [
+      ...nailed.map((at) => ({ x: at.x - left, y: at.y - top, width: NUMBER, height: NUMBER })),
+      ...(corner ? [{ x: view.width - corner.width / 2 - left, y: corner.height / 2 - top, ...corner }] : []),
+    ]).map((spot) => ({ x: spot.x + left, y: spot.y + top }));
     const spots = new Map<string, [number, number]>(wanted.map((w) => [w.id, [w.x, w.y]]));
     seen.forEach((w, i) => spots.set(w.id, [moved[i].x, moved[i].y]));
     pinned.forEach((w, i) => spots.set(w.id, [nailed[i].x, nailed[i].y]));

@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { pieceGround, type LandPieces, type Piece } from '@/lib/landPieces';
+import { GROUND, cropLook as lookOf, type CropLook } from './groundSpots';
 import { InstanceSet } from './instanceSet';
 import { InstancedPart } from './instancing';
 import { geo } from './sceneGeometry';
@@ -15,32 +16,19 @@ import { useDisposal } from './structureHelpers';
  */
 
 /** The most instances drawn for all the pieces together. */
-const CAP: Record<RenderQuality, number> = { high: 4000, balanced: 2400, lite: 1000 };
+const CAP: Record<RenderQuality, number> = { high: 4000, balanced: 2400, lite: 600 };
 /** The most drip lines and sprinklers of one piece. */
 const LINES: Record<RenderQuality, number> = { high: 60, balanced: 36, lite: 16 };
 
-type CropLook = 'low' | 'middle' | 'tall' | 'rice';
-/** The look of a crop by its id (shared/crop-norms.json); a crop not named here is a low one. */
-const LOOKS = new Map<string, CropLook>([['sugarcane', 'tall'], ['maize', 'tall'], ['sorghum', 'tall'], ['sunflower', 'tall'], ['cotton', 'middle'], ['rice', 'rice']]);
-const lookOf = (crop = ''): CropLook => LOOKS.get(crop) ?? 'low';
-
 /** Metres between rows and the length of one drawn piece of a row, on a small field; both grow on a large one. */
 const ROWS: Record<CropLook, { set: 'low' | 'tall' | 'rice'; apart: number; long: number; high: number; color: string }> = {
-  low: { set: 'low', apart: 1.2, long: 3, high: 0.6, color: '#3f8f34' },
-  middle: { set: 'low', apart: 1.4, long: 3, high: 1.2, color: '#5d8f57' },
-  tall: { set: 'tall', apart: 1.6, long: 3, high: 2.2, color: '#86a23c' },
-  rice: { set: 'rice', apart: 0.9, long: 2.5, high: 0.5, color: '#a6d04f' },
+  low: { set: 'low', apart: 1.2, long: 3, high: 0.6, color: GROUND.low },
+  middle: { set: 'low', apart: 1.4, long: 3, high: 1.2, color: GROUND.middle },
+  tall: { set: 'tall', apart: 1.6, long: 3, high: 2.2, color: GROUND.tall },
+  rice: { set: 'rice', apart: 0.9, long: 2.5, high: 0.5, color: GROUND.rice },
 };
 
-const SOIL = '#8a6a45';
-const PADDY = '#6f6247';
-const WATER = '#3d86a8';
-const BANK = '#a2906c';
-const ROAD = '#8f877a';
-const RUT = '#5f584d';
-const YARD = '#b9a57e';
-const WALL = '#e4ddcf';
-const ROOF = '#a4503a';
+const { soil: SOIL, paddy: PADDY, water: WATER, bank: BANK, road: ROAD, rut: RUT, yard: YARD, wall: WALL, roof: ROOF } = GROUND;
 const DOOR = '#5b4330';
 const PIPE = '#22262a';
 const SPRAY = '#bfe3f2';
@@ -205,23 +193,28 @@ function planted(pieces: LandPieces, quality: RenderQuality): Sets {
 
 export function LandUses({ pieces, quality }: { pieces: LandPieces; quality: RenderQuality }) {
   const sets = useMemo(() => planted(pieces, quality), [pieces, quality]);
+  // Lite is for the weakest phones: the cheaper shading, nothing seen through, and fewer plants in each piece of a row.
+  const lite = quality === 'lite';
 
   const kit = useMemo(() => {
     // Pulled towards the camera, so far away the ground does not flicker through the soil. Water and plants are pulled
     // further, or on very large land the soil would be drawn over them.
-    const pulled = (step: number) => ({ roughness: 1, polygonOffset: true, polygonOffsetFactor: -step, polygonOffsetUnits: -2 * step });
+    const pulled = (step: number) => ({ polygonOffset: true, polygonOffsetFactor: -step, polygonOffsetUnits: -2 * step });
+    const Material = lite ? THREE.MeshLambertMaterial : THREE.MeshStandardMaterial;
+    const rough = (roughness: number) => (lite ? {} : { roughness });
+    const seen = (opacity: number) => (lite ? {} : { transparent: true, opacity, depthWrite: false });
     return {
-      soil: new THREE.MeshStandardMaterial(pulled(2)),
-      water: new THREE.MeshStandardMaterial({ ...pulled(4), roughness: 0.15, metalness: 0.2, transparent: true, opacity: 0.8, depthWrite: false }),
-      solid: new THREE.MeshStandardMaterial(pulled(5)),
-      plants: new THREE.MeshStandardMaterial({ ...pulled(5), flatShading: true, side: THREE.DoubleSide }),
-      spray: new THREE.MeshStandardMaterial({ roughness: 0.4, transparent: true, opacity: 0.28, depthWrite: false }),
-      low: rowOfPlants(5, clump),
-      tall: rowOfPlants(6, stalk),
-      rice: rowOfPlants(8, stalk),
+      soil: new Material({ ...rough(1), ...pulled(2) }),
+      water: new Material({ ...pulled(4), ...(lite ? {} : { roughness: 0.15, metalness: 0.2 }), ...seen(0.8) }),
+      solid: new Material({ ...rough(1), ...pulled(5) }),
+      plants: new Material({ ...rough(1), ...pulled(5), flatShading: true, side: THREE.DoubleSide }),
+      spray: new Material({ ...rough(0.4), transparent: true, opacity: 0.28, depthWrite: false }),
+      low: rowOfPlants(lite ? 3 : 5, clump),
+      tall: rowOfPlants(lite ? 3 : 6, stalk),
+      rice: rowOfPlants(lite ? 4 : 8, stalk),
       roof: new THREE.ConeGeometry(1, 1, 4).rotateY(Math.PI / 4),
     };
-  }, []);
+  }, [lite]);
   const items = useMemo(() => Object.values(kit), [kit]);
   useDisposal(items);
 

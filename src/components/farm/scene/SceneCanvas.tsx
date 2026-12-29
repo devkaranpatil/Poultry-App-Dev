@@ -66,7 +66,7 @@ export function SceneCanvas({ controller, resting = false, onOpenPart, openedPar
     showcase,
     land,
   } = controller;
-  const { fit, scope, houses, space, insets } = land;
+  const { fit, pieces, scope, houses, space, insets, clear } = land;
   // The names and the badges are there to tap, so not while a part is dragged or a photo drawn.
   const tapping = editMode && !dragState && !photoOpen;
   // One house without land keeps its own part names; several, or land, place them with all the others (SceneNames).
@@ -175,7 +175,8 @@ export function SceneCanvas({ controller, resting = false, onOpenPart, openedPar
             houses={houses}
             fit={fit}
             space={space}
-            insets={insets}
+            pieces={pieces}
+            insets={scope === 'land' ? clear : insets}
             onOpenPart={parts}
             openedPart={openedPart}
           />

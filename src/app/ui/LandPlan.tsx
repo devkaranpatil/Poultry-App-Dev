@@ -2,7 +2,7 @@ import { useId, useState, type CSSProperties, type ReactNode } from 'react';
 import { useI18n } from '@/context/I18nContext';
 import { LABEL_GAP, groundOf, lineUp, mainRow, planTurned, plotParts, type Ground } from '@/components/farm/scene/birdSpace';
 import { formatNumber } from '@/lib/format';
-import { clearOfUses, pieceGround, pieceName, type LandPieces, type Piece } from '@/lib/landPieces';
+import { clearOfUses, letterOf, pieceGround, pieceName, type LandPieces, type Piece } from '@/lib/landPieces';
 import { cn } from '@/lib/utils';
 import { optionKey, type BirdType } from '@/types/farm';
 import type { LandFit } from '@/types/land';
@@ -441,7 +441,7 @@ export function LandPlan({
   const listed = pieces && pieces.uses.length > 0 ? pieces.uses : [];
   // The kept ground with no use given keeps its stripes; with no use at all it is all drawn as it always was.
   const undecided = listed.length > 0 ? pieces!.undecided : null;
-  const uses: Drawn[] = listed.map((piece, i) => ({ id: `plan-use-${piece.index}`, look: piece.kind, box: box(pieceGround(piece)), letter: String.fromCharCode(65 + i) }));
+  const uses: Drawn[] = listed.map((piece, i) => ({ id: `plan-use-${piece.index}`, look: piece.kind, box: box(pieceGround(piece)), letter: letterOf(i) }));
   const bands: Drawn[] = (pieces?.parts ?? []).map((piece) => {
     const tinted = clearOfUses(piece, pieces!);
     return { id: `plan-part-${piece.index}`, look: piece.kind, box: box(pieceGround(piece)), tinted: tinted && box(tinted) };

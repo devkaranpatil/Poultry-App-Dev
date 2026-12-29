@@ -1,7 +1,10 @@
+import { LandMissingNote } from '@/app/ui/LandMissingNote';
 import { ChevronRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useFarm } from '@/context/FarmWorkspaceContext';
 import { useI18n } from '@/context/I18nContext';
+import { LandNotes } from '@/app/ui/LandNotes';
+import { birdSales, yearLines } from '@/app/ui/landYear';
 import { isCalculationErrorKey } from '@/hooks/useFarmCalculations';
 import { houseTitle } from '@/lib/farmLand';
 import { farmTotals } from '@/lib/farmTotals';
@@ -57,8 +60,13 @@ export default function PayScreen({ farmPath, detailBase }: { farmPath: string; 
   const loses = year.annualProfit < 0;
   const [before, after] = t(loses ? 'pay.loss' : 'pay.profit', { amount: '\u0000' }).split('\u0000');
   const details = [
-    { id: 'cost', question: t('home.q1'), answer: formatINRCompact(totals.projectCost), note: t('pay.costAnswer') },
-    { id: 'earnings', question: t('pay.earnQuestion'), answer: formatINRCompact(year.annualRevenue), note: t('pay.earnAnswer') },
+    { id: 'cost', question: t('home.q1'), answer: formatINRCompact(totals.projectCost), note: (
+      <>
+        {t('pay.costAnswer')}
+        {totals.land?.priceInr ? <span className="block">{t('land.cost.priceExtra', { money: formatINR(totals.land.priceInr) })}</span> : null}
+      </>
+    ) },
+    { id: 'earnings', question: t('pay.earnQuestion'), answer: formatINRCompact(birdSales(year.annualRevenue, totals.land)), note: t('pay.earnAnswer') },
     { id: 'risk', question: t('home.q4'), answer: null, note: t('pay.riskAnswer') },
   ];
 
@@ -70,12 +78,14 @@ export default function PayScreen({ farmPath, detailBase }: { farmPath: string; 
         <span className={cn('whitespace-nowrap tabular-nums', loses ? 'text-destructive' : 'text-success')}>{formatINR(Math.abs(year.annualProfit))}</span>
         {after}
       </h1>
+      <LandMissingNote land={farm.config.land} className="mt-4 max-w-3xl" />
       {isMixed ? <WholeFarmTable totals={totals} className="mt-8 max-w-3xl" /> : null}
       <ShedSwitch className="mt-6" config={farm.config} onOpen={(id) => farm.act([{ action: 'openHouse', to: id }])} />
       {sale && sale.breakEven !== null && sale.price !== null ? (
         <p className="mt-4 max-w-[60ch] text-balance text-lg leading-relaxed">
           {isMixed ? <strong>{houseTitle(farm.config, farm.config.id, t)}: </strong> : null}
           {t(sale.eggs ? 'pay.breakEvenEgg' : 'pay.breakEvenKg', { price: formatNumber(sale.breakEven), now: formatNumber(sale.price) })}
+          {sale.landLeftOut ? ` ${t('land.cost.notInPrice')}` : ''}
         </p>
       ) : null}
 
@@ -83,12 +93,10 @@ export default function PayScreen({ farmPath, detailBase }: { farmPath: string; 
         <section className="lg:order-2">
           <MoneyTable
             caption={t('pay.year')}
-            lines={[
-              { key: 'sales', label: t('pay.sales'), amount: year.annualRevenue },
-              { key: 'running', label: t('pay.running'), amount: -year.annualOperatingCost },
-            ]}
+            lines={yearLines(totals, t)}
             total={{ key: 'left', label: t(loses ? 'pay.lost' : 'pay.left'), amount: year.annualProfit, tone: loses ? 'bad' : 'good' }}
           />
+          <LandNotes totals={totals} farmLand={farm.config.land} className="mt-3 space-y-1 text-copy-16" />
           <div className="mt-3 space-y-1">
             {sale?.source ? <SourceNote what={t('pay.priceSource')} source={sale.source} /> : null}
             {sale?.ownPrice ? <p className="text-copy-14 text-muted-foreground">{`${t('pay.priceSource')}: ${t('pay.yourPrice')}`}</p> : null}
