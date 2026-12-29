@@ -33,18 +33,23 @@ export function useFarmCalculations() {
   const [lastCalculatedKey, setLastCalculatedKey] = useState<string | null>(null);
   /** When the figures shown were saved, if they come from this browser because there is no connection; else null. */
   const [savedAt, setSavedAt] = useState<number | null>(null);
-  /** The last figures that were worked out, whatever has changed since: a page may keep showing them, and say so. */
-  const [lastGood, setLastGood] = useState<CalculationResult | null>(null);
+  /** The last figures worked out and the farm they are of, whatever has changed since: a page may keep showing them, and say so. */
+  const [lastGood, setLastGood] = useState<{ result: CalculationResult; of: string } | null>(null);
+  /** No connection since the last figures were worked out. It stays set while another try is under way. */
+  const [offline, setOffline] = useState(false);
+  /** How many tries have failed: two failures alike, seen in one redraw, must still count as two. */
+  const [failures, setFailures] = useState(0);
   const cacheRef = useRef(new Map<string, CalculationResult>());
   const inFlightRef = useRef<AbortController | null>(null);
 
-  /** The key a result is stored under: the setup and the assumptions it was worked out with. */
-  const calculate = useCallback(async (config: FarmConfig, assumptions: Partial<PoultryAssumptions> = {}) => {
+  /** The key a result is stored under: the setup and the assumptions it was worked out with. `of` names whose figures they are. */
+  const calculate = useCallback(async (config: FarmConfig, assumptions: Partial<PoultryAssumptions> = {}, of = '') => {
     const cacheKey = calculationKey(config, assumptions);
     const cached = cacheRef.current.get(cacheKey);
     if (cached) {
       setResult(cached);
-      setLastGood(cached);
+      setLastGood({ result: cached, of });
+      setOffline(false);
       setSavedAt(null);
       setError(null);
       setLastCalculatedKey(cacheKey);
@@ -67,7 +72,8 @@ export function useFarmCalculations() {
       }
       saveResult(cacheKey, data);
       setResult(data);
-      setLastGood(data);
+      setLastGood({ result: data, of });
+      setOffline(false);
       setSavedAt(null);
       setLastCalculatedKey(cacheKey);
       return data;
@@ -76,10 +82,12 @@ export function useFarmCalculations() {
         return null;
       }
       // No connection: the figures this browser kept for exactly this design, marked as saved (item 18).
+      setFailures((count) => count + 1);
       const saved = isOfflineFailure(err) ? loadResult(cacheKey) : null;
       if (saved) {
         setResult(saved.result);
-        setLastGood(saved.result);
+        setLastGood({ result: saved.result, of });
+        setOffline(false);
         setSavedAt(saved.savedAt);
         setError(null);
         setLastCalculatedKey(cacheKey);
@@ -92,6 +100,7 @@ export function useFarmCalculations() {
       setResult(null);
       setSavedAt(null);
       setError(message);
+      setOffline(message === CALC_ERROR.offline);
       setLastCalculatedKey(cacheKey);
       return null;
     } finally {
@@ -107,5 +116,5 @@ export function useFarmCalculations() {
     return () => inFlightRef.current?.abort();
   }, []);
 
-  return { calculate, isLoading, error, result, lastCalculatedKey, savedAt, lastGood };
+  return { calculate, isLoading, error, result, lastCalculatedKey, savedAt, lastGood, offline, failures };
 }

@@ -1960,7 +1960,7 @@ export const messages: Record<Locale, Record<string, string>> = {
     "farm.designDone": "Done, back to my farm",
     "farm.calcError": "Could not work out your farm, try again.",
     "calc.error.offline": "Can't reach the server. Check your internet connection and try again.",
-    "ws.waitingOffline": "No internet. These figures are from before your last change. They will be worked out again when you are online.",
+    "ws.waitingOffline": "No internet. These figures are from before your latest changes. They will be worked out again when you are online.",
     "calc.error.server": "Something went wrong on our side while working out the figures. Try again in a moment.",
     "app.statusFailed": "Couldn't update",
     "farm.opening": "Opening your farm…",

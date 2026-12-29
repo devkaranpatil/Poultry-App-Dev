@@ -16,10 +16,15 @@ export default function FarmStep() {
   const step: ResultStepId | null = isMoneySubstep(param) ? param : null;
   if (!step) return <Navigate to={`${base}/money`} replace />;
 
+  // While figures are worked out the previous ones stay up, but never another farm's, house's or bird's (lastResult is
+  // only ever this one's).
+  const stillOurs = farm.displayedResult && (farm.displayedResult === farm.activeResult || farm.displayedResult === farm.lastResult);
+  const shown = stillOurs ? farm.displayedResult : null;
   // A change with no connection is not yet worked out: the page keeps its form and last figures, and says so. The
-  // report is left out: it must not be made of figures from another farm than the one it names.
+  // report is left out: it must not be made of figures from before the change.
   const offline = farm.calculationError === CALC_ERROR.offline;
-  const kept = step !== 'report' && !farm.displayedResult && (offline || !farm.calculationError) ? farm.lastResult : null;
+  const kept = step !== 'report' && !shown && farm.isVisualizerReady && (offline || !farm.calculationError) ? farm.lastResult : null;
+  const result = kept ?? shown;
 
   return (
     <div className="h-full">
@@ -27,16 +32,16 @@ export default function FarmStep() {
         step={step}
         onNavigate={(next) => navigate(pathForStep(next, base))}
         config={farm.config}
-        result={kept ?? farm.displayedResult}
+        result={result}
         isLoading={farm.busy}
         calculationError={kept ? null : farm.calculationError}
-        waiting={Boolean(kept) && offline}
+        waiting={Boolean(kept) && farm.waitingForNet}
         onRetry={farm.retry}
         ready={farm.isVisualizerReady}
         missingItems={farm.missingItems}
         assumptions={farm.assumptions}
         onAssumptionsChange={farm.setAssumptions}
-        financials={kept ? farmFinancials(kept) : farm.financials}
+        financials={result ? farmFinancials(result) : null}
         sitingTicks={farm.sitingTicks}
         onSitingTicksChange={farm.setSitingTicks}
         loanTerms={farm.loanTerms}

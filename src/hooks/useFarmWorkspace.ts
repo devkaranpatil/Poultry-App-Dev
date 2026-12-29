@@ -1,7 +1,7 @@
 import { useState, useCallback, useEffect, useMemo, useRef, type Dispatch, type SetStateAction } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { DEFAULT_CONFIG, FarmConfig, CalculationResult, normalizeFarmConfig, clampDimension, optionKey } from '@/types/farm';
-import { CALC_ERROR, calculationKey, useFarmCalculations } from '@/hooks/useFarmCalculations';
+import { CALC_ERROR, calculationKey, isCalculationErrorKey, useFarmCalculations } from '@/hooks/useFarmCalculations';
 import { toast } from '@/components/ui/sonner';
 import type { FarmBase } from '@/context/FarmWorkspaceContext';
 import { useFarmHistory, type FarmUndo } from '@/hooks/useFarmHistory';
@@ -18,7 +18,7 @@ import { DEMO_FARM } from '@/lib/demoFarm';
 import { buildShareMessage, whatsappUrl } from '@/lib/shareText';
 import { clearEstimateHandoff, peekEstimateHandoff } from '@/lib/estimateHandoff';
 import { defaultPoultryAssumptions, type PoultryAssumptions, type PoultryReturns } from '@/lib/poultryFinance';
-import { isMixed } from '@/lib/shedGroups';
+import { houses, isMixed } from '@/lib/shedGroups';
 import { farmFinancials, farmTotals } from '@/lib/farmTotals';
 import { poultryLoanTerms, type LoanTerms } from '@/lib/loan';
 import { clampAssumptions } from '@/lib/inputLimits';
@@ -41,6 +41,9 @@ const isUnsizedConfig = (config: FarmConfig) =>
 
 /** A new shed nobody has touched yet: it is not a draft worth keeping or offering back (audit F13). */
 export const isBlankConfig = (config: FarmConfig) => JSON.stringify(config) === JSON.stringify(EMPTY_CONFIG);
+
+/** After the connection returns: how long after a try that failed the next one is made. There are no more after these. */
+const RETRY_AFTER_MS = [3000, 10_000];
 
 /** Debounce before results refresh automatically after an edit. */
 const AUTO_CALCULATE_DELAY_MS = 600;
@@ -150,8 +153,10 @@ export interface FarmWorkspace {
   retry: () => void;
   /** When the figures shown were saved, if they come from this browser because there is no connection; else null. */
   offlineFiguresFrom: number | null;
-  /** The last figures worked out, for a page that keeps them while a change waits for the internet. */
+  /** The last figures worked out for this farm, open house and birds, for a page that keeps them while a change waits for the internet. */
   lastResult: CalculationResult | null;
+  /** The last try found no connection, and no figures have been worked out since. */
+  waitingForNet: boolean;
   ai: AiAssistant;
   share: () => Promise<void>;
   savedOpen: boolean;
@@ -212,7 +217,7 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
   // The siting rules the farmer has confirmed on the Site step; the report warns about the rest.
   const [sitingTicks, setSitingTicks] = useState<Record<string, boolean>>({});
 
-  const { calculate, isLoading, result, error: calculationError, lastCalculatedKey, savedAt, lastGood } = useFarmCalculations();
+  const { calculate, isLoading, result, error: calculationError, lastCalculatedKey, savedAt, lastGood, offline, failures } = useFarmCalculations();
   // A result belongs to a setup and the assumptions it was worked out with: editing a price recalculates too.
   const currentConfigKey = calculationKey(config, assumptions);
   const hasFreshResult = lastCalculatedKey === currentConfigKey;
@@ -220,6 +225,9 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
   const activeCalculationError = hasFreshResult ? calculationError : null;
   // Figures from this browser's store because there was no connection (item 18): when they were saved.
   const offlineFiguresFrom = hasFreshResult ? savedAt : null;
+
+  // Whose figures: the farm (a whole other one taking its place counts), its place, the open house, and every house's birds.
+  const figuresOf = JSON.stringify([restoredConfigVersion, config.state, config.district, config.id, houses(config).map(({ id, birdType }) => [id, birdType])]);
 
   // The page showing now: a child page may move on before the share link is cleared.
   const pathRef = useRef(location.pathname);
@@ -354,22 +362,38 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
   const displayedResult = activeResult ?? (isRefreshing && !calculationError ? result : null);
 
   const retry = useCallback(() => {
-    void calculate(config, assumptions);
-  }, [config, assumptions, calculate]);
+    void calculate(config, assumptions, figuresOf);
+  }, [config, assumptions, figuresOf, calculate]);
 
   // Back online with saved figures on screen, or with a change not yet worked out: work them out again.
-  const waitingForNet = offlineFiguresFrom !== null || activeCalculationError === CALC_ERROR.offline;
+  const stale = offlineFiguresFrom !== null || activeCalculationError === CALC_ERROR.offline;
+  const triesLeft = useRef<number[]>([]);
   useEffect(() => {
-    if (!waitingForNet) return;
-    const onOnline = () => retry();
+    if (!stale) return;
+    const onOnline = () => {
+      triesLeft.current = [...RETRY_AFTER_MS];
+      retry();
+    };
     window.addEventListener('online', onOnline);
     return () => window.removeEventListener('online', onOnline);
-  }, [waitingForNet, retry]);
+  }, [stale, retry]);
+  // The connection is often not quite back when the browser says so: a try that failed is made again, twice at most.
+  const failedAgain = !isLoading && (offlineFiguresFrom !== null || (activeCalculationError !== null && isCalculationErrorKey(activeCalculationError)));
+  const worked = activeResult !== null && offlineFiguresFrom === null;
+  useEffect(() => {
+    if (worked) triesLeft.current = [];
+    if (!failedAgain || triesLeft.current.length === 0) return;
+    const timer = window.setTimeout(() => {
+      triesLeft.current.shift();
+      retry();
+    }, triesLeft.current[0]);
+    return () => window.clearTimeout(timer);
+  }, [failedAgain, failures, worked, retry]);
 
   // Keep insights in step with the configuration once it is complete and valid.
   useEffect(() => {
     if (!isVisualizerReady || hasFreshResult) return;
-    const timer = window.setTimeout(() => void calculate(config, assumptions), AUTO_CALCULATE_DELAY_MS);
+    const timer = window.setTimeout(() => void calculate(config, assumptions, figuresOf), AUTO_CALCULATE_DELAY_MS);
     return () => window.clearTimeout(timer);
     // currentConfigKey captures every change of the setup and the assumptions.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -507,7 +531,8 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
     // What the page showed: only an error that belongs to the current setup.
     calculationError: activeCalculationError,
     offlineFiguresFrom,
-    lastResult: lastGood,
+    lastResult: lastGood?.of === figuresOf ? lastGood.result : null,
+    waitingForNet: offline,
     retry,
     ai,
     share,
