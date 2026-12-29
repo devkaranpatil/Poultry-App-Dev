@@ -15,6 +15,7 @@ const require = createRequire(import.meta.url);
 const { say } = require('../../backend/services/say');
 const { squareNeeded } = require('../../backend/services/landTalk');
 const { runPoultryCalculation } = require('../../backend/services/poultry/calculator');
+const placing = require('../../backend/services/poultry/landFit');
 
 const farm = (patch: object): FarmState => {
   const config = normalizeFarmConfig({ ...DEFAULT_CONFIG, state: 'Maharashtra', district: 'Nagpur', ...patch } as FarmConfig);
@@ -74,7 +75,6 @@ describe('one shortage everywhere', () => {
   });
 });
 
-const { fitOnLand, mayHold } = require('../../backend/services/poultry/landFit');
 
 describe('the quick look before placing the sheds', () => {
   it('never refuses ground the sheds do fit, over many farms', () => {
@@ -90,10 +90,10 @@ describe('the quick look before placing the sheds', () => {
       const floor = houses.reduce((sum, h) => sum + h.length * h.width * h.shedCount, 0);
       const areaSqm = floor * rnd(0.9, 5) + 50;
       const land = { areaSqm, reservedSqm: run % 3 ? 0 : areaSqm * rnd(0, 0.4), ...(run % 2 ? { lengthM: areaSqm / Math.sqrt(areaSqm / 3), widthM: Math.sqrt(areaSqm / 3) } : {}) };
-      const fits = fitOnLand(land, houses).fits;
+      const fits = placing.fitOnLand(land, houses).fits;
       if (fits) held += 1;
-      if (!mayHold(land, houses)) refused += 1;
-      if (fits) expect(mayHold(land, houses), JSON.stringify({ land, houses })).toBe(true);
+      if (!placing.mayHold(land, houses)) refused += 1;
+      if (fits) expect(placing.mayHold(land, houses), JSON.stringify({ land, houses })).toBe(true);
     }
     expect(held).toBeGreaterThan(250);
     expect(refused).toBeGreaterThan(200);
