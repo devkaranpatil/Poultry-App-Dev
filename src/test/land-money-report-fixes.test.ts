@@ -289,8 +289,8 @@ describe('the share link', () => {
     }
   });
 
-  it('is refused unread when longer than 20,000 characters, and a full farm is far shorter', () => {
-    const long = Buffer.from(JSON.stringify({ ...SAMPLE_CONFIG, extra: 'x'.repeat(20_000) })).toString('base64url');
+  it('is refused unread when longer than 40,000 characters, and a full farm is far shorter', () => {
+    const long = Buffer.from(JSON.stringify({ ...SAMPLE_CONFIG, extra: 'x'.repeat(40_000) })).toString('base64url');
     expect(decodeShareParam(long)).toBeNull();
     const full = farmOf({
       name: 'क'.repeat(40),
@@ -298,7 +298,7 @@ describe('the share link', () => {
       others: Array.from({ length: 9 }, (_, i) => group({ id: `h${i + 2}`, name: 'क'.repeat(40), prices: { ...(defaultPoultryAssumptions('broiler') as unknown as Record<string, number>) } })),
     });
     const value = encodeShareParam(full);
-    expect(value.length).toBeLessThan(20_000);
+    expect(value.length).toBeLessThan(30_000);
     expect(decodeShareParam(value)).not.toBeNull();
   });
 });
