@@ -392,3 +392,15 @@ describe('what is said of a change on a farm where two houses may keep the same 
     });
   });
 });
+
+describe('an offer that drops something', () => {
+  it('names what a yes would drop or cut before it is taken', async () => {
+    await open();
+    await type('I have 3 acres');
+    await type('lease 1 acre at 40000 a year');
+    fireEvent.click(box().getByRole('button', { name: 'Yes, do it' }));
+    expect(middle.config!.land?.parts).toHaveLength(1);
+    await type('remove my land');
+    expect(line()).toMatch(/leased .* no longer counted/);
+  });
+});

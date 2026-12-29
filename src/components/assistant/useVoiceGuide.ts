@@ -17,7 +17,7 @@ import { normalizeFarmConfig, type FarmConfig } from '@/types/farm';
 import type { FarmFigures, PlanLand, SectionId } from '@/types/plan';
 import { missingText } from './landCostText';
 import { areaText, factsSaid, landSaidIn, unitFor, unitOf, type LandSaid, type LandUnit } from './landText';
-import { changeText, misfitText, moneyText, questionText, tightText, type Money } from './orderText';
+import { changeText, lossText, misfitText, moneyText, questionText, tightText, type Money } from './orderText';
 import { choiceSaid, isQuestion, readMove, readOwnAnswer, tryOrder, type FarmHands, type GuideCommand, type OpenQuestion } from './orders';
 import { leadText, proposalText } from './words';
 
@@ -177,7 +177,9 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
     const lead = found ? [loses, found.aloud].filter(Boolean).join(' ') : next.moreLoses && !next.note ? loses : leadText(next.note, next.farms.length, t);
     // Beside each farm's profit, what is not counted in it; the first farm's facts may have said it.
     const missing = first && next.facts?.some((each) => each.id === 'cost-uncounted') ? '' : missingText(farm?.config.land, t);
-    const spoken = [first ? lead : '', farmText, missing, how].filter(Boolean).join(' ');
+    // A farm to take that has less of a lease, a purchase or a use says which, before the yes.
+    const gone = farm ? lossText(farm.config, normalizeFarmConfig(next.farms[next.at].config), t, unitOf(next.facts, landSaid.current)) : '';
+    const spoken = [first ? lead : '', farmText, gone, missing, how].filter(Boolean).join(' ');
     const shownOnly = first && found ? found.text.slice(found.aloud.length).trim() : '';
     tell([spoken, shownOnly].filter(Boolean).join(' '), spoken);
   };
@@ -417,11 +419,15 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
       const { text, aloud: spoken } = factsIn(facts);
       return tell(text, spoken);
     }
+    // What a yes would drop or cut is named before it.
+    const tried = hands && tryOrder(hands.farm, offered_, t);
+    const gone = hands && tried && 'farm' in tried ? lossText(hands.farm.config, tried.farm.config, t, unitFor(hands.farm.config.land?.areaSqm, landSaidIn(facts) ?? landSaid.current)) : '';
+    const found = factsIn(facts, [gone, t('land.offer.ask')].filter(Boolean).join(' '));
     ask({
       id: 'land-offer',
       local: true,
       correct,
-      ...factsIn(facts, t('land.offer.ask')),
+      ...found,
       choices: [
         { id: 'yes', label: t('land.offer.yes'), actions: offered_ },
         { id: 'no', label: t('order.leaveIt'), actions: [] },
