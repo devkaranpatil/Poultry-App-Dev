@@ -69,14 +69,27 @@ function withLand(about, land) {
 
 /* ------------------------------ answers to our questions ------------------------------ */
 
-/** "Should I lease or buy, rent 50000 per acre and price 15 lakh per acre": the question, then the figures. */
-const THEN_FIGURES = /^([^,;?।]+)[,;?।]\s*(?=\D)(.+)$/;
+/**
+ * "Should I lease or buy, rent 50000 per acre and price 15 lakh per acre": the question, then the figures. Speech gives no
+ * comma, so the figures may also begin at the word that names one.
+ */
+const FIGURES_BEGIN = /[,;?।](?=\s*\D)|(?<![\p{L}\p{M}])(?:rent|rental|price|cost|rate|kiraya|bhada|bhade|k[ei]+mat|kimmat|daam|किराया|भाडे|भाड़ा|कीमत|किंमत|दाम|भाव)(?![\p{L}\p{M}])/giu;
 const NAMES_A_FIGURE = /rent|lease|price|cost|rate|kiraya|bhad[ae]|k[ei]+mat|daam|किरा|भाड|कीमत|किंमत|दाम|भाव/i;
+/** The longest run of figures read, as long as an answer may be. */
+const MOST_FIGURES = 120;
 function comparisonSaid(sentence) {
-  const split = typeof sentence === "string" && sentence.length <= 500 ? THEN_FIGURES.exec(sentence.trim()) : null;
-  if (!split || !NAMES_A_FIGURE.test(split[2]) || readLandCostWish(split[1])?.kind !== "lease-or-buy") return null;
-  const figures = readCompare("rent", split[2], SQM_PER_ACRE);
-  return figures && (figures.rentInrPerYear ?? figures.priceInr) !== undefined && !figures.again ? { kind: "lease-or-buy", figures } : null;
+  if (typeof sentence !== "string" || sentence.length > 500) return null;
+  const said = sentence.trim();
+  for (const { index, 0: found } of said.matchAll(FIGURES_BEGIN)) {
+    const rest = said.slice(/^[,;?।]$/.test(found) ? index + 1 : index).trim();
+    if (rest.length > MOST_FIGURES || !NAMES_A_FIGURE.test(rest)) continue;
+    // "At rent 50000" and "with rent": the small word before the figures is theirs.
+    const head = said.slice(0, index).replace(/[\s,;?।.]+$/, "").replace(/ (?:at|with)$/i, "");
+    if (/\d/.test(head) || readLandCostWish(head)?.kind !== "lease-or-buy") continue;
+    const figures = readCompare("rent", rest, SQM_PER_ACRE);
+    if (figures && (figures.rentInrPerYear ?? figures.priceInr) !== undefined && !figures.again) return { kind: "lease-or-buy", figures };
+  }
+  return null;
 }
 const wishSaid = (sentence) => readLandCostWish(sentence) ?? comparisonSaid(sentence);
 

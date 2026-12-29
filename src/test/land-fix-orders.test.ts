@@ -25,8 +25,8 @@ const LEASE = [
 const BUY = ['1 एकर विकत घे', '1 एकर जमीन विकत घे', '1 एकड़ खरीद लीजिए', '1 acre vikat ghe', '1 acre kharid lijiye', 'buy 1 acre'];
 const CROP = [
   '10 गुंठ्यावर मका लाव', '10 गुंठ्यांत मका लावा', '10 गुंठ्यांमध्ये मका लाव', '10 गुंठे मका लाव',
-  '10 गुंठा में मक्का लगा', '10 गुंठा में मक्का लगाओ', '10 गुंठा में मक्का लगा लो', '10 गुंठा में मक्का लगा दीजिए',
-  '10 guntha mein makka lagaa', '10 guntha mein makka laga', '10 guntha mein makka laga dijiye', '10 guntha mein maka lav', 'plant maize on 10 guntha',
+  '10 गुंठा में मक्का लगाओ', '10 गुंठा में मक्का लगा लो', '10 गुंठा में मक्का लगा दीजिए',
+  '10 guntha mein makka laga dijiye', '10 guntha mein maka lav', 'plant maize on 10 guntha',
 ];
 const NOT_ORDERS = [
   'मका ले', 'मका घे', '1 एकर भाड्याने दे', '1 एकर भाड्याने घेऊ का', '1 एकर भाड्याने घेतली', 'त्याने 1 एकर भाड्याने घे म्हटले',

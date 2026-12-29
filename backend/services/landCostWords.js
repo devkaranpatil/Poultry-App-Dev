@@ -237,12 +237,16 @@ const MUST = new RegExp(fold("^(?:padega|padegi|padenge|lagel|पड़ेगा
 const POLITE = /(?<![a-z])(?:please|kindly|can you|could you|will you)(?![a-z])|कृपया/;
 const OPENS_A_QUESTION = /^(?:can|could|should|shall|would|will|may|is|are|does|how|what|which|do (?:i|we|you|my|the))(?![a-z])/;
 
+/** A Marathi verb, after which a closing "का" asks: "मका लाव का", "विकत घे का". */
+const MARATHI_VERB = new RegExp(fold("^(?:लाव\\S*|पेर\\S*|घे\\S*|घ्या\\S*|आहे|आहेत|पाहिजे|हव[ीेा]|करा|करायच\\S*|lav\\S*|pera\\S*|ghe\\S*|ghya\\S*|aahe|ahe|pahije|kara|karaych\\S*)$"));
+
 /** `whole` is the sentence as it was read: "is farm ke liye" is no English "is". */
 function isAsked(whole, said) {
   if (POLITE.test(whole)) return false;
   if (whole.includes("?") || OPENS_A_QUESTION.test(whole)) return true;
   const last = said[said.length - 1]?.word;
   // "Ka" after a verb ends a Marathi question; "2 acre zameen ka" is the Hindi "of".
+  if ((last === "का" || last === "ka") && MARATHI_VERB.test(said[said.length - 2]?.word ?? "")) return true;
   if ((last === "का" || last === "ka") && ["can", "wonder", "have", "use", "give", "enough"].includes(said[said.length - 2]?.tag)) return true;
   // "Leni chahiye" is "should I"; "zameen chahiye" is "I want".
   // "घ्यावी लागेल" is "I have to take", where "घ्यावी" alone asks whether to.
@@ -444,8 +448,8 @@ const VERBS = [
   ...phrases("take", "घ्या | घ्यायचा | घ्यायची | घ्यायचे | घ्यायचा आहे | घ्यायची आहे | घ्यायचे आहे | घ्यायच्या आहेत | पाहिजे | पाहिजे आहे | हवी आहे | हवे आहे | हवा आहे"),
   ...phrases("buy", "kharid lijiye | kharidna hai | kharidni hai | kharidne hai | khareedna hai | khareedni hai | kharido | kharid lo | kharidna chahta hu | kharidna chahta hoon"),
   ...phrases("buy", "खरीद लीजिए | खरीद लीजिये | खरीदना है | खरीदनी है | खरीदने हैं | खरीदो | खरीद लो | खरीदें | खरीदना चाहता हूं | खरीदना चाहते हैं"),
-  ...phrases("crop", "lagao | laga | lagaa | laga lo | laga dijiye | lav | laga do | lagaiye | lagana hai | lagani hai | lagana chahta hu | lagana chahta hoon | lagaye | ugao | ugana hai | bona hai | boni hai | bo do"),
-  ...phrases("crop", "लगाओ | लगा | लगा लो | लगा दीजिए | लगा दीजिये | लगा दें | लाव | लगा दो | लगाइए | लगाना है | लगानी है | लगाना चाहता हूं | लगाएं | उगाओ | उगाना है | बोना है | बोओ | बो दो"),
+  ...phrases("crop", "lagao | laga lo | laga dijiye | lav | laga do | lagaiye | lagana hai | lagani hai | lagana chahta hu | lagana chahta hoon | lagaye | ugao | ugana hai | bona hai | boni hai | bo do"),
+  ...phrases("crop", "लगाओ | लगा लो | लगा दीजिए | लगा दीजिये | लगा दें | लाव | लगा दो | लगाइए | लगाना है | लगानी है | लगाना चाहता हूं | लगाएं | उगाओ | उगाना है | बोना है | बोओ | बो दो"),
   ...phrases("crop", "lava | lavaycha aahe | lavaychi aahe | lavayche aahe | lavaycha ahe | lavaychi ahe | lavaycha | lavaychi | pera | perni kara"),
   ...phrases("crop", "लावा | लावायचा आहे | लावायची आहे | लावायचे आहे | लावायचा | लावायची | लावायचे | पेरा | पेरायचे आहे | पेरायची आहे"),
   ...phrases("take", "lena padega | leni padegi | lene padenge | लेना पड़ेगा | लेनी पड़ेगी | लेने पड़ेंगे | ghyava lagel | ghyavi lagel | ghyave lagel | घ्यावा लागेल | घ्यावी लागेल | घ्यावे लागेल"),
