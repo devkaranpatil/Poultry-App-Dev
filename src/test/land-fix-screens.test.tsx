@@ -79,11 +79,11 @@ describe('one figure of missing ground', () => {
     expect(editor).toHaveTextContent(en('land.screen.shortSquare', { area: areaWords(missing(), t) }));
   });
 
-  it('is the same in the box over the 3D view', () => {
+  it('is the same in the box over the 3D view', async () => {
     render(<View config={SHORT()} />, { wrapper: I18nProvider });
     fireEvent.click(screen.getByTestId('view-menu'));
     fireEvent.click(screen.getByTestId('view-land'));
-    expect(screen.getByTestId('land-words')).toHaveTextContent(en('land.view.live.short', { area: areaWords(missing(), t) }));
+    await waitFor(() => expect(screen.getByTestId('land-words')).toHaveTextContent(en('land.view.live.short', { area: areaWords(missing(), t) })));
   });
 });
 
