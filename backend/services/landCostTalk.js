@@ -44,7 +44,9 @@ const usesOf = (about) => about.config.land?.uses ?? [];
 
 /** What the ground still missing for these sheds is, in whole sq m; null when they fit or no land is known. */
 function missingSqm(about, land) {
-  if (!land || fitOnLand(land, footprintsOf(about.config)).fits) return null;
+  if (!land) return null;
+  const fit = fitOnLand(land, footprintsOf(about.config));
+  if (fit.fits) return null;
   const needSqm = squareNeeded(about.config, land, about.config);
   return needSqm !== null && needSqm > land.areaSqm ? Math.ceil(needSqm - land.areaSqm) : null;
 }
