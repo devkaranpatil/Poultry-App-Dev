@@ -183,3 +183,37 @@ describe('what is cut or removed is named', () => {
     expect(middle.config!.land).toBeUndefined();
   });
 });
+
+describe('offline, a change on Cost', () => {
+  const area = () => within(screen.getByTestId('land-money')).getByRole('textbox', { name: /Land area/ });
+  const change = (value: string) => {
+    fireEvent.focus(area());
+    fireEvent.change(area(), { target: { value } });
+    fireEvent.blur(area());
+  };
+
+  it('keeps the form and the last figures, says they are old, and works them out once online', async () => {
+    await openCost(farm({ areaSqm: ACRE }));
+    const field = area();
+    calc.mockRejectedValue(new TypeError('Failed to fetch'));
+    change('2');
+    expect(await screen.findByText(en('ws.waitingOffline'), {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(area()).toBe(field);
+    expect(screen.getByTestId('in-short')).toHaveTextContent('birds');
+    expect(screen.queryByText(en('calc.error.offline'))).toBeNull();
+
+    calc.mockImplementation(async (config, assumptions) => sampleResult(config, assumptions));
+    const before = calc.mock.calls.length;
+    act(() => void window.dispatchEvent(new Event('online')));
+    await waitFor(() => expect(screen.queryByText(en('ws.waitingOffline'))).toBeNull(), { timeout: 5000 });
+    expect(calc.mock.calls.length).toBeGreaterThan(before);
+    expect(area()).toBe(field);
+  });
+
+  it('still says so when the server refuses for another reason', async () => {
+    await openCost(farm({ areaSqm: ACRE }));
+    calc.mockRejectedValue(new Error('boom'));
+    change('2');
+    expect(await screen.findByText(en('calc.error.server'), {}, { timeout: 5000 })).toBeInTheDocument();
+  });
+});

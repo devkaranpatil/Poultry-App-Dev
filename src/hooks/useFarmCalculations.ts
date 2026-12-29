@@ -33,6 +33,8 @@ export function useFarmCalculations() {
   const [lastCalculatedKey, setLastCalculatedKey] = useState<string | null>(null);
   /** When the figures shown were saved, if they come from this browser because there is no connection; else null. */
   const [savedAt, setSavedAt] = useState<number | null>(null);
+  /** The last figures that were worked out, whatever has changed since: a page may keep showing them, and say so. */
+  const [lastGood, setLastGood] = useState<CalculationResult | null>(null);
   const cacheRef = useRef(new Map<string, CalculationResult>());
   const inFlightRef = useRef<AbortController | null>(null);
 
@@ -42,6 +44,7 @@ export function useFarmCalculations() {
     const cached = cacheRef.current.get(cacheKey);
     if (cached) {
       setResult(cached);
+      setLastGood(cached);
       setSavedAt(null);
       setError(null);
       setLastCalculatedKey(cacheKey);
@@ -64,6 +67,7 @@ export function useFarmCalculations() {
       }
       saveResult(cacheKey, data);
       setResult(data);
+      setLastGood(data);
       setSavedAt(null);
       setLastCalculatedKey(cacheKey);
       return data;
@@ -75,6 +79,7 @@ export function useFarmCalculations() {
       const saved = isOfflineFailure(err) ? loadResult(cacheKey) : null;
       if (saved) {
         setResult(saved.result);
+        setLastGood(saved.result);
         setSavedAt(saved.savedAt);
         setError(null);
         setLastCalculatedKey(cacheKey);
@@ -102,5 +107,5 @@ export function useFarmCalculations() {
     return () => inFlightRef.current?.abort();
   }, []);
 
-  return { calculate, isLoading, error, result, lastCalculatedKey, savedAt };
+  return { calculate, isLoading, error, result, lastCalculatedKey, savedAt, lastGood };
 }

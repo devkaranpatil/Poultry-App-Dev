@@ -1,7 +1,7 @@
 import { useState, useCallback, useEffect, useMemo, useRef, type Dispatch, type SetStateAction } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { DEFAULT_CONFIG, FarmConfig, CalculationResult, normalizeFarmConfig, clampDimension, optionKey } from '@/types/farm';
-import { calculationKey, useFarmCalculations } from '@/hooks/useFarmCalculations';
+import { CALC_ERROR, calculationKey, useFarmCalculations } from '@/hooks/useFarmCalculations';
 import { toast } from '@/components/ui/sonner';
 import type { FarmBase } from '@/context/FarmWorkspaceContext';
 import { useFarmHistory, type FarmUndo } from '@/hooks/useFarmHistory';
@@ -150,6 +150,8 @@ export interface FarmWorkspace {
   retry: () => void;
   /** When the figures shown were saved, if they come from this browser because there is no connection; else null. */
   offlineFiguresFrom: number | null;
+  /** The last figures worked out, for a page that keeps them while a change waits for the internet. */
+  lastResult: CalculationResult | null;
   ai: AiAssistant;
   share: () => Promise<void>;
   savedOpen: boolean;
@@ -210,7 +212,7 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
   // The siting rules the farmer has confirmed on the Site step; the report warns about the rest.
   const [sitingTicks, setSitingTicks] = useState<Record<string, boolean>>({});
 
-  const { calculate, isLoading, result, error: calculationError, lastCalculatedKey, savedAt } = useFarmCalculations();
+  const { calculate, isLoading, result, error: calculationError, lastCalculatedKey, savedAt, lastGood } = useFarmCalculations();
   // A result belongs to a setup and the assumptions it was worked out with: editing a price recalculates too.
   const currentConfigKey = calculationKey(config, assumptions);
   const hasFreshResult = lastCalculatedKey === currentConfigKey;
@@ -355,13 +357,14 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
     void calculate(config, assumptions);
   }, [config, assumptions, calculate]);
 
-  // Back online with saved figures on screen: work them out again.
+  // Back online with saved figures on screen, or with a change not yet worked out: work them out again.
+  const waitingForNet = offlineFiguresFrom !== null || activeCalculationError === CALC_ERROR.offline;
   useEffect(() => {
-    if (offlineFiguresFrom === null) return;
+    if (!waitingForNet) return;
     const onOnline = () => retry();
     window.addEventListener('online', onOnline);
     return () => window.removeEventListener('online', onOnline);
-  }, [offlineFiguresFrom, retry]);
+  }, [waitingForNet, retry]);
 
   // Keep insights in step with the configuration once it is complete and valid.
   useEffect(() => {
@@ -504,6 +507,7 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
     // What the page showed: only an error that belongs to the current setup.
     calculationError: activeCalculationError,
     offlineFiguresFrom,
+    lastResult: lastGood,
     retry,
     ai,
     share,
