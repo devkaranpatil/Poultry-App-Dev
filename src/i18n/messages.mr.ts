@@ -2348,6 +2348,7 @@ export const mr: Record<string, string> = {
   "land.offer.ask": "तुमच्या फार्मवर करू का?",
   "land.offer.again": "मला हे समजले नाही. हे तुमच्या फार्मवर करू का? हो किंवा नाही सांगा.",
   "land.offer.yes": "हो, करा",
+  "land.offer.dropped": "मला ते समजले नाही, म्हणून आता काहीही सुचवलेले नाही. पूर्ण सूचना पुन्हा सांगा.",
   "land.offer.used": "सुरू करण्याचा खर्च {cost}; शेड {area} जागा घेतात.",
   "assist.kind.land-fits": "तुमच्या फार्मसारखेच, जितके मावतील",
   "assist.kind.longer": "लांब शेड",

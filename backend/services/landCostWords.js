@@ -601,6 +601,23 @@ const GROUND = ["land", "field", "room", ...UNITS];
  */
 function readLandCostWish(text) {
   if (typeof text !== "string" || text.length > MAX_CHARS || ODD_COMMA(text)) return null;
+  return wishOf(text) ?? leasedByMe(text);
+}
+
+/**
+ * "I have leased 20 guntha of my land at 10000 a year": taken on rent, or given out on rent. With the area and the rent
+ * both said it is asked whose; without the rent, or with anybody else named, it is nothing of ours.
+ */
+const I_LEASED = /^(?:i|we) (?:have )?(?:leased|rented) (?!out(?![a-z]))(.+)$/;
+function leasedByMe(text) {
+  const said = I_LEASED.exec(tidy(text));
+  if (!said) return null;
+  const wish = wishOf(`lease ${said[1].replace(/ of (?:my|our) (?:own )?land(?![a-z])/, " land")}`);
+  const isBoth = wish?.kind === "lease" && wish.areaSqm !== undefined && (wish.rentInrPerYear !== undefined || wish.moneyUnclear);
+  return isBoth ? { ...wish, kind: "whose-lease" } : null;
+}
+
+function wishOf(text) {
   if (readLandWish(text)?.kind === "land-short") return { kind: "not-enough" };
   const found = wordsIn(text);
   if (!found || found.said.length === 0) return null;

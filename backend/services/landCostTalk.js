@@ -17,6 +17,7 @@ const { LAND_LOAN_BANKS, LAND_RULES, bankFit, highestRent, landLoan, landWarning
 const { fitOnLand, readLand } = require("./poultry/landFit");
 const { manureIncomePerYear } = require("./poultry/production");
 const { sectionQuantities } = require("./poultry/sections");
+const { readNumbers, tidy } = require("./spokenNumbers");
 const { SQM_PER_ACRE } = require("./poultry/shedLayout");
 const LOAN_SHARES = require("../../shared/poultry-loan.json");
 
@@ -66,6 +67,50 @@ function withLand(about, land) {
 
 /* ------------------------------ answers to our questions ------------------------------ */
 
+/** "Should I lease or buy, rent 50000 per acre and price 15 lakh per acre": the question, then the figures. */
+const THEN_FIGURES = /^([^,;?।]+)[,;?।]\s*(?=\D)(.+)$/;
+const NAMES_A_FIGURE = /rent|lease|price|cost|rate|kiraya|bhad[ae]|k[ei]+mat|daam|किरा|भाड|कीमत|किंमत|दाम|भाव/i;
+function comparisonSaid(sentence) {
+  const split = typeof sentence === "string" && sentence.length <= 500 ? THEN_FIGURES.exec(sentence.trim()) : null;
+  if (!split || !NAMES_A_FIGURE.test(split[2]) || readLandCostWish(split[1])?.kind !== "lease-or-buy") return null;
+  const figures = readCompare("rent", split[2], SQM_PER_ACRE);
+  return figures && (figures.rentInrPerYear ?? figures.priceInr) !== undefined && !figures.again ? { kind: "lease-or-buy", figures } : null;
+}
+const wishSaid = (sentence) => readLandCostWish(sentence) ?? comparisonSaid(sentence);
+
+/**
+ * "Per guntha", "for 10 years", "60000 per acre" said after an offer: the price just given, read again. `{ ask }` where a
+ * new sum names no unit after a rate; null when the words put nothing right, and the offer then goes.
+ */
+function putRight(wish, text, given) {
+  const kind = wish.kind.endsWith("buy") ? "buy" : "lease";
+  const key = kind === "buy" ? "priceInr" : "rentInrPerYear";
+  if (given[key] === undefined || given.areaSqm === undefined) return null;
+  const words = text.replace(/^\s*(?:no|nahi|nahin|nako|नहीं|नाही|नको)\s*[,.।]\s*/i, "");
+  const per = readPer(words, given.areaSqm);
+  if (per) return { ...given, per };
+  const money = readMoney(kind, words);
+  if (!money || money.again || money.several || isForOther(money, given.areaSqm)) return null;
+  const years = money.years ? { leaseYears: money.years } : {};
+  if (money.amount === undefined) return kind === "lease" && money.years ? { ...given, ...years } : null;
+  const next = { ...given, ...years, [key]: money.amount, per: money.per };
+  // "60000" after a rate may be the rate again or all of it.
+  return !money.per && given.per && given.per !== "whole" && !(given.per === "acre" && isSame(given.areaSqm, SQM_PER_ACRE)) ? { ask: "land-cost-per", given: next } : next;
+}
+
+/** The sum as it was said and the unit it was said for: the words' reader turns every rate into an acre's. */
+function sumSaid(sentence, total, rate) {
+  if (rate !== "acre") return { amount: total, per: rate };
+  for (const { value } of readNumbers(tidy(sentence))) {
+    for (const months of [1, 12]) {
+      for (const [per, inAcre] of [["acre", 1], ["guntha", 40], ["hectare", SQM_PER_ACRE / 10000]]) {
+        if (Math.round(value * months * inAcre) === total) return { amount: value * months, per };
+      }
+    }
+  }
+  return { amount: total, per: rate };
+}
+
 /** What an answer to each question adds to what is known; `{ again }` to ask it once more, null for no answer. */
 function answeredBy(about, wish, question, given) {
   const { text } = about;
@@ -106,7 +151,7 @@ function answeredBy(about, wish, question, given) {
 function answerLandCostAsked(about) {
   const { text, question } = about;
   const [sentence = "", line] = String(question.words ?? "").split("\n");
-  const read = readLandCostWish(sentence);
+  const read = wishSaid(sentence);
   // "I need more land" is read by the land reader alone, and asks for the land's size here.
   const wish = read ?? (question.id === "land-cost-size" && readLandWish(sentence) ? { kind: "not-enough" } : null);
   if (!wish) return null;
@@ -116,7 +161,7 @@ function answerLandCostAsked(about) {
     return answerWish(about, wish, sentence, { ...known, noLand: true });
   }
   // A whole new order or question about land is read as itself.
-  if (readLandCostWish(text)) return null;
+  if (wishSaid(text)) return null;
   // landTalk asked for the land's size: its answer, with the ways out.
   if (question.id === "land-size") {
     const size = wish.kind === "not-enough" ? readArea(text) : null;
@@ -127,6 +172,11 @@ function answerLandCostAsked(about) {
     return answerWish(about, wish, sentence, { ownSqm: size.areaSqm });
   }
   const { again, ...given } = givenOf(line);
+  if (question.id === "land-cost-offer") {
+    const found = putRight(wish, text, given);
+    if (!found) return null;
+    return found.ask ? ask(found.ask, sentence, found.given) : answerWish(about, wish, sentence, found);
+  }
   const more = answeredBy(about, wish, question.id, given);
   if (!more) return null;
   if (more.again) return ask(question.id, sentence, { ...given, ...(again ? { again } : {}) });
@@ -215,6 +265,9 @@ function offerPiece(about, wish, sentence, given) {
     ...(!about.config.land && rest.reservedSqm > 0 ? [{ action: "landReserved", to: rest.reservedSqm }] : []),
     { action: "landParts", to: list },
   ];
+  // Kept with the offer, so that a unit or a sum said after it reads this price again.
+  const said = amount === undefined ? null : given[amountKey] !== undefined ? { amount, per: given.per } : sumSaid(sentence, amount, wish[perKey]);
+  const correct = said && ask("land-cost-offer", sentence, { ...given, areaSqm, [amountKey]: said.amount, per: said.per, ...(years ? { leaseYears: years } : {}) }).question;
   return tell(
     [
       losing(about),
@@ -225,7 +278,7 @@ function offerPiece(about, wish, sentence, given) {
       // The rules are about the piece being offered, not about the other leases of the farm.
       ...(kind === "lease" ? lawFacts(about, [part]) : []),
     ],
-    { offer }
+    { offer, ...(correct ? { correct } : {}) }
   );
 }
 
@@ -536,7 +589,7 @@ function byKind(about, wish, sentence, given) {
     case "whose-lease":
       return given.whose === "taken" ? offerPiece(about, { ...wish, kind: "has-lease" }, sentence, given) : ask("land-cost-whose", sentence, given);
     case "lease-or-buy":
-      return leaseOrBuyAnswer(about, sentence, given);
+      return leaseOrBuyAnswer(about, sentence, { ...wish.figures, ...given });
     case "land-loan":
       return loanAnswer(about);
     case "highest-rent":
@@ -577,7 +630,7 @@ const NAMES_LAND = /land|zameen|zamin|jameen|jamin|जमीन|ज़मीन/
 
 /** What the words ask about paying for land or farming beside the sheds; null when they ask something else. */
 function answerLandCost(about) {
-  const wish = readLandCostWish(about.text);
+  const wish = wishSaid(about.text);
   // "माझ्याकडे जमीन नाही" with no land on the farm is no wish to the reader, and is answered all the same.
   if (!wish && NAMES_LAND.test(about.text) && isNoLand(about.text) && !about.config.land && !about.land && !about.talk?.land) return tell([fact("cost-no-land")]);
   return wish && answerWish(about, wish, about.text.trim().replace(/\s*\n\s*/g, " "), {});

@@ -90,6 +90,25 @@ describe('the guide on a farm screen', () => {
     expect(middle.config!.land).toBeUndefined();
   });
 
+  it('reads the price again when its unit is said, and never leaves it standing after words not understood', async () => {
+    const rent = () => (middle.config!.land?.parts?.[0] as { rentInrPerYear?: number } | undefined)?.rentInrPerYear;
+    await open();
+    await type('I have 2 acres');
+    await type('lease 1 acre');
+    await type('50 thousand');
+    await type('per guntha');
+    expect(line()).toContain('20,00,000');
+    await type('that is not what I meant');
+    expect(line()).toContain('nothing is offered now');
+    expect(box().queryByRole('button', { name: 'Yes, do it' })).toBeNull();
+    await type('yes');
+    expect(rent()).toBeUndefined();
+    await type('lease 1 acre at 50000 a year');
+    await type('per guntha');
+    fireEvent.click(box().getByRole('button', { name: 'Yes, do it' }));
+    expect(rent()).toBe(2_000_000);
+  });
+
   it('sets the land that was told', async () => {
     await open();
     await type('I have 2 acres');

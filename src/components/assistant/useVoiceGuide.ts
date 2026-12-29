@@ -12,7 +12,7 @@ import type { FarmAction } from '@/lib/farmActions';
 import { isOfflineFailure } from '@/lib/savedResults';
 import { isPlainNo, readFarmOrder, readReply } from '@/lib/spokenAnswers';
 import { AiRequestError, readOrderWithAi } from '@/services/ai.service';
-import { bargainFarm, sayToFarm, type BargainNote, type BargainProposal, type FarmFact, type FarmTalk, type SayAnswer } from '@/services/calculation.service';
+import { bargainFarm, sayToFarm, type BargainNote, type BargainProposal, type FarmFact, type FarmTalk, type SayAnswer, type ServerQuestion } from '@/services/calculation.service';
 import { normalizeFarmConfig, type FarmConfig } from '@/types/farm';
 import type { FarmFigures, PlanLand, SectionId } from '@/types/plan';
 import { missingText } from './landCostText';
@@ -286,7 +286,7 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
     const about = { config: farm.config, assumptions: farm.assumptions, land };
     if (hands) {
       const so = talked && { ...talked, shown: shown ? { birds: shown.figures.birds, costInr: shown.figures.financedCostInr } : undefined };
-      return sayToFarm(wish, { ...about, loanTerms: farm.loanTerms, question: open?.local ? null : open, talk: so }, signal);
+      return sayToFarm(wish, { ...about, loanTerms: farm.loanTerms, question: open?.local ? (open.correct ?? null) : open, talk: so }, signal);
     }
     const found = await bargainFarm(wish, about, signal);
     return found.kind === 'answer' ? { ...found, kind: 'offer' } : found;
@@ -379,7 +379,7 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
         if (found.talk) setTalk({ key: farm?.key, so: found.talk });
         if (found.kind === 'do') latest.current.carryOut(found.actions, factsIn(found.facts));
         else if (found.kind === 'ask') ask(questionText(found.question, t, farm?.config));
-        else if (found.kind === 'tell') answerQuestion(found.facts, found.offer);
+        else if (found.kind === 'tell') answerQuestion(found.facts, found.offer, found.correct);
         else if (found.proposals.length > 0) show({ note: found.note, now: found.now, farms: found.proposals, at: 0, base, moreLoses: found.moreLoses, facts: found.facts }, true);
         else {
           // With nothing left the farm on offer stays, to try another word on.
@@ -396,6 +396,8 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
         if (isCurrent()) latest.current.carryOut(actions);
       } else if (canAskAdvisor) askAdvisor(wish);
       // Words that are no answer do not lose what was offered: it is asked again.
+      // A price that was to be put right and was not understood must not stay to be taken with a yes.
+      else if (open?.correct) tell(t('land.offer.dropped'));
       else if (open?.id === 'land-offer') ask({ ...open, text: t('land.offer.again'), aloud: undefined });
       else tell(t(!farm ? 'guide.noAdvisor' : isAuthenticated ? 'assist.unclearSignedIn' : 'assist.unclear'));
     } catch (err) {
@@ -408,7 +410,7 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
   };
 
   /** A question answered with facts: nothing changes unless the farmer then says yes to what is offered. */
-  const answerQuestion = (facts: FarmFact[], offered_: FarmAction[] | undefined) => {
+  const answerQuestion = (facts: FarmFact[], offered_: FarmAction[] | undefined, correct?: ServerQuestion) => {
     setOffered(null);
     if (!offered_?.length) {
       setQuestion(null);
@@ -418,6 +420,7 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
     ask({
       id: 'land-offer',
       local: true,
+      correct,
       ...factsIn(facts, t('land.offer.ask')),
       choices: [
         { id: 'yes', label: t('land.offer.yes'), actions: offered_ },

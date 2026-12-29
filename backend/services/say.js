@@ -75,6 +75,8 @@ function say(input, isGuarded = false) {
 
   const bargaining = (isGoal, ground) => converse({ ground, text, talk, question, isGoal, config: now.config, assumptions: now.assumptions, land, runCalculation, refill: (so, allowed) => refillLand(about, so, allowed) });
 
+  // Words said after an offer of land may put its price right ("per guntha"); any others are read as they would be.
+  if (question?.id === "land-cost-offer") return answerLandCostAsked(about) ?? say({ ...input, question: null }, isGuarded);
   // The answer to a question about paying for land or about a crop (services/landCostTalk.js) is read first: "40000 per
   // acre" is money there, and not forty thousand acres.
   if (question?.id?.startsWith("land-cost-") || question?.id === "land-size") {

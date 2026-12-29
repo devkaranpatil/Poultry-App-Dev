@@ -2,6 +2,7 @@ import type { useI18n } from '@/context/I18nContext';
 import QUESTION_WORDS from '../../../shared/question-words.json';
 import { applyActions, type ActionResult, type FarmAction } from '@/lib/farmActions';
 import type { FarmState } from '@/lib/farmState';
+import type { ServerQuestion } from '@/services/calculation.service';
 import { isNamed, placeIn, readReply, spoken, tidy } from '@/lib/spokenAnswers';
 import { refusalQuestion, type Asked, type Money } from './orderText';
 
@@ -34,6 +35,8 @@ export interface OpenQuestion extends Omit<Asked, 'choices'> {
   read?: (said: string) => OpenChoice | null;
   /** Asked by the browser itself, so its answer is read here and not by the server. */
   local?: boolean;
+  /** An offer with a price: sent with what is said next, which may put it right; unread words drop the offer. */
+  correct?: ServerQuestion;
   /** A move to this state waits for its district. */
   move?: { state: string; actions: FarmAction[] };
 }
