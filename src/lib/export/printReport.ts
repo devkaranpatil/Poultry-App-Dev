@@ -64,8 +64,9 @@ const STYLE = `
 `;
 
 /** The land, then every house in a row of its own, and on a farm of several the whole farm under them. */
-function landHousesHtml({ whole, landReport, openName, totals }: ReportData, t: ReportTranslate, onBankPage = false): string {
-  const { land, houses } = landReport;
+function landHousesHtml({ whole, landReport, openName, totals }: ReportData, t: ReportTranslate, onBankPage = false, tableAlone = false): string {
+  const { houses } = landReport;
+  const land = tableAlone ? [] : landReport.land;
   if (houses.length === 0) return '';
   const money = (value: number | null) => (value === null ? '–' : rupees(value));
   // `name` and `sheds` are HTML, escaped by the caller.
@@ -74,7 +75,7 @@ function landHousesHtml({ whole, landReport, openName, totals }: ReportData, t: 
   const head = [t('report.col.house'), t('report.col.sheds'), t('report.print.birds'), t('groups.build'), t('report.col.revenue'), t('report.print.profitYear')]
     .map((label, index) => `<th${index > 1 ? ' class="n"' : ''}>${esc(label)}</th>`)
     .join('');
-  const rows = houses.map((house) => row(esc(`${house.title} (${house.bird})`), [sizeText(house), placedText(house, t)].filter(Boolean).map(esc).join('<br>'), house.birds, house.projectCost, house.annualRevenue, house.annualProfit)).join('');
+  const rows = houses.map((house) => row(esc(`${house.title} (${house.bird})`), [sizeText(house), placedText(house, t)].filter(Boolean).map(esc).join(tableAlone ? ', ' : '<br>'), house.birds, house.projectCost, house.annualRevenue, house.annualProfit)).join('');
   // Rent, crop profit and kept manure belong to no house: each has its row, so that the table adds up.
   const ofLand = landAdjustments(totals, t)
     .map(({ label, revenue, profit }) => `<tr><td>${esc(label)}</td><td></td><td></td><td></td><td class="n">${revenue === null ? '' : esc(rupees(revenue))}</td><td class="n">${esc(rupees(profit))}</td></tr>`)
@@ -82,22 +83,47 @@ function landHousesHtml({ whole, landReport, openName, totals }: ReportData, t: 
   const total = whole || totals.land ? row(esc(t('groups.whole')), '', totals.birds, totals.projectCost, totals.returns.annualRevenue, totals.returns.annualProfit, ' class="total"') : '';
   const landTable = land.length ? `<table class="land"><tbody>${land.map(([label, value]) => `<tr><td>${esc(label)}</td><td>${esc(value)}</td></tr>`).join('')}</tbody></table>` : '';
   // Devanagari marks stand above their line: without the room, a heading moved to the next page leaves them behind.
-  return `<style>h2 { padding-top: 1.5mm; }</style>
-<h2>${esc(landHeading(landReport, Boolean(whole), t))}</h2>
+  // Alone under the land's columns, the table needs no heading, hint or room of its own: its head row says what it is.
+  const heading = tableAlone ? '' : `<style>h2 { padding-top: 1.5mm; }</style>\n<h2>${esc(landHeading(landReport, Boolean(whole), t))}</h2>`;
+  return `${heading}
 ${landTable}<table class="houses long"><thead><tr>${head}</tr></thead><tbody>${rows}${ofLand}${total}</tbody></table>
-${whole ? `<p class="meta">${esc(t('groups.wholeHint'))}${onBankPage ? '' : ` ${esc(t('groups.only', { bird: openName }))}`}</p>` : ''}`;
+${whole && !tableAlone ? `<p class="meta">${esc(t('groups.wholeHint'))}${onBankPage ? '' : ` ${esc(t('groups.only', { bird: openName }))}`}</p>` : ''}`;
 }
 
 const landRows = (rows: Row[]) =>
   rows.length ? `<table class="land long"><tbody>${rows.map(([label, value]) => `<tr><td>${esc(label)}</td><td>${esc(value)}</td></tr>`).join('')}</tbody></table>` : '';
 
+const list = (items: string[]) => `<ul>${items.map((item) => `<li>${esc(item)}</li>`).join('')}</ul>`;
+const block = (inner: string) => `<section>${inner}</section>`;
+
+/** The same for the bank's one page: each part kept whole in its column, without the water sums. */
+function bankLandHtml({ landMoney, landReport }: ReportData, t: ReportTranslate): string {
+  if (!landMoney) return '';
+  const { loan, bank } = landMoney;
+  const { tenure } = bank;
+  // The land, what is kept and whether the sheds fit; the planner's gaps are in the full report.
+  const known = landReport.land.filter((_, i) => i === 0 || i === 2 || i === 3);
+  const uses = bank.uses.length ? `<p class="meta">${esc(t('land.uses.list'))}</p>${landRows(bank.uses)}` : '';
+  return [
+    block(`<h2>${esc(t('land.report.title'))}</h2>${landRows([...known, ...tenure])}`),
+    loan.length ? block(landRows(loan)) : '',
+    uses || bank.notes.length ? block(`${uses}${bank.notes.length ? list(bank.notes) : ''}`) : '',
+  ].join('');
+}
+
+/** What to check, across the page under both columns, each law named once. */
+function bankWarningsHtml({ landMoney }: ReportData, t: ReportTranslate): string {
+  const bank = landMoney?.bank;
+  if (!bank?.warnings.length) return '';
+  return `<div class="note"><strong>${esc(t('land.report.warnings'))}</strong>${list(bank.warnings)}${bank.sources.map((source) => `<p>${esc(source)}</p>`).join('')}</div>`;
+}
+
 /** Leased and bought ground, the land loan, the uses beside the sheds, water, and what to check. */
-function landMoneyHtml({ landMoney }: ReportData, t: ReportTranslate, onBankPage = false): string {
+function landMoneyHtml({ landMoney }: ReportData, t: ReportTranslate): string {
   if (!landMoney) return '';
   const { tenure, loan, warnings } = landMoney;
-  const { uses, notes } = onBankPage ? landMoney.bank : landMoney;
-  const water = onBankPage ? [] : landMoney.water;
-  const list = (items: string[]) => `<ul>${items.map((item) => `<li>${esc(item)}</li>`).join('')}</ul>`;
+  const { uses, notes } = landMoney;
+  const water = landMoney.water;
   return `
 <h2>${esc(t('land.report.title'))}</h2>
 ${landRows(tenure)}${landRows(loan)}${uses.length ? `<p class="meta">${esc(t('land.uses.list'))}</p>${landRows(uses)}` : ''}${landRows(water)}
@@ -256,6 +282,32 @@ const ONE_PAGE_STYLE = `
 `;
 
 /**
+ * With leased, bought or used ground there is twice as much to say on the same one page: two columns and closer lines,
+ * the type still 9 pt.
+ */
+const LAND_PAGE_STYLE = `
+  @page { size: A4; margin: 8mm; }
+  body { font-size: 9pt; line-height: 1.25; }
+  h1 { font-size: 14pt; margin-bottom: 1mm; }
+  h2 { font-size: 10pt; margin: 2mm 0 0.5mm; padding-top: 0.5mm; }
+  p { margin: 1mm 0; }
+  .meta { font-size: 8.5pt; }
+  .keys { margin-top: 2mm; gap: 2mm; }
+  .key { padding: 1.2mm 2mm; }
+  .key b { font-size: 11pt; }
+  .key span { font-size: 8pt; }
+  .note { font-size: 8.5pt; margin: 1.5mm 0; padding: 1mm 2mm; }
+  .cols { columns: 2; column-gap: 6mm; margin-top: 1mm; }
+  .cols section { break-inside: avoid; }
+  th, td { padding: 0.45mm 1mm; }
+  table { margin: 0 0 1mm; }
+  table.land td:first-child { width: 40%; }
+  table.houses, table.houses th { font-size: 8pt; }
+  ul { padding-left: 4mm; }
+  footer { margin-top: 2mm; font-size: 8pt; }
+`;
+
+/**
  * Item 14 of docs/next-steps.md: the one page a bank officer reads first. Cost, own share and loan, the scheme,
  * the year's earnings, repayment and debt cover, and the risks that can be stated without a simulation: how far the
  * price may fall before a loss, the siting rules not yet confirmed and the heat-stress months.
@@ -340,12 +392,33 @@ export function renderBankSummaryHtml(data: ReportData, { t, locale }: { t: Repo
     ? [`<strong>${esc(`${t('groups.whole')}: ${t('land.screen.birds', { n: num(totals.birds, 0) })}`)}</strong>`, ...houseLines(config, data.landReport, t).map(esc)].join('<br>')
     : esc(`${labels.bird}: ${num(result.flock.birds, 0)} · ${labels.housing} · ${num(config.length)} m × ${num(config.width)} m · ${labels.farmingModel}`);
 
+  const parts = [
+    `<h2>${esc(t('bank.finance'))}</h2>
+${finance}
+${schemeLine}`,
+    `<h2>${esc(t('bank.earnings'))}</h2>
+<p class="meta">${esc(t('report.print.estimateNote', { years: PROJECTION_YEARS }))}</p>
+${earnings}${missingHtml(data)}`,
+    `<h2>${esc(t('report.print.loan'))}</h2>
+${repayment}${missingHtml(data)}`,
+    `<h2>${esc(t('bank.risk'))}</h2>
+<ul>${risks.map((item) => `<li>${esc(item)}</li>`).join('')}</ul>`,
+  ];
+  // A farm with nothing on its land but its size keeps the page as it was.
+  const land = data.landMoney !== null;
+  // One unnamed house says nothing in a table that the figures above do not.
+  const listed = data.whole || data.landReport.houses.some((house) => house.named);
+  const sections = land
+    ? `<div class="cols">${parts.map(block).join('')}${bankLandHtml(data, t)}</div>
+${bankWarningsHtml(data, t)}${listed ? landHousesHtml(data, t, true, true) : ''}`
+    : `${parts.join('\n')}${data.landReport.houses.length ? `\n${landHousesHtml(data, t, true)}` : ''}`;
+
   return `<!doctype html>
 <html lang="${esc(locale)}">
 <head>
 <meta charset="utf-8">
 <title>${esc(t('bank.title'))}${data.location ? ` – ${esc(data.location)}` : ''}</title>
-<style>${STYLE}${ONE_PAGE_STYLE}</style>
+<style>${STYLE}${ONE_PAGE_STYLE}${land ? LAND_PAGE_STYLE : ''}</style>
 </head>
 <body>
 <h1>${esc(t('bank.title'))}</h1>
@@ -354,16 +427,7 @@ export function renderBankSummaryHtml(data: ReportData, { t, locale }: { t: Repo
 ${review}
 <div class="keys">${keys}</div>
 ${missingHtml(data)}${losingNote(data, t)}${tightHtml(data, t)}
-<h2>${esc(t('bank.finance'))}</h2>
-${finance}
-${schemeLine}
-<h2>${esc(t('bank.earnings'))}</h2>
-<p class="meta">${esc(t('report.print.estimateNote', { years: PROJECTION_YEARS }))}</p>
-${earnings}${missingHtml(data)}
-<h2>${esc(t('report.print.loan'))}</h2>
-${repayment}${missingHtml(data)}
-<h2>${esc(t('bank.risk'))}</h2>
-<ul>${risks.map((item) => `<li>${esc(item)}</li>`).join('')}</ul>${landMoneyHtml(data, t, true)}${data.landReport.houses.length ? `\n${landHousesHtml(data, t, true)}` : ''}
+${sections}
 <footer>${esc(t('report.print.disclaimer'))}</footer>
 </body>
 </html>`;

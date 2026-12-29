@@ -11,6 +11,7 @@ import { LAND_RULES, landLoan, landWarnings, shedLoanYears } from '@/lib/landCos
 import { landMissing } from '@/lib/landMissing';
 import { PERIODS_PER_YEAR, type LoanPlan } from '@/lib/loan';
 import { sourceById } from '@/lib/poultrySources';
+import { SQM_PER_ACRE } from '@/lib/startAnswers';
 import type { CalculationResult, FarmConfig } from '@/types/farm';
 import type { LandPart } from '@/types/land';
 
@@ -29,7 +30,8 @@ export interface LandMoneyReport {
   /** What to check about leased land, each with its source. */
   warnings: string[];
   /** The bank page: the ground and the money, without water and farming advice. */
-  bank: { uses: Row[]; notes: string[] };
+  /** `warnings` without their sources, and `sources` naming each law once with its sections: the bank page is one sheet. */
+  bank: { tenure: Row[]; warnings: string[]; sources: string[]; uses: Row[]; notes: string[] };
   /** The Excel Land sheet: no money and no sentence that an edit there would make false. */
   sheet: { tenure: Row[]; uses: Row[]; water: Row[]; warnings: string[] };
 }
@@ -84,6 +86,22 @@ export const landLoans = (config: FarmConfig): Array<{ index: number; plan: Loan
 export const instalmentsInAYear = (plan: LoanPlan) =>
   plan.installment * Math.min(PERIODS_PER_YEAR[plan.terms.frequency], plan.terms.tenureYears * plan.periodsPerYear - plan.moratoriumPeriods);
 
+/** Each document once: sections of one law are listed after its name, not the name again for each. */
+function sourcesOnce(all: ReadonlyArray<{ document: string; verified: boolean }>) {
+  const found = new Map<string, { head: string; tail: string; sections: string[]; verified: boolean }>();
+  for (const { document, verified } of all) {
+    const [, head = document, section, tail = ''] = /^(.*?), sections? (.+?)(, [A-Z][A-Z ]*copy)?$/.exec(document) ?? [];
+    const key = `${head}|${tail}|${verified}`;
+    const one = found.get(key) ?? { head, tail, sections: [], verified };
+    if (section && !one.sections.includes(section)) one.sections.push(section);
+    found.set(key, one);
+  }
+  return [...found.values()].map(({ head, tail, sections, verified }) => ({
+    document: `${head}${sections.length ? `, section${sections.length > 1 ? 's' : ''} ${sections.join('; ')}` : ''}${tail}`,
+    verified,
+  }));
+}
+
 export function buildLandMoneyReport(config: FarmConfig, result: CalculationResult, shedLoan: LoanPlan, tr: Translate): LandMoneyReport | null {
   const land = config.land;
   if (!land || !(land.parts?.length || land.uses?.length || land.manureToCropsPct || land.waterLitresPerHour)) return null;
@@ -94,20 +112,19 @@ export function buildLandMoneyReport(config: FarmConfig, result: CalculationResu
   const verify = (verified: boolean) => (verified ? '' : ` ${tr('report.tight.verify')}`);
 
   const own = land.areaSqm - parts.reduce((sum, part) => sum + part.areaSqm, 0);
-  const ownRow: Row[] = parts.length > 0 && own >= 1 ? [[tr('land.uses.own'), areaWords(own, tr)]] : [];
   /** `money` false leaves out rent and price, for the sheet, where they are cells of their own. */
-  const tenureRows = (money: boolean): Row[] => [
-    ...ownRow,
+  const tenureRows = (money: boolean, area = (sqm: number) => areaWords(sqm, tr)): Row[] => [
+    ...(parts.length > 0 && own >= 1 ? [[tr('land.uses.own'), area(own)] as Row] : []),
     ...parts.map((part, index): Row => {
       const label = pieceLabel(parts, index, tr);
       if (part.kind === 'lease') {
         const years = part.leaseYears === undefined ? tr('land.report.yearsMissing') : tr(part.leaseYears === 1 ? 'land.report.yearsOne' : 'land.report.years', { n: num(part.leaseYears) });
         const rent = part.rentInrPerYear === undefined ? tr('land.report.rentMissing') : tr('land.report.rentAYear', { money: formatINR(part.rentInrPerYear) });
-        return [label, join(areaWords(part.areaSqm, tr), money ? rent : '', years)];
+        return [label, join(area(part.areaSqm), money ? rent : '', years)];
       }
       const price = part.priceInr === undefined ? tr('land.report.priceMissing') : tr('land.report.price', { money: formatINR(part.priceInr) });
       const loan = !part.loan ? tr('land.report.noLoan') : money && part.priceInr === undefined ? tr('land.report.loanNeedsPrice') : '';
-      return [label, join(areaWords(part.areaSqm, tr), money ? price : '', loan)];
+      return [label, join(area(part.areaSqm), money ? price : '', loan)];
     }),
   ];
 
@@ -137,15 +154,20 @@ export function buildLandMoneyReport(config: FarmConfig, result: CalculationResu
   const leftOut = waters.some((water) => !water) ? tr('land.report.cropLeftOut') : '';
   const noCropKnown = leftOut !== '' && !waters.some(Boolean);
 
+  const acresOnly = (sqm: number) => {
+    const n = Math.round((sqm / SQM_PER_ACRE) * 100) / 100;
+    return n === 1 ? tr('land.area.acre') : tr('land.area.acres', { n: num(n, 2) });
+  };
   const rowsOfUses = (bank: boolean, money: boolean): Row[] => {
+    const area = bank ? acresOnly : (sqm: number) => areaWords(sqm, tr);
     const rows = uses.map((use): Row => {
-      if (use.kind !== 'crop') return [tr(`land.uses.${use.kind}`), areaWords(use.areaSqm, tr)];
+      if (use.kind !== 'crop') return [tr(`land.uses.${use.kind}`), area(use.areaSqm)];
       const water = cropWater(use);
       const profit = use.profitInrPerYear === undefined ? tr('land.report.profitMissing') : tr('land.report.profitAYear', { money: formatINR(use.profitInrPerYear) });
       return [
         use.crop ? tr(`land.crop.${use.crop}`) : tr('land.uses.crop'),
         join(
-          areaWords(use.areaSqm, tr),
+          area(use.areaSqm),
           !bank && use.irrigation ? tr(`land.uses.${use.irrigation}`) : '',
           bank ? '' : water ? tr('land.report.useWater', { n: num(water.litresPerDay) }) : tr('land.report.useWaterUnknown'),
           money ? profit : ''
@@ -153,7 +175,7 @@ export function buildLandMoneyReport(config: FarmConfig, result: CalculationResu
       ];
     });
     const undecided = (land.reservedSqm ?? 0) - uses.reduce((sum, use) => sum + use.areaSqm, 0);
-    if (uses.length > 0 && undecided >= 1) rows.push([tr('land.uses.undecided'), areaWords(undecided, tr)]);
+    if (uses.length > 0 && undecided >= 1) rows.push([tr('land.uses.undecided'), area(undecided)]);
     return rows;
   };
 
@@ -203,7 +225,7 @@ export function buildLandMoneyReport(config: FarmConfig, result: CalculationResu
     const words = tr(`land.report.warn.${id}`, { ...vars, ...(vars.scheme ? { scheme: scheme?.name ?? vars.scheme } : {}) });
     const rule = LAND_RULES.find((each) => each.id === vars.rule);
     const from = rule ? { document: rule.source.document, verified: rule.source.verified } : scheme ? { document: scheme.source.document, verified: scheme.verified } : null;
-    return { id, words: from ? `${words} ${tr('land.report.source', { source: from.document })}${verify(from.verified)}` : words };
+    return { id, words: from ? `${words} ${tr('land.report.source', { source: from.document })}${verify(from.verified)}` : words, short: words, from };
   });
 
   return {
@@ -213,7 +235,13 @@ export function buildLandMoneyReport(config: FarmConfig, result: CalculationResu
     water,
     notes,
     warnings: warned.map((each) => each.words),
-    bank: { uses: rowsOfUses(true, true), notes: bankNotes },
+    bank: {
+      tenure: tenureRows(true, acresOnly),
+      uses: rowsOfUses(true, true),
+      notes: bankNotes,
+      warnings: warned.map((each) => each.short),
+      sources: sourcesOnce(warned.flatMap((each) => (each.from ? [each.from] : []))).map((from) => `${tr('land.report.source', { source: from.document })}${verify(from.verified)}`),
+    },
     // The sheds' loan can be changed in the workbook, so that warning is a formula there.
     sheet: { tenure: tenureRows(false), uses: rowsOfUses(false, false), water: sheetWater, warnings: warned.filter((each) => each.id !== 'lease-shorter-than-loan').map((each) => each.words) },
   };
