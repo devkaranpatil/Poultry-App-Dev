@@ -10,7 +10,7 @@ import type { ServerQuestion } from '@/services/calculation.service';
 import type { LandPart, LandUse } from '@/types/land';
 import { optionKey, type FarmConfig } from '@/types/farm';
 import { cropName } from './landCostText';
-import { areaText, houseLabel, houseSpoken, type LandUnit } from './landText';
+import { areaText, houseLabel, houseSpoken, type LandUnit, marathiCases } from './landText';
 import { compareHouseIds } from '@/lib/houseRules';
 import { rupees } from './words';
 
@@ -145,7 +145,7 @@ function losses(had: FarmConfig['land'], has: FarmConfig['land'], t: TranslateFn
 
 /** What an action list would drop or cut, said before a yes to it; "" when nothing goes. */
 export function lossText(had: FarmConfig, has: FarmConfig, t: TranslateFn, unit?: LandUnit): string {
-  return losses(had.land, has.land, t, unit).join(' ');
+  return marathiCases(losses(had.land, has.land, t, unit).join(' '));
 }
 
 /** What changed in the leased and bought pieces and in what the kept ground is for. */
@@ -200,6 +200,10 @@ function landText({ config: { land: had } }: FarmState, { config: { land } }: Fa
 
 /** What is different about the farm now, also what followed by itself (another bird brings its own feeding). */
 export function changeText(farm: FarmState, after: FarmState, t: TranslateFn, aloud = false, unit?: LandUnit): string {
+  return marathiCases(changedText(farm, after, t, aloud, unit));
+}
+
+function changedText(farm: FarmState, after: FarmState, t: TranslateFn, aloud: boolean, unit?: LandUnit): string {
   const [had, has] = [birdsKept(farm.config), birdsKept(after.config)];
   const [count, next] = [houses(farm.config).length, houses(after.config).length];
   const bird = (value: string) => t(optionKey('bird', value));

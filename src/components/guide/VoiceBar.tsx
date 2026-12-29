@@ -193,7 +193,7 @@ export function VoiceBar({ guide, story, storyKey, leads = false, where, example
               <p role="alert" className="px-1 text-copy-15 text-destructive">{problem}</p>
             ) : guide.answer?.content ? null : (
               // Beside an offer the figures say most of it, and its buttons have to stay in sight.
-              <p className={cn('px-1 text-copy-16 leading-snug', guide.shown && 'custom-scrollbar max-h-[2.8em] shrink-0 overflow-y-auto')} data-testid="guide-line" aria-hidden>
+              <p className={cn('whitespace-pre-line px-1 text-copy-16 leading-snug', guide.shown && 'custom-scrollbar max-h-[2.8em] shrink-0 overflow-y-auto')} data-testid="guide-line" aria-hidden>
                 {caption}
               </p>
             )}

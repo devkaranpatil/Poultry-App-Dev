@@ -2490,6 +2490,7 @@ export const messages: Record<Locale, Record<string, string>> = {
     "land.talk.manure-part": "Meat and desi birds are not in this figure: I have no manure amount for them.",
     "land.talk.manure-none": "I have no manure amount for meat or desi birds, so I cannot say how many acres it feeds.",
     "land.talk.manureAcres": "As it is, not composted, it covers the {nutrient} of about {area} of {crop}.",
+    "land.talk.manureAcresShare": "The {pct}% you keep, as it is (not composted), covers the {nutrient} of about {area} of {crop}.",
     "land.talk.manureShort": "{list} must be added there.",
     "land.talk.manure-dose": "I have the fertiliser dose for irrigated maize only, so the acres are worked out for maize.",
     "land.talk.manureShare": "You keep {pct}% of the manure for your crops, and that share is not counted as sold.",

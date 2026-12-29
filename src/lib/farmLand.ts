@@ -10,9 +10,21 @@ import type { HousingSystem } from '@/types/poultry';
 
 type Translate = (key: string, vars?: Record<string, string | number>) => string;
 
+const QUARTER_ACRE = SQM_PER_ACRE / 4;
+/**
+ * Land is read in whole square metres, so an acre said is kept as 4,047: within a square metre of a quarter of an acre
+ * it is that, when told. Only the telling: what is saved and counted stays.
+ */
+export function asTyped(sqm: number): number {
+  const exact = Math.round(sqm / QUARTER_ACRE) * QUARTER_ACRE;
+  return exact > 0 && Math.abs(exact - sqm) <= 1 ? exact : sqm;
+}
+
 /** Ground in words, as the setup questions put it: square feet, acres and hectares. */
-export const areaWords = (sqm: number, t: Translate) =>
-  t('start.result.landArea', { sqft: formatNumber(Math.round(sqm / SQM_PER_SQFT)), acres: (sqm / SQM_PER_ACRE).toFixed(2), hectares: (sqm / SQM_PER_HECTARE).toFixed(2) });
+export const areaWords = (area: number, t: Translate) => {
+  const sqm = asTyped(area);
+  return t('start.result.landArea', { sqft: formatNumber(Math.round(sqm / SQM_PER_SQFT)), acres: (sqm / SQM_PER_ACRE).toFixed(2), hectares: (sqm / SQM_PER_HECTARE).toFixed(2) });
+};
 
 /** What tells houses apart; they come in the order of their ids. */
 type Told = Pick<House, 'id' | 'name' | 'birdType'>;

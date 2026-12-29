@@ -529,12 +529,13 @@ function manureAnswer(about, sentence) {
   const { crops, others } = namedCrops(sentence);
   const planted = crops.length > 0 ? crops : usesOf(about).map((use) => use.crop).filter(Boolean);
   const crop = planted.find((id) => acresFed(nutrients, id)) ?? "maize";
-  const fed = acresFed(nutrients, crop);
   const share = about.config.land?.manureToCropsPct ?? 0;
+  // With a share kept for crops, the ground said to be fed is that share's.
+  const fed = acresFed(share > 0 ? manureNutrients((kg * share) / 100) : nutrients, crop);
   return tell([
     fact("cost-manure", { tonnes: Math.round(kg / 100) / 10, n: Math.round(nutrients.n), p: Math.round(nutrients.p2o5), k: Math.round(nutrients.k2o), verified: source?.verified === true }),
     notCounted && fact("cost-manure-part"),
-    fed && fact("cost-manure-acres", { crop, areaSqm: fed.acres * SQM_PER_ACRE, limitedBy: fed.limitedBy, short: fed.short }),
+    fed && fact("cost-manure-acres", { crop, areaSqm: fed.acres * SQM_PER_ACRE, limitedBy: fed.limitedBy, short: fed.short, ...(share > 0 ? { pct: share } : {}) }),
     (others.length > 0 || planted.some((id) => id !== crop)) && fact("cost-manure-dose"),
     fact("cost-manure-share", { pct: share }),
     ...advice,
