@@ -1648,6 +1648,7 @@ export const hi: Record<string, string> = {
   "guide.ask": "{name} से बात करें",
   "guide.region": "{name}, आपके मार्गदर्शक",
   "guide.ready": "मदद के लिए तैयार",
+  "guide.more": "नीचे और है",
   "guide.listening": "सुन रहे हैं…",
   "guide.thinking": "हिसाब लगा रहे हैं…",
   "guide.speaking": "बोल रहे हैं…",

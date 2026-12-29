@@ -1661,6 +1661,7 @@ export const messages: Record<Locale, Record<string, string>> = {
     "guide.ask": "Talk to {name}",
     "guide.region": "{name}, your guide",
     "guide.ready": "Here to help",
+    "guide.more": "More below",
     "guide.listening": "Listening…",
     "guide.thinking": "Working it out…",
     "guide.speaking": "Speaking…",

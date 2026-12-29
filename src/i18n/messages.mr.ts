@@ -1635,6 +1635,7 @@ export const mr: Record<string, string> = {
   "guide.ask": "{name}शी बोला",
   "guide.region": "{name}, तुमचे मार्गदर्शक",
   "guide.ready": "मदतीसाठी तयार",
+  "guide.more": "खाली आणखी आहे",
   "guide.listening": "ऐकत आहे…",
   "guide.thinking": "हिशोब करत आहे…",
   "guide.speaking": "बोलत आहे…",
