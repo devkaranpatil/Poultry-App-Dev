@@ -473,6 +473,18 @@ describe('a yes while the ground of another offer is being put right', () => {
   });
 });
 
+describe('undo while she waits for the answer to a question about land', () => {
+  it.each(['undo', 'पूर्ववत करा'])('"%s" drops the question and leaves the change before it, and a second one takes that back', async (said) => {
+    await open();
+    await type('I have 2 acres');
+    await type('lease 1 acre');
+    await type(said);
+    expect(middle.config!.land?.areaSqm).toBeCloseTo(8093.72, 0);
+    await type(said);
+    expect(middle.config!.land).toBeUndefined();
+  });
+});
+
 describe('undo while a correction is on its way', () => {
   it('drops the offer and leaves the change before it', async () => {
     await open();

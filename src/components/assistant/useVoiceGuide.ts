@@ -342,8 +342,8 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
     if (offer && reply === 'next') return void turn(1);
     if (offer && reply === 'back') return void turn(-1);
     if (offer && reply === 'no') return keep();
-    // Undo with an offer open takes the offer back, and leaves the change made before it.
-    if (reply === 'undo' && (offer || wasCorrecting || open?.id === 'land-offer')) return offer ? keep() : carryOut([]);
+    // Undo with an offer or a question about land open takes that back, and leaves the change made before it.
+    if (reply === 'undo' && (offer || wasCorrecting || open?.id === 'land-offer' || open?.id.startsWith('land-cost-'))) return offer ? keep() : carryOut([]);
     if (canUndo && reply === 'undo') return undo();
     setAnswerAt(null);
     if (hands) {
