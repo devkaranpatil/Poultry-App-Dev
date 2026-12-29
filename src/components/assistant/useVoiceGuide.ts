@@ -339,6 +339,8 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
     if (offer && reply === 'next') return void turn(1);
     if (offer && reply === 'back') return void turn(-1);
     if (offer && reply === 'no') return keep();
+    // Undo with an offer open takes the offer back, and leaves the change made before it.
+    if (reply === 'undo' && (offer || open?.id === 'land-offer')) return offer ? keep() : carryOut([]);
     if (canUndo && reply === 'undo') return undo();
     setAnswerAt(null);
     if (hands) {

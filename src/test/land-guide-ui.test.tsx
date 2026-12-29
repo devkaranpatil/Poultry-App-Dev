@@ -439,3 +439,18 @@ describe('a yes while a price is being put right', () => {
     expect(rent()).toBeUndefined();
   });
 });
+
+describe('undo while an offer is open', () => {
+  it.each(['मागे घ्या', 'undo'])('"%s" drops the offer and leaves the change before it', async (said) => {
+    await open();
+    await type('I have 2 acres');
+    await type('lease 1 acre at 50000 a year');
+    await type(said);
+    expect(box().queryByRole('button', { name: 'Yes, do it' })).toBeNull();
+    expect(middle.config!.land?.areaSqm).toBeCloseTo(8093.72, 0);
+    await type('yes');
+    expect(middle.config!.land?.parts).toBeUndefined();
+    await type(said);
+    expect(middle.config!.land).toBeUndefined();
+  });
+});
