@@ -104,6 +104,8 @@ interface SceneProps {
   space: BirdSpace;
   /** What covers the picture while the land or the floor is looked at. */
   insets: Insets;
+  /** The key to the ground is open. */
+  keyOpen?: boolean;
   onOpenPart?: (part: ModelPart) => void;
   openedPart: ModelPart | null;
   /** What needs attention in the farm manager, over the shed it is about. */
@@ -143,6 +145,7 @@ export function Scene({
   pieces: allPieces,
   space,
   insets,
+  keyOpen,
   onOpenPart,
   openedPart,
 }: SceneProps) {
@@ -236,6 +239,7 @@ export function Scene({
           alerts={alerts}
           clear={scope === 'land' ? insets : undefined}
           pieces={pieces}
+          keyOpen={keyOpen}
         />
       ) : alerts ? (
         <ShedAlertMarks config={config} placed={beside.placed} alerts={alerts} />

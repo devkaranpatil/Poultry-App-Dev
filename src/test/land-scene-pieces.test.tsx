@@ -49,14 +49,14 @@ describe('names on the whole land', () => {
     vi.unstubAllGlobals();
   });
 
-  async function show(config: FarmConfig, width: number, whole = true) {
+  async function show(config: FarmConfig, width: number, whole = true, more: Partial<Parameters<typeof SceneNames>[0]> = {}) {
     const canvas = holder.querySelector('canvas')!;
     const gl = { domElement: canvas, render() {}, setSize() {}, setPixelRatio() {}, shadowMap: {}, xr: { addEventListener() {}, removeEventListener() {} } };
     root = createRoot(canvas).configure({ gl: gl as unknown as THREE.WebGLRenderer, frameloop: 'never', size: { width, height: 640, top: 0, left: 0 } });
     await act(async () => {
       root.render(
         <I18nProvider>
-          <SceneNames config={config} houses={named(config)} placed={farmYard(config).placed} fit={fitOf(config)} pieces={whole ? piecesFor(config) : undefined} whole={whole} openedPart={null} onOpenHouse={() => {}} />
+          <SceneNames config={config} houses={named(config)} placed={farmYard(config).placed} fit={fitOf(config)} pieces={whole ? piecesFor(config) : undefined} whole={whole} openedPart={null} onOpenHouse={() => {}} {...more} />
         </I18nProvider>
       );
     });
@@ -85,6 +85,30 @@ describe('names on the whole land', () => {
     expect(['land-crop-0', 'land-crop-1', 'land-pond-2', 'land-road-3', 'land-home-4', 'land-crop-5'].map((id) => label(id)?.textContent)).toEqual(['A', 'B', 'C', 'D', 'E', 'F']);
     expect(label('land-lease-0')).toBeNull();
     expect(label('land-width')).toBeNull();
+  });
+
+  // What covers a laptop's picture: the words at the left and the key, closed or open.
+  const covers = (open: boolean) => ({ keyOpen: open, clear: { top: 72, bottom: 84, left: 300, corner: open ? { width: 280, height: 2000 } : { width: 200, height: 140 } } });
+  const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
+  const uses = () => ['land-crop-0', 'land-crop-1', 'land-pond-2', 'land-road-3', 'land-home-4', 'land-crop-5'].map((id) => label(id)?.textContent);
+
+  it('uses the letters of the key on a laptop where the names would pile up', async () => {
+    await show(farm({ uses: USES, parts: PARTS }), 912, true, covers(false));
+    expect(uses()).toEqual(LETTERS);
+    expect(label('land-undecided--1')).toBeNull();
+    expect(label('land-lease-0')).not.toBeNull();
+    expect(label('land-width')).not.toBeNull();
+  });
+
+  it('leaves what the open key says to the key', async () => {
+    await show(farm({ uses: USES.slice(0, 2), parts: PARTS }), 912, true, covers(true));
+    expect(uses().slice(0, 2)).toEqual(['A', 'B']);
+    for (const id of ['land-lease-0', 'land-buy-1', 'land-undecided--1', 'land-edge']) expect(label(id), id).toBeNull();
+  });
+
+  it('keeps the names of one or two uses while the key is closed', async () => {
+    await show(farm({ uses: USES.slice(0, 2) }), 912, true, covers(false));
+    expect(label('land-crop-0')!.textContent).toBe('Maize: 900 sq m');
   });
 
   it('names no ground while the shed is looked at', async () => {
