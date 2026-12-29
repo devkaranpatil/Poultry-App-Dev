@@ -6,6 +6,7 @@ import { Check, TriangleAlert, X } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import { useI18n } from '@/context/I18nContext';
 import { cn } from '@/lib/utils';
+import { areaWords } from '@/lib/farmLand';
 import { formatNumber } from '@/lib/format';
 import { Button } from '../../../app/ui/Button';
 import { BROILER_SPACE_BY_AGE, plotParts, spaceFigures, spaceWords } from './birdSpace';
@@ -166,7 +167,8 @@ export function ViewWords({ land, onLook, onOpenHouse, alerts }: ViewWordsProps)
           <>
             <p>{t('land.view.live.used', { used: formatNumber(Math.round(fit.shedSqm)), total: formatNumber(Math.round(area)) })}</p>
             <p>{t('land.view.live.free', { free: formatNumber(Math.max(0, Math.round(area - kept - fit.shedSqm))) })}</p>
-            {fit.shortSqm > 0 ? <p>{t('land.view.live.short', { area: formatNumber(Math.ceil(fit.shortSqm)) })}</p> : null}
+            {land.shortage?.missing ? <p>{t('land.view.live.short', { area: areaWords(land.shortage.missing, t) })}</p> : null}
+            {land.shortage?.shape ? <p>{t('land.cost.shortShape')}</p> : null}
             {hidden.map((line) => (
               <p key={line}>{line}</p>
             ))}

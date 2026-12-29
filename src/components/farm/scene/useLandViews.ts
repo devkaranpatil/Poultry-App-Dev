@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '@/context/I18nContext';
 import { spaceFor, flockSize } from '@/lib/flock';
-import { houseLabel } from '@/lib/farmLand';
+import { houseLabel, landShortage } from '@/lib/farmLand';
 import { compareHouseIds } from '@/lib/houseRules';
 import { fitOnLand } from '@/lib/landFit';
 import { piecesOf } from '@/lib/landPieces';
@@ -75,6 +75,10 @@ export function useLandViews(config: FarmConfig, look: (request: LookRequest) =>
     return { fit, pieces: fit ? piecesOf(fit, config.land!) : null };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the key holds everything both read
   }, [landKey]);
+  // What the sheds lack, as the Cost page and the Land part say it; worked out only while the whole land is looked at.
+  const wholeAsked = asked === 'land';
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the key holds everything it reads
+  const shortage = useMemo(() => (wholeAsked && landKey ? landShortage(config) : null), [wholeAsked, landKey]);
   const open = { length: config.length, width: config.width };
   // eslint-disable-next-line react-hooks/exhaustive-deps -- its two sizes say when it changes
   const boxes = useMemo(() => (fit ? groundBoxes(fit, config.id, open) : null), [fit, config.id, open.length, open.width]);
@@ -131,7 +135,7 @@ export function useLandViews(config: FarmConfig, look: (request: LookRequest) =>
     };
   }, [config, age, quality]);
 
-  return { phone, chip, keyed, insets, clear, pieces, keyOpen, setKeyOpen, landGone, photo, openId: config.id, scope, setScope, showAll, setShowAll, far: boxes?.far ?? false, age, setAge, houses, fit, space };
+  return { shortage, phone, chip, keyed, insets, clear, pieces, keyOpen, setKeyOpen, landGone, photo, openId: config.id, scope, setScope, showAll, setShowAll, far: boxes?.far ?? false, age, setAge, houses, fit, space };
 }
 
 export type LandViews = ReturnType<typeof useLandViews>;

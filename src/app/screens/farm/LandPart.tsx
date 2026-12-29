@@ -3,7 +3,7 @@ import { CheckCircle2, XCircle } from 'lucide-react';
 import { useFarm } from '@/context/FarmWorkspaceContext';
 import { useI18n } from '@/context/I18nContext';
 import { applyActions, type ActionResult, type FarmAction, type Refusal } from '@/lib/farmActions';
-import { areaWords, houseLabel, squarePlotSqm } from '@/lib/farmLand';
+import { areaWords, houseLabel, landShortage } from '@/lib/farmLand';
 import { formatNumber } from '@/lib/format';
 import { LAND_LIMITS } from '@/lib/houseRules';
 import { fitOnLand } from '@/lib/landFit';
@@ -138,7 +138,7 @@ export function LandPart() {
   };
 
   const fit = useMemo(() => (land ? fitOnLand(land, houseFootprints(config)) : null), [land, config]);
-  const square = useMemo(() => (fit && !fit.fits ? squarePlotSqm(config) : null), [fit, config]);
+  const { missing, squareSqm: square } = useMemo(() => landShortage(config), [config]);
   // Only ground with a use or a tenure is drawn piece by piece; a farm without is drawn as before.
   const pieces = useMemo(() => (fit && land && (land.uses || land.parts) ? piecesOf(fit, land) : undefined), [fit, land]);
   const { reserveCut, partsCut } = cut;
@@ -235,6 +235,7 @@ export function LandPart() {
               <span>{fit.fits ? (sheds === 1 ? t('land.screen.fitsOne') : t('land.screen.fits', { n: formatNumber(sheds) })) : t('land.screen.unfit', { k: formatNumber(fit.unplaced), n: formatNumber(sheds) })}</span>
             </p>
             {fit.fits ? null : <p className="text-copy-15">{t('land.screen.unfitDo')}</p>}
+            {missing > 0 ? <p className="text-copy-15 font-semibold">{t('land.screen.shortSquare', { area: areaWords(missing, t) })}</p> : null}
             {square !== null ? <p className="text-copy-15">{t('land.screen.squareHolds', { area: areaWords(square, t) })}</p> : null}
           </div>
           <LandPlan

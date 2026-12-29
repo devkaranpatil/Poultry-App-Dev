@@ -83,3 +83,17 @@ export function squarePlotSqm(config: FarmConfig): number | null {
   for (let i = 0; i < 100 && !fits(areaSqm); i += 1) areaSqm = Math.ceil(areaSqm * 1.005);
   return areaSqm;
 }
+
+/**
+ * The one figure of ground the sheds lack, for every screen: what must be added for a square plot that holds them all,
+ * else (no square does) what the placing rule leaves over. `shape`: a square of this area would hold them, so only the
+ * shape of the land is in the way and no more of it is asked for.
+ */
+export function landShortage(config: FarmConfig): { missing: number; shape: boolean; squareSqm: number | null } {
+  const { land } = config;
+  const fit = land ? fitOnLand(land, houseFootprints(config)) : null;
+  if (!land || !fit || fit.fits) return { missing: 0, shape: false, squareSqm: null };
+  const squareSqm = squarePlotSqm(config);
+  if (squareSqm === null) return { missing: Math.ceil(fit.shortSqm), shape: false, squareSqm };
+  return squareSqm > land.areaSqm ? { missing: Math.ceil(squareSqm - land.areaSqm), shape: false, squareSqm } : { missing: 0, shape: true, squareSqm };
+}

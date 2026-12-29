@@ -6,12 +6,10 @@ import { Choices } from '@/app/ui/Choices';
 import { TextEntry } from '@/app/screens/farm/TextEntry';
 import { useFarmNow } from '@/app/screens/farm/useFarmNow';
 import type { FarmAction, Refusal } from '@/lib/farmActions';
-import { areaWords, squarePlotSqm } from '@/lib/farmLand';
+import { areaWords, landShortage } from '@/lib/farmLand';
 import { formatNumber } from '@/lib/format';
 import { LAND_LIMITS, SLACK_SQM, areaTotal } from '@/lib/houseRules';
 import { shedLoanYears } from '@/lib/landCost';
-import { fitOnLand } from '@/lib/landFit';
-import { houseFootprints } from '@/lib/shedGroups';
 import { SQM_PER_ACRE, loadStartAnswers } from '@/lib/startAnswers';
 import type { CalculationResult } from '@/types/farm';
 import type { LandPart } from '@/types/land';
@@ -62,15 +60,7 @@ export function LandMoney({ result }: { result: CalculationResult }) {
   const [sidesGone, setSidesGone] = useState(false);
   const unitName = t(`start.land.${unit}`);
 
-  const fit = useMemo(() => (land ? fitOnLand(land, houseFootprints(config)) : null), [land, config]);
-  // The smallest ground that surely holds the sheds, else what the placing rule says is short. Ground that would hold
-  // them as a square is enough: then only its shape is in the way, and more of it is not asked for.
-  const { missing, shape } = useMemo(() => {
-    if (!land || !fit || fit.fits) return { missing: 0, shape: false };
-    const square = squarePlotSqm(config);
-    if (square === null) return { missing: Math.ceil(fit.shortSqm), shape: false };
-    return square > land.areaSqm ? { missing: Math.ceil(square - land.areaSqm), shape: false } : { missing: 0, shape: true };
-  }, [land, fit, config]);
+  const { missing, shape } = useMemo(() => landShortage(config), [config]);
 
   // The farm as it is this moment, which a row or a field being closed may not have been drawn with.
   const now = useFarmNow();
