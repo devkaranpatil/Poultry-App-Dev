@@ -10,7 +10,8 @@ import { fitOnLand } from '@/lib/landFit';
 import { piecesOf } from '@/lib/landPieces';
 import { houseFootprints, houses } from '@/lib/shedGroups';
 import { SQM_PER_ACRE, SQM_PER_SQFT } from '@/lib/startAnswers';
-import { UsesLost, useName, usesLost, type LostUse } from '@/components/farm/UsesLost';
+import { nameOfUse, usesLost, type LostUse } from '@/lib/usesLost';
+import { UsesLost } from './UsesLost';
 import { Button } from '../../ui/Button';
 import { Choices } from '../../ui/Choices';
 import { LandPlan } from '../../ui/LandPlan';
@@ -148,7 +149,7 @@ export function LandPart() {
   }, [removing]);
   const goesToo = [
     ...(land?.parts ?? []).map((part) => `${t(`land.uses.${part.kind}`)} ${amounts.words(part.areaSqm)}`),
-    ...(land?.uses ?? []).map((use) => `${useName(use, t)} ${amounts.words(use.areaSqm)}`),
+    ...(land?.uses ?? []).map((use) => `${nameOfUse(use, t)} ${amounts.words(use.areaSqm)}`),
   ];
   const removeLand = () => {
     setRemoving(false);

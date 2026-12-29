@@ -1,9 +1,10 @@
-import { createContext, useContext, type ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
 import { AlertTriangle, ArrowLeft, ArrowRight, Lightbulb, Loader2, WifiOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/context/I18nContext';
 import { isCalculationErrorKey } from '@/hooks/useFarmCalculations';
 import { cn } from '@/lib/utils';
+import { WaitingForNet } from './waiting';
 import { OPTIONAL_STEPS, STEP_ICONS, nextStep, previousStep, type StepId } from './steps';
 
 interface StepPageProps {
@@ -15,9 +16,6 @@ interface StepPageProps {
   refreshing?: boolean;
   children: ReactNode;
 }
-
-/** Set, to the way of trying again, while the figures shown wait for the internet to be worked out again. */
-export const WaitingForNet = createContext<(() => void) | null>(null);
 
 /** One step of the journey: what it answers, the bottom line, the detail, and the way on. */
 export function StepPage({ step, onNavigate, inShort, refreshing = false, children }: StepPageProps) {

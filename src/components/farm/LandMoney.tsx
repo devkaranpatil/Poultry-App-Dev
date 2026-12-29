@@ -18,7 +18,8 @@ import { LandCompare } from './LandCompare';
 import { LandPiece, type HeldLoan } from './LandPiece';
 import { LandWarnings } from './LandWarnings';
 import { LandWays } from './LandWays';
-import { UsesLost, usesLost, type LostUse } from './UsesLost';
+import { UsesLost } from '@/app/screens/farm/UsesLost';
+import { usesLost, type LostUse } from '@/lib/usesLost';
 import { areaMeant, carried, rowsHold, sameList, samePiece, stillThere } from './landList';
 import { UNITS, areaRange, figureProblem, inUnit, typedFigure, type Unit } from './landFigures';
 
