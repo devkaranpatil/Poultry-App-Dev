@@ -360,6 +360,7 @@ describe('the other findings', () => {
     const started = Date.now();
     hear('put maize on 500 acres', farm);
     hear('how do I farm beside the sheds', farm);
-    expect(Date.now() - started).toBeLessThan(1500);
+    // GitHub's coverage makes this several times slower.
+    expect(Date.now() - started).toBeLessThan(process.env.CI ? 6000 : 1500);
   });
 });

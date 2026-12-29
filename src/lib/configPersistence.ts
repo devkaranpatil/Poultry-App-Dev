@@ -25,8 +25,8 @@ export function encodeShareParam(config: FarmConfig): string {
   return toBase64Url(JSON.stringify(normalizeFarmConfig(config)));
 }
 
-/** Far above the longest farm a link can hold. */
-const MAX_SHARE_CHARS = 20_000;
+/** About twice the longest farm a link can hold: ten houses with every price typed come to 15,000 to 18,000 characters. */
+const MAX_SHARE_CHARS = 40_000;
 
 /** Decodes a share link value; returns null for anything malformed, and reads nothing longer than a farm can be. */
 export function decodeShareParam(value: string | null): FarmConfig | null {

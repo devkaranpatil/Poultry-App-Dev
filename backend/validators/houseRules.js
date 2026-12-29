@@ -102,8 +102,9 @@ const isAbsentOr = (value, ok) => isMissing(value) || ok(value);
 const isMoney = (value) => within(value, LAND_MONEY);
 const given = (entries) => Object.fromEntries(Object.entries(entries).filter(([, value]) => !isMissing(value)));
 
+// Its own figures first: naming the fields of a huge object is the slow part.
 const isLoan = (loan) =>
-  isPlain(loan) && !hasOtherKeys(loan, LOAN_KEYS) && Object.entries(LOAN_RULES).every(([field, range]) => within(loan[field], range)) && LOAN_FREQUENCIES.includes(loan.frequency);
+  isPlain(loan) && LOAN_FREQUENCIES.includes(loan.frequency) && Object.entries(LOAN_RULES).every(([field, range]) => within(loan[field], range)) && !hasOtherKeys(loan, LOAN_KEYS);
 
 /** One piece of leased or bought ground with its own fields only, or what is wrong with it. */
 function readPart(part) {
