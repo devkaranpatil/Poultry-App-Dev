@@ -118,3 +118,60 @@ describe('"I have leased ... of my land"', () => {
   it.each(['I have leased out 20 guntha at 10000 a year', 'I have leased 20 guntha to Ramesh at 10000 a year', 'I leased 1 acre', 'he has leased 20 guntha at 10000 a year'])('"%s" is not read so', (text) =>
     expect(hear(text).question?.id).not.toBe('land-cost-whose'));
 });
+
+const uses = (answer: Answer) => answer.offer?.find((each) => each.action === 'landUses')?.to as Array<{ areaSqm: number; crop?: string }> | undefined;
+const near = (value: number | undefined, sqm: number) => expect(Math.abs((value ?? 0) - sqm)).toBeLessThan(2);
+
+describe('an area put right after an offer', () => {
+  it.each(['no, 20 guntha', 'no 20 guntha', 'नाही 20 गुंठे', 'नहीं, 20 गुंठा', 'nahi 20 guntha', 'it is 20 guntha'])('"%s" is the new area of the crop', (text) => {
+    const first = hear('plant maize on 10 guntha');
+    near(uses(first)?.at(-1)?.areaSqm, 1012);
+    expect(first.correct?.id).toBe('land-cost-offer');
+    const again = hear(text, first.correct);
+    near(uses(again)?.at(-1)?.areaSqm, 2023);
+    expect(again.correct?.id).toBe('land-cost-offer');
+  });
+  it('is the new area of a lease, a rate staying a rate', () => {
+    const rated = offered('lease 1 acre', '50000 per acre');
+    const again = hear('no, 2 acres', rated.correct);
+    near(part(again)?.areaSqm, 8094);
+    expect(part(again)).toMatchObject({ rentInrPerYear: 100_000 });
+  });
+  it('asks what a sum was for when the area changes under it', () => {
+    const first = offered('lease 1 acre', '50 thousand');
+    expect(hear('no 2 acres', first.correct).question?.id).toBe('land-cost-per');
+  });
+  it('never turns a rate into a sum for all by a bare area', () => {
+    const rated = offered('lease 2 acres', '50000 per acre');
+    for (const text of ['it is 2 acres', '2 acres', '2 एकड़ का', '2 एकर']) expect(part(hear(text, rated.correct)), text).toMatchObject({ rentInrPerYear: 100_000 });
+  });
+  it.each(['make it bigger', 'cotton', 'that is wrong', '20', 'what?'])('"%s" leaves no crop offer', (text) => {
+    expect(hear(text, hear('plant maize on 10 guntha').correct).offer).toBeUndefined();
+  });
+});
+
+describe('a question after an offer corrects nothing', () => {
+  it.each(['is it per guntha', 'per guntha?', 'गुंठ्याला का', 'क्या यह प्रति गुंठा है', 'is it for the whole land', 'per guntha kya', 'gunthyala ka', 'हे एकूण आहे का', 'वर्षाला का'])('"%s"', (text) => {
+    const first = offered('lease 2 acres', '50000 per acre');
+    const answer = hear(text, first.correct);
+    // Dropped, or the same offer again: never another one.
+    if (answer.offer) expect(part(answer)).toMatchObject({ rentInrPerYear: 100_000 });
+  });
+  it.each(['हर गुंठे का', 'per guntha ka'])('"%s" is still a correction, "ka" being "of"', (text) =>
+    expect(part(hear(text, offered('lease 1 acre', '50 thousand').correct))).toMatchObject({ rentInrPerYear: 2_000_000 }));
+});
+
+describe('a no without its comma, and "a year"', () => {
+  it.each(['no per guntha', 'nahi per guntha', 'नाही गुंठ्याला', 'नहीं प्रति गुंठा'])('"%s" is a correction', (text) =>
+    expect(part(hear(text, offered('lease 1 acre', '50 thousand').correct))).toMatchObject({ rentInrPerYear: 2_000_000 }));
+  it('"no 60000" is the new sum', () =>
+    expect(part(hear('no 60000', offered('lease 1 acre', '50 thousand').correct))).toMatchObject({ rentInrPerYear: 60_000 }));
+  it.each(['per year', 'a year', 'yearly', 'वर्षाला', 'साल का', 'सालाना', 'har saal'])('"%s" offers the same again', (text) => {
+    const first = offered('lease 1 acre', '50 thousand');
+    const again = hear(text, first.correct);
+    expect(again.offer).toEqual(first.offer);
+    const kept = (answer: Answer) => JSON.parse(answer.correct!.words!.split('\n')[1]);
+    expect(kept(again)).toEqual(kept(first));
+  });
+  it('is no correction of a price', () => expect(hear('per year', offered('buy 1 acre', '15 lakh').correct).offer).toBeUndefined());
+});

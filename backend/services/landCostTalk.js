@@ -80,15 +80,44 @@ function comparisonSaid(sentence) {
 }
 const wishSaid = (sentence) => readLandCostWish(sentence) ?? comparisonSaid(sentence);
 
+/** A "no" that puts us right, with or without its comma; something has to follow it. */
+const CORRECTS = /^\s*(?:no|nahi|nahin|nako|नहीं|नाही|नको)(?![\p{L}\p{M}])\s*[,.।]?\s*(?=\S)/iu;
+/** A question after an offer. A closing "का" asks only after Marathi words: in "गुंठे का" it is "of". */
+const ASKS = /\?|^(?:is|are|was|does|do|did|can|could|will|would|should|shall|what|how|which|why)(?![a-z])|(?<![\p{L}\p{M}])(?:क्या|काय|kya|kay)(?![\p{L}\p{M}])|(?:गुंठ्याला|गुंठ्यामागे|एकरी|एकराला|हेक्टरी|वर्षाला|आहे|एकूण|gunthyala|ekri|varshala|ahe|aahe) (?:का|ka)[ .।]*$/iu;
+/** A rent is a year's already, so these put no sum right. */
+const BY_THE_YEAR = /^(?:(?:per|a|each|every) (?:year|annum)|yearly|annually|वर्षाला|दरवर्षी|वार्षिक|एका वर्षाचे|(?:एक )?साल का|सालाना|हर साल|प्रति (?:वर्ष|साल)|(?:ek )?saal ka|har saal|saalana|varshala)$/;
+/** Words that make "1 acre" the unit of a rate, and words that speak of all the ground. */
+const OF_A_RATE = /(?<![\p{L}\p{M}])(?:per|each|every|a|an|प्रति|हर|दर)(?![\p{L}\p{M}])/iu;
+const OF_ALL = /(?<![\p{L}\p{M}])(?:all|total|altogether|whole|entire|kul|poor[ae]|pur[ai]|ekun|कुल|पूरा|पूरी|पूरे|सब|एकूण|संपूर्ण|सगळ\p{M}*)(?![\p{L}])/iu;
+const ENDS_OF = /(?:^| )(?:ka|ke|का|के|चा|ची|चे)$/;
+
+/** The area the words plainly give; null for a rate ("ek guntha ka"), a bare number and anything else. */
+function areaPutRight(words) {
+  const said = tidy(words).replace(/[.।!]+$/, "").trim();
+  const numbers = readNumbers(said);
+  if (numbers.length === 0 || OF_A_RATE.test(said) || OF_ALL.test(said) || (numbers[0].value === 1 && ENDS_OF.test(said))) return null;
+  return readArea(said)?.areaSqm ?? null;
+}
+
 /**
- * "Per guntha", "for 10 years", "60000 per acre" said after an offer: the price just given, read again. `{ ask }` where a
- * new sum names no unit after a rate; null when the words put nothing right, and the offer then goes.
+ * "Per guntha", "2 acres", "for 10 years", "60000 per acre" said after an offer: what was just offered, read again.
+ * `{ ask }` where a sum names no unit after a rate; null when the words put nothing right, and the offer then goes.
  */
 function putRight(wish, text, given) {
+  const isCrop = wish.kind.endsWith("crop");
   const kind = wish.kind.endsWith("buy") ? "buy" : "lease";
   const key = kind === "buy" ? "priceInr" : "rentInrPerYear";
-  if (given[key] === undefined || given.areaSqm === undefined) return null;
-  const words = text.replace(/^\s*(?:no|nahi|nahin|nako|नहीं|नाही|नको)\s*[,.।]\s*/i, "");
+  if (given.areaSqm === undefined) return null;
+  const words = text.replace(CORRECTS, "").trim();
+  if (ASKS.test(words)) return null;
+  const areaSqm = areaPutRight(words);
+  if (areaSqm !== null) {
+    if (isSame(areaSqm, given.areaSqm)) return given;
+    // A rate stays a rate; a sum for the old ground is asked about.
+    return { ...given, areaSqm, per: given.per === "whole" ? undefined : given.per };
+  }
+  if (isCrop || given[key] === undefined) return null;
+  if (kind === "lease" && BY_THE_YEAR.test(tidy(words).replace(/[.।!]+$/, "").trim())) return given;
   const per = readPer(words, given.areaSqm);
   if (per) return { ...given, per };
   const money = readMoney(kind, words);
@@ -267,9 +296,9 @@ function offerPiece(about, wish, sentence, given) {
     ...(!about.config.land && rest.reservedSqm > 0 ? [{ action: "landReserved", to: rest.reservedSqm }] : []),
     { action: "landParts", to: list },
   ];
-  // Kept with the offer, so that a unit or a sum said after it reads this price again.
-  const said = amount === undefined ? null : given[amountKey] !== undefined ? { amount, per: given.per } : sumSaid(sentence, amount, wish[perKey]);
-  const correct = said && ask("land-cost-offer", sentence, { ...given, areaSqm, [amountKey]: said.amount, per: said.per, ...(years ? { leaseYears: years } : {}) }).question;
+  // Kept with the offer, so that an area, a unit or a sum said after it reads this offer again.
+  const said = amount === undefined ? {} : given[amountKey] !== undefined ? { amount, per: given.per } : sumSaid(sentence, amount, wish[perKey]);
+  const correct = ask("land-cost-offer", sentence, { ...given, areaSqm, [amountKey]: said.amount, per: said.per, ...(years ? { leaseYears: years } : {}) }).question;
   return tell(
     [
       losing(about),
@@ -355,7 +384,8 @@ function offerCrop(about, wish, sentence, given) {
       !crop && same && fact("cost-crop-unnamed-there"),
       fact("cost-crop-profit"),
     ],
-    { offer }
+    // "No, 20 guntha" is read as this crop on that ground.
+    { offer, correct: ask("land-cost-offer", sentence, { ...given, areaSqm }).question }
   );
 }
 
