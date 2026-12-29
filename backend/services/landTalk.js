@@ -11,7 +11,7 @@ const { CHOICES, UNITS, words } = require("./orderWords");
 const { numbersAsDigits, tidy } = require("./spokenNumbers");
 const { readLand: spokenLand, withoutGoal } = require("./talk");
 const { flockSize, spaceFor } = require("./flock");
-const { fitOnLand, mostBirds, readLand, size } = require("./poultry/landFit");
+const { fitOnLand, mayHold, mostBirds, readLand, size } = require("./poultry/landFit");
 const { defaultAssumptions } = require("./poultry/production");
 const { layoutSheds } = require("./poultry/shedLayout");
 const { clientConfig, figures, scenarioSetup } = require("./whatIf");
@@ -129,7 +129,8 @@ function mostBeside(land, config, { birdType, housingSystem, maxShedLengthM = LI
 function squareNeeded(shape, land) {
   const reservedSqm = land?.reservedSqm;
   const houses = footprintsOf(shape);
-  const fits = (areaSqm) => fitOnLand({ areaSqm, reservedSqm }, houses).fits;
+  // A square too small for the sheds' own ground is not tried: the same answers, far sooner.
+  const fits = (areaSqm) => mayHold({ areaSqm, reservedSqm }, houses) && fitOnLand({ areaSqm, reservedSqm }, houses).fits;
   let low = 0;
   let high = Math.sqrt((reservedSqm ?? 0) + 100);
   for (let i = 0; i < 20 && !fits(high * high); i++) [low, high] = [high, high * 2];

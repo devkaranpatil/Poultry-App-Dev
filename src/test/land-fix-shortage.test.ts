@@ -73,3 +73,29 @@ describe('one shortage everywhere', () => {
     expect(answer.facts.map((each) => each.id)).not.toContain('cost-ways');
   });
 });
+
+const { fitOnLand, mayHold } = require('../../backend/services/poultry/landFit');
+
+describe('the quick look before placing the sheds', () => {
+  it('never refuses ground the sheds do fit, over many farms', () => {
+    let seed = 7;
+    const rnd = (min: number, max: number) => min + (max - min) * ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    let held = 0;
+    let refused = 0;
+    for (let run = 0; run < 4000; run++) {
+      const houses = Array.from({ length: Math.ceil(rnd(0, 6)) }, (_, i) => ({
+        id: `h${i}`, birdType: ['broiler', 'desi', 'layer-floor'][Math.floor(rnd(0, 3))], birds: Math.round(rnd(1, 20000)),
+        length: Math.round(rnd(2, 60) * 10) / 10, width: Math.round(rnd(2, 14) * 10) / 10, shedCount: Math.ceil(rnd(0, 12)),
+      }));
+      const floor = houses.reduce((sum, h) => sum + h.length * h.width * h.shedCount, 0);
+      const areaSqm = floor * rnd(0.9, 5) + 50;
+      const land = { areaSqm, reservedSqm: run % 3 ? 0 : areaSqm * rnd(0, 0.4), ...(run % 2 ? { lengthM: areaSqm / Math.sqrt(areaSqm / 3), widthM: Math.sqrt(areaSqm / 3) } : {}) };
+      const fits = fitOnLand(land, houses).fits;
+      if (fits) held += 1;
+      if (!mayHold(land, houses)) refused += 1;
+      if (fits) expect(mayHold(land, houses), JSON.stringify({ land, houses })).toBe(true);
+    }
+    expect(held).toBeGreaterThan(250);
+    expect(refused).toBeGreaterThan(200);
+  });
+});
