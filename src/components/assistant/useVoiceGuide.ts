@@ -10,7 +10,7 @@ import type { PoultryAssumptions } from '@/lib/poultryFinance';
 import type { LoanTerms } from '@/lib/loan';
 import type { FarmAction } from '@/lib/farmActions';
 import { isOfflineFailure } from '@/lib/savedResults';
-import { isPlainNo, readFarmOrder, readReply } from '@/lib/spokenAnswers';
+import { isPlainNo, readFarmOrder, readReply, tidy } from '@/lib/spokenAnswers';
 import { AiRequestError, readOrderWithAi } from '@/services/ai.service';
 import { bargainFarm, sayToFarm, type BargainNote, type BargainProposal, type FarmFact, type FarmTalk, type SayAnswer, type ServerQuestion } from '@/services/calculation.service';
 import { normalizeFarmConfig, type FarmConfig } from '@/types/farm';
@@ -54,6 +54,8 @@ const TALK_QUESTIONS = new Set(['budget', 'land', 'what-wrong']);
 /** An answer without what only the eye needs: source numbers and Markdown. */
 export const forVoice = (text: string) => text.replace(/\[\d+(?:,\s*\d+)*\]/g, '').replace(/[*_#`>|]+/g, ' ').replace(/^\s*-\s+/gm, '').replace(/[ \t]{2,}/g, ' ').trim();
 
+/** Words with a number or a measure of ground in them, which may be meant to put an offer right. */
+const NAMES_AN_AMOUNT = /\d|acre|gunth|ekar|ekad|hectare|एकर|एकड|एक\u095c|गुंठ|हेक्ट/;
 /** What of the land is in the farm's year. */
 const groundMoney = ({ config: { land } }: { config: FarmConfig }) =>
   JSON.stringify([land?.manureToCropsPct ?? 0, land?.parts?.map((part) => (part.kind === 'lease' ? (part.rentInrPerYear ?? 0) : 0)).filter(Boolean) ?? [], land?.uses?.map((use) => use.profitInrPerYear ?? 0).filter(Boolean) ?? []]);
@@ -103,7 +105,7 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
   const [answerAt, setAnswerAt] = useState<number | null>(null);
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => request.current?.abort(), []);
-  /** A correction of an offer's price or area is on its way: the old offer can no longer be taken. */
+  /** Words said after an offer of land are on their way and may put it right: it can no longer be taken as it was. */
   const correcting = useRef(false);
 
   const base = baseOf(farm);
@@ -334,13 +336,14 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
     listening.current = false;
     setHeard(typed);
     const reply = readReply(wish);
+    const wasCorrecting = correcting.current;
     correcting.current = false;
     if (offer && reply === 'yes') return take();
     if (offer && reply === 'next') return void turn(1);
     if (offer && reply === 'back') return void turn(-1);
     if (offer && reply === 'no') return keep();
     // Undo with an offer open takes the offer back, and leaves the change made before it.
-    if (reply === 'undo' && (offer || open?.id === 'land-offer')) return offer ? keep() : carryOut([]);
+    if (reply === 'undo' && (offer || wasCorrecting || open?.id === 'land-offer')) return offer ? keep() : carryOut([]);
     if (canUndo && reply === 'undo') return undo();
     setAnswerAt(null);
     if (hands) {
@@ -371,7 +374,7 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
       return setOffered(null);
     }
     setWorking(true);
-    if (open?.correct) {
+    if (open?.id === 'land-offer') {
       correcting.current = true;
       setQuestion(null);
     }
@@ -408,15 +411,15 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
       if (actions) {
         if (isCurrent()) latest.current.carryOut(actions);
       } else if (canAskAdvisor) askAdvisor(wish);
-      // Words that are no answer do not lose what was offered: it is asked again.
-      // A price that was to be put right and was not understood must not stay to be taken with a yes.
-      else if (open?.correct) tell(t('land.offer.dropped'));
+      // What was to be put right and was not understood must not stay to be taken with a yes. Other words that are no
+      // answer do not lose what was offered: it is asked again.
+      else if (open?.correct || (open?.id === 'land-offer' && NAMES_AN_AMOUNT.test(tidy(wish)))) tell(t('land.offer.dropped'));
       else if (open?.id === 'land-offer') ask({ ...open, text: t('land.offer.again'), aloud: undefined });
       else tell(t(!farm ? 'guide.noAdvisor' : isAuthenticated ? 'assist.unclearSignedIn' : 'assist.unclear'));
     } catch (err) {
       if (signal.aborted) return;
       const failed = hands && err instanceof AiRequestError ? `${t(toErrorKey(err))} ${t('order.aiLater')}` : t(hands && isOfflineFailure(err) ? 'order.offline' : 'assist.failed');
-      tell(open?.correct ? `${failed} ${t('land.offer.dropped')}` : failed);
+      tell(open?.id === 'land-offer' ? `${failed} ${t('land.offer.gone')}` : failed);
     } finally {
       if (!signal.aborted) {
         correcting.current = false;

@@ -2368,6 +2368,7 @@ export const messages: Record<Locale, Record<string, string>> = {
     "land.offer.again": "I did not understand that. Shall I do it on your farm? Say yes or no.",
     "land.offer.yes": "Yes, do it",
     "land.offer.dropped": "I did not understand that, so nothing is offered now. Please say the whole order again.",
+    "land.offer.gone": "Nothing is offered now. Please say the whole order again later.",
     "land.offer.used": "Cost to start {cost}; the sheds cover {area}.",
     "assist.kind.land-fits": "Most that fit, as your farm is",
     "assist.kind.longer": "Longer sheds",

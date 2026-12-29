@@ -2362,6 +2362,7 @@ export const hi: Record<string, string> = {
   "land.offer.again": "मैं यह समझ नहीं पाया। क्या मैं यह आपके फार्म पर कर दूँ? हाँ या नहीं कहिए।",
   "land.offer.yes": "हाँ, कर दीजिए",
   "land.offer.dropped": "मैं समझ नहीं पाया, इसलिए अब कुछ भी पेश नहीं है। पूरा आदेश फिर से बोलिए।",
+  "land.offer.gone": "अब कुछ भी पेश नहीं है। बाद में पूरा आदेश फिर से बोलिए।",
   "land.offer.used": "शुरू करने का खर्च {cost}; शेड {area} घेरते हैं।",
   "assist.kind.land-fits": "आपके फार्म जैसा, जितने आ सकें",
   "assist.kind.longer": "लंबे शेड",

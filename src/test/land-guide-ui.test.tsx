@@ -433,10 +433,55 @@ describe('a yes while a price is being put right', () => {
     await offer();
     vi.mocked(calculationService.sayToFarm).mockRejectedValueOnce(new TypeError('Failed to fetch'));
     await type('per guntha');
-    expect(line()).toContain('nothing is offered now');
+    expect(line()).toContain('Nothing is offered now');
     expect(box().queryByRole('button', { name: 'Yes, do it' })).toBeNull();
     await type('yes');
     expect(rent()).toBeUndefined();
+  });
+});
+
+describe('a yes while the ground of another offer is being put right', () => {
+  const askFit = async () => {
+    await open();
+    await type('can I keep 10000 birds on 1 acre');
+    expect(box().getByRole('button', { name: 'Yes, do it' })).toBeInTheDocument();
+    return middle.config;
+  };
+  const isUntouched = async (before: unknown) => {
+    expect(box().queryByRole('button', { name: 'Yes, do it' })).toBeNull();
+    await type('yes');
+    expect(middle.config).toBe(before);
+  };
+  it('books nothing while the words are on their way', async () => {
+    const before = await askFit();
+    vi.mocked(calculationService.sayToFarm).mockImplementationOnce(() => new Promise(() => {}));
+    await type('no, 2 acres');
+    await isUntouched(before);
+  });
+  it('books nothing when they could not be sent, and does not say they were not understood', async () => {
+    const before = await askFit();
+    vi.mocked(calculationService.sayToFarm).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await type('no, 2 acres');
+    expect(line()).toContain('Nothing is offered now');
+    expect(line()).not.toContain('did not understand');
+    await isUntouched(before);
+  });
+  it('books nothing when they were not understood', async () => {
+    const before = await askFit();
+    await type('no, 2 acres');
+    await isUntouched(before);
+  });
+});
+
+describe('undo while a correction is on its way', () => {
+  it('drops the offer and leaves the change before it', async () => {
+    await open();
+    await type('I have 2 acres');
+    await type('lease 1 acre at 50000 a year');
+    vi.mocked(calculationService.sayToFarm).mockImplementationOnce(() => new Promise(() => {}));
+    await type('per guntha');
+    await type('undo');
+    expect(middle.config!.land?.areaSqm).toBeCloseTo(8093.72, 0);
   });
 });
 

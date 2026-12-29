@@ -17,7 +17,7 @@ const { LAND_LOAN_BANKS, LAND_RULES, bankFit, highestRent, landLoan, landWarning
 const { fitOnLand, readLand } = require("./poultry/landFit");
 const { manureIncomePerYear } = require("./poultry/production");
 const { sectionQuantities } = require("./poultry/sections");
-const { readNumbers, tidy } = require("./spokenNumbers");
+const { fold, numbersAsDigits, readNumbers, tidy } = require("./spokenNumbers");
 const { SQM_PER_ACRE } = require("./poultry/shedLayout");
 const LOAN_SHARES = require("../../shared/poultry-loan.json");
 
@@ -75,6 +75,8 @@ function withLand(about, land) {
  */
 const FIGURES_BEGIN = /[,;?।](?=\s*\D)|(?<![\p{L}\p{M}])(?:rent|rental|price|cost|rate|kiraya|bhada|bhade|k[ei]+mat|kimmat|daam|किराया|भाडे|भाड़ा|कीमत|किंमत|दाम|भाव)(?![\p{L}\p{M}])/giu;
 const NAMES_A_FIGURE = /rent|lease|price|cost|rate|kiraya|bhad[ae]|k[ei]+mat|daam|किरा|भाड|कीमत|किंमत|दाम|भाव/i;
+/** "Price 15 lakh per acre rent 50000": where the next figure's name follows the last one's words. */
+const NEXT_FIGURE = /(\d[^,;]*?)\s+(?=(?:rent|rental|price|cost|kiraya|bhada|bhade|k[ei]+mat|kimmat|daam|किराया|भाडे|भाड़ा|कीमत|किंमत|दाम)(?![\p{L}\p{M}]))/giu;
 /** The longest run of figures read, as long as an answer may be. */
 const MOST_FIGURES = 120;
 function comparisonSaid(sentence) {
@@ -86,7 +88,7 @@ function comparisonSaid(sentence) {
     // "At rent 50000" and "with rent": the small word before the figures is theirs.
     const head = said.slice(0, index).replace(/[\s,;?।.]+$/, "").replace(/ (?:at|with)$/i, "");
     if (/\d/.test(head) || readLandCostWish(head)?.kind !== "lease-or-buy") continue;
-    const figures = readCompare("rent", rest, SQM_PER_ACRE);
+    const figures = readCompare("rent", rest.replace(NEXT_FIGURE, "$1, "), SQM_PER_ACRE);
     if (figures && (figures.rentInrPerYear ?? figures.priceInr) !== undefined && !figures.again) return { kind: "lease-or-buy", figures };
   }
   return null;
@@ -104,13 +106,27 @@ const OF_A_RATE = /(?<![\p{L}\p{M}])(?:per|each|every|a|an|प्रति|ह�
 const OF_ALL = /(?<![\p{L}\p{M}])(?:all|total|altogether|whole|entire|kul|poor[ae]|pur[ai]|ekun|कुल|पूरा|पूरी|पूरे|सब|एकूण|संपूर्ण|सगळ\p{M}*)(?![\p{L}])/iu;
 const ENDS_OF = /(?:^| )(?:ka|ke|का|के|चा|ची|चे)$/;
 
-/** The area the words plainly give; null for a rate ("ek guntha ka"), a bare number and anything else. */
+/** The small words round a corrected area: "it is 2 acres", "make it 15 guntha instead", "15 गुंठे करा". */
+const AREA_OPENS = /^(?:it is|its|it s|it should be|that is|make it|make that|only|yeh|ye|he|yah|यह|ये|हे|ते)\s+/;
+const AREA_CLOSES = /\s+(?:only|instead|hai|hain|ahe|aahe|aahet|ahet|karo|kara|kar do|है|हैं|आहे|आहेत|करो|करा|कर दो)$/;
+/** An area and nothing else: "1000 गुंठ्याला" and "1000 guntha ka" are rates, "60000 for 1 acre" is a sum. */
+const ONLY_AREA = new RegExp(fold(String.raw`^\d[\d.,]*\s*(?:acres?|ekar|ekad|ekkar|एकड़|एकड|एकर|gunth?as?|gunth?e|गुंठा|गुंठे|गुंठ|hectares?|हेक्टर|हेक्टेयर|sq ?ft|square (?:feet|foot))$`));
+
+/** The area the words plainly give; null for a rate, a sum, the farmer's own land ("I have 5 acres") and anything else. */
 function areaPutRight(words) {
-  const said = tidy(words).replace(/[.।!]+$/, "").trim();
-  const numbers = readNumbers(said);
-  if (numbers.length === 0 || OF_A_RATE.test(said) || OF_ALL.test(said) || (numbers[0].value === 1 && ENDS_OF.test(said))) return null;
-  return readArea(said)?.areaSqm ?? null;
+  const said = numbersAsDigits(tidy(words).replace(/[.।!]+$/, "").trim());
+  const bare = said.replace(AREA_OPENS, "").replace(AREA_CLOSES, "").trim();
+  return ONLY_AREA.test(bare) ? (readArea(bare)?.areaSqm ?? null) : null;
 }
+
+/** "2 एकड़ का", "2 acre ka": the ground already offered, said again. */
+const isGroundAgain = (words, areaSqm) => {
+  const said = tidy(words).replace(/[.।!]+$/, "").trim();
+  const found = ENDS_OF.test(said) && readNumbers(said)[0]?.value !== 1 ? areaPutRight(said.replace(ENDS_OF, "")) : null;
+  return found !== null && isSame(found, areaSqm);
+};
+/** Less than this is no rent and no price: "2 guntha ka" is not two rupees. */
+const LEAST_SUM_INR = 100;
 
 /**
  * "Per guntha", "2 acres", "for 10 years", "60000 per acre" said after an offer: what was just offered, read again.
@@ -130,13 +146,16 @@ function putRight(wish, text, given) {
     return { ...given, areaSqm, per: given.per === "whole" ? undefined : given.per };
   }
   if (isCrop || given[key] === undefined) return null;
+  if (isGroundAgain(words, given.areaSqm)) return given;
   if (kind === "lease" && BY_THE_YEAR.test(tidy(words).replace(/[.।!]+$/, "").trim())) return given;
   const per = readPer(words, given.areaSqm);
-  if (per) return { ...given, per };
+  // An area alone does not say that the sum was for all of it.
+  if (per && (per !== "whole" || OF_ALL.test(tidy(words)))) return { ...given, per };
   const money = readMoney(kind, words);
   if (!money || money.again || money.several || isForOther(money, given.areaSqm)) return null;
   const years = money.years ? { leaseYears: money.years } : {};
   if (money.amount === undefined) return kind === "lease" && money.years ? { ...given, ...years } : null;
+  if (money.amount < LEAST_SUM_INR) return null;
   const next = { ...given, ...years, [key]: money.amount, per: money.per };
   // "60000" after a rate may be the rate again or all of it.
   return !money.per && given.per && given.per !== "whole" && !(given.per === "acre" && isSame(given.areaSqm, SQM_PER_ACRE)) ? { ask: "land-cost-per", given: next } : next;

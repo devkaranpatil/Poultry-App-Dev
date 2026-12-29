@@ -137,6 +137,9 @@ describe('an area put right after an offer', () => {
     near(part(again)?.areaSqm, 8094);
     expect(part(again)).toMatchObject({ rentInrPerYear: 100_000 });
   });
+  it.each(['2 एक\u0921\u093c', '2 एक\u095c', 'नहीं, 2 एकड़', '2 एकर', 'two acres'])('"%s" is the new area of a lease', (text) => {
+    near(part(hear(text, offered('lease 1 acre', '50000 per acre').correct))?.areaSqm, 8094);
+  });
   it('asks what a sum was for when the area changes under it', () => {
     const first = offered('lease 1 acre', '50 thousand');
     expect(hear('no 2 acres', first.correct).question?.id).toBe('land-cost-per');
@@ -174,4 +177,40 @@ describe('a no without its comma, and "a year"', () => {
     expect(kept(again)).toEqual(kept(first));
   });
   it('is no correction of a price', () => expect(hear('per year', offered('buy 1 acre', '15 lakh').correct).offer).toBeUndefined());
+});
+
+describe('an area is put right only by words that are nothing but an area', () => {
+  const YEAR = 'lease 1 acre at 50000 a year';
+  const after = (order: string, text: string) => hear(text, hear(order).correct);
+  it.each([
+    [YEAR, '60000 for 1 acre', 60_000], [YEAR, '1 acre 60000', 60_000], [YEAR, '1 acre for 60000', 60_000], [YEAR, '1 एकर 60000', 60_000],
+    [YEAR, '1000 guntha ka', 40_000], [YEAR, '1000 गुंठे का', 40_000], [YEAR, '1000 गुंठ्याला', 40_000],
+    ['lease 1 acre at 1000 per guntha', '1500 guntha ka', 60_000], ['lease 1 acre at 1000 per guntha', '1500 गुंठ्याला', 60_000],
+  ])('after "%s", "%s" is the new sum', (order, text, rent) => {
+    const again = after(order, text);
+    expect(part(again)).toMatchObject({ rentInrPerYear: rent });
+    near(part(again)?.areaSqm, 4047);
+  });
+  it.each(['20 lakh for 2 acres', '2 acres 20 lakh', '2 acres for 20 lakh'])('buying, "%s" is the new price', (text) =>
+    expect(part(after('buy 2 acres for 15 lakh', text))).toMatchObject({ priceInr: 2_000_000 }));
+  // Another sum for other ground, or the farmer's own land: never the offer again with the old figure or a new area.
+  it.each([
+    [YEAR, '60000 for 2 acres'], [YEAR, 'I have 5 acres'], ['lease 1 acre at 50000 per acre a year', 'I have 5 acres'], ['lease 2 acres at 50000 per acre a year', 'I have 2 acres'],
+    ['lease 1 acre at 50000 per acre a year', 'my land is 5 acres'], ['plant maize on 10 guntha', 'I have 5 acres'], ['plant maize on 10 guntha', 'my land is 5 acres'],
+    [YEAR, '2 guntha ka'],
+  ])('after "%s", "%s" is no correction', (order, text) => {
+    const again = after(order, text);
+    expect(part(again)).toBeUndefined();
+    expect(uses(again)).toBeUndefined();
+  });
+  it.each(['make it 15 guntha', 'make it 15 guntha instead', '15 guntha', '15 गुंठे करा', '15 guntha karo'])('"%s" is the new area of the crop', (text) =>
+    near(uses(after('plant maize on 10 guntha', text))?.at(-1)?.areaSqm, 1518));
+});
+
+describe('a comparison without "and"', () => {
+  it.each(['should I lease or buy price 15 lakh per acre rent 50000 per acre', 'should I lease or buy rent 50000 per acre price 15 lakh per acre'])('"%s" is read', (text) => {
+    const facts = hear('10 years', hear(text).question).facts;
+    expect(facts?.find((each) => each.id === 'cost-compare-lease')).toMatchObject({ perYearInr: 50_000 });
+    expect(facts?.some((each) => each.id === 'cost-compare-buy')).toBe(true);
+  });
 });
