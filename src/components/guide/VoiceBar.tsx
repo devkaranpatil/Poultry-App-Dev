@@ -216,7 +216,7 @@ export function VoiceBar({ guide, story, storyKey, leads = false, where, example
             {problem ? (
               <p role="alert" className="px-1 text-copy-15 text-destructive">{problem}</p>
             ) : guide.answer?.content ? null : (
-              <p className="shrink-0 px-1 text-copy-16 leading-snug" data-testid="guide-line" aria-hidden>
+              <p className="shrink-0 whitespace-pre-line px-1 text-copy-16 leading-snug" data-testid="guide-line" aria-hidden>
                 {caption}
               </p>
             )}

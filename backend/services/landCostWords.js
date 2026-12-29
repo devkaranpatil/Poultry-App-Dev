@@ -30,7 +30,7 @@ means("farming", "farming kheti sheti cultivation cultivate perni", "खेत�
 means("farm", "farm");
 
 means("u:acres", "acre acres acer acers ekar ekad ekkar akar", "एकड़ एकड एकर एक्कर एकरात एकरावर एकराचे एकराची एकराचा एकरासाठी एकरामध्ये एकरला एकरमध्ये एकरवर");
-means("u:guntha", "guntha gunthas gunthe gunta guntas", "गुंठा गुंठे गुंठ्यात गुंठ्यांवर गुंठ्यावर गुंठ्यांमध्ये गुंठ्याचे");
+means("u:guntha", "guntha gunthas gunthe gunta guntas", "गुंठा गुंठे गुंठ्यात गुंठ्यांवर गुंठ्यावर गुंठ्यांमध्ये गुंठ्याचे गुंठ्यांत");
 means("u:hectares", "hectare hectares hector", "हेक्टर हेक्टेयर हेक्टरात हेक्टरवर");
 means("u:sqft", "sqft");
 means("peracre", "ekri", "एकरी");
@@ -43,7 +43,7 @@ means("loan", "loan loans karz karza karj karja", "लोन कर्ज कर
 
 means("high", "highest maximum max most adhiktam", "अधिकतम कमाल");
 means("afford", "afford bear pay paying bhar bharu parvadel parvadnar chukau", "चुका चुकाऊं भर भरू भरू भरता परवडेल परवडणार परवडतील");
-means("give", "give de dena doon du deu deun dega dete", "द्यावे द्यावं दे देना दूं दूँ देऊ देता देगा देते देईल");
+means("give", "give de dena doon du deu deun dega dete", "द्यावे द्यावं दे देना दूं दूँ देऊ देता देगा देते देईल दीजिए दीजिये dijiye dijie");
 means("how", "how much many what which kaisa kaisi kaise kitna kitni kitne kiti kaise kase kasa kashi kay kya kaunsa kaunsi konte konti konta", "कितना कितनी कितने किती कैसे कसे कसा कशी काय कैसा कैसी कसं क्या कौन कौनसा कौनसी कोणते कोणती कोणता");
 means("can", "can could should shall would may will milti milta milte milenge milnar miltil sakta sakti sakte sakta shakto shakte shakta shaktil milega milegi mil milel milu", "येईल येतील मिलती मिलता मिलते मिलेंगे मिळतील मिळणार मिळेना सकता सकती सकते शकतो शकते शकतात शकता मिलेगा मिलेगी मिल मिळेल मिळू मिळतो मिळते");
 means("wonder", "lu loon karu ghevu gheu ghyavi better behtar sahi rahega", "लूं लूँ करूं करूँ करू घेऊ घ्यावी घ्यावे बेहतर बरे बर चांगले चांगलं सही रहेगा");
@@ -62,7 +62,7 @@ means("short", "pad pada padti padta padat", "पड़ पड पड़ती �
 means("have", "have has is are hai hain he ahe ahet aahe hota", "है हैं आहे आहेत हो");
 means("mine", "my our mera meri mere amchyakade hamara hamari apna apni apne majha majhi majhe mazya majhya amchi amcha amchya paas kade kadey majhyakade mazyakade amchyakade", "मेरा मेरी मेरे हमारा हमारी अपना अपनी अपने माझा माझी माझे माझ्या आमची आमचा आमचे माझ्याकडे आमच्याकडे पास कडे");
 
-means("grow", "grow growing plant planting sow put uga laga lagao laga lagana lagani lagau lagaun lagane lagaye lagaen ugao ugana ugau ugaun boo bona boye lava lavu lavaycha lavayche lavaychi lavaychay lavaychaya pera peru", "लगाओ लगा लगाना लगानी लगाऊं लगाऊँ लगाएं लगाए उगा उगाओ उगाना उगाऊं उगाऊँ उगाएं बोना बोओ बोएं बोऊं लगाने पेरायचे पेरायची पेरावे लावा लावू लावायची लावायचा लावायचे पेरा पेरू घेता");
+means("grow", "grow growing plant planting sow put uga laga lagao laga lagana lagani lagau lagaun lagane lagaye lagaen ugao ugana ugau ugaun boo bona boye lava lavu lavaycha lavayche lavaychi lavaychay lavaychaya pera peru lav lagaa", "लगाओ लगा लगाना लगानी लगाऊं लगाऊँ लगाएं लगाए उगा उगाओ उगाना उगाऊं उगाऊँ उगाएं बोना बोओ बोएं बोऊं लगाने पेरायचे पेरायची पेरावे लाव लावा लावू लावायची लावायचा लावायचे पेरा पेरू घेता");
 means("irrigate", "irrigate irrigating");
 means("water", "water pani paani irrigation sinchai sinchan", "पानी पाणी पाण्याची सिंचाई सिंचन सिंचनासाठी सिंचनाला सिंचनाचे सिंचनाने");
 means("drip", "drip sprinkler sprinklers tapak thibak tushar", "ड्रिप स्प्रिंकलर फव्वारा टपक ठिबक तुषार ठिबकसाठी ठिबकला ड्रिपसाठी ड्रिपला");
@@ -96,7 +96,7 @@ means("cur", "rs rupees rupee rupaye rupiya rupye inr", "रुपये रु�
 means(
   "filler",
   "i we me you the to on of in it this that there some any and if with from as get take taking want wants wanted like please kindly is be am do does done else given",
-  "le lo lena leni lene lelo ghya ghyaycha ghyaychi ghyayche ghyaychay ghene gheun karna karni karne karo kare karen kar kara karaycha karaychi karayche karun",
+  "le lo lena leni lene lelo ghe घे ghya ghyaycha ghyaychi ghyayche ghyaychay ghene gheun karna karni karne karo kare karen kar kara karaycha karaychi karayche karun",
   "hu hun hoon main mai mujhe mujhko hum hume humko mi mala amhala aamhala pe par var sathich liye wale wala bhi pan toh to",
   "ले लो लें लेना लेनी लेने घ्या घ्यायचा घ्यायची घ्यायचे घेणे घेऊन घे करना करनी करने करो करें करा करायचा करायची करायचे करून कर",
   "ji जी ne se amhi lijiye लीजिए लीजिये घ्यायच्या lagaiye लगाइए boni bo बो दो", "हूं हूँ मैं मुझे मुझको हम हमें हमको मी मला आम्हाला आम्ही पर पे वर लिए लिये वाले वाला भी पण तो कुछ काही थोड़ी थोडी बहुत खूप फार very too",
@@ -237,12 +237,16 @@ const MUST = new RegExp(fold("^(?:padega|padegi|padenge|lagel|पड़ेगा
 const POLITE = /(?<![a-z])(?:please|kindly|can you|could you|will you)(?![a-z])|कृपया/;
 const OPENS_A_QUESTION = /^(?:can|could|should|shall|would|will|may|is|are|does|how|what|which|do (?:i|we|you|my|the))(?![a-z])/;
 
+/** A Marathi verb, after which a closing "का" asks: "मका लाव का", "विकत घे का". */
+const MARATHI_VERB = new RegExp(fold("^(?:लाव\\S*|पेर\\S*|घे\\S*|घ्या\\S*|आहे|आहेत|पाहिजे|हव[ीेा]|करा|करायच\\S*|lav\\S*|pera\\S*|ghe\\S*|ghya\\S*|aahe|ahe|pahije|kara|karaych\\S*)$"));
+
 /** `whole` is the sentence as it was read: "is farm ke liye" is no English "is". */
 function isAsked(whole, said) {
   if (POLITE.test(whole)) return false;
   if (whole.includes("?") || OPENS_A_QUESTION.test(whole)) return true;
   const last = said[said.length - 1]?.word;
   // "Ka" after a verb ends a Marathi question; "2 acre zameen ka" is the Hindi "of".
+  if ((last === "का" || last === "ka") && MARATHI_VERB.test(said[said.length - 2]?.word ?? "")) return true;
   if ((last === "का" || last === "ka") && ["can", "wonder", "have", "use", "give", "enough"].includes(said[said.length - 2]?.tag)) return true;
   // "Leni chahiye" is "should I"; "zameen chahiye" is "I want".
   // "घ्यावी लागेल" is "I have to take", where "घ्यावी" alone asks whether to.
@@ -438,14 +442,14 @@ const ENGLISH_VERBS = { lease: ["lease", "rent"], buy: ["buy", "purchase"], crop
 const VERBS = [
   ...Object.entries(ENGLISH_VERBS).flatMap(([kind, verbs]) => verbs.flatMap((verb) => BEFORE_VERB.map((before) => ({ kind, words: `${before} ${verb}`.trim().split(" "), bare: before === "" || !/(?:^| )to$| will$/.test(before), english: true })))),
   ...phrases("take", "i want | we want | i need | we need"),
-  ...phrases("take", "lo | le lo | lijiye | lena hai | leni hai | lene hai | lene hain | lena chahta hu | lena chahta hun | lena chahta hoon | lena chahta hai | lena chahte hai | lena chahte hain | leni chahta hu | chahiye | chaiye"),
-  ...phrases("take", "लो | ले लो | लें | लीजिए | लीजिये | लेना है | लेनी है | लेने हैं | लेना चाहता हूं | लेना चाहते हैं | लेना चाहती हूं | चाहिए | चाहिये"),
+  ...phrases("take", "le | lo | le lo | lijiye | le lijiye | ghe | lena hai | leni hai | lene hai | lene hain | lena chahta hu | lena chahta hun | lena chahta hoon | lena chahta hai | lena chahte hai | lena chahte hain | leni chahta hu | chahiye | chaiye"),
+  ...phrases("take", "ले | लो | ले लो | लें | लीजिए | लीजिये | ले लीजिए | ले लीजिये | घे | लेना है | लेनी है | लेने हैं | लेना चाहता हूं | लेना चाहते हैं | लेना चाहती हूं | चाहिए | चाहिये"),
   ...phrases("take", "ghya | ghyaycha | ghyaychi | ghyayche | ghyaycha aahe | ghyaychi aahe | ghyayche aahe | ghyaycha ahe | ghyaychi ahe | ghyayche ahe | pahije | pahije aahe | pahije ahe | havi aahe | have aahe"),
   ...phrases("take", "घ्या | घ्यायचा | घ्यायची | घ्यायचे | घ्यायचा आहे | घ्यायची आहे | घ्यायचे आहे | घ्यायच्या आहेत | पाहिजे | पाहिजे आहे | हवी आहे | हवे आहे | हवा आहे"),
-  ...phrases("buy", "kharidna hai | kharidni hai | kharidne hai | khareedna hai | khareedni hai | kharido | kharid lo | kharidna chahta hu | kharidna chahta hoon"),
-  ...phrases("buy", "खरीदना है | खरीदनी है | खरीदने हैं | खरीदो | खरीद लो | खरीदें | खरीदना चाहता हूं | खरीदना चाहते हैं"),
-  ...phrases("crop", "lagao | laga do | lagaiye | lagana hai | lagani hai | lagana chahta hu | lagana chahta hoon | lagaye | ugao | ugana hai | bona hai | boni hai | bo do"),
-  ...phrases("crop", "लगाओ | लगा दो | लगाइए | लगाना है | लगानी है | लगाना चाहता हूं | लगाएं | उगाओ | उगाना है | बोना है | बोओ | बो दो"),
+  ...phrases("buy", "kharid lijiye | kharidna hai | kharidni hai | kharidne hai | khareedna hai | khareedni hai | kharido | kharid lo | kharidna chahta hu | kharidna chahta hoon"),
+  ...phrases("buy", "खरीद लीजिए | खरीद लीजिये | खरीदना है | खरीदनी है | खरीदने हैं | खरीदो | खरीद लो | खरीदें | खरीदना चाहता हूं | खरीदना चाहते हैं"),
+  ...phrases("crop", "lagao | laga lo | laga dijiye | lav | laga do | lagaiye | lagana hai | lagani hai | lagana chahta hu | lagana chahta hoon | lagaye | ugao | ugana hai | bona hai | boni hai | bo do"),
+  ...phrases("crop", "लगाओ | लगा लो | लगा दीजिए | लगा दीजिये | लगा दें | लाव | लगा दो | लगाइए | लगाना है | लगानी है | लगाना चाहता हूं | लगाएं | उगाओ | उगाना है | बोना है | बोओ | बो दो"),
   ...phrases("crop", "lava | lavaycha aahe | lavaychi aahe | lavayche aahe | lavaycha ahe | lavaychi ahe | lavaycha | lavaychi | pera | perni kara"),
   ...phrases("crop", "लावा | लावायचा आहे | लावायची आहे | लावायचे आहे | लावायचा | लावायची | लावायचे | पेरा | पेरायचे आहे | पेरायची आहे"),
   ...phrases("take", "lena padega | leni padegi | lene padenge | लेना पड़ेगा | लेनी पड़ेगी | लेने पड़ेंगे | ghyava lagel | ghyavi lagel | ghyave lagel | घ्यावा लागेल | घ्यावी लागेल | घ्यावे लागेल"),
@@ -487,7 +491,7 @@ const isHeldByRent = (said) => {
 
 /** "में", "on": what stands after the ground, or before it in English, and puts something on it. */
 const AFTER_GROUND = new RegExp(fold("^(?:mein|me|par|pe|var|madhe|madhye|में|पर|वर|मध्ये|मधे)$"));
-const ON_GROUND = new RegExp(fold("(?:एकरात|एकरावर|एकरवर|एकरामध्ये|एकरमध्ये|गुंठ्यात|गुंठ्यावर|हेक्टरात|हेक्टरवर|शेतात|शेतावर|जमिनीत|जमिनीवर)$"));
+const ON_GROUND = new RegExp(fold("(?:एकरात|एकरावर|एकरवर|एकरामध्ये|एकरमध्ये|गुंठ्यात|गुंठ्यावर|गुंठ्यांत|गुंठ्यांवर|गुंठ्यांमध्ये|हेक्टरात|हेक्टरवर|शेतात|शेतावर|जमिनीत|जमिनीवर)$"));
 /** "Of" and "and": the crop stands beside the ground, or belongs to it, and is not said to grow there. */
 const BESIDE_GROUND = new RegExp(fold("^(?:of|and|aur|ani|ka|ke|ki|cha|chi|che|और|आणि|व|का|के|की|चा|ची|चे)$"));
 /** "एकराचा", "एकरासाठी": a Marathi unit that says "of" or "for" by itself. */
@@ -577,7 +581,7 @@ function isOrder(said, kind) {
 const HOW_MANY = new RegExp(fold("^(?:much|many|kitna|kitni|kitne|kiti|कितना|कितनी|कितने|किती)$"));
 const WHO = new RegExp(fold("^(?:who|kaun|कौन|कोण)$"));
 /** Giving, getting and "out": ground let to somebody else, or money from them. */
-const LET_OUT = new RegExp(fold("^(?:give|given|get|from|out|de|dena|deni|dene|du|dya|deu|deun|दे|देना|देनी|देने|दूं|दूँ|देऊ|द्या|द्यायची|द्यायचे|द्यावी)$"));
+const LET_OUT = new RegExp(fold("^(?:give|given|get|from|out|de|dena|deni|dene|du|dya|deu|deun|दे|देना|देनी|देने|दूं|दूँ|देऊ|दीजिए|दीजिये|dijiye|dijie|द्या|द्यायची|द्यायचे|द्यावी)$"));
 const NOT_OURS_WORDS = new RegExp(fold("^(?:this|yeh|ye|यह|ये|ही|हे|ti|ती)$"));
 /** "Paas": near, or in one's keeping. */
 const NEAR = new RegExp(fold("^(?:paas|pas|पास|kade|कडे|majhyakade|amchyakade|माझ्याकडे|आमच्याकडे)$"));
@@ -601,6 +605,23 @@ const GROUND = ["land", "field", "room", ...UNITS];
  */
 function readLandCostWish(text) {
   if (typeof text !== "string" || text.length > MAX_CHARS || ODD_COMMA(text)) return null;
+  return wishOf(text) ?? leasedByMe(text);
+}
+
+/**
+ * "I have leased 20 guntha of my land at 10000 a year": taken on rent, or given out on rent. With the area and the rent
+ * both said it is asked whose; without the rent, or with anybody else named, it is nothing of ours.
+ */
+const I_LEASED = /^(?:i|we) (?:have )?(?:leased|rented) (?!out(?![a-z]))(.+)$/;
+function leasedByMe(text) {
+  const said = I_LEASED.exec(tidy(text));
+  if (!said) return null;
+  const wish = wishOf(`lease ${said[1].replace(/ of (?:my|our) (?:own )?land(?![a-z])/, " land")}`);
+  const isBoth = wish?.kind === "lease" && wish.areaSqm !== undefined && (wish.rentInrPerYear !== undefined || wish.moneyUnclear);
+  return isBoth ? { ...wish, kind: "whose-lease" } : null;
+}
+
+function wishOf(text) {
   if (readLandWish(text)?.kind === "land-short") return { kind: "not-enough" };
   const found = wordsIn(text);
   if (!found || found.said.length === 0) return null;

@@ -17,6 +17,7 @@ const { LAND_LOAN_BANKS, LAND_RULES, bankFit, highestRent, landLoan, landWarning
 const { fitOnLand, readLand } = require("./poultry/landFit");
 const { manureIncomePerYear } = require("./poultry/production");
 const { sectionQuantities } = require("./poultry/sections");
+const { fold, numbersAsDigits, readNumbers, tidy } = require("./spokenNumbers");
 const { SQM_PER_ACRE } = require("./poultry/shedLayout");
 const LOAN_SHARES = require("../../shared/poultry-loan.json");
 
@@ -44,9 +45,13 @@ const usesOf = (about) => about.config.land?.uses ?? [];
 
 /** What the ground still missing for these sheds is, in whole sq m; null when they fit or no land is known. */
 function missingSqm(about, land) {
-  if (!land || fitOnLand(land, footprintsOf(about.config)).fits) return null;
-  const needSqm = squareNeeded(about.config, land, about.config);
-  return needSqm !== null && needSqm > land.areaSqm ? Math.ceil(needSqm - land.areaSqm) : null;
+  if (!land) return null;
+  const fit = fitOnLand(land, footprintsOf(about.config));
+  if (fit.fits) return null;
+  const needSqm = squareNeeded(about.config, land);
+  // As the Cost page: where no square holds them, what the placing rule says is short.
+  if (needSqm === null) return Math.ceil(fit.shortSqm) || null;
+  return needSqm > land.areaSqm ? Math.ceil(needSqm - land.areaSqm) : null;
 }
 
 /** What this much ground costs at the rate of the farm's own pieces of one kind; null when none has its figure. */
@@ -63,6 +68,111 @@ function withLand(about, land) {
 }
 
 /* ------------------------------ answers to our questions ------------------------------ */
+
+/**
+ * "Should I lease or buy, rent 50000 per acre and price 15 lakh per acre": the question, then the figures. Speech gives no
+ * comma, so the figures may also begin at the word that names one.
+ */
+const FIGURES_BEGIN = /[,;?।](?=\s*\D)|(?<![\p{L}\p{M}])(?:rent|rental|price|cost|rate|kiraya|bhada|bhade|k[ei]+mat|kimmat|daam|किराया|भाडे|भाड़ा|कीमत|किंमत|दाम|भाव)(?![\p{L}\p{M}])/giu;
+const NAMES_A_FIGURE = /rent|lease|price|cost|rate|kiraya|bhad[ae]|k[ei]+mat|daam|किरा|भाड|कीमत|किंमत|दाम|भाव/i;
+/** "Price 15 lakh per acre rent 50000": where the next figure's name follows the last one's words. */
+const NEXT_FIGURE = /(\d[^,;]*?)\s+(?=(?:rent|rental|price|cost|kiraya|bhada|bhade|k[ei]+mat|kimmat|daam|किराया|भाडे|भाड़ा|कीमत|किंमत|दाम)(?![\p{L}\p{M}]))/giu;
+/** The longest run of figures read, as long as an answer may be. */
+const MOST_FIGURES = 120;
+function comparisonSaid(sentence) {
+  if (typeof sentence !== "string" || sentence.length > 500) return null;
+  const said = sentence.trim();
+  for (const { index, 0: found } of said.matchAll(FIGURES_BEGIN)) {
+    const rest = said.slice(/^[,;?।]$/.test(found) ? index + 1 : index).trim();
+    if (rest.length > MOST_FIGURES || !NAMES_A_FIGURE.test(rest)) continue;
+    // "At rent 50000" and "with rent": the small word before the figures is theirs.
+    const head = said.slice(0, index).replace(/[\s,;?।.]+$/, "").replace(/ (?:at|with)$/i, "");
+    if (/\d/.test(head) || readLandCostWish(head)?.kind !== "lease-or-buy") continue;
+    const figures = readCompare("rent", rest.replace(NEXT_FIGURE, "$1, "), SQM_PER_ACRE);
+    if (figures && (figures.rentInrPerYear ?? figures.priceInr) !== undefined && !figures.again) return { kind: "lease-or-buy", figures };
+  }
+  return null;
+}
+const wishSaid = (sentence) => readLandCostWish(sentence) ?? comparisonSaid(sentence);
+
+/** A "no" that puts us right, with or without its comma; something has to follow it. */
+const CORRECTS = /^\s*(?:no|nahi|nahin|nako|नहीं|नाही|नको)(?![\p{L}\p{M}])\s*[,.।]?\s*(?=\S)/iu;
+/** A question after an offer. A closing "का" asks only after Marathi words: in "गुंठे का" it is "of". */
+const ASKS = /\?|^(?:is|are|was|does|do|did|can|could|will|would|should|shall|what|how|which|why)(?![a-z])|(?<![\p{L}\p{M}])(?:क्या|काय|kya|kay)(?![\p{L}\p{M}])|(?:गुंठ्याला|गुंठ्यामागे|एकरी|एकराला|हेक्टरी|वर्षाला|आहे|एकूण|gunthyala|ekri|varshala|ahe|aahe) (?:का|ka)[ .।]*$/iu;
+/** A rent is a year's already, so these put no sum right. */
+const BY_THE_YEAR = /^(?:(?:per|a|each|every) (?:year|annum)|yearly|annually|वर्षाला|दरवर्षी|वार्षिक|एका वर्षाचे|(?:एक )?साल का|सालाना|हर साल|प्रति (?:वर्ष|साल)|(?:ek )?saal ka|har saal|saalana|varshala)$/;
+/** Words that make "1 acre" the unit of a rate, and words that speak of all the ground. */
+const OF_A_RATE = /(?<![\p{L}\p{M}])(?:per|each|every|a|an|प्रति|हर|दर)(?![\p{L}\p{M}])/iu;
+const OF_ALL = /(?<![\p{L}\p{M}])(?:all|total|altogether|whole|entire|kul|poor[ae]|pur[ai]|ekun|कुल|पूरा|पूरी|पूरे|सब|एकूण|संपूर्ण|सगळ\p{M}*)(?![\p{L}])/iu;
+const ENDS_OF = /(?:^| )(?:ka|ke|का|के|चा|ची|चे)$/;
+
+/** The small words round a corrected area: "it is 2 acres", "make it 15 guntha instead", "15 गुंठे करा". */
+const AREA_OPENS = /^(?:it is|its|it s|it should be|that is|make it|make that|only|yeh|ye|he|yah|यह|ये|हे|ते)\s+/;
+const AREA_CLOSES = /\s+(?:only|instead|hai|hain|ahe|aahe|aahet|ahet|karo|kara|kar do|है|हैं|आहे|आहेत|करो|करा|कर दो)$/;
+/** An area and nothing else: "1000 गुंठ्याला" and "1000 guntha ka" are rates, "60000 for 1 acre" is a sum. */
+const ONLY_AREA = new RegExp(fold(String.raw`^\d[\d.,]*\s*(?:acres?|ekar|ekad|ekkar|एकड़|एकड|एकर|gunth?as?|gunth?e|गुंठा|गुंठे|गुंठ|hectares?|हेक्टर|हेक्टेयर|sq ?ft|square (?:feet|foot))$`));
+
+/** The area the words plainly give; null for a rate, a sum, the farmer's own land ("I have 5 acres") and anything else. */
+function areaPutRight(words) {
+  const said = numbersAsDigits(tidy(words).replace(/[.।!]+$/, "").trim());
+  const bare = said.replace(AREA_OPENS, "").replace(AREA_CLOSES, "").trim();
+  return ONLY_AREA.test(bare) ? (readArea(bare)?.areaSqm ?? null) : null;
+}
+
+/** "2 एकड़ का", "2 acre ka": the ground already offered, said again. */
+const isGroundAgain = (words, areaSqm) => {
+  const said = tidy(words).replace(/[.।!]+$/, "").trim();
+  const found = ENDS_OF.test(said) && readNumbers(said)[0]?.value !== 1 ? areaPutRight(said.replace(ENDS_OF, "")) : null;
+  return found !== null && isSame(found, areaSqm);
+};
+/** Less than this is no rent and no price: "2 guntha ka" is not two rupees. */
+const LEAST_SUM_INR = 100;
+
+/**
+ * "Per guntha", "2 acres", "for 10 years", "60000 per acre" said after an offer: what was just offered, read again.
+ * `{ ask }` where a sum names no unit after a rate; null when the words put nothing right, and the offer then goes.
+ */
+function putRight(wish, text, given) {
+  const isCrop = wish.kind.endsWith("crop");
+  const kind = wish.kind.endsWith("buy") ? "buy" : "lease";
+  const key = kind === "buy" ? "priceInr" : "rentInrPerYear";
+  if (given.areaSqm === undefined) return null;
+  const words = text.replace(CORRECTS, "").trim();
+  if (ASKS.test(words)) return null;
+  const areaSqm = areaPutRight(words);
+  if (areaSqm !== null) {
+    if (isSame(areaSqm, given.areaSqm)) return given;
+    // A rate stays a rate; a sum for the old ground is asked about.
+    return { ...given, areaSqm, per: given.per === "whole" ? undefined : given.per };
+  }
+  if (isCrop || given[key] === undefined) return null;
+  if (isGroundAgain(words, given.areaSqm)) return given;
+  if (kind === "lease" && BY_THE_YEAR.test(tidy(words).replace(/[.।!]+$/, "").trim())) return given;
+  const per = readPer(words, given.areaSqm);
+  // An area alone does not say that the sum was for all of it.
+  if (per && (per !== "whole" || OF_ALL.test(tidy(words)))) return { ...given, per };
+  const money = readMoney(kind, words);
+  if (!money || money.again || money.several || isForOther(money, given.areaSqm)) return null;
+  const years = money.years ? { leaseYears: money.years } : {};
+  if (money.amount === undefined) return kind === "lease" && money.years ? { ...given, ...years } : null;
+  if (money.amount < LEAST_SUM_INR) return null;
+  const next = { ...given, ...years, [key]: money.amount, per: money.per };
+  // "60000" after a rate may be the rate again or all of it.
+  return !money.per && given.per && given.per !== "whole" && !(given.per === "acre" && isSame(given.areaSqm, SQM_PER_ACRE)) ? { ask: "land-cost-per", given: next } : next;
+}
+
+/** The sum as it was said and the unit it was said for: the words' reader turns every rate into an acre's. */
+function sumSaid(sentence, total, rate) {
+  if (rate !== "acre") return { amount: total, per: rate };
+  for (const { value } of readNumbers(tidy(sentence))) {
+    for (const months of [1, 12]) {
+      for (const [per, inAcre] of [["acre", 1], ["guntha", 40], ["hectare", SQM_PER_ACRE / 10000]]) {
+        if (Math.round(value * months * inAcre) === total) return { amount: value * months, per };
+      }
+    }
+  }
+  return { amount: total, per: rate };
+}
 
 /** What an answer to each question adds to what is known; `{ again }` to ask it once more, null for no answer. */
 function answeredBy(about, wish, question, given) {
@@ -104,7 +214,7 @@ function answeredBy(about, wish, question, given) {
 function answerLandCostAsked(about) {
   const { text, question } = about;
   const [sentence = "", line] = String(question.words ?? "").split("\n");
-  const read = readLandCostWish(sentence);
+  const read = wishSaid(sentence);
   // "I need more land" is read by the land reader alone, and asks for the land's size here.
   const wish = read ?? (question.id === "land-cost-size" && readLandWish(sentence) ? { kind: "not-enough" } : null);
   if (!wish) return null;
@@ -114,7 +224,7 @@ function answerLandCostAsked(about) {
     return answerWish(about, wish, sentence, { ...known, noLand: true });
   }
   // A whole new order or question about land is read as itself.
-  if (readLandCostWish(text)) return null;
+  if (wishSaid(text)) return null;
   // landTalk asked for the land's size: its answer, with the ways out.
   if (question.id === "land-size") {
     const size = wish.kind === "not-enough" ? readArea(text) : null;
@@ -125,6 +235,11 @@ function answerLandCostAsked(about) {
     return answerWish(about, wish, sentence, { ownSqm: size.areaSqm });
   }
   const { again, ...given } = givenOf(line);
+  if (question.id === "land-cost-offer") {
+    const found = putRight(wish, text, given);
+    if (!found) return null;
+    return found.ask ? ask(found.ask, sentence, found.given) : answerWish(about, wish, sentence, found);
+  }
   const more = answeredBy(about, wish, question.id, given);
   if (!more) return null;
   if (more.again) return ask(question.id, sentence, { ...given, ...(again ? { again } : {}) });
@@ -213,6 +328,9 @@ function offerPiece(about, wish, sentence, given) {
     ...(!about.config.land && rest.reservedSqm > 0 ? [{ action: "landReserved", to: rest.reservedSqm }] : []),
     { action: "landParts", to: list },
   ];
+  // Kept with the offer, so that an area, a unit or a sum said after it reads this offer again.
+  const said = amount === undefined ? {} : given[amountKey] !== undefined ? { amount, per: given.per } : sumSaid(sentence, amount, wish[perKey]);
+  const correct = ask("land-cost-offer", sentence, { ...given, areaSqm, [amountKey]: said.amount, per: said.per, ...(years ? { leaseYears: years } : {}) }).question;
   return tell(
     [
       losing(about),
@@ -223,7 +341,7 @@ function offerPiece(about, wish, sentence, given) {
       // The rules are about the piece being offered, not about the other leases of the farm.
       ...(kind === "lease" ? lawFacts(about, [part]) : []),
     ],
-    { offer }
+    { offer, ...(correct ? { correct } : {}) }
   );
 }
 
@@ -298,7 +416,8 @@ function offerCrop(about, wish, sentence, given) {
       !crop && same && fact("cost-crop-unnamed-there"),
       fact("cost-crop-profit"),
     ],
-    { offer }
+    // "No, 20 guntha" is read as this crop on that ground.
+    { offer, correct: ask("land-cost-offer", sentence, { ...given, areaSqm }).question }
   );
 }
 
@@ -474,12 +593,13 @@ function manureAnswer(about, sentence) {
   const { crops, others } = namedCrops(sentence);
   const planted = crops.length > 0 ? crops : usesOf(about).map((use) => use.crop).filter(Boolean);
   const crop = planted.find((id) => acresFed(nutrients, id)) ?? "maize";
-  const fed = acresFed(nutrients, crop);
   const share = about.config.land?.manureToCropsPct ?? 0;
+  // With a share kept for crops, the ground said to be fed is that share's.
+  const fed = acresFed(share > 0 ? manureNutrients((kg * share) / 100) : nutrients, crop);
   return tell([
     fact("cost-manure", { tonnes: Math.round(kg / 100) / 10, n: Math.round(nutrients.n), p: Math.round(nutrients.p2o5), k: Math.round(nutrients.k2o), verified: source?.verified === true }),
     notCounted && fact("cost-manure-part"),
-    fed && fact("cost-manure-acres", { crop, areaSqm: fed.acres * SQM_PER_ACRE, limitedBy: fed.limitedBy, short: fed.short }),
+    fed && fact("cost-manure-acres", { crop, areaSqm: fed.acres * SQM_PER_ACRE, limitedBy: fed.limitedBy, short: fed.short, ...(share > 0 ? { pct: share } : {}) }),
     (others.length > 0 || planted.some((id) => id !== crop)) && fact("cost-manure-dose"),
     fact("cost-manure-share", { pct: share }),
     ...advice,
@@ -534,7 +654,7 @@ function byKind(about, wish, sentence, given) {
     case "whose-lease":
       return given.whose === "taken" ? offerPiece(about, { ...wish, kind: "has-lease" }, sentence, given) : ask("land-cost-whose", sentence, given);
     case "lease-or-buy":
-      return leaseOrBuyAnswer(about, sentence, given);
+      return leaseOrBuyAnswer(about, sentence, { ...wish.figures, ...given });
     case "land-loan":
       return loanAnswer(about);
     case "highest-rent":
@@ -575,7 +695,7 @@ const NAMES_LAND = /land|zameen|zamin|jameen|jamin|जमीन|ज़मीन/
 
 /** What the words ask about paying for land or farming beside the sheds; null when they ask something else. */
 function answerLandCost(about) {
-  const wish = readLandCostWish(about.text);
+  const wish = wishSaid(about.text);
   // "माझ्याकडे जमीन नाही" with no land on the farm is no wish to the reader, and is answered all the same.
   if (!wish && NAMES_LAND.test(about.text) && isNoLand(about.text) && !about.config.land && !about.land && !about.talk?.land) return tell([fact("cost-no-land")]);
   return wish && answerWish(about, wish, about.text.trim().replace(/\s*\n\s*/g, " "), {});

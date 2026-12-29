@@ -172,7 +172,7 @@ describe('sheds that no longer fit the land', () => {
 });
 
 describe('land is told in the unit it was given in', () => {
-  const AREA = { guntha: { en: 'guntha', hi: 'गुंठा', mr: 'गुंठे' }, sqft: { en: 'sq ft', hi: 'वर्ग फुट', mr: 'चौ. फूट' }, acres: { en: 'acre', hi: 'एकड़', mr: 'एकर' } };
+  const AREA = { guntha: { en: 'guntha', hi: 'गुंठा', mr: 'गुंठ(?:े|्यां)' }, sqft: { en: 'sq ft', hi: 'वर्ग फुट', mr: 'चौ. फूट' }, acres: { en: 'acre', hi: 'एकड़', mr: 'एकर' } };
   const unitsIn = (text: string, language: (typeof LANGUAGES)[number]) => (['guntha', 'sqft', 'acres'] as const).filter((unit) => new RegExp(`[\\d,.] ${AREA[unit][language].replace('.', '\\.')}`).test(text));
 
   it.each([

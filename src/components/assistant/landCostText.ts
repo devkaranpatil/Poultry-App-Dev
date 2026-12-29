@@ -93,7 +93,7 @@ function wordsFor(fact: FarmFact, t: TranslateFn, area: (sqm: number) => string)
       return say('manure', { tonnes: num('tonnes'), n: num('n'), p: num('p'), k: num('k') });
     case 'cost-manure-acres': {
       const short = fact.short as unknown as string[];
-      return join(say('manureAcres', { nutrient: say(`nutrient.${String(fact.limitedBy)}`), area: ground(), crop: crop() }), short.length ? say('manureShort', { list: both('nutrient', short) }) : '');
+      return join(say(fact.pct ? 'manureAcresShare' : 'manureAcres', { ...(fact.pct ? { pct: num('pct') } : {}), nutrient: say(`nutrient.${String(fact.limitedBy)}`), area: ground(), crop: crop() }), short.length ? say('manureShort', { list: both('nutrient', short) }) : '');
     }
     case 'cost-manure-share':
       return Number(fact.pct) > 0 ? say('manureShare', { pct: num('pct') }) : say('manureShareNone');

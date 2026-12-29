@@ -192,8 +192,8 @@ export interface FarmTalk {
 export type SayAnswer =
   /** `talk`: only when the order takes back something ruled out before. */
   | { kind: 'do'; actions: FarmAction[]; facts?: FarmFact[]; talk?: FarmTalk }
-  /** A question answered: nothing is changed. `offer`: actions to carry out only if the farmer says yes. */
-  | { kind: 'tell'; facts: FarmFact[]; offer?: FarmAction[]; talk?: FarmTalk }
+  /** A question answered: nothing is changed. `offer`: actions to carry out only if the farmer says yes; `correct`: sent back with what is said next, which may put the offer's price right. */
+  | { kind: 'tell'; facts: FarmFact[]; offer?: FarmAction[]; correct?: ServerQuestion; talk?: FarmTalk }
   | { kind: 'ask'; question: ServerQuestion; talk?: FarmTalk }
   /** `moreLoses`: a bigger farm of the same birds would only lose more. */
   | { kind: 'offer'; note: BargainNote | null; now: FarmFigures; proposals: BargainProposal[]; facts?: FarmFact[]; talk?: FarmTalk; moreLoses?: boolean }
