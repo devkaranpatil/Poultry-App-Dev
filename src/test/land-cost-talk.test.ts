@@ -244,6 +244,22 @@ describe('questions are answered from the farm and change nothing', () => {
     expect(checks).toHaveLength(2);
     for (const check of checks) expect((check.notChecked as unknown as string[]).length).toBeGreaterThan(0);
   });
+
+  it('says that the terms of a land loan do not go together, and works nothing out from them', () => {
+    const loan = { loanSharePct: 75, interestPct: 10, tenureYears: 7, moratoriumMonths: 12, frequency: 'half-yearly' as const };
+    const good = { kind: 'buy' as const, areaSqm: 2000, priceInr: 1500000, loan };
+    const wrong = { ...good, loan: { ...loan, tenureYears: 7.5 } };
+    const ids = (parts: object[], words = 'can I get a loan for land') => hear(words, farmOf({ areaSqm: 8094, parts: parts as never })).facts!.map((each) => each.id);
+    expect(ids([good])).toContain('cost-loan-figures');
+    expect(ids([good])).not.toContain('cost-loan-terms-wrong');
+    expect(ids([wrong])).toContain('cost-loan-terms-wrong');
+    expect(ids([wrong])).not.toContain('cost-loan-figures');
+    expect(ids([wrong, good]).filter((id) => id === 'cost-loan-figures' || id === 'cost-loan-terms-wrong')).toEqual(['cost-loan-figures', 'cost-loan-terms-wrong']);
+    expect(ids([good, { ...good, priceInr: undefined }])).toContain('cost-loan-need-price');
+    const compared = ids([wrong, { kind: 'lease', areaSqm: 2000, rentInrPerYear: 20000, leaseYears: 10 }], 'should I lease or buy');
+    expect(compared).toContain('cost-loan-terms-wrong');
+    expect(compared).not.toContain('cost-compare-buy');
+  });
 });
 
 describe('what comes from the browser is not trusted', () => {

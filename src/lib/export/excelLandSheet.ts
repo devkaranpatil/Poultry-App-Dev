@@ -2,8 +2,8 @@
 // live formulas, and the land loan. Yellow cells are the farmer's figures; an empty one is a figure not given.
 import type { Worksheet } from 'exceljs';
 import { translate } from '@/context/I18nContext';
-import { shedLoanYears } from '@/lib/landCost';
-import { isLoanTerms, computeLoanPlan } from '@/lib/loan';
+import { shedLoanYears, termsFit } from '@/lib/landCost';
+import { computeLoanPlan } from '@/lib/loan';
 import { computePoultryReturns, defaultPoultryAssumptions, type PoultryAssumptions } from '@/lib/poultryFinance';
 import type { BirdType } from '@/types/poultry';
 import { instalmentsInAYear, pieceLabel, priceNotGiven } from './landMoneyReport';
@@ -179,7 +179,7 @@ export function writeLandSheet(sheet: Worksheet, data: ReportData, from: { sales
   }
 
   // A loan block for each bought piece with terms; its price is the yellow cell above.
-  const loans = parts.flatMap((part, index) => (part.kind === 'buy' && isLoanTerms(part.loan) ? [{ part, index, plan: computeLoanPlan(part.priceInr ?? 0, 0, { annualRevenue: 0, annualOperatingCost: 0 }, part.loan) }] : []));
+  const loans = parts.flatMap((part, index) => (part.kind === 'buy' && part.loan && termsFit(part.loan) ? [{ part, index, plan: computeLoanPlan(part.priceInr ?? 0, 0, { annualRevenue: 0, annualOperatingCost: 0 }, part.loan) }] : []));
   if (loans.length > 0) {
     head(en('land.report.loan'));
     const termCells: string[] = [];
@@ -208,10 +208,12 @@ export function writeLandSheet(sheet: Worksheet, data: ReportData, from: { sales
     // The sheds' loan from the Bank loan sheet, so the sum follows a change there.
     const sheds = put('Sheds’ loan in a full year', { formula: `'Bank loan'!$B$14*MIN('Bank loan'!$B$9,'Bank loan'!$B$8*'Bank loan'!$B$9-'Bank loan'!$B$10)`, result: instalmentsInAYear(loan) }, INR_FORMAT);
     const unpriced = loans.filter(({ part }) => part.priceInr === undefined).length;
+    // A loan whose terms do not go together has no block here, so no sum of them all is true.
+    const termsWrong = parts.some((part) => part.kind === 'buy' && part.loan !== undefined && part.loan.loanSharePct > 0 && !termsFit(part.loan));
     const costs = loans.map(({ index }) => priceOf.get(index)!);
     put(
       en('land.report.bothLoans'),
-      {
+      termsWrong ? en('land.report.bothMissing') : {
         formula: whileEmpty(costs, (k) => priceNotGiven(k, en), `IF(COUNT(${termCells.join(',')})<${termCells.length},"not given",${[sheds, ...yearly].join('+')})`),
         result: unpriced ? priceNotGiven(unpriced, en) : instalmentsInAYear(loan) + loans.reduce((all, each) => all + instalmentsInAYear(each.plan), 0),
       },

@@ -2,7 +2,7 @@ import { monthsWords, yearsWords } from '@/app/ui/landYear';
 import { useI18n } from '@/context/I18nContext';
 import { SourceNote } from '@/app/ui/Marks';
 import { formatINR, formatNumber } from '@/lib/format';
-import { LAND_LOAN_BANKS, bankFit, landLoan } from '@/lib/landCost';
+import { LAND_LOAN_BANKS, bankFit, landLoan, loanUnknown } from '@/lib/landCost';
 import { computeLoanPlan, type LoanPlan, type LoanTerms } from '@/lib/loan';
 import type { MoneyYear } from '@/types/farm';
 import type { LandPart } from '@/types/land';
@@ -41,6 +41,8 @@ export function LandLoan({ parts, returns, shedTerms }: { parts: LandPart[]; ret
   const wrongOf = (part: LandPart) => (part.kind === 'buy' && part.loan ? termsProblem(part.loan, t) : null);
   const anyWrong = bought.some((each) => wrongOf(each.part));
   const loans = anyWrong ? [] : bought.flatMap((each) => (each.plan && each.plan.loanAmount > 0 ? [{ ...each, plan: each.plan }] : []));
+  // One loan that cannot be worked out leaves no true sum of them all.
+  const partial = parts.some(loanUnknown);
   const landYear = loans.reduce((sum, each) => sum + normalYear(each.plan), 0);
   const sameOften = loans.every((each) => each.plan.terms.frequency === shed.terms.frequency);
   const landOnce = loans.reduce((sum, each) => sum + each.plan.installment, 0);
@@ -83,16 +85,22 @@ export function LandLoan({ parts, returns, shedTerms }: { parts: LandPart[]; ret
         <>
           <div data-testid="both-loans" className="space-y-1 rounded-card border border-primary/30 bg-accent/60 p-4">
             <h3 className="font-semibold">{t('land.cost.loan.both')}</h3>
-            {sameOften ? (
-              <p>{t('land.cost.loan.bothInstalment', { shed: formatINR(shed.installment), land: formatINR(landOnce), sum: formatINR(shed.installment + landOnce), per: t(`loan.per.${shed.terms.frequency}`) })}</p>
-            ) : null}
-            <p>{t('land.cost.loan.bothYear', { shed: formatINR(normalYear(shed)), land: formatINR(landYear), sum: formatINR(normalYear(shed) + landYear) })}</p>
-            {cover === null ? null : (
-              <p className={cover < 1 ? 'font-semibold text-destructive' : ''}>
-                {cover < 1 ? t('land.cost.loan.bothShort') : t('land.cost.loan.bothCover', { times: formatNumber(cover) })}
-              </p>
+            {partial ? (
+              <p className="font-semibold">{t('land.cost.loan.bothNeeds')}</p>
+            ) : (
+              <>
+                {sameOften ? (
+                  <p>{t('land.cost.loan.bothInstalment', { shed: formatINR(shed.installment), land: formatINR(landOnce), sum: formatINR(shed.installment + landOnce), per: t(`loan.per.${shed.terms.frequency}`) })}</p>
+                ) : null}
+                <p>{t('land.cost.loan.bothYear', { shed: formatINR(normalYear(shed)), land: formatINR(landYear), sum: formatINR(normalYear(shed) + landYear) })}</p>
+                {cover === null ? null : (
+                  <p className={cover < 1 ? 'font-semibold text-destructive' : ''}>
+                    {cover < 1 ? t('land.cost.loan.bothShort') : t('land.cost.loan.bothCover', { times: formatNumber(cover) })}
+                  </p>
+                )}
+                {beforeSales > 0 ? <p>{t('land.cost.loan.beforeSales', { money: formatINR(beforeSales) })}</p> : null}
+              </>
             )}
-            {beforeSales > 0 ? <p>{t('land.cost.loan.beforeSales', { money: formatINR(beforeSales) })}</p> : null}
             {shed.minDscr === null ? null : <p className="text-copy-14 text-muted-foreground">{t('land.cost.loan.shedOnly')}</p>}
           </div>
           <Banks loans={loans} />

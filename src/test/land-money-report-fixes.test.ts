@@ -9,6 +9,7 @@ import { buildPdfReport } from '@/lib/export/pdfReport';
 import { renderBankSummaryHtml, renderReportHtml } from '@/lib/export/printReport';
 import { buildReportData } from '@/lib/export/reportData';
 import { farmTotals, landBreakEven } from '@/lib/farmTotals';
+import { landLoan } from '@/lib/landCost';
 import { poultryLoanTerms } from '@/lib/loan';
 import { defaultPoultryAssumptions } from '@/lib/poultryFinance';
 import { buildShareMessage } from '@/lib/shareText';
@@ -365,6 +366,33 @@ describe('Excel after an edit', { timeout: 60_000 }, () => {
     expect(notes().join('')).toBe('');
     set(workbook, 'Bank loan', /^Loan share/, 0.7);
     expect(notes().join('')).not.toBe('');
+  });
+
+  it('gives no sum of both loans while one of two land loans has no price', async () => {
+    const config = farmOf({ land: landOf({ parts: [BUY, NO_PRICE] }) });
+    const said = t('land.report.bothMissing');
+    for (const text of [printed(config), banked(config), await pdfAll(config)]) {
+      expect(text).toContain(said);
+      expect(text).not.toMatch(/sheds ₹[\d,]+ \+ land/i);
+    }
+    expect(printed(farmOf({ land: landOf({ parts: [BUY, { ...NO_PRICE, loan: undefined } as LandPart] }) }))).not.toContain(said);
+  });
+
+  it.each([{ tenureYears: 7.5 }, { moratoriumMonths: 5 }, { tenureYears: 1, moratoriumMonths: 12 }])('never works out a land loan from terms it had to change: %o', async (wrong) => {
+    const config = farmOf({ land: landOf({ parts: [BUY, { ...BUY, loan: { ...LOAN, ...wrong } } as LandPart] }) });
+    const said = t('land.report.loanTermsWrong');
+    expect(landLoan(config.land!.parts![1])).toBeNull();
+    for (const text of [printed(config), banked(config), await pdfAll(config)]) {
+      // The PDF's letters have only the straight apostrophe.
+      expect(text.replace(/’/g, "'")).toContain(said.replace(/’/g, "'"));
+      expect(text).toContain(t('land.report.bothMissing'));
+      // One block of loan terms only: that of the good piece. (The sheds' own loan may well be for 8 years.)
+      expect(text.split(t('land.report.margin')).length - 1).toBe(1);
+    }
+    const workbook = await book(config);
+    const both = evaluator(workbook).value('Land', at2(workbook, 'Land', /^Both loans/));
+    expect(both).toBe(t('land.report.bothMissing'));
+    expect(shown(workbook)).toContain(said);
   });
 
   it('takes a price of 0 as given, and keeps the payback row to follow a price typed later', async () => {

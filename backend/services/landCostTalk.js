@@ -13,7 +13,7 @@ const { answerLandAsked, answerLandShort, landLimit, squareNeeded } = require(".
 const { landUnitSaid, readLandWish } = require("./landWords");
 const { withoutGoal } = require("./talk");
 const { acresFed, cropWater, dripHelp, manureNutrients, pumpHours } = require("./poultry/cropPlan");
-const { LAND_LOAN_BANKS, LAND_RULES, bankFit, highestRent, landLoan, landWarnings, leaseOrBuy } = require("./poultry/landCost");
+const { LAND_LOAN_BANKS, LAND_RULES, bankFit, highestRent, landLoan, landWarnings, leaseOrBuy, termsFit } = require("./poultry/landCost");
 const { fitOnLand, readLand } = require("./poultry/landFit");
 const { manureIncomePerYear } = require("./poultry/production");
 const { sectionQuantities } = require("./poultry/sections");
@@ -478,6 +478,8 @@ function leaseOrBuyAnswer(about, sentence, given) {
   const lease = partsOf(about).find((part) => part.kind === "lease" && part.leaseYears);
   const years = given.leaseYears ?? loan?.tenureYears ?? lease?.leaseYears;
   if (!years) return ask("land-cost-years", sentence, given);
+  // Terms that do not go together are put right by the farmer, never by the sums.
+  if (loan && !termsFit(loan)) return tell([fact("cost-loan-terms-wrong")]);
   const compared = leaseOrBuy({ areaSqm, rentInrPerYear: rent, priceInr: price, loan, years });
   const sides = ["lease", "buy"].filter((side) => compared[side]).map((side) => fact(`cost-compare-${side}`, { areaSqm, years: compared.years, atStartInr: Math.round(compared[side].atStart), perYearInr: Math.round(compared[side].perYear), inAllInr: Math.round(compared[side].inAll) }));
   // The comparison first; the rules follow, for a lease of these years.
@@ -486,7 +488,7 @@ function leaseOrBuyAnswer(about, sentence, given) {
 
 function loanAnswer(about) {
   const bought = partsOf(about).filter((part) => part.kind === "buy" && part.priceInr > 0);
-  const part = bought.find((each) => each.loan) ?? bought[0];
+  const part = bought.find((each) => landLoan(each)) ?? bought.find((each) => each.loan) ?? bought[0];
   const figuresOf = (each) => {
     const figures = landLoan(each);
     return figures && fact("cost-loan-figures", { priceInr: each.priceInr, loanInr: Math.round(figures.loanAmount), marginInr: Math.round(figures.margin), installmentInr: Math.round(figures.installment), frequency: figures.terms.frequency });
@@ -509,8 +511,9 @@ function loanAnswer(about) {
     fact("cost-loan-separate"),
     ...loans,
     figures && loans.length > 1 && fact("cost-loan-first"),
-    !part && fact("cost-loan-need-price"),
-    part && !figures && fact("cost-loan-need-terms"),
+    (!part || partsOf(about).some((each) => each.loan && each.priceInr === undefined)) && fact("cost-loan-need-price"),
+    part && !part.loan && fact("cost-loan-need-terms"),
+    partsOf(about).some((each) => each.loan && !termsFit(each.loan)) && fact("cost-loan-terms-wrong"),
     ...banks,
     fact("cost-bank-ask"),
   ]);

@@ -95,10 +95,21 @@ function planOf(priceInr: unknown, loan: unknown): LoanPlan | null {
   return computeLoanPlan(priceInr, 0, { annualRevenue: 0, annualOperatingCost: 0 }, loan);
 }
 
-/** The loan on a bought piece of land; null without a price and loan terms. */
-export function landLoan(part: LandPart | null | undefined): LoanPlan | null {
-  return part && part.kind === 'buy' ? planOf(part.priceInr, part.loan) : null;
+/** Whether the terms go together as they are: whole years, and whole instalments before repaying starts, one at least left after. */
+export function termsFit(loan: unknown): boolean {
+  if (!isLoanTerms(loan)) return false;
+  const step = 12 / PERIODS_PER_YEAR[loan.frequency];
+  return Number.isInteger(loan.tenureYears) && Number.isInteger(loan.moratoriumMonths / step) && loan.moratoriumMonths <= loan.tenureYears * 12 - step;
 }
+
+/** The loan on a bought piece of land; null without a price, or terms that go together: the plan would change them unsaid. */
+export function landLoan(part: LandPart | null | undefined): LoanPlan | null {
+  return part && part.kind === 'buy' && termsFit(part.loan) ? planOf(part.priceInr, part.loan) : null;
+}
+
+/** A piece that borrows, but whose loan cannot be worked out: no sum of the loans is then true. */
+export const loanUnknown = (part: LandPart): boolean =>
+  part.kind === 'buy' && part.loan !== undefined && part.loan.loanSharePct > 0 && (part.priceInr === undefined || !termsFit(part.loan));
 
 /** The most a year's rent for one acre can be: 0 when the farm cannot pay any rent, null when a figure is missing. */
 export function highestRent(input: { annualProfitBeforeRent: number; shedInstalmentsPerYear: number; areaSqm: number }): number | null {

@@ -96,6 +96,20 @@ describe('the weakest year of both loans', () => {
     expect(screen.queryByTestId('both-loans')).toBeNull();
   });
 
+  it('gives no sum of both loans while one land loan cannot be worked out', () => {
+    const { returns } = sampleResult(SAMPLE_CONFIG);
+    const second = { kind: 'buy', areaSqm: ACRE, loan: LOAN } as LandPart;
+    const { unmount } = alone(<LandLoan parts={[{ ...BUY, loan: LOAN }, second]} returns={returns} shedTerms={poultryLoanTerms('broiler')} />);
+    expect(screen.getByTestId('land-loan')).toHaveTextContent(en('land.cost.loan.needsPrice', { n: 2 }));
+    expect(screen.getByTestId('both-loans')).toHaveTextContent(en('land.cost.loan.bothNeeds'));
+    expect(screen.getByTestId('both-loans')).not.toHaveTextContent('₹');
+    expect(screen.getByTestId('both-loans')).not.toHaveTextContent('times the two loans');
+    unmount();
+    // Bought without a loan, or with a share of 0, owes no bank anything: the sum stands.
+    alone(<LandLoan parts={[{ ...BUY, loan: LOAN }, { kind: 'buy', areaSqm: ACRE }]} returns={returns} shedTerms={poultryLoanTerms('broiler')} />);
+    expect(screen.getByTestId('both-loans')).toHaveTextContent('₹');
+  });
+
   it('takes a price of 0 as a price', () => {
     const { returns } = sampleResult(SAMPLE_CONFIG);
     alone(<LandLoan parts={[{ ...BUY, priceInr: 0, loan: LOAN }]} returns={returns} shedTerms={poultryLoanTerms('broiler')} />);

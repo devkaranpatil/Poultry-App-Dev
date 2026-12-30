@@ -357,7 +357,10 @@ describe('backend and browser', () => {
       });
       const areaSqm = odd(r(100, 40_000));
       const priceInr = odd(Math.round(r(1, 1e10)));
-      const part = { kind: 'buy' as const, areaSqm: areaSqm as number, priceInr, loan };
+      // Terms that do not go together have no loan on either side, so every second one does.
+      const step = { monthly: 1, quarterly: 3, 'half-yearly': 6 }[loan.frequency];
+      const whole = { ...loan, tenureYears: Math.round(r(4, 15)), moratoriumMonths: Math.round(r(0, 36 / step)) * step };
+      const part = { kind: 'buy' as const, areaSqm: areaSqm as number, priceInr, loan: n % 2 ? whole : loan };
 
       const ours = browser.landLoan(part);
       const theirs = server.landLoan(part);

@@ -61,9 +61,16 @@ function figuresOf(priceInr, loan) {
   };
 }
 
-/** The loan on a bought piece of land; null without a price and loan terms. */
+/** Whether the terms go together as they are (termsFit of src/lib/landCost.ts). */
+function termsFit(loan) {
+  if (!termsOf(loan)) return false;
+  const step = 12 / PERIODS_PER_YEAR[loan.frequency];
+  return Number.isInteger(loan.tenureYears) && Number.isInteger(loan.moratoriumMonths / step) && loan.moratoriumMonths <= loan.tenureYears * 12 - step;
+}
+
+/** The loan on a bought piece of land; null without a price, or terms that go together: the sums would change them unsaid. */
 function landLoan(part) {
-  return part && part.kind === "buy" ? figuresOf(part.priceInr, part.loan) : null;
+  return part && part.kind === "buy" && termsFit(part.loan) ? figuresOf(part.priceInr, part.loan) : null;
 }
 
 /** The most a year's rent for one acre can be: 0 when the farm cannot pay any rent, null when a figure is missing. */
@@ -171,4 +178,4 @@ function landBreakEven({ returns, farm }) {
   return Math.max(0, own - (cropProfitInrPerYear - manureKeptInrPerYear - rentInrPerYear) / units);
 }
 
-module.exports = { landBreakEven, LAND_RULES, LAND_LOAN_BANKS, landLoan, highestRent, bankFit, leaseOrBuy, landWarnings };
+module.exports = { landBreakEven, LAND_RULES, LAND_LOAN_BANKS, termsFit, landLoan, highestRent, bankFit, leaseOrBuy, landWarnings };

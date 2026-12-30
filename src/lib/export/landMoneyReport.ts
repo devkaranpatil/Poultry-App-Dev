@@ -7,7 +7,7 @@ import { cropWater, pumpHours } from '@/lib/cropPlan';
 import { areaWords } from '@/lib/farmLand';
 import { farmTotals, type FarmTotals } from '@/lib/farmTotals';
 import { formatINR } from '@/lib/format';
-import { LAND_RULES, landLoan, landWarnings, shedLoanYears } from '@/lib/landCost';
+import { LAND_RULES, landLoan, landWarnings, loanUnknown, shedLoanYears, termsFit } from '@/lib/landCost';
 import { landMissing } from '@/lib/landMissing';
 import { PERIODS_PER_YEAR, type LoanPlan } from '@/lib/loan';
 import { sourceById } from '@/lib/poultrySources';
@@ -75,7 +75,7 @@ export function breakEvenNote({ land }: FarmTotals, landCounted: boolean, tr: Tr
 export const pieceLabel = (parts: LandPart[], index: number, tr: Translate) =>
   `${tr(`land.uses.${parts[index].kind}`)}${parts.length > 1 ? ` ${index + 1}` : ''}`;
 
-/** The land loan of each bought piece that has a price and terms. */
+/** The land loan of each bought piece that has a price and terms that go together. */
 export const landLoans = (config: FarmConfig): Array<{ index: number; plan: LoanPlan }> =>
   (config.land?.parts ?? []).flatMap((part, index) => {
     const plan = landLoan(part);
@@ -123,7 +123,7 @@ export function buildLandMoneyReport(config: FarmConfig, result: CalculationResu
         return [label, join(area(part.areaSqm), money ? rent : '', years)];
       }
       const price = part.priceInr === undefined ? tr('land.report.priceMissing') : tr('land.report.price', { money: formatINR(part.priceInr) });
-      const loan = !part.loan ? tr('land.report.noLoan') : money && part.priceInr === undefined ? tr('land.report.loanNeedsPrice') : '';
+      const loan = !part.loan ? tr('land.report.noLoan') : !termsFit(part.loan) ? tr('land.report.loanTermsWrong') : money && part.priceInr === undefined ? tr('land.report.loanNeedsPrice') : '';
       return [label, join(area(part.areaSqm), money ? price : '', loan)];
     }),
   ];
@@ -144,7 +144,8 @@ export function buildLandMoneyReport(config: FarmConfig, result: CalculationResu
   if (loans.length > 0) {
     const shed = instalmentsInAYear(shedLoan);
     const ofLand = loans.reduce((sum, each) => sum + instalmentsInAYear(each.plan), 0);
-    loan.push([tr('land.report.bothLoans'), tr('land.report.bothValue', { shed: formatINR(shed), land: formatINR(ofLand), sum: formatINR(shed + ofLand) })]);
+    const sum = tr('land.report.bothValue', { shed: formatINR(shed), land: formatINR(ofLand), sum: formatINR(shed + ofLand) });
+    loan.push([tr('land.report.bothLoans'), parts.some(loanUnknown) ? tr('land.report.bothMissing') : sum]);
   }
 
   // A crop without a name has no figure for water: it is said, and the sums say that it is left out.
