@@ -232,6 +232,7 @@ test.describe("3D models for every option", { tag: "@scene" }, () => {
   });
 
   test("floor birds walk about without standing inside each other", async ({ page }) => {
+    test.setTimeout(150_000);
     await openScene(page, { birdType: "broiler", feedingSystem: "manual" }, "inside");
     const sample = () =>
       page.evaluate(() => {
@@ -242,10 +243,14 @@ test.describe("3D models for every option", { tag: "@scene" }, () => {
         return Array.from({ length: mesh.count }, (_, i) => [m[i * 16 + 12], m[i * 16 + 14]] as [number, number]);
       });
     const before = await sample();
-    await page.waitForTimeout(3000);
-    const after = await sample();
-    const moved = before.filter(([x, z], i) => Math.hypot(after[i][0] - x, after[i][1] - z) > 0.02).length;
-    expect(moved, "birds that walked in 3 s").toBeGreaterThan(before.length * 0.05);
+    // A drawn frame moves the flock by a tenth of a second at most, and software WebGL may draw one in two seconds:
+    // the wait is for the walking, not for a time on the clock.
+    let after = before;
+    const walked = async () => {
+      after = await sample();
+      return before.filter(([x, z], i) => Math.hypot(after[i][0] - x, after[i][1] - z) > 0.02).length;
+    };
+    await expect.poll(walked, { message: "birds that walked", timeout: 45_000 }).toBeGreaterThan(before.length * 0.05);
     // Any two birds stay more than a body apart, give or take the push of a crowded step.
     let overlaps = 0;
     for (let i = 0; i < after.length; i += 1) {
