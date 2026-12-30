@@ -1,48 +1,31 @@
-import { useEffect, useMemo, useState, type FocusEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FocusEvent, type MouseEvent } from 'react';
 import { CheckCircle2, XCircle } from 'lucide-react';
 import { useFarm } from '@/context/FarmWorkspaceContext';
 import { useI18n } from '@/context/I18nContext';
-import { applyActions, type FarmAction, type Refusal } from '@/lib/farmActions';
-import { areaWords, houseLabel, squarePlotSqm } from '@/lib/farmLand';
+import { applyActions, type ActionResult, type FarmAction, type Refusal } from '@/lib/farmActions';
+import { areaWords, houseLabel, landShortage } from '@/lib/farmLand';
 import { formatNumber } from '@/lib/format';
 import { LAND_LIMITS } from '@/lib/houseRules';
 import { fitOnLand } from '@/lib/landFit';
+import { piecesOf } from '@/lib/landPieces';
 import { houseFootprints, houses } from '@/lib/shedGroups';
-import { SQM_PER_ACRE, SQM_PER_GUNTHA, SQM_PER_HECTARE, SQM_PER_SQFT, loadStartAnswers, readNumber, westernDigits, type StartAnswers } from '@/lib/startAnswers';
+import { SQM_PER_ACRE, SQM_PER_SQFT } from '@/lib/startAnswers';
+import { nameOfUse, usesLost, type LostUse } from '@/lib/usesLost';
+import { UsesLost } from './UsesLost';
 import { Button } from '../../ui/Button';
 import { Choices } from '../../ui/Choices';
 import { LandPlan } from '../../ui/LandPlan';
+import { LandUsesForm } from './LandUsesForm';
 import { TextEntry } from './TextEntry';
-import { useDraft, useFinishOnClose } from './useDraft';
+import { UNIT_SQM as UNITS, useAmounts, usualUnit, type LandUnit as Unit } from './landWords';
+import { moreThanANumber, typedNumber } from './typedNumber';
+import { SAME, finishDraft, useDraft, useFinishOnClose, type Verdict } from './useDraft';
 
-type Unit = StartAnswers['landUnit'];
-const UNITS: Record<Unit, number> = { acres: SQM_PER_ACRE, guntha: SQM_PER_GUNTHA, hectares: SQM_PER_HECTARE, sqft: SQM_PER_SQFT };
-
-/** Commas only between thousands ("20,000", "1,00,000"): "1,5" is not 15. */
-const THOUSANDS = /^\d{1,3}(,\d{2,3})*,\d{3}(\.\d*)?$/;
-/** Words beside the figure ("2 acre"), a comma for a point, or two points: the farmer is told to type the number only. */
-function moreThanANumber(text: string) {
-  const typed = westernDigits(text).replace(/\s/g, '');
-  if (!/\d/.test(typed)) return false;
-  return /[^\d.,+-]/.test(typed) || (typed.includes(',') && !THOUSANDS.test(typed)) || typed.split('.').length > 2;
-}
-
-/** A typed number: null when the field is empty, NaN when it is no number above 0. */
-function typedNumber(text: string): number | null {
-  if (moreThanANumber(text)) return NaN;
-  const value = readNumber(text);
-  if (value === null) return null;
-  return Number.isFinite(value) && value > 0 ? value : NaN;
-}
-
+/** What the last change cut. `byHand`: the farmer made the kept ground smaller; `profit`: a use that was cut had one. */
+type Cuts = Pick<Extract<ActionResult, { ok: true }>, 'reserveCut' | 'partsCut'> & { byHand?: boolean; profit?: boolean; lost?: LostUse[] };
 type Field = 'area' | 'reserved' | 'sides';
 
-/**
- * What a typed figure would do to the farm as it is now, in the unit shown: nothing (the field shows what the farm
- * has), refused and why, or a change, with the words of the button that makes it.
- */
-type Verdict = { kind: 'same' } | { kind: 'refused'; words: string } | { kind: 'change'; actions: FarmAction[]; offer: string };
-const SAME: Verdict = { kind: 'same' };
+const CUT_BOX = 'rounded-xl border border-warning/50 bg-warning/10 p-3 text-copy-15';
 
 /** The number as it was typed, not rounded: a button says exactly what it will do. */
 const exact = (value: number) => value.toLocaleString('en-IN', { maximumFractionDigits: 20 });
@@ -52,9 +35,10 @@ export function LandPart() {
   const { t } = useI18n();
   const { config, assumptions, loanTerms, act } = useFarm();
   const { land } = config;
-  const [unit, setUnit] = useState<Unit>(() => loadStartAnswers()?.landUnit ?? 'acres');
-  const [cut, setCut] = useState<{ from: number; to: number } | null>(null);
+  const [unit, setUnit] = useState<Unit>(usualUnit);
+  const [cut, setCut] = useState<Cuts>({});
   const unitName = t(`start.land.${unit}`);
+  const amounts = useAmounts(unit);
   const inUnit = (sqm: number) => Math.round((sqm / UNITS[unit]) * 100) / 100;
   const shown = (sqm?: number) => (sqm === undefined ? '' : String(inUnit(sqm)));
   const metres = (value?: number) => (value === undefined ? '' : String(value));
@@ -109,25 +93,23 @@ export function LandPart() {
   };
 
   const make = (actions: FarmAction[]) => {
+    const before = config.land?.uses ?? [];
     const result = act(actions);
     if (!result.ok) return;
     const [{ action }] = actions;
-    if (action !== 'landReserved') setCut(result.reserveCut ?? null);
+    const { reserveCut, partsCut } = result;
+    // Uses are cut from the last one: each keeps its place.
+    const after = result.farm.config.land?.uses ?? [];
+    const profit = before.some((use, i) => Boolean(use.profitInrPerYear) && (after[i]?.areaSqm ?? 0) < use.areaSqm - 0.001);
+    setCut({ reserveCut, partsCut, byHand: action === 'landReserved', profit, lost: usesLost(before, after) });
     // A new area takes the place of a refused pair of sides, and the other way about.
     if (action === 'landArea') sides.drop();
     if (action === 'landLength') area.drop();
   };
   /** The farmer is done with a field: its figure is taken, or kept in the field with why not. */
-  const finish = <T,>(field: ReturnType<typeof useDraft<T>>, judge: (typed: T) => Verdict) => {
-    if (!field.draft || field.draft.done) return;
-    const verdict = judge(field.draft.typed);
-    if (verdict.kind === 'refused') return field.hold(field.draft.typed);
-    field.drop();
-    if (verdict.kind === 'change') make(verdict.actions);
-  };
-  const finishArea = () => finish(area, judgeArea);
-  const finishReserved = () => finish(reserved, judgeReserved);
-  const finishSides = () => finish(sides, judgeSides);
+  const finishArea = () => finishDraft(area, judgeArea, make);
+  const finishReserved = () => finishDraft(reserved, judgeReserved, make);
+  const finishSides = () => finishDraft(sides, judgeSides, make);
   useFinishOnClose(() => {
     finishArea();
     finishSides();
@@ -157,8 +139,31 @@ export function LandPart() {
     if (!event.currentTarget.contains(event.relatedTarget)) finishSides();
   };
 
+  // Leased and bought ground and the crops go with the land: that is said, by name, before it goes.
+  const [removing, setRemoving] = useState(false);
+  const askedRemove = useRef(false);
+  useEffect(() => {
+    if (removing) document.getElementById('land-remove-cancel')?.focus();
+    else if (askedRemove.current) document.getElementById('land-remove')?.focus();
+    askedRemove.current = removing;
+  }, [removing]);
+  const goesToo = [
+    ...(land?.parts ?? []).map((part) => `${t(`land.uses.${part.kind}`)} ${amounts.words(part.areaSqm)}`),
+    ...(land?.uses ?? []).map((use) => `${nameOfUse(use, t)} ${amounts.words(use.areaSqm)}`),
+  ];
+  const removeLand = (event: MouseEvent) => {
+    setRemoving(false);
+    askedRemove.current = false;
+    make([{ action: 'landArea', to: null }]);
+    // The button pressed goes with the land; a tap does not go to the field, which would open the keypad.
+    if (event.detail === 0) document.getElementById('land-area')?.focus();
+  };
+
   const fit = useMemo(() => (land ? fitOnLand(land, houseFootprints(config)) : null), [land, config]);
-  const square = useMemo(() => (fit && !fit.fits ? squarePlotSqm(config) : null), [fit, config]);
+  const { missing, squareSqm: square } = useMemo(() => landShortage(config), [config]);
+  // Only ground with a use or a tenure is drawn piece by piece; a farm without is drawn as before.
+  const pieces = useMemo(() => (fit && land && (land.uses || land.parts) ? piecesOf(fit, land) : undefined), [fit, land]);
+  const { reserveCut, partsCut } = cut;
   const list = houses(config);
   const sheds = list.reduce((sum, house) => sum + house.shedCount, 0);
   // Said again for the text left in a field whenever the unit or the farm changes.
@@ -227,11 +232,26 @@ export function LandPart() {
         <TextEntry numeric id="land-reserved" label={t('land.screen.reserved', { unit: unitName })} draft={reserved.draft?.typed ?? shown(land?.reservedSqm)} onType={reserved.type} onDone={finishReserved} {...tie('reserved')} />
         {about('reserved')}
       </div>
-      {cut && land?.reservedSqm === cut.to ? (
-        <p role="status" data-testid="land-cut" className="rounded-xl border border-warning/50 bg-warning/10 p-3 text-copy-15">
-          {t('land.screen.cut', { from: formatNumber(inUnit(cut.from)), to: formatNumber(inUnit(cut.to)), unit: unitName })}
+      {reserveCut && !cut.byHand && reserveCut.to < reserveCut.from && (land?.reservedSqm ?? 0) === reserveCut.to ? (
+        <p role="status" data-testid="land-cut" className={CUT_BOX}>
+          {t('land.screen.cut', { from: formatNumber(inUnit(reserveCut.from)), to: formatNumber(inUnit(reserveCut.to)), unit: unitName })}
         </p>
       ) : null}
+      {reserveCut?.uses && (land?.reservedSqm ?? 0) === reserveCut.to ? (
+        <div role="status" data-testid="land-uses-cut" className={CUT_BOX}>
+          <p>
+            {reserveCut.uses.to > 0 ? t('land.beside.usesCut', { from: amounts.words(reserveCut.uses.from), to: amounts.words(reserveCut.uses.to) }) : t('land.beside.usesRemoved')}
+            {cut.profit ? ` ${t(reserveCut.uses.to > 0 ? 'land.beside.profitCut' : 'land.beside.profitGone')}` : null}
+          </p>
+          {cut.lost?.length ? <UsesLost lost={cut.lost} unit={unit} /> : null}
+        </div>
+      ) : null}
+      {partsCut && (land?.parts ?? []).reduce((sum, part) => sum + part.areaSqm, 0) <= partsCut.to + 0.5 ? (
+        <p role="status" data-testid="land-parts-cut" className={CUT_BOX}>
+          {t('land.beside.partsCut', { from: amounts.words(partsCut.from), to: amounts.words(partsCut.to) })}
+        </p>
+      ) : null}
+      <LandUsesForm unit={unit} />
       {fit ? (
         <>
           <div data-testid="land-fit" role="status" className="space-y-1 text-copy-17">
@@ -240,17 +260,29 @@ export function LandPart() {
               <span>{fit.fits ? (sheds === 1 ? t('land.screen.fitsOne') : t('land.screen.fits', { n: formatNumber(sheds) })) : t('land.screen.unfit', { k: formatNumber(fit.unplaced), n: formatNumber(sheds) })}</span>
             </p>
             {fit.fits ? null : <p className="text-copy-15">{t('land.screen.unfitDo')}</p>}
+            {missing > 0 ? <p className="text-copy-15 font-semibold">{t('land.screen.shortSquare', { area: areaWords(missing, t) })}</p> : null}
             {square !== null ? <p className="text-copy-15">{t('land.screen.squareHolds', { area: areaWords(square, t) })}</p> : null}
           </div>
           <LandPlan
             fit={fit}
+            pieces={pieces}
             houses={list.map((house) => ({ id: house.id, name: houseLabel(config, house.id, t), birdType: house.birdType }))}
             openHouseId={config.id}
             onOpenHouse={(id) => act([{ action: 'openHouse', to: id }])}
           />
-          <Button kind="plain" onClick={() => make([{ action: 'landArea', to: null }])}>
-            {t('land.screen.removeLand')}
-          </Button>
+          {removing && goesToo.length > 0 ? (
+            <div role="group" aria-labelledby="land-remove-words" data-testid="land-remove-ask" className={`space-y-2 ${CUT_BOX}`}>
+              <p id="land-remove-words" className="break-words font-semibold">{t('land.screen.removeAlso', { list: goesToo.join(', ') })}</p>
+              <div className="flex flex-wrap gap-2">
+                <Button kind="plain" onClick={removeLand}>{t('land.screen.removeAll')}</Button>
+                <Button id="land-remove-cancel" kind="quiet" onClick={() => setRemoving(false)}>{t('land.cost.cancel')}</Button>
+              </div>
+            </div>
+          ) : (
+            <Button id="land-remove" kind="plain" onClick={(event) => (goesToo.length > 0 ? setRemoving(true) : removeLand(event))}>
+              {t('land.screen.removeLand')}
+            </Button>
+          )}
         </>
       ) : (
         <p className="rounded-2xl bg-secondary p-4 text-copy-16">{t('land.view.noLand')}</p>

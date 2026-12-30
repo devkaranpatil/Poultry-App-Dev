@@ -8,7 +8,7 @@
 
 const { z } = require("zod");
 const { readLand } = require("../services/poultry/landFit");
-const { HOUSE_FIELDS, LAND_FIELDS, LAND_LIMITS, MAX_HOUSES, MAX_HOUSE_NO, PLACE_FIELDS, cleanHouseName, houseIdProblem, isHouseId, isPlain, landProblem, normalizeFarmLand, pick } = require("./houseRules");
+const { HOUSE_FIELDS, LAND_FIELDS, LAND_LIMITS, LOAN_FREQUENCIES, LOAN_RULES, MAX_HOUSES, MAX_HOUSE_NO, PLACE_FIELDS, cleanHouseName, houseIdProblem, isHouseId, isPlain, landProblem, normalizeFarmLand, pick } = require("./houseRules");
 
 const MAX_NAME_LENGTH = 120;
 const MAX_DESCRIPTION_LENGTH = 500;
@@ -61,7 +61,9 @@ const houseLabel = {
 /** The farmer's land (src/types/land.ts FarmLand); the area follows from two known sides. */
 const landSide = z.number().min(LAND_LIMITS.side.min).max(LAND_LIMITS.side.max).optional();
 const savedLand = z
-  .object({ areaSqm: z.number().min(LAND_LIMITS.areaSqm.min).max(LAND_LIMITS.areaSqm.max), lengthM: landSide, widthM: landSide, reservedSqm: z.number().min(0).max(LAND_LIMITS.areaSqm.max).optional() })
+  .object({ areaSqm: z.number().min(LAND_LIMITS.areaSqm.min).max(LAND_LIMITS.areaSqm.max), lengthM: landSide, widthM: landSide, reservedSqm: z.number().min(0).max(LAND_LIMITS.areaSqm.max).optional(),
+    // Lists and figures that landProblem alone reads: it counts a list before looking into it.
+    parts: z.unknown().optional(), uses: z.unknown().optional(), manureToCropsPct: z.unknown().optional(), waterLitresPerHour: z.unknown().optional() })
   .superRefine((land, context) => {
     const problem = landProblem(land);
     if (problem) context.addIssue({ code: "custom", message: problem });
@@ -129,11 +131,8 @@ const savedConfig = z
       // The farmer's own prices and loan terms; what is missing follows the usual ones.
       assumptions: poultryAssumptions.unwrap(),
       loanTerms: z.object({
-        loanSharePct: finite.min(0).max(100),
-        interestPct: finite.min(0).max(30),
-        tenureYears: finite.min(1).max(15),
-        moratoriumMonths: finite.min(0).max(36),
-        frequency: z.enum(["monthly", "quarterly", "half-yearly"]),
+        ...Object.fromEntries(Object.entries(LOAN_RULES).map(([field, { min, max }]) => [field, finite.min(min).max(max)])),
+        frequency: z.enum(LOAN_FREQUENCIES),
       }),
     },
     { error: (issue) => (issue.input === undefined ? "Configuration payload is required" : "Configuration payload must be an object") }
@@ -276,7 +275,25 @@ const farmBargainRequest = z.object({
 });
 
 // The guide's open question goes back and forth with the browser, so nothing of the talk is stored here.
-const spokenAction = z.object({ action: z.string().max(40), to: z.union([z.string().max(80), z.number().finite()]).optional(), by: z.number().finite().optional() });
+/** The two actions that take a whole list of land, with the name the list has in the land. */
+const LAND_LISTS = { landParts: "parts", landUses: "uses" };
+const actionValue = z.union([z.string().max(80), z.number().finite()]);
+/** A list, or what is wrong with it: houseRules counts it before reading it, and keeps only its own fields. */
+function readLandList(field, list) {
+  const most = LAND_LIMITS.areaSqm.max;
+  const land = { areaSqm: most, reservedSqm: most, [field]: list };
+  return landProblem(land) ? null : (normalizeFarmLand(land)[field] ?? []);
+}
+const spokenAction = z
+  .object({ action: z.string().max(40), to: z.unknown().optional(), by: z.number().finite().optional() })
+  .transform((said, context) => {
+    const field = Object.prototype.hasOwnProperty.call(LAND_LISTS, said.action) ? LAND_LISTS[said.action] : null;
+    if (said.to === undefined || (!field && actionValue.safeParse(said.to).success) || (field && said.to === null)) return said;
+    const list = field && Array.isArray(said.to) ? readLandList(field, said.to) : null;
+    if (list) return { ...said, to: list };
+    context.addIssue({ code: "custom", message: "An action of the question has a value that cannot be" });
+    return z.NEVER;
+  });
 const openQuestion = z.object({
   id: z.string().max(40),
   expects: z.string().max(40).optional(),

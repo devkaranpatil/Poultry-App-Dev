@@ -11,9 +11,9 @@ const { CHOICES, UNITS, words } = require("./orderWords");
 const { numbersAsDigits, tidy } = require("./spokenNumbers");
 const { readLand: spokenLand, withoutGoal } = require("./talk");
 const { flockSize, spaceFor } = require("./flock");
-const { fitOnLand, mostBirds, readLand, size } = require("./poultry/landFit");
+const { fitOnLand, mayHold, mostBirds, readLand, size } = require("./poultry/landFit");
 const { defaultAssumptions } = require("./poultry/production");
-const { landNeededSqm, layoutSheds } = require("./poultry/shedLayout");
+const { layoutSheds } = require("./poultry/shedLayout");
 const { clientConfig, figures, scenarioSetup } = require("./whatIf");
 
 const MAX_ACRES = 500;
@@ -121,24 +121,29 @@ function mostBeside(land, config, { birdType, housingSystem, maxShedLengthM = LI
   return best;
 }
 
-/** The smallest square plot that holds every house with the open one as given, in whole sq m; null when none is found. */
-function squareNeeded(config, land, shape) {
-  const reservedSqm = land?.reservedSqm ?? 0;
-  const { birdType, housingSystem } = shape;
-  const [open, ...others] = footprintsOf(shape);
-  if (others.length === 0) return landNeededSqm({ birds: open.birds, birdType, housingSystem, stockingDensity: shape.stockingDensity }, land);
-  const houses = [open, ...others];
-  const fits = (side) => fitsOn({ areaSqm: side * side, reservedSqm }, houses);
-  let high = Math.sqrt(reservedSqm) + 100;
+/**
+ * The smallest square plot that holds the sheds of `shape` (a farm's config) as they are, with the kept ground in it, in
+ * whole sq m; null when no square holds them. The arithmetic of squarePlotSqm in src/lib/farmLand.ts, step for step (a
+ * test keeps the two equal): the guide and the screens name one shortage.
+ */
+function squareNeeded(shape, land) {
+  const reservedSqm = land?.reservedSqm;
+  const houses = footprintsOf(shape);
+  // A square too small for the sheds' own ground is not tried: the same answers, far sooner.
+  const fits = (areaSqm) => mayHold({ areaSqm, reservedSqm }, houses) && fitOnLand({ areaSqm, reservedSqm }, houses).fits;
   let low = 0;
-  for (let i = 0; i < 8 && !fits(high); i++) [low, high] = [high, high * 2];
-  if (!fits(high)) return null;
-  for (let i = 0; i < 14 && high - low > 0.5; i++) {
-    const middle = (low + high) / 2;
-    if (fits(middle)) high = middle;
-    else low = middle;
+  let high = Math.sqrt((reservedSqm ?? 0) + 100);
+  for (let i = 0; i < 20 && !fits(high * high); i++) [low, high] = [high, high * 2];
+  if (!fits(high * high)) return null;
+  while (high - low > 0.1) {
+    const side = (low + high) / 2;
+    if (fits(side * side)) high = side;
+    else low = side;
   }
-  return Math.ceil(high * high);
+  let areaSqm = Math.ceil(high * high);
+  // Fit is not smooth where the edge changes, so the answer is checked and stepped up until it holds.
+  for (let i = 0; i < 100 && !fits(areaSqm); i++) areaSqm = Math.ceil(areaSqm * 1.005);
+  return areaSqm;
 }
 
 /** Said when the ground the farmer keeps for other uses is why these houses cannot be placed. */
@@ -371,7 +376,7 @@ function fitLand(about, wish, land) {
     facts.push(kept && fact("kept-ground", { sqm: land.reservedSqm, ...(holds ? { holds: true } : {}) }));
   }
   if (!over && !holds) {
-    const needSqm = squareNeeded(config, land, { ...config, birdType, housingSystem, stockingDensity: own, ...usual });
+    const needSqm = squareNeeded({ ...config, birdType, housingSystem, stockingDensity: own, ...usual }, land);
     if (needSqm !== null) facts.push(fact("land-needed", { needSqm, haveSqm: land.areaSqm }));
   }
   return offerFarms(about, land, found.proposals, [...facts, keepsFewer(about, found.proposals), spaceFact(birdType, housingSystem, own)], same ? "fill" : "none");
@@ -426,8 +431,11 @@ function fill(about, land, isShort, limit) {
   // Which land this is about: the newest the farmer gave, which may be a talk's or the farm's.
   const facts = [fact("for-land", { areaSqm: land.areaSqm })];
   if (!fit.fits) {
-    const needSqm = squareNeeded(config, land, config);
-    if (needSqm !== null) facts.push(fact("land-short", { needSqm, haveSqm: land.areaSqm }));
+    const needSqm = squareNeeded(config, land);
+    // "The shape of your land" is said of a smaller need, and only where a square of this land's area holds the sheds.
+    const isShape = needSqm !== null && needSqm <= land.areaSqm;
+    const squareHolds = () => fitOnLand({ areaSqm: land.areaSqm, reservedSqm: land.reservedSqm }, footprintsOf(config)).fits;
+    if (needSqm !== null && (!isShape || squareHolds())) facts.push(fact("land-short", { needSqm, haveSqm: land.areaSqm }));
     facts.push(fact("now-misfit"), keptFact(land, footprintsOf(config)));
   }
   const { proposals, stoppedBy } = choices(about, land, limit);
@@ -504,7 +512,7 @@ function landNeed(about, { birds: asked, ...wish }) {
   const housingSystem = housingFor(birdType, config.housingSystem);
   const stockingDensity = ownSpace(config, birdType, housingSystem);
   const { shedCount, length, width } = layoutSheds({ birds: asked, birdType, housingSystem, stockingDensity, land: null });
-  const needSqm = squareNeeded(config, landFor(null, config), { ...config, birdType, housingSystem, stockingDensity, shedCount, length, width });
+  const needSqm = squareNeeded({ ...config, birdType, housingSystem, stockingDensity, shedCount, length, width }, landFor(null, config));
   if (needSqm === null) return tell([fact("no-choice")]);
   return tell([fact("land-need", { asked, bird: birdType, needSqm }), (config.others?.length ?? 0) > 0 && fact("with-others"), spaceFact(birdType, housingSystem, stockingDensity), fact("not-counted")]);
 }
@@ -541,6 +549,9 @@ function answerWish(about, wish, words) {
   if (wish.kind === "more-profit") return moreProfit(about, wish, land);
   return fill(about, land, wish.kind === "land-short");
 }
+
+/** What is said of a land that is short (services/landCostTalk.js adds the ways of getting more ground to it). */
+const answerLandShort = (about, wish, words) => answer(about, wish ?? { kind: "land-short" }, words);
 
 /** "Remove my land", said as the whole sentence: the land the farm keeps is taken away; the order can be undone. */
 const REMOVE_LAND = /^(?:(?:please )?(?:remove|delete) (?:my |the )?land(?: please)?|(?:meri |majhi |mazi )?(?:zameen|zamin|jameen|jamin) (?:hata(?: ?d[oe]|o)|kadh(?:a|un taka))|(?:मेरी )?(?:ज़मीन|जमीन) (?:हटाओ|हटा दो|हटा दीजिए)|(?:माझी )?जमीन (?:काढा|काढून टाका|काढून टाक))$/;
@@ -627,4 +638,4 @@ function landBeyondLimit({ text, question }) {
   return problem?.id === "land-too-big" ? tell([problem]) : null;
 }
 
-module.exports = { answerLandAsked, answerLandWish, landBeyondLimit, refillLand };
+module.exports = { answerLandAsked, answerLandShort, answerLandWish, landBeyondLimit, landLimit, refillLand, squareNeeded };

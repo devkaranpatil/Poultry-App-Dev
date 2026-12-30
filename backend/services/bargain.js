@@ -12,6 +12,7 @@ const { numbersAsDigits } = require("./spokenNumbers");
 const { layoutSheds } = require("./poultry/shedLayout");
 const { readLand, shapeFor } = require("./poultry/landFit");
 const { fitsOn, search, withPlacings } = require("./placings");
+const { keepLandExtras } = require("../validators/houseRules");
 const { flockSize, floorAreaFor, spaceFor } = require("./flock");
 
 const MIN_BIRDS = 20;
@@ -34,13 +35,14 @@ function footprintsOf(config) {
 
 /**
  * The land a farm is worked out on: what was said, else the farm's own. Ground the farm keeps for other uses stays kept
- * on land said afresh, as it does when that land is set on the farm.
+ * on land said afresh, as it does when that land is set on the farm, and so do its leased and bought pieces, the uses
+ * of the kept ground, and what goes with them: farms worked out on this land count them as the farm does.
  */
 function landFor(said, config) {
   const read = readLand(said);
-  if (!read) return readLand(config.land);
+  if (!read) return keepLandExtras(readLand(config.land), config.land);
   const kept = read.reservedSqm ?? config.land?.reservedSqm;
-  return kept > 0 ? { ...read, reservedSqm: Math.min(kept, read.areaSqm) } : read;
+  return keepLandExtras(kept > 0 ? { ...read, reservedSqm: Math.min(kept, read.areaSqm) } : read, config.land);
 }
 
 /** Whether every house of the farm can be placed; null when the land is not known. */

@@ -1,9 +1,11 @@
+import { asTyped } from '@/lib/farmLand';
 import type { useI18n } from '@/context/I18nContext';
 import { formatNumber } from '@/lib/format';
 import { houses } from '@/lib/shedGroups';
 import { SQM_PER_GUNTHA, SQM_PER_SQFT } from '@/lib/startAnswers';
 import type { FarmFact } from '@/services/calculation.service';
 import { optionKey, type FarmConfig } from '@/types/farm';
+import { costFactText, isShownOnly } from './landCostText';
 import { rupees } from './words';
 
 /** The guide's words about land, space and houses: the server sends what it found (backend/services/landTalk.js). */
@@ -38,7 +40,8 @@ export function landSaidIn(facts: FarmFact[] | undefined): LandSaid | null {
   return unit && sqm ? { sqm, unit } : null;
 }
 
-export function areaText(sqm: number, t: TranslateFn, unit: LandUnit = unitBySize(sqm)): string {
+export function areaText(area: number, t: TranslateFn, unit: LandUnit = unitBySize(area)): string {
+  const sqm = asTyped(area);
   if (unit === 'sqft') return t('land.area.sqft', { n: landNumber(sqm / SQM_PER_SQFT < 1 ? sqm / SQM_PER_SQFT : Math.round(sqm / SQM_PER_SQFT)) });
   if (unit === 'guntha') {
     const guntha = landNumber(sqm / SQM_PER_GUNTHA);
@@ -77,6 +80,7 @@ function factText(fact: FarmFact, t: TranslateFn, unit?: LandUnit): string {
   const n = (key: string) => formatNumber(Number(fact[key]));
   const bird = () => t(optionKey('bird', String(fact.bird)));
   const sizes = () => ({ sheds: n('sheds'), length: n('lengthM'), width: n('widthM') });
+  if (fact.id.startsWith('cost-')) return costFactText(fact, t, area);
   switch (fact.id) {
     case 'space': {
       const source = t(`land.source.${String(fact.source)}`);
@@ -158,6 +162,27 @@ function factText(fact: FarmFact, t: TranslateFn, unit?: LandUnit): string {
 const SHOWN_ONLY = new Set(['not-counted', 'assumed-square']);
 
 /**
+ * Marathi ends a noun before "वर": "10 गुंठ्यांवर", not "10 गुंठे वर", and a crop added takes its own gender. The words
+ * are put together from a sentence and an area or a crop, so it is mended afterwards; other languages have none of these.
+ */
+export const marathiCases = (text: string) =>
+  text
+    .replace(/गुंठे ?(?=(?:वर|वरून|वरील)(?![\u0900-\u097f]))/g, 'गुंठ्यां')
+    .replace(/गुंठा ?(?=(?:वर|वरून|वरील)(?![\u0900-\u097f]))/g, 'गुंठ्या')
+    .replace(/(मका|भात|ऊस|भुईमूग|कापूस|उडीद|तीळ|रस्ता) जोडले/g, '$1 जोडला')
+    .replace(/(ज्वारी|नाचणी) जोडले/g, '$1 जोडली');
+
+/** The Hindi verb takes the gender of the crop or use before it: "फसल ... नहीं रहेगी". */
+const FEMININE = '(फसल|मूंगफली|ज्वार|रागी|कपास)';
+const hindiGenders = (text: string) =>
+  text
+    .replace(new RegExp(`${FEMININE} जोड़ा।`, 'g'), '$1 जोड़ी।')
+    .replace(new RegExp(`${FEMININE} अब आपके फार्म में नहीं रहेगा`, 'g'), '$1 अब आपके फार्म में नहीं रहेगी')
+    .replace(new RegExp(`${FEMININE} ([^।]*घटकर [^।]*)होगा`, 'g'), '$1 $2होगी');
+
+export const mendGrammar = (text: string) => hindiGenders(marathiCases(text));
+
+/**
  * What was found, as it is shown and as it is read aloud. `after` (a question, say) is both. What is only shown comes
  * last, so what is spoken stays the start of what is written and the words light up where they are.
  */
@@ -165,18 +190,18 @@ export function factsSaid(facts: FarmFact[] | undefined, t: TranslateFn, after =
   const unit = unitOf(facts, known);
   const spoken: string[] = [];
   const shown: string[] = [];
-  // The note on a long thin plot follows the size of the square one.
-  const shape = t('land.fact.shape');
   for (const fact of facts ?? []) {
-    const said = factText(fact, t, unit);
-    if (SHOWN_ONLY.has(fact.id)) shown.push(said);
-    else if (said.endsWith(shape)) {
-      spoken.push(said.slice(0, -shape.length).trim());
-      shown.push(shape);
-    } else spoken.push(said);
+    // A section of the law is read on the screen, never aloud: said after the rest, with what it is the section of.
+    const section = fact.id === 'cost-warn' && fact.spoken && fact.section ? String(fact.section) : null;
+    const { section: _, ...bare } = fact;
+    const said = factText(section ? (bare as FarmFact) : fact, t, unit);
+    (SHOWN_ONLY.has(fact.id) || isShownOnly(fact) ? shown : spoken).push(said);
+    if (section) shown.push(t(`land.talk.sectionOf.${String(fact.warn)}`, { section }));
   }
-  const aloud = [...spoken, after].filter(Boolean).join(' ');
-  return { text: [aloud, ...shown].filter(Boolean).join(' '), aloud, unit };
+  // A question with rules shown after it stands on its own, not buried among them.
+  const apart = after && shown.length > 0 ? '\n\n' : ' ';
+  const aloud = mendGrammar([spoken.filter(Boolean).join(' '), after].filter(Boolean).join(apart));
+  return { text: [aloud, mendGrammar(shown.filter(Boolean).join(' '))].filter(Boolean).join(apart), aloud, unit };
 }
 
 /** Everything found, as it is shown. */

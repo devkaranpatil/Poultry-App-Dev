@@ -12,7 +12,7 @@ const { HOUSE_FIELDS, MAX_HOUSES, PLACE_FIELDS, cleanHouseName, fillHouseIds, ho
 const { POULTRY_ASSUMPTION_FIELDS } = require("../../validators/requestSchemas");
 const { calculateShedCost, nabardComparison, shedVolume, productOf, defaultPrices } = require("./costModel");
 const { assessHeatStress } = require("./heatStress");
-const { defaultAssumptions, computePoultryReturns, batchCalendar } = require("./production");
+const { defaultAssumptions, computePoultryReturns, batchCalendar, manureIncomePerYear } = require("./production");
 
 const LIMITS = require("../../../shared/poultry-limits.json");
 
@@ -232,14 +232,37 @@ function kindResults(config, result, options) {
   return [{ config, result }, ...others];
 }
 
-/** The farm with all its sheds. There is no break-even price: eggs and kilos have none in common. */
-function wholeFarm(kindsWithResults) {
+/** The money the land adds to and takes from the farm's year, or null when it has none. */
+function landMoney(land, kindsWithResults) {
+  if (!land) return null;
+  const total = (items, field) => (items ?? []).reduce((all, item) => all + (item[field] ?? 0), 0);
+  const manure = kindsWithResults.reduce(
+    (all, { config, result }) => all + manureIncomePerYear({ birdType: config.birdType, flockSize: result.flock.birds, assumptions: result.assumptions }),
+    0
+  );
+  const money = {
+    rentInrPerYear: total(land.parts, "rentInrPerYear"),
+    cropProfitInrPerYear: total(land.uses, "profitInrPerYear"),
+    manureKeptInrPerYear: (manure * (land.manureToCropsPct ?? 0)) / 100,
+    priceInr: total(land.parts, "priceInr"),
+  };
+  return Object.values(money).some((value) => value > 0) ? money : null;
+}
+
+/**
+ * The farm with all its sheds and the money of its land, which is counted here and nowhere else. There is no
+ * break-even price: eggs and kilos have none in common. `kinds` is empty on a farm of one house.
+ */
+function wholeFarm(kindsWithResults, land) {
   const [open] = kindsWithResults;
   const kinds = kindsWithResults.map((each) => kindOf(each.config, each.result));
   const financedCost = sum(kinds, "financedCost");
   // The subsidy the farmer counts on is the farm's; it is written with the prices of the open sheds.
   const subsidyAmount = Math.min(Math.max(0, Number(open.result.assumptions.subsidyInr) || 0), financedCost);
-  const annualProfit = sum(kinds, "annualProfit");
+  // Crops bring money in, manure kept for them is no longer sold, and rent is one more running cost.
+  const annualRevenue = sum(kinds, "annualRevenue") + (land ? land.cropProfitInrPerYear - land.manureKeptInrPerYear : 0);
+  const annualOperatingCost = sum(kinds, "annualOperatingCost") + (land ? land.rentInrPerYear : 0);
+  const annualProfit = land ? annualRevenue - annualOperatingCost : sum(kinds, "annualProfit");
   const netInvestment = financedCost - subsidyAmount;
   const capitalCost = sum(kinds, "capitalCost");
   const projectCost = sum(kinds, "projectCost");
@@ -255,18 +278,21 @@ function wholeFarm(kindsWithResults) {
       capitalCost: financedCost,
       subsidyAmount,
       netInvestment,
-      annualRevenue: sum(kinds, "annualRevenue"),
-      annualOperatingCost: sum(kinds, "annualOperatingCost"),
+      annualRevenue,
+      annualOperatingCost,
       annualProfit,
       paybackYears: annualProfit > 0 ? netInvestment / annualProfit : null,
     },
-    kinds,
+    kinds: kinds.length > 1 ? kinds : [],
+    // The price of bought ground is in no other figure: the land keeps its value, so payback is told both ways.
+    ...(land ? { land: { ...land, paybackYearsWithLand: annualProfit > 0 ? (netInvestment + land.priceInr) / annualProfit : null } } : {}),
   };
 }
 
 /**
  * Validates raw input and runs the full calculation. Returns { errors } on invalid input, otherwise { config, result }.
- * `result` is that of the open house; on a farm of several it has the totals in `farm`, and `kinds` holds each house's own.
+ * `result` is that of the open house. On a farm of several, or when the land has money, `farm` holds the whole farm's
+ * totals; on a farm of several `kinds` is returned with each house's own result.
  * @param {object} input
  * @param {object} [assumptions]
  * @param {{ bankFinanced?: boolean }} [options]
@@ -280,7 +306,7 @@ function runPoultryCalculation(input, assumptions, options) {
   const result = buildPoultryResult(config, assumptions, options);
   if (config.others) {
     const kinds = kindResults(config, result, options);
-    result.farm = wholeFarm(kinds);
+    result.farm = wholeFarm(kinds, landMoney(config.land, kinds));
     // The distances depend on all the birds of a farm, not on those of one shed.
     result.siting = sitingRulesFor(result.farm.birds, { bankFinanced: options?.bankFinanced ?? true });
     // An order's unit is a flock and not a building: the houses of one bird are one project.
@@ -291,6 +317,9 @@ function runPoultryCalculation(input, assumptions, options) {
     }
     return { config, result, kinds };
   }
+  const own = [{ config, result }];
+  const land = landMoney(config.land, own);
+  if (land) result.farm = wholeFarm(own, land);
   return { config, result };
 }
 

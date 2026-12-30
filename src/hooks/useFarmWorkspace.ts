@@ -1,7 +1,7 @@
 import { useState, useCallback, useEffect, useMemo, useRef, type Dispatch, type SetStateAction } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { DEFAULT_CONFIG, FarmConfig, CalculationResult, normalizeFarmConfig, clampDimension, optionKey } from '@/types/farm';
-import { calculationKey, useFarmCalculations } from '@/hooks/useFarmCalculations';
+import { CALC_ERROR, calculationKey, isCalculationErrorKey, useFarmCalculations } from '@/hooks/useFarmCalculations';
 import { toast } from '@/components/ui/sonner';
 import type { FarmBase } from '@/context/FarmWorkspaceContext';
 import { useFarmHistory, type FarmUndo } from '@/hooks/useFarmHistory';
@@ -11,15 +11,15 @@ import { newChat, useAiAssistant, type AiAssistant } from '@/hooks/useAiAssistan
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useFarmAutosave, type FarmAutosave } from '@/hooks/useFarmAutosave';
 import { closeOpenFarm, sendLeftover } from '@/lib/farmSync';
-import { loadOpenFarm, type OpenFarm } from '@/lib/openFarm';
+import { loadOpenFarm, ownLoan, ownPrices, type OpenFarm } from '@/lib/openFarm';
 import { clearGuestFarm, loadGuestFarm, numbersOnly, saveGuestFarm, type GuestWelcome } from '@/lib/guestFarm';
 import { SHARE_PARAM, buildShareUrl, clearDraft, decodeShareParam, loadDraft, saveDraft } from '@/lib/configPersistence';
 import { DEMO_FARM } from '@/lib/demoFarm';
 import { buildShareMessage, whatsappUrl } from '@/lib/shareText';
 import { clearEstimateHandoff, peekEstimateHandoff } from '@/lib/estimateHandoff';
 import { defaultPoultryAssumptions, type PoultryAssumptions, type PoultryReturns } from '@/lib/poultryFinance';
-import { isMixed } from '@/lib/shedGroups';
-import { farmTotals } from '@/lib/farmTotals';
+import { houses, isMixed } from '@/lib/shedGroups';
+import { farmFinancials, farmTotals } from '@/lib/farmTotals';
 import { poultryLoanTerms, type LoanTerms } from '@/lib/loan';
 import { clampAssumptions } from '@/lib/inputLimits';
 import { applyActions, patchActions, type ActionResult, type FarmAction } from '@/lib/farmActions';
@@ -41,6 +41,9 @@ const isUnsizedConfig = (config: FarmConfig) =>
 
 /** A new shed nobody has touched yet: it is not a draft worth keeping or offering back (audit F13). */
 export const isBlankConfig = (config: FarmConfig) => JSON.stringify(config) === JSON.stringify(EMPTY_CONFIG);
+
+/** After the connection returns: how long after a try that failed the next one is made. There are no more after these. */
+const RETRY_AFTER_MS = [3000, 10_000];
 
 /** Debounce before results refresh automatically after an edit. */
 const AUTO_CALCULATE_DELAY_MS = 600;
@@ -150,6 +153,10 @@ export interface FarmWorkspace {
   retry: () => void;
   /** When the figures shown were saved, if they come from this browser because there is no connection; else null. */
   offlineFiguresFrom: number | null;
+  /** The last figures worked out for this farm, open house and birds, for a page that keeps them while a change waits for the internet. */
+  lastResult: CalculationResult | null;
+  /** The last try found no connection, and no figures have been worked out since. */
+  waitingForNet: boolean;
   ai: AiAssistant;
   share: () => Promise<void>;
   savedOpen: boolean;
@@ -161,6 +168,13 @@ export interface FarmWorkspace {
   autosave: FarmAutosave;
   /** Write a change still waiting to be saved now (before the hand-off to the account is stamped). */
   flushSave: () => void;
+}
+
+/** Whether the link holds, or the farm has, anything of the farmer's own: land, house names, prices or loan terms. */
+function holdsOwnFigures({ config, assumptions, loanTerms }: FarmState): boolean {
+  const named = [config, ...(config.others ?? [])].some((shed) => Boolean(shed.name));
+  const prices = Object.keys(ownPrices(config, assumptions)).length > 0 || (config.others ?? []).some((shed) => Object.keys(shed.prices).length > 0);
+  return config.land !== undefined || named || prices || ownLoan(config, loanTerms) !== null;
 }
 
 /**
@@ -203,7 +217,7 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
   // The siting rules the farmer has confirmed on the Site step; the report warns about the rest.
   const [sitingTicks, setSitingTicks] = useState<Record<string, boolean>>({});
 
-  const { calculate, isLoading, result, error: calculationError, lastCalculatedKey, savedAt } = useFarmCalculations();
+  const { calculate, isLoading, result, error: calculationError, lastCalculatedKey, savedAt, lastGood, offline, failures } = useFarmCalculations();
   // A result belongs to a setup and the assumptions it was worked out with: editing a price recalculates too.
   const currentConfigKey = calculationKey(config, assumptions);
   const hasFreshResult = lastCalculatedKey === currentConfigKey;
@@ -211,6 +225,9 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
   const activeCalculationError = hasFreshResult ? calculationError : null;
   // Figures from this browser's store because there was no connection (item 18): when they were saved.
   const offlineFiguresFrom = hasFreshResult ? savedAt : null;
+
+  // Whose figures: the farm (a whole other one taking its place counts), its place, the open house, and every house's birds.
+  const figuresOf = JSON.stringify([restoredConfigVersion, config.state, config.district, config.id, houses(config).map(({ id, birdType }) => [id, birdType])]);
 
   // The page showing now: a child page may move on before the share link is cleared.
   const pathRef = useRef(location.pathname);
@@ -345,47 +362,85 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
   const displayedResult = activeResult ?? (isRefreshing && !calculationError ? result : null);
 
   const retry = useCallback(() => {
-    void calculate(config, assumptions);
-  }, [config, assumptions, calculate]);
+    void calculate(config, assumptions, figuresOf);
+  }, [config, assumptions, figuresOf, calculate]);
 
-  // Back online with saved figures on screen: work them out again.
+  // Back online with saved figures on screen, or with a change not yet worked out: work them out again.
+  const stale = offlineFiguresFrom !== null || activeCalculationError === CALC_ERROR.offline;
+  const triesLeft = useRef<number[]>([]);
   useEffect(() => {
-    if (offlineFiguresFrom === null) return;
-    const onOnline = () => retry();
+    if (!stale) return;
+    const onOnline = () => {
+      triesLeft.current = [...RETRY_AFTER_MS];
+      retry();
+    };
     window.addEventListener('online', onOnline);
     return () => window.removeEventListener('online', onOnline);
-  }, [offlineFiguresFrom, retry]);
+  }, [stale, retry]);
+  // The connection is often not quite back when the browser says so: a try that failed is made again, twice at most.
+  const failedAgain = !isLoading && (offlineFiguresFrom !== null || (activeCalculationError !== null && isCalculationErrorKey(activeCalculationError)));
+  const worked = activeResult !== null && offlineFiguresFrom === null;
+  useEffect(() => {
+    if (worked) triesLeft.current = [];
+    if (!failedAgain || triesLeft.current.length === 0) return;
+    const timer = window.setTimeout(() => {
+      triesLeft.current.shift();
+      retry();
+    }, triesLeft.current[0]);
+    return () => window.clearTimeout(timer);
+  }, [failedAgain, failures, worked, retry]);
 
   // Keep insights in step with the configuration once it is complete and valid.
   useEffect(() => {
     if (!isVisualizerReady || hasFreshResult) return;
-    const timer = window.setTimeout(() => void calculate(config, assumptions), AUTO_CALCULATE_DELAY_MS);
+    const timer = window.setTimeout(() => void calculate(config, assumptions, figuresOf), AUTO_CALCULATE_DELAY_MS);
     return () => window.clearTimeout(timer);
     // currentConfigKey captures every change of the setup and the assumptions.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentConfigKey, isVisualizerReady, hasFreshResult, calculate]);
 
+  // The figures shown and the farm they are of, read when a link is made: a tap may come after the farm has changed.
+  const figures = useRef({ result: activeResult, of: currentConfigKey });
+  figures.current = { result: activeResult, of: currentConfigKey };
   const share = useCallback(async () => {
-    const url = buildShareUrl(config);
-    // The key figures travel with the link, so the message makes sense in a WhatsApp chat on its own.
-    const message = buildShareMessage({ t, config, result: activeResult, url });
-    const sendOnWhatsApp = { label: t('share.whatsapp'), onClick: () => window.open(whatsappUrl(message), '_blank', 'noopener') };
+    /** The link and its message, from the farm as it is at this moment. Nothing is awaited here. */
+    const made = () => {
+      const { config: now, assumptions: prices } = current();
+      const url = buildShareUrl(now);
+      const result = calculationKey(now, prices) === figures.current.of ? figures.current.result : null;
+      // The key figures travel with the link, so the message makes sense in a WhatsApp chat on its own.
+      return { url, message: buildShareMessage({ t, config: now, result, url }) };
+    };
+    const copy = async () => {
+      const { url, message } = made();
+      const sendOnWhatsApp = { label: t('share.whatsapp'), onClick: () => window.open(whatsappUrl(message), '_blank', 'noopener') };
+      try {
+        await navigator.clipboard.writeText(url);
+        toast.success(t('app.linkCopied'), { description: t('app.shareHint'), action: sendOnWhatsApp });
+      } catch {
+        toast.error(t('app.linkCopyFailed'), { description: url, action: sendOnWhatsApp });
+      }
+    };
     // On a phone, hand it to the phone's own share sheet (WhatsApp, SMS, email); elsewhere copy the link.
-    if (isMobile && typeof navigator.share === 'function') {
+    if (!isMobile || typeof navigator.share !== 'function') return copy();
+    // The browser opens the sheet only from a tap: nothing may be awaited before this call.
+    const openSheet = async () => {
+      const { url, message } = made();
       try {
         await navigator.share({ title: t('app.shareTitle'), text: message.slice(0, message.lastIndexOf(url)).trim(), url });
-        return;
       } catch (error) {
-        if ((error as Error)?.name === 'AbortError') return;
+        if ((error as Error)?.name !== 'AbortError') await copy();
       }
-    }
-    try {
-      await navigator.clipboard.writeText(url);
-      toast.success(t('app.linkCopied'), { description: t('app.shareHint'), action: sendOnWhatsApp });
-    } catch {
-      toast.error(t('app.linkCopyFailed'), { description: url, action: sendOnWhatsApp });
-    }
-  }, [config, t, isMobile, activeResult]);
+    };
+    // The phone's sheet does not say what the link holds, so a farm with anything of its own is told first.
+    if (!holdsOwnFigures(current())) return openSheet();
+    toast(t('app.shareHint'), {
+      id: 'share-hint',
+      duration: 30_000,
+      action: { label: t('app.share'), onClick: () => void openSheet() },
+      actionButtonStyle: { minHeight: 44, minWidth: 44 },
+    });
+  }, [t, isMobile, current]);
 
   const patchConfig = useCallback(
     (patch: Partial<FarmConfig>) => {
@@ -433,7 +488,7 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
   const ai = useAiAssistant({ token, config, assumptions, locale: language, farmKey });
 
   // Every figure comes from the server's calculation for this setup and these assumptions.
-  const financials = displayedResult?.returns ?? null;
+  const financials = displayedResult ? farmFinancials(displayedResult) : null;
   const [openedYear, setOpenedYear] = useState<number | null>(null);
   const freshYear = activeResult ? farmTotals(activeResult).returns.annualProfit : null;
   if (openedYear === null && freshYear !== null) setOpenedYear(freshYear);
@@ -476,6 +531,8 @@ export function useFarmWorkspace({ base = '/farm' }: { base?: FarmBase } = {}): 
     // What the page showed: only an error that belongs to the current setup.
     calculationError: activeCalculationError,
     offlineFiguresFrom,
+    lastResult: lastGood?.of === figuresOf ? lastGood.result : null,
+    waitingForNet: offline,
     retry,
     ai,
     share,

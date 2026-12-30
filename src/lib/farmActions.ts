@@ -1,7 +1,7 @@
 import FARM_ACTION_LIST from '../../shared/farm-actions.json';
 import limits from '../../shared/poultry-limits.json';
 import { withConfig, type FarmState } from '@/lib/farmState';
-import { LAND_LIMITS, MAX_HOUSES, areaOf, cleanHouseName, landKey } from '@/lib/houseRules';
+import { LAND_LIMITS, LAND_RANGES, MAX_HOUSES, MAX_PARTS, MAX_USES, SLACK_SQM, areaOf, areaTotal, cleanHouseName, fitAreas, landKey, readPart, readUse } from '@/lib/houseRules';
 import { flockSize, lengthForBirds } from '@/lib/flock';
 import { ASSUMPTION_LIMITS, LOAN_LIMITS, type Range } from '@/lib/inputLimits';
 import { PERIODS_PER_YEAR, normalizeLoanTerms, type LoanTerms } from '@/lib/loan';
@@ -24,7 +24,7 @@ import {
   type DimensionKey,
   type FarmConfig,
 } from '@/types/farm';
-import type { FarmLand } from '@/types/land';
+import type { FarmLand, LandPart, LandUse } from '@/types/land';
 
 interface ActionSpec {
   id: string;
@@ -42,7 +42,8 @@ export const FARM_ACTIONS = FARM_ACTION_LIST as ActionSpec[];
 /** One change: `to` a value, or `by` an amount for a number. */
 export interface FarmAction {
   action: string;
-  to?: string | number | null;
+  /** `landParts` and `landUses` take the whole list. */
+  to?: string | number | LandPart[] | LandUse[] | null;
   by?: number;
 }
 
@@ -55,8 +56,15 @@ export interface Refusal {
   suits?: Array<string | number>;
 }
 
-/** `reserveCut`: the ground kept for other uses was more than the land that is left, and is now all of it (sq m). */
-export type ActionResult = { ok: true; farm: FarmState; reserveCut?: { from: number; to: number } } | { ok: false; refusal: Refusal };
+/** Sq m before and after. */
+interface Cut { from: number; to: number }
+
+/**
+ * `reserveCut`: the ground kept for other uses is less than it was, because the land that is left is smaller or because
+ * the uses no longer fit it; `uses` is what they came to when they were cut. `partsCut`: the leased and bought pieces
+ * were more than the land that is left.
+ */
+export type ActionResult = { ok: true; farm: FarmState; reserveCut?: Cut & { uses?: Cut }; partsCut?: Cut } | { ok: false; refusal: Refusal };
 
 type Value = string | number;
 type Refuse = (reason: Refusal['reason'], more?: Pick<Refusal, 'limits' | 'suits'>) => ActionResult;
@@ -174,7 +182,7 @@ function choose(farm: FarmState, spec: ActionSpec, { to }: FarmAction, refuse: R
   if ((part as unknown as Record<string, unknown>)[spec.field] === to) return accept(farm);
   const values = choicesFor(spec.id, farm.config);
   const suits = values.filter((value) => !isLocked(spec.id, value, farm.config));
-  if (to === undefined || to === null || !values.includes(to)) return refuse('no-such-choice', { suits });
+  if (to === undefined || to === null || Array.isArray(to) || !values.includes(to)) return refuse('no-such-choice', { suits });
   if (!suits.includes(to)) return refuse('does-not-suit', { suits });
   return accept(put(farm, spec, to));
 }
@@ -223,6 +231,23 @@ function nameHouse(farm: FarmState, _spec: ActionSpec, { to }: FarmAction, refus
 }
 
 type LandSide = 'lengthM' | 'widthM';
+type LandList = 'parts' | 'uses';
+type LandNumber = 'areaSqm' | 'reservedSqm' | 'manureToCropsPct' | 'waterLitresPerHour' | LandSide;
+type LandField = LandNumber | LandList;
+
+const LISTS = { parts: { read: readPart, max: MAX_PARTS }, uses: { read: readUse, max: MAX_USES } };
+
+/** The whole list of leased and bought pieces, or of uses; null or an empty list takes it away. */
+function draftList(draft: LandDraft, field: LandList, { to }: FarmAction, refuse: Refuse): LandDraft | ActionResult {
+  const { [field]: _now, ...rest } = draft;
+  if (to === null) return rest as LandDraft;
+  if (!Array.isArray(to)) return refuse('no-such-choice');
+  const { read, max } = LISTS[field];
+  if (to.length > max) return refuse('outside-limits', { limits: { min: 0, max } });
+  const items = (to as unknown[]).map((item) => read(item, true));
+  if (items.some((item) => item === null)) return refuse('no-such-choice');
+  return (items.length > 0 ? { ...rest, [field]: items } : rest) as LandDraft;
+}
 const down = (value: number) => Math.floor(value * 100 + 1e-6) / 100;
 const up = (value: number) => Math.ceil(value * 100 - 1e-6) / 100;
 
@@ -237,47 +262,69 @@ function sideLimits(land: LandDraft, side: LandSide): Range {
 /** The land while a list of actions is carried out: an area of 0 is not known yet. */
 type LandDraft = FarmLand;
 
+const NUMBER_RANGES: Record<LandNumber, Range> = {
+  areaSqm: LAND_LIMITS.areaSqm,
+  reservedSqm: { min: 0, max: LAND_LIMITS.areaSqm.max },
+  lengthM: LAND_LIMITS.side,
+  widthM: LAND_LIMITS.side,
+  manureToCropsPct: LAND_RANGES.percent,
+  waterLitresPerHour: LAND_RANGES.waterLitresPerHour,
+};
+
 /**
- * One number of the land. Two sides make the area; an area said afterwards clears them. One side is kept beside the
+ * One number or list of the land. Two sides make the area; an area said afterwards clears them. One side is kept beside the
  * area as it was given. `to: null` takes away what the action sets, and for the area the whole land. Whether the
  * numbers go together is seen once, when the whole list is done (settleLand).
  */
 function draftLand(draft: LandDraft, spec: ActionSpec, action: FarmAction, refuse: Refuse): LandDraft | ActionResult {
-  const field = spec.field as keyof FarmLand;
+  if (spec.field === 'parts' || spec.field === 'uses') return draftList(draft, spec.field, action, refuse);
+  const field = spec.field as LandNumber;
   const { [field]: now, ...rest } = draft;
   if (action.to === null) return field === 'areaSqm' ? { areaSqm: 0 } : ({ areaSqm: 0, ...rest } as LandDraft);
-  const asked = numberFrom(action, now ?? (field === 'reservedSqm' ? 0 : NaN));
+  const asked = numberFrom(action, now ?? (field === 'reservedSqm' || field === 'manureToCropsPct' ? 0 : NaN));
   if (asked === null) return refuse('not-a-number');
   const value = round(asked, 2);
   if (value === now) return draft;
-  const range: Range = field === 'areaSqm' ? LAND_LIMITS.areaSqm : field === 'reservedSqm' ? { min: 0, max: LAND_LIMITS.areaSqm.max } : LAND_LIMITS.side;
+  const range: Range = NUMBER_RANGES[field];
   if (value < range.min || value > range.max) return refuse('outside-limits', { limits: { ...range } });
-  const { reservedSqm } = draft;
-  if (field === 'areaSqm') return { areaSqm: value, ...(reservedSqm === undefined ? {} : { reservedSqm }) };
+  if (field === 'areaSqm') {
+    const { lengthM: _length, widthM: _width, ...kept } = draft;
+    return { ...kept, areaSqm: value };
+  }
+  // A share of nothing is not kept.
+  if (field === 'manureToCropsPct' && value === 0) return rest as LandDraft;
   const next: LandDraft = { ...draft, [field]: value };
   return next.lengthM !== undefined && next.widthM !== undefined ? { ...next, areaSqm: areaOf(next.lengthM, next.widthM) } : next;
 }
 
 /** What a list of actions said of the land and did not take back: the area, the sides (the last one said is last) and the reserve. */
-interface LandAsked { last: FarmAction; areaSqm?: number; sides: { field: LandSide; metres: number; action: FarmAction }[]; reserve?: FarmAction }
+interface LandAsked { last: FarmAction; areaSqm?: number; sides: { field: LandSide; metres: number; action: FarmAction }[]; reserve?: FarmAction; parts?: FarmAction; uses?: FarmAction }
 
-function noteLand(asked: LandAsked | null, field: keyof FarmLand, action: FarmAction, draft: LandDraft): LandAsked {
+function noteLand(asked: LandAsked | null, field: LandField, action: FarmAction, draft: LandDraft): LandAsked {
   const isSet = action.to !== null;
   const before: LandAsked = { ...(asked ?? { sides: [] }), last: action };
   if (field === 'reservedSqm') return { ...before, reserve: isSet ? action : undefined };
   if (field === 'areaSqm') return isSet ? { ...before, areaSqm: draft.areaSqm } : { ...before, areaSqm: undefined, sides: [] };
+  if (field === 'parts' || field === 'uses') return { ...before, [field]: isSet ? action : undefined };
+  if (field === 'manureToCropsPct' || field === 'waterLitresPerHour') return before;
   const others = before.sides.filter((each) => each.field !== field);
   return { ...before, sides: isSet ? [...others, { field, metres: draft[field]!, action }] : others };
 }
 
-/** The farm with the land a list of actions came to. A reserve from before is cut to land that is now smaller, which is said. */
-function settleLand(farm: FarmState, drafted: LandDraft, { last, areaSqm: areaSaid, sides: said, reserve }: LandAsked): ActionResult {
+/**
+ * The farm with the land a list of actions came to. A reserve, pieces and uses from before are cut to land that is now
+ * smaller, which is said; ones asked for now that do not fit are refused.
+ */
+function settleLand(farm: FarmState, drafted: LandDraft, asked: LandAsked): ActionResult {
+  const { last, areaSqm: areaSaid, sides: said, reserve } = asked;
   const refuse = (action: FarmAction, reason: Refusal['reason'], limits?: Range): ActionResult => ({ ok: false, refusal: { action, reason, ...(limits ? { limits } : {}) } });
   const side = said[said.length - 1];
   // An area and one side said together are the land, whichever was said first and whatever the land was before.
-  const draft: LandDraft = areaSaid !== undefined && said.length === 1 ? { areaSqm: areaSaid, reservedSqm: drafted.reservedSqm, [side.field]: side.metres } : drafted;
-  const { areaSqm, reservedSqm = 0, ...sides } = draft;
-  if (areaSqm === 0) return Object.keys(sides).length > 0 || reservedSqm > 0 ? refuse(last, 'needs-land-area') : accept(putLand(farm, null));
+  const { lengthM: _length, widthM: _width, ...unsided } = drafted;
+  const draft: LandDraft = areaSaid !== undefined && said.length === 1 ? { ...unsided, areaSqm: areaSaid, [side.field]: side.metres } : drafted;
+  const { areaSqm, reservedSqm = 0, parts = [], uses = [], manureToCropsPct, waterLitresPerHour, ...sides } = draft;
+  const hasMore = Object.keys(sides).length > 0 || reservedSqm > 0 || parts.length > 0 || uses.length > 0 || manureToCropsPct !== undefined || waterLitresPerHour !== undefined;
+  if (areaSqm === 0) return hasMore ? refuse(last, 'needs-land-area') : accept(putLand(farm, null));
   // Two sides that make too much land are put right by the last one; an area left without them, by itself.
   const { min, max } = LAND_LIMITS.areaSqm;
   const hasBoth = sides.lengthM !== undefined && sides.widthM !== undefined;
@@ -289,8 +336,28 @@ function settleLand(farm: FarmState, drafted: LandDraft, { last, areaSqm: areaSa
   }
   if (reserve && reservedSqm > areaSqm) return refuse(reserve, 'outside-limits', { min: 0, max: areaSqm });
   const kept = Math.min(reservedSqm, areaSqm);
-  const land: FarmLand = { areaSqm, ...sides, ...(kept > 0 ? { reservedSqm: kept } : {}) };
-  return { ok: true, farm: putLand(farm, land), ...(kept < reservedSqm ? { reserveCut: { from: reservedSqm, to: kept } } : {}) };
+  if (asked.parts && areaTotal(parts) > areaSqm + SLACK_SQM) return refuse(asked.parts, 'outside-limits', { min: 0, max: areaSqm });
+  if (asked.uses && areaTotal(uses) > kept + SLACK_SQM) return refuse(asked.uses, 'outside-limits', { min: 0, max: kept });
+  const fittedParts = fitAreas(parts, areaSqm);
+  const fittedUses = fitAreas(uses, kept);
+  const land: FarmLand = {
+    areaSqm,
+    ...sides,
+    ...(kept > 0 ? { reservedSqm: kept } : {}),
+    ...(fittedParts.length > 0 ? { parts: fittedParts } : {}),
+    ...(fittedUses.length > 0 ? { uses: fittedUses } : {}),
+    ...(manureToCropsPct === undefined ? {} : { manureToCropsPct }),
+    ...(waterLitresPerHour === undefined ? {} : { waterLitresPerHour }),
+  };
+  const usesCut = fittedUses === uses ? undefined : { from: areaTotal(uses), to: areaTotal(fittedUses) };
+  // Uses are cut only when the kept ground has shrunk: by the land just now, or from what the farm kept before.
+  const keptBefore = kept < reservedSqm ? reservedSqm : (farm.config.land?.reservedSqm ?? 0);
+  return {
+    ok: true,
+    farm: putLand(farm, land),
+    ...(kept < reservedSqm || usesCut ? { reserveCut: { from: keptBefore, to: kept, ...(usesCut ? { uses: usesCut } : {}) } } : {}),
+    ...(fittedParts === parts ? {} : { partsCut: { from: areaTotal(parts), to: areaTotal(fittedParts) } }),
+  };
 }
 
 function putLand(farm: FarmState, land: FarmLand | null): FarmState {
@@ -322,7 +389,7 @@ export function applyActions(farm: FarmState, actions: FarmAction[]): ActionResu
       const land = draftLand(draft, spec, action, refuse);
       if ('ok' in land) return land;
       draft = land;
-      asked = noteLand(asked, spec.field as keyof FarmLand, action, draft);
+      asked = noteLand(asked, spec.field as LandField, action, draft);
       continue;
     }
     const result = handlerFor(spec)(next, spec, action, refuse);

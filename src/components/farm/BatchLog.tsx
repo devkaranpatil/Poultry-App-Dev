@@ -17,6 +17,8 @@ interface BatchLogProps {
   plannedBirds: number;
   /** The signed-in farmer's token; without one the card asks them to sign in. */
   token: string | null;
+  /** The farm's land has money that no batch counts. */
+  landLeftOut?: boolean;
 }
 
 type Field = 'placedOn' | 'birdsPlaced' | 'deaths' | 'feedKg' | 'soldKg' | 'eggs' | 'moneyInInr' | 'costsInr' | 'notes';
@@ -27,7 +29,7 @@ const today = () => new Date().toISOString().slice(0, 10);
  * Item 19 of docs/next-steps.md: after building, the farmer logs each batch and sees it beside the plan, measure by
  * measure. Kept on the server for signed-in farmers (it is their record), and in "Download my data".
  */
-export function BatchLog({ assumptions, returns, plannedBirds, token }: BatchLogProps) {
+export function BatchLog({ assumptions, returns, plannedBirds, token, landLeftOut = false }: BatchLogProps) {
   const { t } = useI18n();
   const eggs = returns.product === 'eggs';
   const [batches, setBatches] = useState<LoggedBatch[] | null>(null);
@@ -130,6 +132,7 @@ export function BatchLog({ assumptions, returns, plannedBirds, token }: BatchLog
       <div>
         <h2 className="font-display text-lg font-extrabold leading-snug text-foreground">{t('batchLog.title')}</h2>
         <p className="mt-1 text-copy-15 leading-relaxed text-muted-foreground">{t('batchLog.hint')}</p>
+        {landLeftOut ? <p className="mt-1 text-copy-15 leading-relaxed text-muted-foreground">{t('land.cost.notInBatch')}</p> : null}
       </div>
 
       <form className="grid gap-3 sm:grid-cols-2" onSubmit={(event) => void submit(event)}>

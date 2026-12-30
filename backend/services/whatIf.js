@@ -6,6 +6,7 @@
 const INDIA_LOCATIONS = require("../../shared/india-locations.json");
 const LIMITS = require("../../shared/poultry-limits.json");
 const { floorAreaFor } = require("./flock");
+const { landBreakEven } = require("./poultry/landCost");
 const { defaultAssumptions } = require("./poultry/production");
 const { NORMS } = require("../data/poultry/norms");
 
@@ -230,10 +231,12 @@ function applyChanges(rawConfig, extracted) {
 
 /**
  * The figures the chat quotes for one setup, all from the poultry calculator. The money is the whole farm's, also when
- * it has sheds of other birds; the birds and the break-even price are those of the open sheds.
+ * it has sheds of other birds; the birds and the break-even price are those of the open sheds, on a farm of one house with
+ * the money of its land in the price.
  */
 function figures(result) {
   const r = { ...result.returns, ...result.farm?.returns };
+  const breakEvenPrice = landBreakEven(result);
   return {
     birds: result.flock.birds,
     capitalCostInr: result.farm?.capitalCost ?? result.cost.capitalCost,
@@ -242,7 +245,7 @@ function figures(result) {
     netInvestmentInr: Math.round(r.netInvestment),
     annualProfitInr: Math.round(r.annualProfit),
     paybackYears: r.paybackYears !== null ? round1(r.paybackYears) : null,
-    breakEvenPrice: r.breakEvenPrice !== null ? Math.round(r.breakEvenPrice * 100) / 100 : null,
+    breakEvenPrice: breakEvenPrice !== null ? Math.round(breakEvenPrice * 100) / 100 : null,
     product: r.product,
   };
 }

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useI18n } from '@/context/I18nContext';
 import { formatINRCompact } from '@/lib/format';
@@ -7,18 +7,33 @@ import { sourceById } from '@/lib/poultrySources';
 import { cn } from '@/lib/utils';
 import { VACCINATION_NOTE, buildYearPlan, lowestBalance, vaccinationScheduleFor } from '@/lib/yearPlan';
 import type { BirdType } from '@/types/farm';
+import type { LandMoney } from '@/types/land';
 
 interface YearPlanProps {
   calendar: BatchDates[];
   returns: PoultryReturns;
   birdType: BirdType;
+  /** The money of the land, when it is in this year's figures. */
+  land?: LandMoney | null;
+  /** Said beside the cash: what of the land is in no figure. */
+  note?: ReactNode;
 }
 
 /** Item 20 of docs/next-steps.md: placements, vaccinations, sales and money, month by month for the first year. */
-export function YearPlan({ calendar, returns, birdType }: YearPlanProps) {
+export function YearPlan({ calendar, returns, birdType, land, note }: YearPlanProps) {
   const { t, language } = useI18n();
   const [startMonth, setStartMonth] = useState(() => new Date().getMonth());
-  const months = useMemo(() => buildYearPlan(calendar, returns, birdType), [calendar, returns, birdType]);
+  const rent = land?.rentInrPerYear ?? 0;
+  // When crop money is paid is not known, so each month takes its share. The manure kept for the crops is not sold: it
+  // is a share of a year's sales (the year's revenue has it taken off already), and each month loses that share.
+  const crops = land?.cropProfitInrPerYear ?? 0;
+  const kept = land?.manureKeptInrPerYear ?? 0;
+  const months = useMemo(() => {
+    const plan = buildYearPlan(calendar, returns, birdType);
+    const yearly = returns.annualRevenue - crops + kept;
+    const left = yearly > 0 ? Math.max(0, 1 - kept / yearly) : 0;
+    return plan.map((month) => ({ ...month, cashIn: month.cashIn * left + crops / 12, cashOut: month.cashOut + rent / 12 }));
+  }, [calendar, returns, birdType, rent, crops, kept]);
   const schedule = vaccinationScheduleFor(birdType);
   const source = schedule ? sourceById(schedule.source) : null;
   const lowest = lowestBalance(months);
@@ -58,6 +73,8 @@ export function YearPlan({ calendar, returns, birdType }: YearPlanProps) {
             : t('yearPlan.neverShort')}
       </p>
 
+      {note}
+
       <ol className="divide-y divide-border rounded-card border border-border">
         {months.map((month) => {
           balance += month.cashIn - month.cashOut;
@@ -87,6 +104,7 @@ export function YearPlan({ calendar, returns, birdType }: YearPlanProps) {
         })}
       </ol>
       <p className="text-label-13 text-muted-foreground">{t('yearPlan.estimate')}</p>
+      {rent || crops ? <p className="text-label-13 text-muted-foreground">{t('land.cost.evenSpread')}</p> : null}
 
       <div className="space-y-2">
         <h3 className="text-copy-15 font-bold text-foreground">{t('yearPlan.scheduleTitle')}</h3>

@@ -1,6 +1,8 @@
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { StepViews, type ResultStepId } from '@/components/workspace/StepViews';
 import { useAuth } from '@/context/AuthContext';
+import { CALC_ERROR } from '@/hooks/useFarmCalculations';
+import { farmFinancials } from '@/lib/farmTotals';
 import { useFarm, useFarmBase } from '@/context/FarmWorkspaceContext';
 import { isMoneySubstep, pathForStep } from '@/lib/farmPaths';
 
@@ -14,21 +16,31 @@ export default function FarmStep() {
   const step: ResultStepId | null = isMoneySubstep(param) ? param : null;
   if (!step) return <Navigate to={`${base}/money`} replace />;
 
+  // While figures are worked out the previous ones stay up, dimmed, so that the page, its place and a half-typed field stay.
+  const shown = farm.displayedResult;
+  // A change with no connection is not yet worked out: the page keeps its form and last figures, and says so. They are
+  // never another farm's, house's or bird's (lastResult is only ever this one's), as nothing newer may come. The report
+  // is left out: it must not be made of figures from before the change.
+  const offline = farm.calculationError === CALC_ERROR.offline;
+  const kept = step !== 'report' && !shown && farm.isVisualizerReady && (offline || !farm.calculationError) ? farm.lastResult : null;
+  const result = kept ?? shown;
+
   return (
     <div className="h-full">
       <StepViews
         step={step}
         onNavigate={(next) => navigate(pathForStep(next, base))}
         config={farm.config}
-        result={farm.displayedResult}
+        result={result}
         isLoading={farm.busy}
-        calculationError={farm.calculationError}
+        calculationError={kept ? null : farm.calculationError}
+        waiting={Boolean(kept) && farm.waitingForNet}
         onRetry={farm.retry}
         ready={farm.isVisualizerReady}
         missingItems={farm.missingItems}
         assumptions={farm.assumptions}
         onAssumptionsChange={farm.setAssumptions}
-        financials={farm.financials}
+        financials={result ? farmFinancials(result) : null}
         sitingTicks={farm.sitingTicks}
         onSitingTicksChange={farm.setSitingTicks}
         loanTerms={farm.loanTerms}

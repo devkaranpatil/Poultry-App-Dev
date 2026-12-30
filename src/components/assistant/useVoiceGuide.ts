@@ -10,13 +10,14 @@ import type { PoultryAssumptions } from '@/lib/poultryFinance';
 import type { LoanTerms } from '@/lib/loan';
 import type { FarmAction } from '@/lib/farmActions';
 import { isOfflineFailure } from '@/lib/savedResults';
-import { isPlainNo, readFarmOrder, readReply } from '@/lib/spokenAnswers';
+import { isPlainNo, readFarmOrder, readReply, tidy } from '@/lib/spokenAnswers';
 import { AiRequestError, readOrderWithAi } from '@/services/ai.service';
-import { bargainFarm, sayToFarm, type BargainNote, type BargainProposal, type FarmFact, type FarmTalk, type SayAnswer } from '@/services/calculation.service';
+import { bargainFarm, sayToFarm, type BargainNote, type BargainProposal, type FarmFact, type FarmTalk, type SayAnswer, type ServerQuestion } from '@/services/calculation.service';
 import { normalizeFarmConfig, type FarmConfig } from '@/types/farm';
 import type { FarmFigures, PlanLand, SectionId } from '@/types/plan';
+import { missingText } from './landCostText';
 import { areaText, factsSaid, landSaidIn, unitFor, unitOf, type LandSaid, type LandUnit } from './landText';
-import { changeText, misfitText, moneyText, questionText, tightText, type Money } from './orderText';
+import { changeText, lossText, misfitText, moneyText, questionText, tightText, type Money } from './orderText';
 import { choiceSaid, isQuestion, readMove, readOwnAnswer, tryOrder, type FarmHands, type GuideCommand, type OpenQuestion } from './orders';
 import { leadText, proposalText } from './words';
 
@@ -52,6 +53,12 @@ const TALK_QUESTIONS = new Set(['budget', 'land', 'what-wrong']);
 
 /** An answer without what only the eye needs: source numbers and Markdown. */
 export const forVoice = (text: string) => text.replace(/\[\d+(?:,\s*\d+)*\]/g, '').replace(/[*_#`>|]+/g, ' ').replace(/^\s*-\s+/gm, '').replace(/[ \t]{2,}/g, ' ').trim();
+
+/** Words with a number or a measure of ground in them, which may be meant to put an offer right. */
+const NAMES_AN_AMOUNT = /\d|acre|gunth|ekar|ekad|hectare|एकर|एकड|एक\u095c|गुंठ|हेक्ट/;
+/** What of the land is in the farm's year. */
+const groundMoney = ({ config: { land } }: { config: FarmConfig }) =>
+  JSON.stringify([land?.manureToCropsPct ?? 0, land?.parts?.map((part) => (part.kind === 'lease' ? (part.rentInrPerYear ?? 0) : 0)).filter(Boolean) ?? [], land?.uses?.map((use) => use.profitInrPerYear ?? 0).filter(Boolean) ?? []]);
 
 const baseOf = (farm: Omit<GuideFarm, 'figures' | 'loanTerms'> | null) => (farm ? JSON.stringify([farm.key, farm.config, farm.assumptions]) : '');
 
@@ -92,12 +99,14 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
   /** The goal and its limits, for as long as it is about this farm. In memory only, so a reload clears it. */
   const [talk, setTalk] = useState<{ key?: string; so: FarmTalk } | null>(null);
   /** A change just made, whose new figures are still being worked out. */
-  const [awaited, setAwaited] = useState<{ base: string; text: string; aloud: string; before: Money | null } | null>(null);
+  const [awaited, setAwaited] = useState<{ base: string; text: string; aloud: string; before: Money | null; missing: string } | null>(null);
   const [before, setBefore] = useState<GuideFarm | null>(null);
   /** Where the advisor's answer to the last question is in its list. */
   const [answerAt, setAnswerAt] = useState<number | null>(null);
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => request.current?.abort(), []);
+  /** Words said after an offer of land are on their way and may put it right: it can no longer be taken as it was. */
+  const correcting = useRef(false);
 
   const base = baseOf(farm);
   // Land set on the farm since a talk named its own (by an order, a tap, a farm taken or an undo) is newer than that.
@@ -147,7 +156,9 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
     if (awaited.base !== base) return setAwaited(null);
     if (!money && !failed) return;
     setAwaited(null);
-    const after = money ? moneyText(awaited.before, money, t) : t('order.noFigures');
+    // Where the facts said it already, it is not said again.
+    const missing = awaited.text.includes(awaited.missing) ? '' : awaited.missing;
+    const after = money ? [moneyText(awaited.before, money, t), missing].filter(Boolean).join(' ') : t('order.noFigures');
     tell(`${awaited.text} ${after}`, `${awaited.aloud} ${after}`);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the figures are there
   }, [awaited, base, money, failed]);
@@ -168,7 +179,11 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
     const loses = next.moreLoses ? t('assist.moreLoses') : '';
     const found = next.facts ? factsIn(next.facts) : null;
     const lead = found ? [loses, found.aloud].filter(Boolean).join(' ') : next.moreLoses && !next.note ? loses : leadText(next.note, next.farms.length, t);
-    const spoken = [first ? lead : '', farmText, how].filter(Boolean).join(' ');
+    // Beside each farm's profit, what is not counted in it; the first farm's facts may have said it.
+    const missing = first && next.facts?.some((each) => each.id === 'cost-uncounted') ? '' : missingText(farm?.config.land, t);
+    // A farm to take that has less of a lease, a purchase or a use says which, before the yes.
+    const gone = farm ? lossText(farm.config, normalizeFarmConfig(next.farms[next.at].config), t, unitOf(next.facts, landSaid.current)) : '';
+    const spoken = [first ? lead : '', farmText, gone, missing, how].filter(Boolean).join(' ');
     const shownOnly = first && found ? found.text.slice(found.aloud.length).trim() : '';
     tell([spoken, shownOnly].filter(Boolean).join(' '), spoken);
   };
@@ -203,12 +218,13 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
     hands.act(actions);
     setBefore(farm);
     const next = baseOf({ key: farm.key, config: tried.farm.config, assumptions: tried.farm.assumptions });
-    // Loan terms and the land do not change what the farm costs or makes.
-    if (next === base || actions.every((each) => each.action.startsWith('land'))) return tell(text, spoken);
+    // Loan terms do not change what the farm costs or makes, nor does the land unless its rent, its crops' profit or
+    // its manure does.
+    if (next === base || (actions.every((each) => each.action.startsWith('land') || each.action === 'manureToCrops') && groundMoney(hands.farm) === groundMoney(tried.farm))) return tell(text, spoken);
     stop();
     setSaid(text);
     setAloud(spoken);
-    setAwaited({ base: next, text, aloud: spoken, before: hands.money });
+    setAwaited({ base: next, text, aloud: spoken, before: hands.money, missing: missingText(tried.farm.config.land, t) });
   };
   const undo = () => {
     if (!canUndo) return;
@@ -276,7 +292,7 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
     const about = { config: farm.config, assumptions: farm.assumptions, land };
     if (hands) {
       const so = talked && { ...talked, shown: shown ? { birds: shown.figures.birds, costInr: shown.figures.financedCostInr } : undefined };
-      return sayToFarm(wish, { ...about, loanTerms: farm.loanTerms, question: open?.local ? null : open, talk: so }, signal);
+      return sayToFarm(wish, { ...about, loanTerms: farm.loanTerms, question: open?.local ? (open.correct ?? null) : open, talk: so }, signal);
     }
     const found = await bargainFarm(wish, about, signal);
     return found.kind === 'answer' ? { ...found, kind: 'offer' } : found;
@@ -309,6 +325,8 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
     const wish = (narrows && choiceSaid(open, typed)?.id) || typed;
     // While the advisor writes, its own button stops it.
     if (!wish || ai.chatStreaming) return;
+    // A yes meant for the offer being put right waits for it: the words are not sent, and nothing is stopped.
+    if (correcting.current && readReply(wish) === 'yes') return;
     // A new wish takes the place of one still being worked out.
     request.current?.abort();
     setWorking(false);
@@ -318,10 +336,14 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
     listening.current = false;
     setHeard(typed);
     const reply = readReply(wish);
+    const wasCorrecting = correcting.current;
+    correcting.current = false;
     if (offer && reply === 'yes') return take();
     if (offer && reply === 'next') return void turn(1);
     if (offer && reply === 'back') return void turn(-1);
     if (offer && reply === 'no') return keep();
+    // Undo with an offer or a question about land open takes that back, and leaves the change made before it.
+    if (reply === 'undo' && (offer || wasCorrecting || open?.id === 'land-offer' || open?.id.startsWith('land-cost-'))) return offer ? keep() : carryOut([]);
     if (canUndo && reply === 'undo') return undo();
     setAnswerAt(null);
     if (hands) {
@@ -352,6 +374,10 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
       return setOffered(null);
     }
     setWorking(true);
+    if (open?.id === 'land-offer') {
+      correcting.current = true;
+      setQuestion(null);
+    }
     const controller = new AbortController();
     request.current = controller;
     const { signal } = controller;
@@ -369,7 +395,7 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
         if (found.talk) setTalk({ key: farm?.key, so: found.talk });
         if (found.kind === 'do') latest.current.carryOut(found.actions, factsIn(found.facts));
         else if (found.kind === 'ask') ask(questionText(found.question, t, farm?.config));
-        else if (found.kind === 'tell') answerQuestion(found.facts, found.offer);
+        else if (found.kind === 'tell') answerQuestion(found.facts, found.offer, found.correct);
         else if (found.proposals.length > 0) show({ note: found.note, now: found.now, farms: found.proposals, at: 0, base, moreLoses: found.moreLoses, facts: found.facts }, true);
         else {
           // With nothing left the farm on offer stays, to try another word on.
@@ -385,30 +411,40 @@ export function useVoiceGuide({ farm, hands, land, onTake, history, onPreview, o
       if (actions) {
         if (isCurrent()) latest.current.carryOut(actions);
       } else if (canAskAdvisor) askAdvisor(wish);
-      // Words that are no answer do not lose what was offered: it is asked again.
+      // What was to be put right and was not understood must not stay to be taken with a yes. Other words that are no
+      // answer do not lose what was offered: it is asked again.
+      else if (open?.correct || (open?.id === 'land-offer' && NAMES_AN_AMOUNT.test(tidy(wish)))) tell(t('land.offer.dropped'));
       else if (open?.id === 'land-offer') ask({ ...open, text: t('land.offer.again'), aloud: undefined });
       else tell(t(!farm ? 'guide.noAdvisor' : isAuthenticated ? 'assist.unclearSignedIn' : 'assist.unclear'));
     } catch (err) {
       if (signal.aborted) return;
-      if (hands && err instanceof AiRequestError) tell(`${t(toErrorKey(err))} ${t('order.aiLater')}`);
-      else tell(t(hands && isOfflineFailure(err) ? 'order.offline' : 'assist.failed'));
+      const failed = hands && err instanceof AiRequestError ? `${t(toErrorKey(err))} ${t('order.aiLater')}` : t(hands && isOfflineFailure(err) ? 'order.offline' : 'assist.failed');
+      tell(open?.id === 'land-offer' ? `${failed} ${t('land.offer.gone')}` : failed);
     } finally {
-      if (!signal.aborted) setWorking(false);
+      if (!signal.aborted) {
+        correcting.current = false;
+        setWorking(false);
+      }
     }
   };
 
   /** A question answered with facts: nothing changes unless the farmer then says yes to what is offered. */
-  const answerQuestion = (facts: FarmFact[], offered_: FarmAction[] | undefined) => {
+  const answerQuestion = (facts: FarmFact[], offered_: FarmAction[] | undefined, correct?: ServerQuestion) => {
     setOffered(null);
     if (!offered_?.length) {
       setQuestion(null);
       const { text, aloud: spoken } = factsIn(facts);
       return tell(text, spoken);
     }
+    // What a yes would drop or cut is named before it.
+    const tried = hands && tryOrder(hands.farm, offered_, t);
+    const gone = hands && tried && 'farm' in tried ? lossText(hands.farm.config, tried.farm.config, t, unitFor(hands.farm.config.land?.areaSqm, landSaidIn(facts) ?? landSaid.current)) : '';
+    const found = factsIn(facts, [gone, t('land.offer.ask')].filter(Boolean).join(' '));
     ask({
       id: 'land-offer',
       local: true,
-      ...factsIn(facts, t('land.offer.ask')),
+      correct,
+      ...found,
       choices: [
         { id: 'yes', label: t('land.offer.yes'), actions: offered_ },
         { id: 'no', label: t('order.leaveIt'), actions: [] },

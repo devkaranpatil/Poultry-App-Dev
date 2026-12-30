@@ -6,6 +6,7 @@ import { Check, TriangleAlert, X } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import { useI18n } from '@/context/I18nContext';
 import { cn } from '@/lib/utils';
+import { areaWords } from '@/lib/farmLand';
 import { formatNumber } from '@/lib/format';
 import { Button } from '../../../app/ui/Button';
 import { BROILER_SPACE_BY_AGE, plotParts, spaceFigures, spaceWords } from './birdSpace';
@@ -26,6 +27,8 @@ interface CardProps {
   testId: string;
   /** On a phone the card is a short bar, with the rest behind "Details"; a screen reader has all of it either way. */
   phone: boolean;
+  /** The land's key has its button at the bottom of the picture: a phone's open card ends above it. */
+  keyed?: boolean;
   /** Always on show. */
   lead: ReactNode;
   /** Words only: they stay readable while folded away. */
@@ -38,7 +41,7 @@ interface CardProps {
   onBack: () => void;
 }
 
-function Card({ title, testId, phone, lead, words, choices, actions, items, onBack }: CardProps) {
+function Card({ title, testId, phone, keyed = false, lead, words, choices, actions, items, onBack }: CardProps) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const rest = useId();
@@ -48,7 +51,7 @@ function Card({ title, testId, phone, lead, words, choices, actions, items, onBa
   const place = !phone
     ? 'bottom-16 left-3 top-32 w-72 items-start'
     : open
-      ? 'inset-x-3 bottom-20 top-[4.25rem] items-start [@container(max-height:360px)]:inset-1'
+      ? cn('inset-x-3 top-[4.25rem] items-start [@container(max-height:360px)]:inset-1', keyed ? 'bottom-28' : 'bottom-20')
       : 'right-3 top-[4.25rem] items-start';
   const folded = phone && !open;
   const card = (
@@ -155,6 +158,7 @@ export function ViewWords({ land, onLook, onOpenHouse, alerts }: ViewWordsProps)
         title={t('land.view.live.land')}
         testId="land-words"
         phone={phone}
+        keyed={land.keyed}
         onBack={back}
         // A phone has this line under the picture already; a screen reader still gets it with the rest.
         lead={left ? phone ? <div className="sr-only"><Warning>{left}</Warning></div> : <Warning>{left}</Warning> : null}
@@ -163,7 +167,8 @@ export function ViewWords({ land, onLook, onOpenHouse, alerts }: ViewWordsProps)
           <>
             <p>{t('land.view.live.used', { used: formatNumber(Math.round(fit.shedSqm)), total: formatNumber(Math.round(area)) })}</p>
             <p>{t('land.view.live.free', { free: formatNumber(Math.max(0, Math.round(area - kept - fit.shedSqm))) })}</p>
-            {fit.shortSqm > 0 ? <p>{t('land.view.live.short', { area: formatNumber(Math.ceil(fit.shortSqm)) })}</p> : null}
+            {land.shortage?.missing ? <p>{t('land.view.live.short', { area: areaWords(land.shortage.missing, t) })}</p> : null}
+            {land.shortage?.shape ? <p>{t('land.cost.shortShape')}</p> : null}
             {hidden.map((line) => (
               <p key={line}>{line}</p>
             ))}

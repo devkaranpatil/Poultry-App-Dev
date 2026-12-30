@@ -1,0 +1,140 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`farms without parts and uses look as they did > the ground of acre in 3D 1`] = `
+{
+  "meshes": [
+    {
+      "colours": 7.92,
+      "count": 4,
+      "name": "land-fill",
+      "places": 258.4,
+    },
+    {
+      "colours": 200.43,
+      "count": 76,
+      "name": "land-marks",
+      "places": 472.16,
+    },
+  ],
+  "words": "about 63.6 mabout 63.6 m5 m kept free",
+}
+`;
+
+exports[`farms without parts and uses look as they did > the ground of hundredAcres in 3D 1`] = `
+{
+  "meshes": [
+    {
+      "colours": 7.92,
+      "count": 4,
+      "name": "land-fill",
+      "places": 2548.6,
+    },
+    {
+      "colours": 643.5,
+      "count": 244,
+      "name": "land-marks",
+      "places": 4853.61,
+    },
+  ],
+  "words": "about 636.1 mabout 636.1 m10 m kept free",
+}
+`;
+
+exports[`farms without parts and uses look as they did > the ground of keptStrip in 3D 1`] = `
+{
+  "meshes": [
+    {
+      "colours": 8.55,
+      "count": 5,
+      "name": "land-fill",
+      "places": 410,
+    },
+    {
+      "colours": 287.14,
+      "count": 117,
+      "name": "land-marks",
+      "places": -229.22,
+    },
+  ],
+  "words": "15 m200 m5 m kept freeKept for other uses",
+}
+`;
+
+exports[`farms without parts and uses look as they did > the plan of acre 1`] = `
+{
+  "drawn": [
+    "svg role=img aria-label=Your land from above, 63.6 m long and 63.6 m wide, with 3 sheds on it. viewBox=-32.75 -32.75 65.51 65.51 class=absolute inset-0 h-full w-full",
+    "defs",
+    "pattern id=id width=1.46 height=1.46 patternUnits=userSpaceOnUse patternTransform=rotate(45)",
+    "rect width=1.46 height=1.46 class=fill-secondary",
+    "rect width=0.58 height=1.46 class=fill-muted-foreground/50",
+    "rect x=-31.8 y=-31.8 width=63.6 height=63.6 class=fill-secondary",
+    "rect x=-26.8 y=-26.8 width=53.6 height=53.6 data-testid=plan-inner class=fill-card stroke-muted-foreground stroke-width=1.5 stroke-dasharray=5 4 vector-effect=non-scaling-stroke",
+    "rect x=-31.8 y=-31.8 width=63.6 height=63.6 fill=none class=stroke-foreground stroke-width=2 vector-effect=non-scaling-stroke",
+    "g data-testid=plan-house-h1 class=stroke-foreground fill-primary cursor-pointer stroke-width=1.5",
+    "rect x=-22.5 y=16.2 width=45 height=7.6 vector-effect=non-scaling-stroke",
+    "rect x=-22.5 y=-1.4 width=45 height=7.6 vector-effect=non-scaling-stroke",
+    "g data-testid=plan-house-h2 class=stroke-foreground fill-accent cursor-pointer stroke-width=1.5",
+    "rect x=-23 y=-21.8 width=30 height=7.6 vector-effect=non-scaling-stroke",
+  ],
+  "words": "1Big shed2Grandfather’s shed by the old well20 mThe land: 63.6 m long and 63.6 m wide.We know only the area, so we drew a square. Give the two sides for a true picture.Dashed line: 5 m is kept free along the edge.1Big shedBroiler · 2 sheds · 45 × 7.6 m eachOpen now2Grandfather’s shed by the old wellBroiler · 1 shed · 30 × 7.6 m each",
+}
+`;
+
+exports[`farms without parts and uses look as they did > the plan of hundredAcres 1`] = `
+{
+  "drawn": [
+    "svg role=img aria-label=Your land from above, 636.1 m long and 636.1 m wide, with 3 sheds on it. viewBox=-327.62 -327.62 655.23 655.23 class=absolute inset-0 h-full w-full",
+    "defs",
+    "pattern id=id width=32.76 height=32.76 patternUnits=userSpaceOnUse patternTransform=rotate(45)",
+    "rect width=32.76 height=32.76 class=fill-secondary",
+    "rect width=13.1 height=32.76 class=fill-muted-foreground/50",
+    "rect x=-318.07 y=-318.07 width=636.15 height=636.15 class=fill-secondary",
+    "rect x=-308.07 y=-308.07 width=616.15 height=616.15 class=fill-card stroke-width=1.5 stroke-dasharray=5 4 vector-effect=non-scaling-stroke",
+    "rect x=-318.07 y=-318.07 width=636.15 height=636.15 fill=none class=stroke-foreground stroke-width=2 vector-effect=non-scaling-stroke",
+    "g class=stroke-foreground fill-primary stroke-width=0.5",
+    "rect x=-308.07 y=300.47 width=45 height=7.6 vector-effect=non-scaling-stroke",
+    "g class=stroke-foreground fill-accent stroke-width=0.5",
+    "rect x=-308.07 y=282.88 width=45 height=7.6 vector-effect=non-scaling-stroke",
+    "g class=stroke-foreground fill-accent stroke-width=0.5",
+    "rect x=-308.07 y=265.27 width=45 height=7.6 vector-effect=non-scaling-stroke",
+    "rect x=-318.07 y=252.27 width=68 height=65.8 data-testid=plan-mark fill=none class=stroke-primary stroke-width=3 vector-effect=non-scaling-stroke",
+    "svg role=img aria-label=The part with the sheds, made larger. viewBox=-321.07 252.27 71 68.8 class=absolute inset-0 h-full w-full",
+    "defs",
+    "pattern id=id width=1.58 height=1.58 patternUnits=userSpaceOnUse patternTransform=rotate(45)",
+    "rect width=1.58 height=1.58 class=fill-secondary",
+    "rect width=0.63 height=1.58 class=fill-muted-foreground/50",
+    "rect x=-318.07 y=-318.07 width=636.15 height=636.15 class=fill-secondary",
+    "rect x=-308.07 y=-308.07 width=616.15 height=616.15 data-testid=plan-inner class=fill-card stroke-muted-foreground stroke-width=1.5 stroke-dasharray=5 4 vector-effect=non-scaling-stroke",
+    "rect x=-318.07 y=-318.07 width=636.15 height=636.15 fill=none class=stroke-foreground stroke-width=2 vector-effect=non-scaling-stroke",
+    "g data-testid=plan-house-h1 class=stroke-foreground fill-primary cursor-pointer stroke-width=1.5",
+    "rect x=-308.07 y=300.47 width=45 height=7.6 vector-effect=non-scaling-stroke",
+    "g data-testid=plan-house-h2 class=stroke-foreground fill-accent cursor-pointer stroke-width=1.5",
+    "rect x=-308.07 y=282.88 width=45 height=7.6 vector-effect=non-scaling-stroke",
+    "g data-testid=plan-house-h3 class=stroke-foreground fill-accent cursor-pointer stroke-width=1.5",
+    "rect x=-308.07 y=265.27 width=45 height=7.6 vector-effect=non-scaling-stroke",
+  ],
+  "words": "200 mAll of your land. The part in the box is shown larger below.1House 12Grandfather’s shed by the old well3House 320 mThe land: 636.1 m long and 636.1 m wide.We know only the area, so we drew a square. Give the two sides for a true picture.Dashed line: 10 m is kept free along the edge.1House 1Broiler · 1 shed · 45 × 7.6 m eachOpen now2Grandfather’s shed by the old wellBroiler · 1 shed · 45 × 7.6 m each3House 3Broiler · 1 shed · 45 × 7.6 m each",
+}
+`;
+
+exports[`farms without parts and uses look as they did > the plan of keptStrip 1`] = `
+{
+  "drawn": [
+    "svg role=img aria-label=Your land from above, 200 m long and 15 m wide, with 2 sheds on it. viewBox=-103 -10.5 206 21 class=absolute inset-0 h-full w-full",
+    "defs",
+    "pattern id=id width=4.58 height=4.58 patternUnits=userSpaceOnUse patternTransform=rotate(45)",
+    "rect width=4.58 height=4.58 class=fill-secondary",
+    "rect width=1.83 height=4.58 class=fill-muted-foreground/50",
+    "rect x=-100 y=-7.5 width=200 height=15 class=fill-secondary",
+    "rect x=60 y=-7.5 width=40 height=15 fill=url(#id) data-testid=plan-reserved",
+    "rect x=-95 y=-2.5 width=150 height=5 data-testid=plan-inner class=fill-card stroke-muted-foreground stroke-width=1.5 stroke-dasharray=5 4 vector-effect=non-scaling-stroke",
+    "rect x=-100 y=-7.5 width=200 height=15 fill=none class=stroke-foreground stroke-width=2 vector-effect=non-scaling-stroke",
+    "g data-testid=plan-house-h1 class=stroke-foreground fill-primary cursor-pointer stroke-width=1.5",
+    "rect x=-92.5 y=-2.5 width=45 height=5 vector-effect=non-scaling-stroke",
+    "g data-testid=plan-house-h2 class=stroke-foreground fill-accent cursor-pointer stroke-width=1.5",
+    "rect x=-32 y=-2.5 width=45 height=5 vector-effect=non-scaling-stroke",
+  ],
+  "words": "1250 mThe land: 200 m long and 15 m wide.Dashed line: 5 m is kept free along the edge and beside the striped ground.Striped ground: 600 sq m kept for other uses.We could not place 1 shed, so it is not drawn.1Road shedBroiler · 1 shed · 45 × 5 m eachOpen now2Far shedBroiler · 1 shed · 45 × 5 m each",
+}
+`;

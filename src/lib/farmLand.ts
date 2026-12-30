@@ -10,9 +10,21 @@ import type { HousingSystem } from '@/types/poultry';
 
 type Translate = (key: string, vars?: Record<string, string | number>) => string;
 
+const QUARTER_ACRE = SQM_PER_ACRE / 4;
+/**
+ * Land is read in whole square metres, so an acre said is kept as 4,047: within a square metre of a quarter of an acre
+ * it is that, when told. Only the telling: what is saved and counted stays.
+ */
+export function asTyped(sqm: number): number {
+  const exact = Math.round(sqm / QUARTER_ACRE) * QUARTER_ACRE;
+  return exact > 0 && Math.abs(exact - sqm) <= 1 ? exact : sqm;
+}
+
 /** Ground in words, as the setup questions put it: square feet, acres and hectares. */
-export const areaWords = (sqm: number, t: Translate) =>
-  t('start.result.landArea', { sqft: formatNumber(Math.round(sqm / SQM_PER_SQFT)), acres: (sqm / SQM_PER_ACRE).toFixed(2), hectares: (sqm / SQM_PER_HECTARE).toFixed(2) });
+export const areaWords = (area: number, t: Translate) => {
+  const sqm = asTyped(area);
+  return t('start.result.landArea', { sqft: formatNumber(Math.round(sqm / SQM_PER_SQFT)), acres: (sqm / SQM_PER_ACRE).toFixed(2), hectares: (sqm / SQM_PER_HECTARE).toFixed(2) });
+};
 
 /** What tells houses apart; they come in the order of their ids. */
 type Told = Pick<House, 'id' | 'name' | 'birdType'>;
@@ -82,4 +94,30 @@ export function squarePlotSqm(config: FarmConfig): number | null {
   // Fit is not smooth where the edge changes, so the answer is checked and stepped up until it holds.
   for (let i = 0; i < 100 && !fits(areaSqm); i += 1) areaSqm = Math.ceil(areaSqm * 1.005);
   return areaSqm;
+}
+
+type LandShortage = { missing: number; shape: boolean; squareSqm: number | null };
+
+function searchShortage(config: FarmConfig): LandShortage {
+  const { land } = config;
+  const fit = land ? fitOnLand(land, houseFootprints(config)) : null;
+  if (!land || !fit || fit.fits) return { missing: 0, shape: false, squareSqm: null };
+  const squareSqm = squarePlotSqm(config);
+  if (squareSqm === null) return { missing: Math.ceil(fit.shortSqm), shape: false, squareSqm };
+  return squareSqm > land.areaSqm ? { missing: Math.ceil(squareSqm - land.areaSqm), shape: false, squareSqm } : { missing: 0, shape: true, squareSqm };
+}
+
+let lastShortage: { of: string; found: LandShortage } | null = null;
+
+/**
+ * The one figure of ground the sheds lack, for every screen: what must be added for a square plot that holds them all,
+ * else (no square does) what the placing rule leaves over. `shape`: a square of this area would hold them, so only the
+ * shape of the land is in the way and no more of it is asked for.
+ */
+export function landShortage(config: FarmConfig): LandShortage {
+  // The search takes up to a second on a big farm and Cost, the Land part and the 3D box each ask: the last answer is kept.
+  const { areaSqm, lengthM, widthM, reservedSqm } = config.land ?? {};
+  const of = JSON.stringify([areaSqm, lengthM, widthM, reservedSqm, houseFootprints(config)]);
+  if (lastShortage?.of !== of) lastShortage = { of, found: searchShortage(config) };
+  return lastShortage.found;
 }

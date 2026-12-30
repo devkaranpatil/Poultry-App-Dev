@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/slider';
+import { yearsWords } from '@/app/ui/landYear';
 import { useI18n } from '@/context/I18nContext';
 import { clampAssumption } from '@/lib/inputLimits';
 import { formatINRCompact, formatNumber } from '@/lib/format';
@@ -28,6 +29,10 @@ interface PriceSensitivityProps {
   onAssumptionsChange: (next: PoultryAssumptions) => void;
   /** The first batch's feed bill in the project cost (result.cost.workingCapital.feedCost): a dearer feed raises it. */
   firstBatchFeedCost?: number;
+  /** The price of bought land, which the payback above leaves out. */
+  landPriceInr?: number;
+  /** Said beside the year's profit: what of the land is in no figure. */
+  note?: ReactNode;
 }
 
 const PRICE_KEY: Record<Lever, string> = {
@@ -82,6 +87,8 @@ function PriceSlider({
   assumptions,
   onAssumptionsChange,
   firstBatchFeedCost,
+  landPriceInr = 0,
+  note,
   lever,
   base,
   switcher,
@@ -94,7 +101,8 @@ function PriceSlider({
   const range = priceRange(lever, base, breakEven);
   const profit = profitAt(returns, base, price, lever);
   const firstBatchFeedKg = feed && firstBatchFeedCost && base > 0 ? firstBatchFeedCost / base : 0;
-  const payback = paybackAt(returns, profit, (price - base) * firstBatchFeedKg);
+  const dearerFeed = (price - base) * firstBatchFeedKg;
+  const payback = paybackAt(returns, profit, dearerFeed);
   const priceText = (value: number) => t(PRICE_KEY[lever], { price: formatNumber(value) });
   const at = (value: number) => `${Math.min(100, Math.max(0, ((value - range.min) / (range.max - range.min)) * 100))}%`;
   const changed = Math.abs(price - base) >= step / 2;
@@ -154,8 +162,15 @@ function PriceSlider({
           <dd className="kpi-value mt-1 text-lg text-foreground" data-testid="price-payback">
             {payback === null ? t('returns.noPayback') : t('returns.paybackYears', { years: formatNumber(payback) })}
           </dd>
+          {landPriceInr > 0 && payback !== null ? (
+            <dd className="mt-1 text-copy-14">
+              {t('land.cost.paybackWithLand', { years: yearsWords(formatNumber((returns.netInvestment + dearerFeed + landPriceInr) / profit), t) })}
+            </dd>
+          ) : null}
         </div>
       </dl>
+
+      {note}
 
       <ul className="space-y-1 text-copy-14 text-muted-foreground">
         {breakEven !== null && breakEven > 0 ? (

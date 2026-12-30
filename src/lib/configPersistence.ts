@@ -25,9 +25,12 @@ export function encodeShareParam(config: FarmConfig): string {
   return toBase64Url(JSON.stringify(normalizeFarmConfig(config)));
 }
 
-/** Decodes a share link value; returns null for anything malformed. */
+/** About twice the longest farm a link can hold: ten houses with every price typed come to 15,000 to 18,000 characters. */
+const MAX_SHARE_CHARS = 40_000;
+
+/** Decodes a share link value; returns null for anything malformed, and reads nothing longer than a farm can be. */
 export function decodeShareParam(value: string | null): FarmConfig | null {
-  if (!value) return null;
+  if (!value || value.length > MAX_SHARE_CHARS) return null;
   try {
     const parsed: unknown = JSON.parse(fromBase64Url(value));
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;

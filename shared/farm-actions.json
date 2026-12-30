@@ -64,5 +64,9 @@
   { "id": "landArea", "group": "groups", "field": "areaSqm", "kind": "land", "unit": "sqm" },
   { "id": "landLength", "group": "groups", "field": "lengthM", "kind": "land", "unit": "m" },
   { "id": "landWidth", "group": "groups", "field": "widthM", "kind": "land", "unit": "m" },
-  { "id": "landReserved", "group": "groups", "field": "reservedSqm", "kind": "land", "unit": "sqm" }
+  { "id": "landReserved", "group": "groups", "field": "reservedSqm", "kind": "land", "unit": "sqm" },
+  { "id": "landParts", "group": "groups", "field": "parts", "kind": "land" },
+  { "id": "landUses", "group": "groups", "field": "uses", "kind": "land" },
+  { "id": "manureToCrops", "group": "groups", "field": "manureToCropsPct", "kind": "land", "unit": "percent" },
+  { "id": "landWater", "group": "groups", "field": "waterLitresPerHour", "kind": "land", "unit": "litres-per-hour" }
 ]

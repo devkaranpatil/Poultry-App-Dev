@@ -1,9 +1,10 @@
-import type { ReactNode } from 'react';
-import { AlertTriangle, ArrowLeft, ArrowRight, Lightbulb, Loader2 } from 'lucide-react';
+import { useContext, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { AlertTriangle, ArrowLeft, ArrowRight, Lightbulb, Loader2, WifiOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/context/I18nContext';
 import { isCalculationErrorKey } from '@/hooks/useFarmCalculations';
 import { cn } from '@/lib/utils';
+import { WaitingForNet } from './waiting';
 import { OPTIONAL_STEPS, STEP_ICONS, nextStep, previousStep, type StepId } from './steps';
 
 interface StepPageProps {
@@ -16,10 +17,31 @@ interface StepPageProps {
   children: ReactNode;
 }
 
+/** The figures wait for the internet. When they arrive this goes, and the keyboard, if it was here, goes to the heading. */
+function OfflineNote({ onRetry }: { onRetry: () => void }) {
+  const { t } = useI18n();
+  const box = useRef<HTMLDivElement>(null);
+  // A layout effect's clean-up runs while the note is still in the page, so where the keyboard is can be read.
+  useLayoutEffect(() => {
+    const note = box.current;
+    return () => {
+      if (note?.contains(document.activeElement)) document.getElementById('step-heading')?.focus();
+    };
+  }, []);
+  return (
+    <div ref={box} className="flex flex-wrap items-center gap-3 rounded-card border border-warning/50 bg-warning/10 p-3 text-copy-15">
+      <WifiOff className="h-5 w-5 shrink-0" aria-hidden />
+      <p className="min-w-0 flex-1 basis-48">{t('ws.waitingOffline')}</p>
+      <Button variant="outline" className="h-11" onClick={onRetry}>{t('right.retryCalculation')}</Button>
+    </div>
+  );
+}
+
 /** One step of the journey: what it answers, the bottom line, the detail, and the way on. */
 export function StepPage({ step, onNavigate, inShort, refreshing = false, children }: StepPageProps) {
   const { t } = useI18n();
   const Icon = STEP_ICONS[step];
+  const retry = useContext(WaitingForNet);
   const back = previousStep(step);
   const next = nextStep(step);
 
@@ -43,6 +65,11 @@ export function StepPage({ step, onNavigate, inShort, refreshing = false, childr
             <p className="mt-1.5 max-w-[60ch] text-copy-16 leading-relaxed text-muted-foreground">{t(`ws.question.${step}`)}</p>
           </div>
         </header>
+
+        {/* Always here, so that it is announced when the line arrives. */}
+        <div role="status" className="empty:hidden">
+          {retry ? <OfflineNote onRetry={retry} /> : null}
+        </div>
 
         {inShort ? (
           <section

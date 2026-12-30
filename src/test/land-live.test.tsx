@@ -6,7 +6,7 @@ import { OtherSheds } from '@/components/farm/scene/OtherSheds';
 import { CameraController } from '@/components/farm/CameraController';
 import { BirdFlock } from '@/components/farm/scene/ShedInterior';
 import { buildInteriorLayout, buildShedLayout } from '@/components/farm/scene/shedLayout';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import { SpreadLabels } from '@/components/farm/scene/LandSheds';
 import { SceneNames } from '@/components/farm/scene/SceneNames';
 import { useSceneController } from '@/components/farm/scene/useSceneController';
@@ -216,7 +216,7 @@ describe('the View menu and the words over the picture', () => {
     expect(screen.getByTestId('scope')).toHaveTextContent('shed');
   });
 
-  it('says how full the land is, how many sheds it cannot draw and how much is short', () => {
+  it('says how full the land is, how many sheds it cannot draw and how much is short', async () => {
     open(others({ ...shed, shedCount: 4, land: { areaSqm: 1600, lengthM: 40, widthM: 40 } } as FarmConfig));
     // In the usual view the screen says it under the picture (FarmWarnings), so nothing lies over the shed.
     expect(document.body).not.toHaveTextContent(/did not fit|We could not place/);
@@ -224,7 +224,7 @@ describe('the View menu and the words over the picture', () => {
     const words = screen.getByTestId('land-words');
     expect(words).toHaveTextContent(/Sheds stand on [\d,]+ sq m of 1,600 sq m\./);
     expect(words).toHaveTextContent(/\d+ sheds did not fit\. Only the open one is drawn, beside your land\./);
-    expect(words).toHaveTextContent(/more land is needed/);
+    await waitFor(() => expect(words).toHaveTextContent(/more land is needed/));
     expect(within(words).queryByRole('button', { name: 'See all your land' })).toBeNull();
   });
 

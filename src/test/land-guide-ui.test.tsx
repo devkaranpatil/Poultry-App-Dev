@@ -90,6 +90,25 @@ describe('the guide on a farm screen', () => {
     expect(middle.config!.land).toBeUndefined();
   });
 
+  it('reads the price again when its unit is said, and never leaves it standing after words not understood', async () => {
+    const rent = () => (middle.config!.land?.parts?.[0] as { rentInrPerYear?: number } | undefined)?.rentInrPerYear;
+    await open();
+    await type('I have 2 acres');
+    await type('lease 1 acre');
+    await type('50 thousand');
+    await type('per guntha');
+    expect(line()).toContain('20,00,000');
+    await type('that is not what I meant');
+    expect(line()).toContain('nothing is offered now');
+    expect(box().queryByRole('button', { name: 'Yes, do it' })).toBeNull();
+    await type('yes');
+    expect(rent()).toBeUndefined();
+    await type('lease 1 acre at 50000 a year');
+    await type('per guntha');
+    fireEvent.click(box().getByRole('button', { name: 'Yes, do it' }));
+    expect(rent()).toBe(2_000_000);
+  });
+
   it('sets the land that was told', async () => {
     await open();
     await type('I have 2 acres');
@@ -371,5 +390,124 @@ describe('what is said of a change on a farm where two houses may keep the same 
         }
       }
     });
+  });
+});
+
+describe('an offer that drops something', () => {
+  it('names what a yes would drop or cut before it is taken', async () => {
+    await open();
+    await type('I have 3 acres');
+    await type('lease 1 acre at 40000 a year');
+    fireEvent.click(box().getByRole('button', { name: 'Yes, do it' }));
+    expect(middle.config!.land?.parts).toHaveLength(1);
+    await type('remove my land');
+    expect(line()).toMatch(/leased .* no longer counted/);
+  });
+});
+
+describe('a yes while a price is being put right', () => {
+  const rent = () => (middle.config!.land?.parts?.[0] as { rentInrPerYear?: number } | undefined)?.rentInrPerYear;
+  const offer = async () => {
+    await open();
+    await type('I have 2 acres');
+    await type('lease 1 acre at 50000 a year');
+    expect(box().getByRole('button', { name: 'Yes, do it' })).toBeInTheDocument();
+  };
+  const pending = () => vi.mocked(calculationService.sayToFarm).mockImplementationOnce(() => new Promise(() => {}));
+
+  it('books nothing on a typed yes while the words are on their way', async () => {
+    await offer();
+    pending();
+    await type('per guntha');
+    await type('yes');
+    expect(rent()).toBeUndefined();
+  });
+  it('has nothing to tap while the words are on their way', async () => {
+    await offer();
+    pending();
+    await type('per guntha');
+    expect(box().queryByRole('button', { name: 'Yes, do it' })).toBeNull();
+    expect(rent()).toBeUndefined();
+  });
+  it('drops the offer and says so when the words could not be sent', async () => {
+    await offer();
+    vi.mocked(calculationService.sayToFarm).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await type('per guntha');
+    expect(line()).toContain('Nothing is offered now');
+    expect(box().queryByRole('button', { name: 'Yes, do it' })).toBeNull();
+    await type('yes');
+    expect(rent()).toBeUndefined();
+  });
+});
+
+describe('a yes while the ground of another offer is being put right', () => {
+  const askFit = async () => {
+    await open();
+    await type('can I keep 10000 birds on 1 acre');
+    expect(box().getByRole('button', { name: 'Yes, do it' })).toBeInTheDocument();
+    return middle.config;
+  };
+  const isUntouched = async (before: unknown) => {
+    expect(box().queryByRole('button', { name: 'Yes, do it' })).toBeNull();
+    await type('yes');
+    expect(middle.config).toBe(before);
+  };
+  it('books nothing while the words are on their way', async () => {
+    const before = await askFit();
+    vi.mocked(calculationService.sayToFarm).mockImplementationOnce(() => new Promise(() => {}));
+    await type('no, 2 acres');
+    await isUntouched(before);
+  });
+  it('books nothing when they could not be sent, and does not say they were not understood', async () => {
+    const before = await askFit();
+    vi.mocked(calculationService.sayToFarm).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await type('no, 2 acres');
+    expect(line()).toContain('Nothing is offered now');
+    expect(line()).not.toContain('did not understand');
+    await isUntouched(before);
+  });
+  it('books nothing when they were not understood', async () => {
+    const before = await askFit();
+    await type('no, 2 acres');
+    await isUntouched(before);
+  });
+});
+
+describe('undo while she waits for the answer to a question about land', () => {
+  it.each(['undo', 'पूर्ववत करा'])('"%s" drops the question and leaves the change before it, and a second one takes that back', async (said) => {
+    await open();
+    await type('I have 2 acres');
+    await type('lease 1 acre');
+    await type(said);
+    expect(middle.config!.land?.areaSqm).toBeCloseTo(8093.72, 0);
+    await type(said);
+    expect(middle.config!.land).toBeUndefined();
+  });
+});
+
+describe('undo while a correction is on its way', () => {
+  it('drops the offer and leaves the change before it', async () => {
+    await open();
+    await type('I have 2 acres');
+    await type('lease 1 acre at 50000 a year');
+    vi.mocked(calculationService.sayToFarm).mockImplementationOnce(() => new Promise(() => {}));
+    await type('per guntha');
+    await type('undo');
+    expect(middle.config!.land?.areaSqm).toBeCloseTo(8093.72, 0);
+  });
+});
+
+describe('undo while an offer is open', () => {
+  it.each(['मागे घ्या', 'undo'])('"%s" drops the offer and leaves the change before it', async (said) => {
+    await open();
+    await type('I have 2 acres');
+    await type('lease 1 acre at 50000 a year');
+    await type(said);
+    expect(box().queryByRole('button', { name: 'Yes, do it' })).toBeNull();
+    expect(middle.config!.land?.areaSqm).toBeCloseTo(8093.72, 0);
+    await type('yes');
+    expect(middle.config!.land?.parts).toBeUndefined();
+    await type(said);
+    expect(middle.config!.land).toBeUndefined();
   });
 });

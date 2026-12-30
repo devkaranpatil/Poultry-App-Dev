@@ -15,10 +15,12 @@ import { NumberStepper } from '../../ui/NumberStepper';
 import { FarmStart } from './FarmStart';
 import { HousesSection } from './HousesSection';
 import { LandPart } from './LandPart';
+import { ManureBeside } from './ManureBeside';
 import { PartDetails } from './PartDetails';
 import { PlaceChoices } from './PlaceChoices';
 import { SidePanel } from './SidePanel';
 import { SpacePart } from './SpacePart';
+import { WaterBeside } from './WaterBeside';
 
 const SIZE_LABEL: Record<ResizeKey, string> = { length: 'left.length', width: 'left.width', eavesHeight: 'left.eaves', ridgeHeight: 'left.ridge' };
 
@@ -169,6 +171,8 @@ export function PartPanel({ part, onOpen, onClose }: { part: FarmPart; onOpen: (
       {part === 'birds' ? <BirdSettings /> : null}
       {help ? <p className="text-copy-15 leading-relaxed text-muted-foreground">{t(help)}</p> : null}
       {own ? null : <PartDetails part={part} />}
+      {part === 'water' ? <WaterBeside /> : null}
+      {part === 'manure' ? <ManureBeside /> : null}
       {part === 'birds' && isUnderway ? <HousesSection /> : null}
     </SidePanel>
   );

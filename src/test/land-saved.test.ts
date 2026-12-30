@@ -8,6 +8,7 @@ import { buildExcelWorkbook } from '@/lib/export/excelReport';
 import { buildPdfReport } from '@/lib/export/pdfReport';
 import { renderBankSummaryHtml, renderReportHtml } from '@/lib/export/printReport';
 import { buildReportData } from '@/lib/export/reportData';
+import { defaultPoultryAssumptions } from '@/lib/poultryFinance';
 import { fitOnLand } from '@/lib/landFit';
 import { loadOpenFarm, saveOpenFarm, OPEN_FARM_KEY, type OpenFarm } from '@/lib/openFarm';
 import { houseFootprints, houses } from '@/lib/shedGroups';
@@ -111,10 +112,33 @@ const BAD: Array<[string, Record<string, unknown>]> = [
   ['odd sizes', { length: 'NaN', width: -5, shedCount: 1e9, stockingDensity: 'x', others: [group({ length: 1e9, shedCount: -1 })] }],
 ];
 
+describe('the longest farm a link can hold', () => {
+  it('opens again: ten named houses, every price of each typed with long decimals, and all the land has', () => {
+    const name = 'मुर्गीघर'.repeat(5).slice(0, 40);
+    const prices = Object.fromEntries(Object.entries(defaultPoultryAssumptions('layer-cage', 'independent', 'Maharashtra')).filter(([, value]) => typeof value === 'number').map(([key, value]) => [key, (value as number) + 0.123456789012]));
+    const farm = normalizeFarmConfig({
+      ...SAMPLE_CONFIG, name,
+      land: {
+        areaSqm: 2_000_000.123, lengthM: 2000.123, widthM: 1000.123, reservedSqm: 900_000.123, manureToCropsPct: 40.123, waterLitresPerHour: 5000.123,
+        parts: Array.from({ length: 3 }, () => ({ kind: 'buy' as const, areaSqm: 1000.123, priceInr: 123456789, loan: { interestPct: 9.123, tenureYears: 9, moratoriumMonths: 6, frequency: 'half-yearly' as const, marginPct: 25.123 } })),
+        uses: Array.from({ length: 6 }, () => ({ kind: 'crop' as const, areaSqm: 1000.123, crop: 'sunflower', irrigation: 'sprinkler' as const, profitInrPerYear: 123456789 })),
+      } as never,
+      others: Array.from({ length: 9 }, (_, i) => group({ id: `h${i + 2}`, name, birdType: 'layer-cage', feedingSystem: 'trough', prices })),
+    });
+    expect(farm.others).toHaveLength(9);
+    const value = encodeShareParam(farm);
+    expect(value.length).toBeGreaterThan(15_000);
+    expect(decodeShareParam(value)).toEqual(farm);
+  });
+});
+
 describe('nothing a link holds can break the page', { timeout: 60_000 }, () => {
   it.each(BAD)('%s', async (_label, patch) => {
     const value = Buffer.from(JSON.stringify({ ...SAMPLE_CONFIG, ...patch })).toString('base64url');
-    const config = decodeShareParam(value)!;
+    // A link too long to be a farm is refused unread; a saved farm of that size still opens through the same check.
+    const tooLong = value.length > 40_000;
+    if (tooLong) expect(decodeShareParam(value)).toBeNull();
+    const config = tooLong ? normalizeFarmConfig({ ...SAMPLE_CONFIG, ...patch } as Partial<FarmConfig>) : decodeShareParam(value)!;
     expect(config).not.toBeNull();
     expect(houses(config).length).toBeLessThanOrEqual(10);
     if (config.land) expect(() => fitOnLand(config.land!, houseFootprints(config))).not.toThrow();

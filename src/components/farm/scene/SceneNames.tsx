@@ -5,6 +5,7 @@
 import { useThree } from '@react-three/fiber';
 import { houseLabel } from '@/lib/farmLand';
 import { useI18n } from '@/context/I18nContext';
+import { letterOf, pieceSpots, type LandPieces } from '@/lib/landPieces';
 import type { PlacedShed } from '@/lib/farmYard';
 import { optionKey, type BirdType, type FarmConfig } from '@/types/farm';
 import type { LandFit } from '@/types/land';
@@ -20,6 +21,9 @@ import { OtherShedName } from './OtherSheds';
 
 /** A picture narrower than this (px) is a phone's. */
 const NARROW = 500;
+/** With more uses than this, names pile up where less of the picture than ROOMY (px) is left uncovered. */
+const FEW_USES = 2;
+const ROOMY = 900;
 
 export type NamedHouse = LandHouse & { birdType: BirdType; shedCount: number; named: boolean };
 
@@ -38,13 +42,21 @@ interface SceneNamesProps {
   alerts?: SceneAlerts;
   /** What covers the picture: names stay clear of it. */
   clear?: Insets;
+  /** What the ground is used for and whose it is (piecesOf); named when all the land is looked at. */
+  pieces?: LandPieces;
+  /** The key is open: it says every piece's name, so the picture does not. */
+  keyOpen?: boolean;
 }
 
-export function SceneNames({ config, houses, placed, fit, whole, onOpenPart, openedPart, onOpenHouse, alerts, clear }: SceneNamesProps) {
+export function SceneNames({ config, houses, placed, fit, whole, onOpenPart, openedPart, onOpenHouse, alerts, clear, pieces, keyOpen = false }: SceneNamesProps) {
   const { t } = useI18n();
-  // On a phone all the land has room for the houses' numbers alone; its sides are said in the words.
-  const narrow = useThree((state) => state.size.width < NARROW);
-  const bare = whole && narrow;
+  // On a phone all the land has room for the houses' numbers and the uses' letters alone; its sides are said in the words.
+  const width = useThree((state) => state.size.width);
+  const bare = whole && width < NARROW;
+  // Where the names would pile up or lie under the key, the uses carry the key's letters.
+  const uses = pieces?.uses.length ?? 0;
+  const room = width - (clear?.left ?? 0) - (clear?.corner?.width ?? 0);
+  const letters = bare || (whole && uses > 0 && (keyOpen || (uses > FEW_USES && room < ROOMY)));
   const labels: SceneLabel[] = [];
   if (onOpenPart && !whole) labels.push(...partSpots(config, openedPart, onOpenPart, t));
   let alerted: AlertedHouse[] = [];
@@ -57,7 +69,15 @@ export function SceneNames({ config, houses, placed, fit, whole, onOpenPart, ope
     });
     // Over the open shed its parts have their names; its own would only stand among them.
     labels.push(...houseSpots(fit, houses, config.id, place, t, onOpenHouse, bare).filter((label) => whole || label.id !== config.id).map(moved));
-    if (whole && !bare) labels.push(...groundSpots(fit, t).map(({ id, at, words }) => moved({ id, at, node: <GroundWords>{words}</GroundWords> })));
+    if (whole && !bare) {
+      // The pieces' names first, the largest first, then the metres of the sides.
+      // Beside letters, the pieces the open key lists go unnamed; with it closed, the leased and bought ground keeps its name.
+      const named = pieces ? pieceSpots(pieces, t).filter(({ id }) => !letters || (!keyOpen && /^land-(lease|buy)-/.test(id))) : [];
+      const ground = [...named, ...groundSpots(fit, t, Boolean(uses)).filter(({ id }) => !(keyOpen && letters && id === 'land-edge'))];
+      labels.push(...ground.map(({ id, at, words }) => moved({ id, at, node: <GroundWords>{words}</GroundWords> })));
+    }
+    // The letters of the drawn plan; the key beside the picture says which is which.
+    if (letters) labels.push(...(pieces?.uses ?? []).map((use, i) => moved({ id: `land-${use.kind}-${use.index}`, at: [use.x, 0.2, use.z], node: <GroundWords>{letterOf(i)}</GroundWords> })));
     alerted = houses.flatMap((house): AlertedHouse[] => {
       const row = mainRow(fit.placed.filter((shed) => shed.houseId === house.id));
       const at: [number, number, number] | null =

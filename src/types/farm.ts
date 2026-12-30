@@ -4,7 +4,7 @@ import type { PlanSection } from '@/types/plan';
 import type { BatchDates, PoultryAssumptions, PoultryReturns } from '@/lib/poultryFinance';
 import { cleanHouseName, fillHouseIds, isHouseNo, normalizeFarmLand } from '@/lib/houseRules';
 import { normalizeGroups } from '@/lib/shedGroups';
-import type { Crowding, FarmLand } from '@/types/land';
+import type { Crowding, FarmLand, LandMoney } from '@/types/land';
 import {
   DEFAULT_POULTRY_CONFIG,
   type BeneficiaryCategory,
@@ -389,12 +389,14 @@ export interface WholeFarm {
   projectCost: number;
   financedCost: number;
   returns: MoneyYear;
-  /** One for each house, the open one first; two may keep the same bird. */
+  /** One for each house, the open one first; two may keep the same bird. Empty on a farm with one house. */
   kinds: KindFigures[];
+  /** The money of the land, already in `returns`; absent when the land has none. */
+  land?: LandMoney;
 }
 
 export interface CalculationResult {
-  /** Only on a farm with several houses; everything else here is about the open sheds. */
+  /** Only on a farm with several houses or land with money; everything else here is about the open sheds. */
   farm?: WholeFarm;
   /** Identical sheds this result covers (1 when the farm has one shed). */
   shedCount: number;

@@ -258,7 +258,7 @@ export function readAnswer(ask: AskId, said: string, now: StartAnswers): Heard {
 /* ------------------------- talking about an open farm ------------------------ */
 
 const REPLIES: Array<['yes' | 'next' | 'back' | 'no' | 'undo', RegExp]> = [
-  ['undo', /^(undo( (it|that))?|put it back|change it back|वापस करो|वापस करें|(वापस )?पहले जैसा( करो| करें| कर दो)?|परत करा|आधीसारखं? ?(करा)?|पूर्वीसारखे करा)$/],
+  ['undo', /^(undo( (it|that))?|put it back|change it back|वापस करो|वापस करें|(वापस )?पहले जैसा( करो| करें| कर दो)?|परत करा|आधीसारखं? ?(करा)?|पूर्वीसारखे करा|पूर्ववत (करा|कर|करें|करो|कर दो|कर दीजिए)|मागे (घ्या|घे)|वापस (लो|ले लो|ले लीजिए|कर दो)|(undo|wapas) (karo|kare|kar do)|wapas (lo|le lo)|mage ghya|purvavat kara)$/],
   ['next', /^((the )?next( one)?|another( one)?|show( me)? (another|the next)( one)?|other|अगला|दूसरा( दिखाओ)?|और दिखाओ|पुढचा|दुसरा( दाखवा)?|आणखी दाखवा)$/],
   ['back', /^((go )?back|(the )?previous( one)?|पिछला|मागचा|मागे)$/],
   ['yes', /^((yes|yeah|yep|ok|okay|sure)( please)?( (use|take) (it|this|that)( one)?)?|(use|take) (it|this|that)( one)?|do it|haan|haa?n ?ji|haa ji|ji haa?n|ho|(theek|thik) hai|हां|हां जी|जी हां|जी|ठीक है|यही (लो|चाहिए|रखो)|हो|होय|चालेल|ठीक आहे|हेच (घ्या|हवे|ठेवा))$/],

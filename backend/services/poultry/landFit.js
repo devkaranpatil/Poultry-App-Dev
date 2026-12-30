@@ -63,6 +63,22 @@ function roomOf({ lengthM, widthM, reserved }, edgeM) {
 const edgeFor = (birds) => (birds > LIMITS.edgeGapAboveBirds ? LIMITS.edgeGapLarge : LIMITS.edgeGapSmall);
 const gapBetween = (a, b) => (a.birdType === b.birdType ? LIMITS.plannerShedGap : LIMITS.birdsGap);
 
+/**
+ * False where the sheds cannot stand on the plot whatever way they are placed: two sheds are at least a gap apart, so
+ * each takes half a gap round itself, and those pieces together must lie on the room with half a gap round it. Far
+ * cheaper than placing them; a true says nothing.
+ */
+function mayHold(land, houses) {
+  const sheds = shedsOf(houses);
+  const edgeM = edgeFor(houses.slice(0, LIMITS.houses.max).reduce((sum, house) => sum + size(house.birds), 0));
+  const gap = Math.min(LIMITS.plannerShedGap, LIMITS.birdsGap);
+  const needed = sheds.reduce((sum, shed) => sum + (shed.length + gap) * (shed.width + gap), 0);
+  return plotsOf(readLand(land) ?? { areaSqm: 0 }).some((plot) => {
+    const room = roomOf(plot, edgeM);
+    return needed <= (room.x + gap) * (room.z + gap) + 0.001;
+  });
+}
+
 /** Every shed of the houses, one bird after another, the longest first: the order does not depend on the input's. */
 function shedsOf(houses) {
   const sheds = [];
@@ -290,4 +306,4 @@ function mostBirds(land, { birdType, housingSystem, stockingDensity = null, maxS
   return most;
 }
 
-module.exports = { size, readLand, fitOnLand, mostBirds, shapeFor, SQM_PER_ACRE, SQM_PER_GUNTHA };
+module.exports = { size, readLand, fitOnLand, mayHold, mostBirds, shapeFor, SQM_PER_ACRE, SQM_PER_GUNTHA };

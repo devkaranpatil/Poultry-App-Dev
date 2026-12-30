@@ -9,7 +9,7 @@ const { say } = require("../services/say");
 const { compareDesign } = require("../services/whatIf");
 const { runPoultryCalculation, normalizePoultryConfig } = require("../services/poultry/calculator");
 const { planFarm } = require("../services/poultry/planner");
-const { buildSections } = require("../services/poultry/sections");
+const { buildSections, monthlyProfit } = require("../services/poultry/sections");
 const { buildReference } = require("../services/referenceData");
 
 const router = express.Router();
@@ -35,7 +35,7 @@ router.post("/calculate", async (req, res) => {
     const data = calculation.result;
     // The farm's seven sections and its monthly result, so the section pages need no arithmetic of their own.
     data.sections = buildSections(data, calculation.config);
-    data.monthlyProfitInr = Math.round(data.returns.annualProfit / 12);
+    data.monthlyProfitInr = monthlyProfit(data);
     // Official context (the district's monthly climate). Never affects the figures above.
     data.reference = await buildReference(calculation.config);
     return success(res, { data }, 200, req);
