@@ -51,13 +51,30 @@ export function SnapshotRegistrar() {
 
 /**
  * With frameloop="demand", asks for a frame a few times a second so the ambient animations keep
- * moving. Used on software WebGL, where rendering at the display rate blocks the page's input.
+ * moving. Used on software WebGL, where drawing takes the processor: after a frame that took long, the scene rests as
+ * long as the frame took, or taps, typing and the rest of the page would wait behind an endless queue of frames.
  */
 export function FrameRateCap({ fps }: { fps: number }) {
   const invalidate = useThree((state) => state.invalidate);
   useEffect(() => {
-    const timer = window.setInterval(() => invalidate(), 1000 / fps);
-    return () => window.clearInterval(timer);
+    let timer = 0;
+    let request = 0;
+    const draw = () => {
+      const asked = performance.now();
+      invalidate();
+      // The browser gives the second turn only once the frame drawn in the first is out of its way.
+      request = requestAnimationFrame(() => {
+        request = requestAnimationFrame(() => {
+          const took = performance.now() - asked;
+          timer = window.setTimeout(draw, Math.max(1000 / fps - took, took));
+        });
+      });
+    };
+    timer = window.setTimeout(draw, 1000 / fps);
+    return () => {
+      window.clearTimeout(timer);
+      cancelAnimationFrame(request);
+    };
   }, [invalidate, fps]);
   return null;
 }

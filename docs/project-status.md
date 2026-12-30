@@ -139,6 +139,7 @@ The code fixes have unit tests; none is yet confirmed by the model (rerun only t
   - Offline, the money pages keep their form and last figures, marked, for the same farm, house and birds only.
   - No migration: the land is in the saved farm's design. Share links may hold up to 40,000 characters.
   - Known limits: "half acre" and rates under Rs 100 are not read as corrections; "1 एकर 50 हजाराला" is not read; with the key open at 1280 px it covers part of the 3D land; the Hindi and Marathi wording has not been read by a native speaker.
+- **2026-12-30:** The 3D scene check on GitHub (branch `scene-frame-rest`): it had not passed since the new farm screen of 2026-12-23 and was stopped at its 90 minutes. Without a graphics chip the scene asked for six frames a second whatever a frame cost, so drawing never ended and the page waited. `FrameRateCap` now rests as long as a slow frame took; three scenes on four cores went from 48 s to 32 s. The test of walking birds waits for the walking, not for 3 seconds. On computers without a graphics chip the scene moves less smoothly while nothing is touched; others see no change. Not yet run on GitHub.
 
 ## How it is verified
 
