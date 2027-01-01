@@ -18,6 +18,9 @@ const BUTTONS: Record<SocialProvider, { Mark: () => JSX.Element; label: string }
   facebook: { Mark: FacebookMark, label: "auth.continueFacebook" },
 };
 
+/** The buttons shown. Facebook works, but stays out until Meta approves the app for the public; add it back here. */
+const SHOWN: SocialProvider[] = ["google"];
+
 interface SocialButtonsProps {
   redirectTo: string;
   onError: (message: string | null) => void;
@@ -26,7 +29,7 @@ interface SocialButtonsProps {
   onEmailCode?: () => void;
 }
 
-/** Google and Facebook, under an "or", and an emailed code for signing in. A provider that isn't switched on yet says so when pressed. */
+/** The sign-in providers, under an "or", and an emailed code for signing in. A provider that isn't switched on yet says so when pressed. */
 export const SocialButtons = ({ redirectTo, onError, disabled, onEmailCode }: SocialButtonsProps) => {
   const { t } = useI18n();
 
@@ -43,7 +46,7 @@ export const SocialButtons = ({ redirectTo, onError, disabled, onEmailCode }: So
   return (
     <>
       <p className="flex items-center gap-3 text-sm text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">{t("auth.or")}</p>
-      {(Object.keys(BUTTONS) as SocialProvider[]).map((provider) => {
+      {SHOWN.map((provider) => {
         const { Mark, label } = BUTTONS[provider];
         return (
           <Button key={provider} type="button" variant="outline" className="w-full" disabled={disabled} onClick={() => void start(provider)}>

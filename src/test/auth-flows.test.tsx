@@ -149,9 +149,10 @@ describe('the popups for emailed codes', () => {
     expect(screen.getByLabelText('New password')).toBeInTheDocument();
   });
 
-  it.each([['/login', LoginPage], ['/signup', SignupPage]] as const)('%s offers Google and Facebook', async (path, Page) => {
+  it.each([['/login', LoginPage], ['/signup', SignupPage]] as const)('%s offers Google, and not Facebook yet', async (path, Page) => {
     renderAt(path, <Page />);
-    for (const name of ['Google', 'Facebook']) expect(await screen.findByRole('button', { name: `Continue with ${name}` })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Continue with Google' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Continue with Facebook' })).not.toBeInTheDocument();
     // A code only signs an existing account in, so sign-up doesn't offer it.
     expect(screen.queryAllByRole('button', { name: 'Email me a sign-in code' })).toHaveLength(path === '/login' ? 1 : 0);
   });

@@ -168,7 +168,8 @@ SMTP as in `backend/.env.example`.
 
 ### Facebook
 
-Its button always shows; until the provider is switched on in Supabase > Authentication > Providers, pressing it
+Its button is hidden until Meta approves the app for the public; add `facebook` to `SHOWN` in
+`src/components/auth/SocialButtons.tsx` to show it. Until the provider is switched on in Supabase > Authentication > Providers, pressing it
 says it isn't ready yet. It uses the same callback as Google, `https://pfsdufwnnabuivhdzhmp.supabase.co/auth/v1/callback`, and returns to `/oauth/google/callback`
 in the app, so the redirect URLs above need no change.
 
