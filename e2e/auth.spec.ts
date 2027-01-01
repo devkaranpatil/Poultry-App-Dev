@@ -113,11 +113,12 @@ test.describe("authentication", () => {
     await expect(page).toHaveURL(/\/dashboard/);
   });
 
-  test("log-in and sign-up offer Google and Facebook, and one that is switched off says so", async ({ page }) => {
+  test("log-in and sign-up offer Google, and say so when it is switched off", async ({ page }) => {
+    await page.route("**/auth/v1/settings", (route) => route.fulfill({ json: { external: { google: false } } }));
     for (const path of ["/login", "/signup"]) {
       await page.goto(path);
-      await expect(page.getByRole("button", { name: /Continue with/ })).toHaveText(["Continue with Google", "Continue with Facebook"]);
-      await page.getByRole("button", { name: "Continue with Facebook" }).click();
+      await expect(page.getByRole("button", { name: /Continue with/ })).toHaveText(["Continue with Google"]);
+      await page.getByRole("button", { name: "Continue with Google" }).click();
       await expect(page.getByRole("alert")).toContainText("isn't ready yet");
       await expect(page).toHaveURL(new RegExp(`${path}$`));
     }
