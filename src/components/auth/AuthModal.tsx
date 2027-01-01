@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/context/AuthContext";
-import { rememberPostAuthRedirect, signInWithGoogle } from "@/services/auth.service";
+import { SocialButtons } from "@/components/auth/SocialButtons";
 import { useI18n } from "@/context/I18nContext";
 
 type AuthMode = "login" | "signup";
@@ -78,16 +78,6 @@ export function AuthModal({ open, mode, onOpenChange, onModeChange, redirectTo =
     }
   };
 
-  const onGoogleAuth = async () => {
-    resetFormState();
-    try {
-      rememberPostAuthRedirect(redirectTo);
-      await signInWithGoogle();
-    } catch (err) {
-      setError(t(authErrorKey(err, "errors.googleUnavailable")));
-    }
-  };
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md overflow-hidden p-0">
@@ -140,15 +130,7 @@ export function AuthModal({ open, mode, onOpenChange, onModeChange, redirectTo =
               <Button type="submit" size="lg" className="w-full" disabled={loading}>
                 {loading ? t("auth.signingIn") : t("auth.signIn")}
               </Button>
-              <Button
-                type="button"
-                variant="outline"
-                className="w-full"
-                onClick={onGoogleAuth}
-                disabled={loading}
-              >
-                {t("auth.continueGoogle")}
-              </Button>
+              <SocialButtons redirectTo={redirectTo} onError={setError} disabled={loading} />
               <div className="text-right">
                 <Link
                   to="/forgot-password"
@@ -202,15 +184,7 @@ export function AuthModal({ open, mode, onOpenChange, onModeChange, redirectTo =
               <Button type="submit" size="lg" className="w-full" disabled={loading}>
                 {loading ? t("auth.creating") : t("auth.createAccount")}
               </Button>
-              <Button
-                type="button"
-                variant="outline"
-                className="w-full"
-                onClick={onGoogleAuth}
-                disabled={loading}
-              >
-                {t("auth.continueGoogle")}
-              </Button>
+              <SocialButtons redirectTo={redirectTo} onError={setError} disabled={loading} />
             </form>
           </TabsContent>
         </Tabs>

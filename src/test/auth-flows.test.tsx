@@ -15,7 +15,8 @@ import {
   logout,
   rememberPostAuthRedirect,
   requestPasswordReset,
-  signInWithGoogle,
+  enabledProviders,
+  signInWithProvider,
   signup,
   toAuthUser,
   unlinkGoogleAccount,
@@ -74,7 +75,7 @@ describe('auth.service', () => {
   });
 
   it('starts Google sign-in and linking with the callback route', async () => {
-    await signInWithGoogle();
+    await signInWithProvider('google');
     expect(supa.signInWithOAuth).toHaveBeenCalledWith({
       provider: 'google',
       options: { redirectTo: `${window.location.origin}/oauth/google/callback` },
@@ -84,6 +85,28 @@ describe('auth.service', () => {
       provider: 'google',
       options: { redirectTo: `${window.location.origin}/oauth/google/callback` },
     });
+  });
+
+  it('sends Facebook and Apple through the same callback', async () => {
+    for (const provider of ['facebook', 'apple'] as const) {
+      await signInWithProvider(provider);
+      expect(supa.signInWithOAuth).toHaveBeenLastCalledWith({ provider, options: { redirectTo: `${window.location.origin}/oauth/google/callback` } });
+    }
+  });
+
+  it('offers Facebook and Apple only when Supabase has them switched on', async () => {
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://auth.test');
+    vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', 'public');
+    const settings = vi.spyOn(globalThis, 'fetch');
+    try {
+      settings.mockResolvedValueOnce(new Response(JSON.stringify({ external: { google: true, facebook: true, apple: false } })));
+      expect(await enabledProviders()).toEqual(['google', 'facebook']);
+      settings.mockRejectedValueOnce(new Error('offline'));
+      expect(await enabledProviders()).toEqual(['google']);
+    } finally {
+      settings.mockRestore();
+      vi.unstubAllEnvs();
+    }
   });
 
   it('unlinks only the Google identity and signs out of this browser only', async () => {

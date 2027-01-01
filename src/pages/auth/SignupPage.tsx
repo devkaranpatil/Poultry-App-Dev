@@ -2,14 +2,13 @@ import { FormEvent, useState } from "react";
 import { authErrorKey } from '@/lib/authErrors';
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { GoogleMark } from "@/components/auth/GoogleMark";
+import { SocialButtons } from "@/components/auth/SocialButtons";
 import { AuthField } from "@/components/auth/AuthField";
 import { AUTH_FIELD_ORDER, validateAuthFields, type AuthFieldErrors } from "@/lib/authValidation";
 import { AuthLayout } from "./AuthLayout";
 import { useAuth } from "@/context/AuthContext";
 import { useI18n } from "@/context/I18nContext";
 import { safeRedirectPath } from "@/lib/utils";
-import { rememberPostAuthRedirect, signInWithGoogle } from "@/services/auth.service";
 
 export default function SignupPage() {
   const { t } = useI18n();
@@ -53,16 +52,6 @@ export default function SignupPage() {
     }
   };
 
-  const onGoogleSignup = async () => {
-    setError(null);
-    try {
-      rememberPostAuthRedirect(redirectTo);
-      await signInWithGoogle();
-    } catch (err) {
-      setError(t(authErrorKey(err, "errors.googleUnavailable")));
-    }
-  };
-
   return (
     <AuthLayout title={t("auth.signupTitle")} subtitle={t(redirectTo === "/start" ? "auth.planFirstSignup" : "auth.signupSubtitle")} art="eggs">
       <form onSubmit={onSubmit} noValidate className="space-y-4">
@@ -85,10 +74,7 @@ export default function SignupPage() {
         <Button type="submit" className="w-full" disabled={loading}>
           {loading ? t("auth.creating") : t("auth.createAccount")}
         </Button>
-        <Button type="button" variant="outline" className="w-full" onClick={onGoogleSignup}>
-          <GoogleMark />
-          {t("auth.continueGoogle")}
-        </Button>
+        <SocialButtons redirectTo={redirectTo} onError={setError} />
 
         <p className="text-sm text-muted-foreground">
           {t("auth.already")}{" "}
