@@ -14,6 +14,8 @@ const tokens = new Map(); // access token -> user id
 const refreshTokens = new Map(); // refresh token -> user id
 const codes = new Map(); // pkce code -> { userId }
 const recoveryCodes = new Map(); // email -> code
+const emailedCodes = new Map(); // email -> the digits the popup asks for
+const newDigits = () => String(crypto.randomInt(100000, 1000000));
 let nextGoogleEmail = "google-grower@example.test";
 
 const b64 = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
@@ -127,6 +129,11 @@ const server = http.createServer(async (req, res) => {
       return code ? send(res, 200, { code }) : fail(res, 404, "not_found", "No recovery was requested");
     }
 
+    if (url.pathname === "/__test/emailed-code") {
+      const code = emailedCodes.get(String(url.searchParams.get("email")).toLowerCase());
+      return code ? send(res, 200, { code }) : fail(res, 404, "not_found", "No code was sent");
+    }
+
     if (!url.pathname.startsWith("/auth/v1/")) return fail(res, 404, "not_found", "Not found");
     if (url.pathname !== "/auth/v1/authorize" && req.headers.apikey !== PUBLISHABLE_KEY) {
       return fail(res, 401, "invalid_api_key", "Invalid API key");
@@ -142,6 +149,12 @@ const server = http.createServer(async (req, res) => {
         return send(res, 200, { ...publicUser(users.get(byEmail.get(email))), identities: [] });
       }
       const user = createUser({ email, password: body.password, metadata: body.data || {}, provider: "email" });
+      // Most tests need an account at once; an address with "needs-code" has to be confirmed, as on the live project.
+      if (email.includes("needs-code")) {
+        user.unconfirmed = true;
+        emailedCodes.set(email, newDigits());
+        return send(res, 200, publicUser(user));
+      }
       return send(res, 200, sessionFor(user));
     }
 
@@ -151,6 +164,7 @@ const server = http.createServer(async (req, res) => {
       if (grant === "password") {
         const user = users.get(byEmail.get(String(body.email || "").trim().toLowerCase()));
         if (!user || user.password !== body.password) return fail(res, 400, "invalid_credentials", "Invalid login credentials");
+        if (user.unconfirmed) return fail(res, 400, "email_not_confirmed", "Email not confirmed");
         return send(res, 200, sessionFor(user));
       }
       if (grant === "refresh_token") {
@@ -184,12 +198,42 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, publicUser(user));
     }
 
+    if (route === "/settings" && req.method === "GET") {
+      return send(res, 200, { external: { email: true, google: true, facebook: false } });
+    }
+
+    if (route === "/resend" && req.method === "POST") {
+      const email = String((await readJson(req)).email || "").trim().toLowerCase();
+      if (users.get(byEmail.get(email))?.unconfirmed) emailedCodes.set(email, newDigits());
+      return send(res, 200, {});
+    }
+
+    if (route === "/otp" && req.method === "POST") {
+      const body = await readJson(req);
+      const email = String(body.email || "").trim().toLowerCase();
+      // The app only signs existing accounts in this way, and Supabase refuses an unknown address with this code.
+      if (!byEmail.has(email)) return fail(res, 422, "otp_disabled", "Signups not allowed for otp");
+      emailedCodes.set(email, newDigits());
+      return send(res, 200, {});
+    }
+
+    if (route === "/verify" && req.method === "POST") {
+      const body = await readJson(req);
+      const email = String(body.email || "").trim().toLowerCase();
+      if (!body.token || emailedCodes.get(email) !== body.token) return fail(res, 403, "otp_expired", "Token has expired or is invalid");
+      emailedCodes.delete(email);
+      const user = users.get(byEmail.get(email));
+      user.unconfirmed = false;
+      return send(res, 200, sessionFor(user));
+    }
+
     if (route === "/recover" && req.method === "POST") {
       const email = String((await readJson(req)).email || "").trim().toLowerCase();
       // Like Supabase, answer the same way whether or not the address exists.
       if (byEmail.has(email)) {
         const code = crypto.randomUUID();
         recoveryCodes.set(email, code);
+        emailedCodes.set(email, newDigits());
         codes.set(code, { userId: byEmail.get(email) });
       }
       return send(res, 200, {});

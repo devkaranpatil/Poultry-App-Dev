@@ -3,6 +3,7 @@ import { authErrorKey } from '@/lib/authErrors';
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { SocialButtons } from "@/components/auth/SocialButtons";
+import { ConfirmEmailDialog } from "@/components/auth/EmailCodeDialogs";
 import { AuthField } from "@/components/auth/AuthField";
 import { AUTH_FIELD_ORDER, validateAuthFields, type AuthFieldErrors } from "@/lib/authValidation";
 import { AuthLayout } from "./AuthLayout";
@@ -21,14 +22,13 @@ export default function SignupPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<AuthFieldErrors>({});
-  const [notice, setNotice] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
   const [loading, setLoading] = useState(false);
   const redirectTo = safeRedirectPath((location.state as { from?: string } | null)?.from);
 
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setError(null);
-    setNotice(null);
     const found = validateAuthFields({ name, email, password }, { name: true, email: true, password: 'new' });
     setFieldErrors(found);
     const firstInvalid = AUTH_FIELD_ORDER.find((field) => found[field]);
@@ -41,7 +41,7 @@ export default function SignupPage() {
     try {
       const { needsConfirmation } = await signup(name, email, password);
       if (needsConfirmation) {
-        setNotice(t("auth.confirmEmail"));
+        setConfirming(true);
         return;
       }
       navigate(redirectTo, { replace: true });
@@ -68,7 +68,6 @@ export default function SignupPage() {
           error={fieldErrors.password ? t(fieldErrors.password) : null}
         />
 
-        {notice ? <p role="status" className="text-sm text-success">{notice}</p> : null}
         {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
 
         <Button type="submit" className="w-full" disabled={loading}>
@@ -84,6 +83,7 @@ export default function SignupPage() {
           </Link>
         </p>
       </form>
+      {confirming ? <ConfirmEmailDialog email={email} onConfirmed={() => navigate(redirectTo, { replace: true })} onClose={() => setConfirming(false)} /> : null}
     </AuthLayout>
   );
 }
