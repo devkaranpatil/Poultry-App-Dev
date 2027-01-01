@@ -163,19 +163,17 @@ SMTP as in `backend/.env.example`.
   myaccount.google.com/apppasswords, about 500 messages a day). Move to Resend once the app has its own domain.
 
 - Sign-up and password emails must hold a code (`{{ .Token }}`) for the popups in the app. Paste
-  `supabase/templates/confirmation.html` and `recovery.html` into Authentication > Emails ("Confirm sign up" and "Reset
-  password"). Without the code, only the link in the email works.
+  `supabase/templates/confirmation.html`, `recovery.html` and `magic_link.html` into Authentication > Emails ("Confirm
+  sign up", "Reset password" and "Magic link"). Without the code, only the link in the email works.
 
-### Facebook and Apple
+### Facebook
 
-Their buttons always show; until the provider is switched on in Supabase > Authentication > Providers, pressing one
-says it isn't ready yet. Both use the same callback as Google, `https://pfsdufwnnabuivhdzhmp.supabase.co/auth/v1/callback`, and return to `/oauth/google/callback`
+Its button always shows; until the provider is switched on in Supabase > Authentication > Providers, pressing it
+says it isn't ready yet. It uses the same callback as Google, `https://pfsdufwnnabuivhdzhmp.supabase.co/auth/v1/callback`, and returns to `/oauth/google/callback`
 in the app, so the redirect URLs above need no change.
 
 - Facebook: an app on developers.facebook.com with Facebook Login, the callback under Valid OAuth Redirect URIs, the
   `email` permission next to `public_profile`, and the `/privacy` link. Its App ID and secret go in Supabase.
-- Apple: needs a paid Apple Developer account. The secret made from the signing key expires every 6 months, and
-  sign-in with Apple stops until a new one is made.
 
 ## 7. Check the launch
 

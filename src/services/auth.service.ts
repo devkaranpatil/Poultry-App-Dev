@@ -98,6 +98,19 @@ export async function resendConfirmation(email: string) {
 }
 
 /**
+ * Emails a code that signs an existing account in; `confirmEmailCode` takes it. Sign-up asks for a name, so this never
+ * makes an account, and an unknown address gets the same answer so it cannot be used to find accounts.
+ */
+export async function requestSignInCode(email: string) {
+  const client = await configuredAuthClient();
+  const { error } = await client.signInWithOtp({
+    email: email.trim(),
+    options: { shouldCreateUser: false, emailRedirectTo: `${window.location.origin}${GOOGLE_CALLBACK_PATH}` },
+  });
+  if (error && error.code !== "otp_disabled") throw toAuthFailure(error);
+}
+
+/**
  * Sets a new password with the code from the email and signs out every device. It uses a sign-in of its own, because
  * the app would leave the page as soon as the code signed it in. A code works once, so the same reset goes on from
  * there if the password is refused.
@@ -146,7 +159,7 @@ export function consumePostAuthRedirect() {
   }
 }
 
-export type SocialProvider = "google" | "facebook" | "apple";
+export type SocialProvider = "google" | "facebook";
 
 /** True only when Supabase says it is switched off. If that can't be read, the person is let through. */
 async function isSwitchedOff(provider: SocialProvider): Promise<boolean> {

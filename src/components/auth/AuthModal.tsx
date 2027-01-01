@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/context/AuthContext";
-import { ConfirmEmailDialog, ResetPasswordDialog } from "@/components/auth/EmailCodeDialogs";
+import { ConfirmEmailDialog, ResetPasswordDialog, SignInCodeDialog } from "@/components/auth/EmailCodeDialogs";
 import { SocialButtons } from "@/components/auth/SocialButtons";
 import { useI18n } from "@/context/I18nContext";
 
@@ -32,7 +32,7 @@ export function AuthModal({ open, mode, onOpenChange, onModeChange, redirectTo =
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   /** The popup for the emailed code takes this one's place, and closing it comes back here. */
-  const [asking, setAsking] = useState<"confirm" | "reset" | null>(null);
+  const [asking, setAsking] = useState<"confirm" | "reset" | "code" | null>(null);
   const [loading, setLoading] = useState(false);
 
   const title = useMemo(
@@ -87,6 +87,7 @@ export function AuthModal({ open, mode, onOpenChange, onModeChange, redirectTo =
   };
 
   if (open && asking === "confirm") return <ConfirmEmailDialog email={email} onConfirmed={finish} onClose={() => setAsking(null)} />;
+  if (open && asking === "code") return <SignInCodeDialog initialEmail={email} onSignedIn={finish} onClose={() => setAsking(null)} />;
   if (open && asking === "reset") {
     return (
       <ResetPasswordDialog
@@ -152,7 +153,7 @@ export function AuthModal({ open, mode, onOpenChange, onModeChange, redirectTo =
               <Button type="submit" size="lg" className="w-full" disabled={loading}>
                 {loading ? t("auth.signingIn") : t("auth.signIn")}
               </Button>
-              <SocialButtons redirectTo={redirectTo} onError={setError} disabled={loading} />
+              <SocialButtons redirectTo={redirectTo} onError={setError} disabled={loading} onEmailCode={() => setAsking("code")} />
               <div className="text-right">
                 <button type="button" className="text-xs text-primary hover:underline" onClick={() => setAsking("reset")}>
                   {t("auth.forgot")}

@@ -6,7 +6,7 @@ import { consumePostAuthRedirect } from "@/services/auth.service";
 import { useI18n } from "@/context/I18nContext";
 import { safeRedirectPath } from "@/lib/utils";
 
-/** Where Supabase sends the browser after Google, Facebook or Apple. The client trades the ?code= for a session on load. */
+/** Where Supabase sends the browser after Google, Facebook or the link in a sign-in email. The client trades the ?code= for a session on load. */
 export default function GoogleCallbackPage() {
   const { t } = useI18n();
   const [searchParams] = useSearchParams();

@@ -92,11 +92,32 @@ test.describe("authentication", () => {
     await expect(page).toHaveURL(/\/dashboard/);
   });
 
-  test("log-in and sign-up offer all three providers, and one that is switched off says so", async ({ page }) => {
+  test("an emailed code signs in without the password, and an unknown address gets the same answer", async ({ page }) => {
+    const email = await signUp(page, uniqueEmail("by-code"));
+    await signOutLocally(page);
+    const popup = page.getByRole("dialog", { name: "Sign in with a code" });
+    const ask = async (address: string) => {
+      await page.getByRole("button", { name: "Email me a sign-in code" }).click();
+      await popup.getByLabel("Email").fill(address);
+      await popup.getByRole("button", { name: "Send the code" }).click();
+      await expect(popup.getByRole("status")).toHaveText("If that email has an account, a code is on its way.");
+    };
+    await ask(uniqueEmail("nobody"));
+    await popup.getByRole("button", { name: "Close" }).click();
+    await ask(email);
+    await popup.getByLabel("Code from the email").fill("000000");
+    await popup.getByRole("button", { name: "Sign in" }).click();
+    await expect(popup.getByRole("alert")).toContainText("wrong or has expired");
+    await popup.getByLabel("Code from the email").fill(await emailedCode(page, email));
+    await popup.getByRole("button", { name: "Sign in" }).click();
+    await expect(page).toHaveURL(/\/dashboard/);
+  });
+
+  test("log-in and sign-up offer Google and Facebook, and one that is switched off says so", async ({ page }) => {
     for (const path of ["/login", "/signup"]) {
       await page.goto(path);
-      await expect(page.getByRole("button", { name: /Continue with/ })).toHaveText(["Continue with Google", "Continue with Facebook", "Continue with Apple"]);
-      await page.getByRole("button", { name: "Continue with Apple" }).click();
+      await expect(page.getByRole("button", { name: /Continue with/ })).toHaveText(["Continue with Google", "Continue with Facebook"]);
+      await page.getByRole("button", { name: "Continue with Facebook" }).click();
       await expect(page.getByRole("alert")).toContainText("isn't ready yet");
       await expect(page).toHaveURL(new RegExp(`${path}$`));
     }

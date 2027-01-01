@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { useI18n } from "@/context/I18nContext";
 import { authErrorKey } from "@/lib/authErrors";
 import { validateAuthFields } from "@/lib/authValidation";
-import { confirmEmailCode, requestPasswordReset, resendConfirmation, startPasswordReset } from "@/services/auth.service";
+import { confirmEmailCode, requestPasswordReset, requestSignInCode, resendConfirmation, startPasswordReset } from "@/services/auth.service";
 
 /** One step at a time: what went wrong, what went right, and whether something is under way. */
 function useStep() {
@@ -98,6 +98,55 @@ export function ConfirmEmailDialog({ email, onConfirmed, onClose }: { email: str
         <Button type="button" variant="ghost" className="w-full" disabled={busy} onClick={() => void run(async () => { await resendConfirmation(email); return t("auth.codeSentAgain"); }, "errors.sendCode")}>
           {t("auth.codeResend")}
         </Button>
+      </form>
+    </Box>
+  );
+}
+
+/** Sign-in without a password: the address, then the emailed code. */
+export function SignInCodeDialog({ initialEmail, onSignedIn, onClose }: { initialEmail: string; onSignedIn: () => void; onClose: () => void }) {
+  const { t } = useI18n();
+  const { error, notice, busy, setError, run } = useStep();
+  const [email, setEmail] = useState(initialEmail);
+  const [sent, setSent] = useState(false);
+  const [code, setCode] = useState("");
+
+  const sendCode = async () => {
+    await requestSignInCode(email);
+    setSent(true);
+    setCode("");
+    // Same answer whether or not the address has an account, so the form cannot be used to probe.
+    return t("auth.resetSent");
+  };
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (!sent) {
+      const found = validateAuthFields({ email }, { email: true });
+      if (found.email) return setError(t(found.email));
+      return void run(sendCode, "errors.sendCode");
+    }
+    if (!isCode(code)) return setError(t("auth.error.codeInvalid"));
+    void run(async () => {
+      await confirmEmailCode(email, code);
+      onSignedIn();
+      return null;
+    }, "auth.error.codeInvalid");
+  };
+
+  return (
+    <Box title={t("auth.signInCodeTitle")} note={t(sent ? "auth.signInCodeNote" : "auth.signInCodeSubtitle")} busy={busy} onClose={onClose}>
+      <form onSubmit={submit} noValidate className="space-y-4">
+        {sent ? (
+          <CodeField value={code} onChange={setCode} />
+        ) : (
+          <AuthField id="code-email" label={t("auth.email")} type="email" autoComplete="email" autoFocus value={email} onChange={(event) => setEmail(event.target.value)} />
+        )}
+        <Messages error={error} notice={notice} />
+        <Button type="submit" size="lg" className="w-full" disabled={busy}>{busy ? t("auth.pleaseWait") : t(sent ? "auth.signIn" : "auth.sendReset")}</Button>
+        {sent ? (
+          <Button type="button" variant="ghost" className="w-full" disabled={busy} onClick={() => void run(sendCode, "errors.sendCode")}>{t("auth.codeResend")}</Button>
+        ) : null}
       </form>
     </Box>
   );

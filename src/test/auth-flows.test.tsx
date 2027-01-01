@@ -85,11 +85,9 @@ describe('auth.service', () => {
     });
   });
 
-  it('sends Facebook and Apple through the same callback', async () => {
-    for (const provider of ['facebook', 'apple'] as const) {
-      await signInWithProvider(provider);
-      expect(supa.signInWithOAuth).toHaveBeenLastCalledWith({ provider, options: { redirectTo: `${window.location.origin}/oauth/google/callback` } });
-    }
+  it('sends Facebook through the same callback', async () => {
+    await signInWithProvider('facebook');
+    expect(supa.signInWithOAuth).toHaveBeenLastCalledWith({ provider: 'facebook', options: { redirectTo: `${window.location.origin}/oauth/google/callback` } });
   });
 
   it('says so in the app when a provider is switched off in Supabase, and lets people through when it cannot tell', async () => {
@@ -98,11 +96,11 @@ describe('auth.service', () => {
     const settings = vi.spyOn(globalThis, 'fetch');
     try {
       supa.signInWithOAuth.mockClear();
-      settings.mockResolvedValueOnce(new Response(JSON.stringify({ external: { google: true, apple: false } })));
-      await expect(signInWithProvider('apple')).rejects.toMatchObject({ key: 'auth.error.providerOff' });
+      settings.mockResolvedValueOnce(new Response(JSON.stringify({ external: { google: true, facebook: false } })));
+      await expect(signInWithProvider('facebook')).rejects.toMatchObject({ key: 'auth.error.providerOff' });
       expect(supa.signInWithOAuth).not.toHaveBeenCalled();
       settings.mockRejectedValueOnce(new Error('offline'));
-      await signInWithProvider('apple');
+      await signInWithProvider('facebook');
       expect(supa.signInWithOAuth).toHaveBeenCalledTimes(1);
     } finally {
       settings.mockRestore();
@@ -151,9 +149,11 @@ describe('the popups for emailed codes', () => {
     expect(screen.getByLabelText('New password')).toBeInTheDocument();
   });
 
-  it.each([['/login', LoginPage], ['/signup', SignupPage]] as const)('%s offers Google, Facebook and Apple', async (path, Page) => {
+  it.each([['/login', LoginPage], ['/signup', SignupPage]] as const)('%s offers Google and Facebook', async (path, Page) => {
     renderAt(path, <Page />);
-    for (const name of ['Google', 'Facebook', 'Apple']) expect(await screen.findByRole('button', { name: `Continue with ${name}` })).toBeInTheDocument();
+    for (const name of ['Google', 'Facebook']) expect(await screen.findByRole('button', { name: `Continue with ${name}` })).toBeInTheDocument();
+    // A code only signs an existing account in, so sign-up doesn't offer it.
+    expect(screen.queryAllByRole('button', { name: 'Email me a sign-in code' })).toHaveLength(path === '/login' ? 1 : 0);
   });
 });
 

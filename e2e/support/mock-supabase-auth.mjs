@@ -199,12 +199,21 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (route === "/settings" && req.method === "GET") {
-      return send(res, 200, { external: { email: true, google: true, facebook: false, apple: false } });
+      return send(res, 200, { external: { email: true, google: true, facebook: false } });
     }
 
     if (route === "/resend" && req.method === "POST") {
       const email = String((await readJson(req)).email || "").trim().toLowerCase();
       if (users.get(byEmail.get(email))?.unconfirmed) emailedCodes.set(email, newDigits());
+      return send(res, 200, {});
+    }
+
+    if (route === "/otp" && req.method === "POST") {
+      const body = await readJson(req);
+      const email = String(body.email || "").trim().toLowerCase();
+      // The app only signs existing accounts in this way, and Supabase refuses an unknown address with this code.
+      if (!byEmail.has(email)) return fail(res, 422, "otp_disabled", "Signups not allowed for otp");
+      emailedCodes.set(email, newDigits());
       return send(res, 200, {});
     }
 
