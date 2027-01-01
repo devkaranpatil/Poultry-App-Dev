@@ -14,6 +14,7 @@ describe('auth error messages (audit F16)', () => {
   it.each([
     ['invalid_credentials', 'auth.error.badCredentials'],
     ['email_not_confirmed', 'auth.error.emailNotConfirmed'],
+    ['otp_expired', 'auth.error.codeInvalid'],
     ['user_already_exists', 'auth.error.emailTaken'],
     ['email_exists', 'auth.error.emailTaken'],
     ['weak_password', 'auth.error.weakPassword'],
@@ -51,8 +52,8 @@ describe('auth error messages (audit F16)', () => {
   });
 
   it('falls back and reports an error that did not come from the provider', () => {
-    expect(authErrorKey(new Error('boom'), 'errors.sendReset')).toBe('errors.sendReset');
-    expect(authErrorKey('not an error', 'errors.sendReset')).toBe('errors.sendReset');
+    expect(authErrorKey(new Error('boom'), 'errors.sendCode')).toBe('errors.sendCode');
+    expect(authErrorKey('not an error', 'errors.sendCode')).toBe('errors.sendCode');
     expect(reportError).toHaveBeenCalledTimes(2);
   });
 

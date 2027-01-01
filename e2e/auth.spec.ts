@@ -43,14 +43,65 @@ test.describe("authentication", () => {
     expect(rejected.status()).toBe(401);
   });
 
+  const emailedCode = async (page: import("@playwright/test").Page, email: string) =>
+    (await (await page.request.get(`${MOCK_AUTH_URL}/__test/emailed-code?email=${encodeURIComponent(email)}`)).json()).code as string;
+
+  test("a new account types the emailed code in a popup, without leaving the page", async ({ page }) => {
+    const email = uniqueEmail("needs-code");
+    await page.goto("/signup");
+    await page.getByLabel("Name").fill("E2E Grower");
+    await page.getByLabel("Email").fill(email);
+    await page.getByLabel("Password").fill(PASSWORD);
+    await page.getByRole("button", { name: "Create account" }).click();
+    const popup = page.getByRole("dialog", { name: "Check your email" });
+    await expect(popup).toContainText(email);
+    await expect(page).toHaveURL(/\/signup$/);
+    await popup.getByLabel("Code from the email").fill("000000");
+    await popup.getByRole("button", { name: "Confirm" }).click();
+    await expect(popup.getByRole("alert")).toContainText("wrong or has expired");
+
+    // Closing it loses nothing: signing in brings it back, and it can send a new code.
+    await popup.getByRole("button", { name: "Close" }).click();
+    await logIn(page, email);
+    await expect(popup).toBeVisible();
+    await popup.getByRole("button", { name: "Send a new code" }).click();
+    await expect(popup.getByRole("status")).toContainText("Sent.");
+    await popup.getByLabel("Code from the email").fill(await emailedCode(page, email));
+    await popup.getByRole("button", { name: "Confirm" }).click();
+    await expect(page).toHaveURL(/\/dashboard/);
+  });
+
+  test("a forgotten password is reset in a popup with the emailed code", async ({ page }) => {
+    const email = await signUp(page, uniqueEmail("popup-reset"));
+    await signOutLocally(page);
+    await page.getByRole("button", { name: "Forgot password?" }).click();
+    const popup = page.getByRole("dialog", { name: "Reset password" });
+    await popup.getByLabel("Email").fill(email);
+    await popup.getByRole("button", { name: "Send the code" }).click();
+    await popup.getByLabel("Code from the email").fill(await emailedCode(page, email));
+    await popup.getByLabel("New password").fill("brand-new-pass-2");
+    await popup.getByRole("button", { name: "Save and sign in" }).click();
+    await expect(page).toHaveURL(/\/dashboard/);
+  });
+
+  test("log-in and sign-up offer all three providers, and one that is switched off says so", async ({ page }) => {
+    for (const path of ["/login", "/signup"]) {
+      await page.goto(path);
+      await expect(page.getByRole("button", { name: /Continue with/ })).toHaveText(["Continue with Google", "Continue with Facebook", "Continue with Apple"]);
+      await page.getByRole("button", { name: "Continue with Apple" }).click();
+      await expect(page.getByRole("alert")).toContainText("isn't ready yet");
+      await expect(page).toHaveURL(new RegExp(`${path}$`));
+    }
+  });
+
   test("reset a forgotten password and sign in with the new one", async ({ page }) => {
     const email = await signUp(page, uniqueEmail("reset"));
     await signOutLocally(page);
 
     await page.goto("/forgot-password");
-    await page.getByLabel("Email").fill(email);
-    await page.getByRole("button", { name: "Send reset link" }).click();
-    await expect(page.getByRole("status")).toContainText("reset link is on its way");
+    await page.getByRole("dialog").getByLabel("Email").fill(email);
+    await page.getByRole("button", { name: "Send the code" }).click();
+    await expect(page.getByRole("status")).toContainText("a code is on its way");
 
     // Supabase would email this link; the mock lets the test pick it up instead.
     const { code } = await (await page.request.get(`${MOCK_AUTH_URL}/__test/recovery-code?email=${encodeURIComponent(email)}`)).json();

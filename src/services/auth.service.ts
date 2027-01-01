@@ -84,6 +84,43 @@ export async function requestPasswordReset(email: string) {
   if (error) throw toAuthFailure(error);
 }
 
+/** Confirms a new account with the code from the email. Supabase signs the person in, and the app hears of it. */
+export async function confirmEmailCode(email: string, code: string) {
+  const client = await configuredAuthClient();
+  const { error } = await client.verifyOtp({ email: email.trim(), token: code, type: "email" });
+  if (error) throw toAuthFailure(error);
+}
+
+export async function resendConfirmation(email: string) {
+  const client = await configuredAuthClient();
+  const { error } = await client.resend({ type: "signup", email: email.trim(), options: { emailRedirectTo: `${window.location.origin}/login` } });
+  if (error) throw toAuthFailure(error);
+}
+
+/**
+ * Sets a new password with the code from the email and signs out every device. It uses a sign-in of its own, because
+ * the app would leave the page as soon as the code signed it in. A code works once, so the same reset goes on from
+ * there if the password is refused.
+ */
+export function startPasswordReset(email: string) {
+  let verified: Awaited<ReturnType<typeof separateAuthClient>> | null = null;
+  return async (code: string, password: string) => {
+    if (!verified) {
+      const client = await separateAuthClient();
+      const { error } = await client.verifyOtp({ email: email.trim(), token: code, type: "recovery" });
+      if (error) throw toAuthFailure(error);
+      verified = client;
+    }
+    const { error } = await verified.updateUser({ password });
+    if (error) throw toAuthFailure(error);
+    await verified.signOut({ scope: "global" });
+  };
+}
+
+async function separateAuthClient() {
+  return (await import("@/lib/supabase")).separateAuthClient();
+}
+
 export async function updatePassword(password: string) {
   const client = await authClient();
   const { error } = await client.updateUser({ password });
@@ -111,23 +148,27 @@ export function consumePostAuthRedirect() {
 
 export type SocialProvider = "google" | "facebook" | "apple";
 
-/** Google, plus Facebook and Apple when Supabase has them switched on, so no button leads to an error. */
-export async function enabledProviders(): Promise<SocialProvider[]> {
+/** True only when Supabase says it is switched off. If that can't be read, the person is let through. */
+async function isSwitchedOff(provider: SocialProvider): Promise<boolean> {
   const url = String(import.meta.env.VITE_SUPABASE_URL || "").trim().replace(/\/+$/, "");
   const key = String(import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || "").trim();
-  if (!url || !key) return ["google"];
+  if (!url || !key) return false;
   try {
     const response = await fetch(`${url}/auth/v1/settings`, { headers: { apikey: key } });
     const { external } = (await response.json()) as { external?: Record<string, boolean> };
-    return ["google", ...(["facebook", "apple"] as const).filter((provider) => external?.[provider] === true)];
+    return external?.[provider] === false;
   } catch {
-    return ["google"];
+    return false;
   }
 }
 
-/** Every provider returns to the same page; its address is already allowed in Supabase. */
+/**
+ * Every provider returns to the same page; its address is already allowed in Supabase. One that is switched off
+ * would open a page of raw error text, so that is said in the app instead.
+ */
 export async function signInWithProvider(provider: SocialProvider) {
   const client = await configuredAuthClient();
+  if (await isSwitchedOff(provider)) throw new AuthFailure(`${provider} is switched off`, "auth.error.providerOff", "provider_disabled");
   const { error } = await client.signInWithOAuth({
     provider,
     options: { redirectTo: `${window.location.origin}${GOOGLE_CALLBACK_PATH}` },

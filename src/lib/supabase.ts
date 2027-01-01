@@ -13,10 +13,13 @@ const publishableKey = key || "missing-publishable-key";
 // functions clients that made up most of the home page's JavaScript.
 // PKCE keeps OAuth and password-recovery codes useless to anyone who only sees the redirect URL.
 // The placeholders only let the app load (and show a clear error on sign-in) when the env is missing.
+const server = {
+  url: `${baseUrl}/auth/v1`,
+  headers: { Authorization: `Bearer ${publishableKey}`, apikey: publishableKey },
+};
 export const supabase = {
   auth: new AuthClient({
-    url: `${baseUrl}/auth/v1`,
-    headers: { Authorization: `Bearer ${publishableKey}`, apikey: publishableKey },
+    ...server,
     flowType: "pkce",
     persistSession: true,
     autoRefreshToken: true,
@@ -24,6 +27,10 @@ export const supabase = {
     storageKey: "farm.auth.session",
   }),
 };
+
+/** A sign-in of its own, which the app never notices and the browser doesn't keep. */
+export const separateAuthClient = () =>
+  new AuthClient({ ...server, persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: "farm.auth.reset" });
 
 // The recovery event fires while the client exchanges the emailed ?code=, which can happen before
 // React has subscribed. Listening here, at module load, makes sure it is never missed.

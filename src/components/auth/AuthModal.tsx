@@ -1,12 +1,13 @@
 import { FormEvent, useMemo, useState } from "react";
-import { authErrorKey } from '@/lib/authErrors';
-import { Link, useNavigate } from "react-router-dom";
+import { AuthFailure, authErrorKey } from '@/lib/authErrors';
+import { useNavigate } from "react-router-dom";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/context/AuthContext";
+import { ConfirmEmailDialog, ResetPasswordDialog } from "@/components/auth/EmailCodeDialogs";
 import { SocialButtons } from "@/components/auth/SocialButtons";
 import { useI18n } from "@/context/I18nContext";
 
@@ -30,7 +31,8 @@ export function AuthModal({ open, mode, onOpenChange, onModeChange, redirectTo =
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  /** The popup for the emailed code takes this one's place, and closing it comes back here. */
+  const [asking, setAsking] = useState<"confirm" | "reset" | null>(null);
   const [loading, setLoading] = useState(false);
 
   const title = useMemo(
@@ -40,7 +42,6 @@ export function AuthModal({ open, mode, onOpenChange, onModeChange, redirectTo =
 
   const resetFormState = () => {
     setError(null);
-    setNotice(null);
     setLoading(false);
   };
 
@@ -53,6 +54,7 @@ export function AuthModal({ open, mode, onOpenChange, onModeChange, redirectTo =
       onOpenChange(false);
       navigate(redirectTo);
     } catch (err) {
+      if (err instanceof AuthFailure && err.code === "email_not_confirmed") setAsking("confirm");
       setError(t(authErrorKey(err, "errors.unableLogin")));
     } finally {
       setLoading(false);
@@ -66,7 +68,7 @@ export function AuthModal({ open, mode, onOpenChange, onModeChange, redirectTo =
     try {
       const { needsConfirmation } = await signup(name, email, password);
       if (needsConfirmation) {
-        setNotice(t("auth.confirmEmail"));
+        setAsking("confirm");
         return;
       }
       onOpenChange(false);
@@ -77,6 +79,26 @@ export function AuthModal({ open, mode, onOpenChange, onModeChange, redirectTo =
       setLoading(false);
     }
   };
+
+  const finish = () => {
+    setAsking(null);
+    onOpenChange(false);
+    navigate(redirectTo);
+  };
+
+  if (open && asking === "confirm") return <ConfirmEmailDialog email={email} onConfirmed={finish} onClose={() => setAsking(null)} />;
+  if (open && asking === "reset") {
+    return (
+      <ResetPasswordDialog
+        initialEmail={email}
+        onDone={async (address, next) => {
+          await login(address, next);
+          finish();
+        }}
+        onClose={() => setAsking(null)}
+      />
+    );
+  }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -132,13 +154,9 @@ export function AuthModal({ open, mode, onOpenChange, onModeChange, redirectTo =
               </Button>
               <SocialButtons redirectTo={redirectTo} onError={setError} disabled={loading} />
               <div className="text-right">
-                <Link
-                  to="/forgot-password"
-                  className="text-xs text-primary hover:underline"
-                  onClick={() => onOpenChange(false)}
-                >
+                <button type="button" className="text-xs text-primary hover:underline" onClick={() => setAsking("reset")}>
                   {t("auth.forgot")}
-                </Link>
+                </button>
               </div>
             </form>
           </TabsContent>
@@ -178,7 +196,6 @@ export function AuthModal({ open, mode, onOpenChange, onModeChange, redirectTo =
                 <p className="text-xs text-muted-foreground">{t("auth.use8")}</p>
               </div>
 
-              {notice ? <p role="status" className="text-sm text-success">{notice}</p> : null}
               {error ? <p className="text-sm text-destructive">{error}</p> : null}
 
               <Button type="submit" size="lg" className="w-full" disabled={loading}>

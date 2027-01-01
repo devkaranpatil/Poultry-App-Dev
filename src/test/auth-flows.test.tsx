@@ -1,10 +1,9 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '@/context/I18nContext';
 import { AuthProvider } from '@/context/AuthContext';
-import ForgotPasswordPage from '@/pages/auth/ForgotPasswordPage';
 import LoginPage from '@/pages/auth/LoginPage';
 import SignupPage from '@/pages/auth/SignupPage';
 import GoogleCallbackPage from '@/pages/auth/GoogleCallbackPage';
@@ -15,7 +14,6 @@ import {
   logout,
   rememberPostAuthRedirect,
   requestPasswordReset,
-  enabledProviders,
   signInWithProvider,
   signup,
   toAuthUser,
@@ -94,15 +92,18 @@ describe('auth.service', () => {
     }
   });
 
-  it('offers Facebook and Apple only when Supabase has them switched on', async () => {
+  it('says so in the app when a provider is switched off in Supabase, and lets people through when it cannot tell', async () => {
     vi.stubEnv('VITE_SUPABASE_URL', 'https://auth.test');
     vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', 'public');
     const settings = vi.spyOn(globalThis, 'fetch');
     try {
-      settings.mockResolvedValueOnce(new Response(JSON.stringify({ external: { google: true, facebook: true, apple: false } })));
-      expect(await enabledProviders()).toEqual(['google', 'facebook']);
+      supa.signInWithOAuth.mockClear();
+      settings.mockResolvedValueOnce(new Response(JSON.stringify({ external: { google: true, apple: false } })));
+      await expect(signInWithProvider('apple')).rejects.toMatchObject({ key: 'auth.error.providerOff' });
+      expect(supa.signInWithOAuth).not.toHaveBeenCalled();
       settings.mockRejectedValueOnce(new Error('offline'));
-      expect(await enabledProviders()).toEqual(['google']);
+      await signInWithProvider('apple');
+      expect(supa.signInWithOAuth).toHaveBeenCalledTimes(1);
     } finally {
       settings.mockRestore();
       vi.unstubAllEnvs();
@@ -140,12 +141,19 @@ function renderAt(path: string, ui: React.ReactElement, route = path.split('?')[
   );
 }
 
-describe('ForgotPasswordPage', () => {
-  it('gives the same confirmation for any address', async () => {
-    renderAt('/forgot-password', <ForgotPasswordPage />);
-    fireEvent.change(await screen.findByLabelText('Email'), { target: { value: 'nobody@example.test' } });
-    fireEvent.click(screen.getByRole('button', { name: /reset link/i }));
-    expect(await screen.findByRole('status')).toHaveTextContent(/reset link is on its way/i);
+describe('the popups for emailed codes', () => {
+  it('asks for the new password in the same popup, with the same answer for any address', async () => {
+    renderAt('/login?reset', <LoginPage />);
+    fireEvent.change(within(await screen.findByRole('dialog')).getByLabelText('Email'), { target: { value: 'nobody@example.test' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send the code' }));
+    expect(await screen.findByRole('status')).toHaveTextContent(/a code is on its way/i);
+    expect(screen.getByLabelText('Code from the email')).toBeInTheDocument();
+    expect(screen.getByLabelText('New password')).toBeInTheDocument();
+  });
+
+  it.each([['/login', LoginPage], ['/signup', SignupPage]] as const)('%s offers Google, Facebook and Apple', async (path, Page) => {
+    renderAt(path, <Page />);
+    for (const name of ['Google', 'Facebook', 'Apple']) expect(await screen.findByRole('button', { name: `Continue with ${name}` })).toBeInTheDocument();
   });
 });
 

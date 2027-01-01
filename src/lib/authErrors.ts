@@ -21,6 +21,7 @@ const KEY_BY_CODE: Record<string, string> = {
   invalid_credentials: 'auth.error.badCredentials',
   email_not_confirmed: 'auth.error.emailNotConfirmed',
   user_already_exists: 'auth.error.emailTaken',
+  otp_expired: 'auth.error.codeInvalid',
   email_exists: 'auth.error.emailTaken',
   weak_password: 'auth.error.weakPassword',
   same_password: 'auth.error.samePassword',

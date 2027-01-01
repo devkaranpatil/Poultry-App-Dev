@@ -1,9 +1,8 @@
-import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { GoogleMark } from "@/components/auth/GoogleMark";
 import { useI18n } from "@/context/I18nContext";
 import { authErrorKey } from "@/lib/authErrors";
-import { enabledProviders, rememberPostAuthRedirect, signInWithProvider, type SocialProvider } from "@/services/auth.service";
+import { rememberPostAuthRedirect, signInWithProvider, type SocialProvider } from "@/services/auth.service";
 
 /** Facebook's round f and Apple's logo, in the colours their sign-in guidelines ask for. */
 const FacebookMark = () => (
@@ -30,18 +29,9 @@ interface SocialButtonsProps {
   disabled?: boolean;
 }
 
-/** Sign-in with Google, and with Facebook and Apple once they are switched on in Supabase. */
+/** Google, Facebook and Apple, under an "or". One that isn't switched on yet says so when pressed. */
 export const SocialButtons = ({ redirectTo, onError, disabled }: SocialButtonsProps) => {
   const { t } = useI18n();
-  const [providers, setProviders] = useState<SocialProvider[]>(["google"]);
-
-  useEffect(() => {
-    let active = true;
-    void enabledProviders().then((found) => active && setProviders(found));
-    return () => {
-      active = false;
-    };
-  }, []);
 
   const start = async (provider: SocialProvider) => {
     onError(null);
@@ -55,7 +45,8 @@ export const SocialButtons = ({ redirectTo, onError, disabled }: SocialButtonsPr
 
   return (
     <>
-      {providers.map((provider) => {
+      <p className="flex items-center gap-3 text-sm text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">{t("auth.or")}</p>
+      {(Object.keys(BUTTONS) as SocialProvider[]).map((provider) => {
         const { Mark, label } = BUTTONS[provider];
         return (
           <Button key={provider} type="button" variant="outline" className="w-full" disabled={disabled} onClick={() => void start(provider)}>
