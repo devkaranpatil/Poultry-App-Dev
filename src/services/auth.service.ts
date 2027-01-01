@@ -90,7 +90,7 @@ export async function updatePassword(password: string) {
   if (error) throw toAuthFailure(error);
 }
 
-/** Redirect targets are remembered across the round trip to Google. */
+/** Redirect targets are remembered across the round trip to the sign-in provider. */
 export function rememberPostAuthRedirect(path: string) {
   try {
     window.sessionStorage.setItem(POST_AUTH_REDIRECT_KEY, path);
@@ -109,10 +109,27 @@ export function consumePostAuthRedirect() {
   }
 }
 
-export async function signInWithGoogle() {
+export type SocialProvider = "google" | "facebook" | "apple";
+
+/** Google, plus Facebook and Apple when Supabase has them switched on, so no button leads to an error. */
+export async function enabledProviders(): Promise<SocialProvider[]> {
+  const url = String(import.meta.env.VITE_SUPABASE_URL || "").trim().replace(/\/+$/, "");
+  const key = String(import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || "").trim();
+  if (!url || !key) return ["google"];
+  try {
+    const response = await fetch(`${url}/auth/v1/settings`, { headers: { apikey: key } });
+    const { external } = (await response.json()) as { external?: Record<string, boolean> };
+    return ["google", ...(["facebook", "apple"] as const).filter((provider) => external?.[provider] === true)];
+  } catch {
+    return ["google"];
+  }
+}
+
+/** Every provider returns to the same page; its address is already allowed in Supabase. */
+export async function signInWithProvider(provider: SocialProvider) {
   const client = await configuredAuthClient();
   const { error } = await client.signInWithOAuth({
-    provider: "google",
+    provider,
     options: { redirectTo: `${window.location.origin}${GOOGLE_CALLBACK_PATH}` },
   });
   if (error) throw toAuthFailure(error);

@@ -2,12 +2,11 @@ import { FormEvent, useState } from "react";
 import { authErrorKey } from '@/lib/authErrors';
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { GoogleMark } from "@/components/auth/GoogleMark";
+import { SocialButtons } from "@/components/auth/SocialButtons";
 import { AuthField } from "@/components/auth/AuthField";
 import { AUTH_FIELD_ORDER, validateAuthFields, type AuthFieldErrors } from "@/lib/authValidation";
 import { AuthLayout } from "./AuthLayout";
 import { useAuth } from "@/context/AuthContext";
-import { rememberPostAuthRedirect, signInWithGoogle } from "@/services/auth.service";
 import { useI18n } from "@/context/I18nContext";
 import { safeRedirectPath } from "@/lib/utils";
 
@@ -44,16 +43,6 @@ export default function LoginPage() {
     }
   };
 
-  const onGoogleLogin = async () => {
-    setError(null);
-    try {
-      rememberPostAuthRedirect(redirectTo);
-      await signInWithGoogle();
-    } catch (err) {
-      setError(t(authErrorKey(err, "errors.googleUnavailable")));
-    }
-  };
-
   return (
     <AuthLayout title={t("auth.login")} subtitle={t(redirectTo === "/start" ? "auth.planFirst" : "auth.accessSaved")}>
       <form onSubmit={onSubmit} noValidate className="space-y-4">
@@ -65,10 +54,7 @@ export default function LoginPage() {
         <Button type="submit" className="w-full" disabled={loading}>
           {loading ? t("auth.signingIn") : t("auth.signIn")}
         </Button>
-        <Button type="button" variant="outline" className="w-full" onClick={onGoogleLogin}>
-          <GoogleMark />
-          {t("auth.continueGoogle")}
-        </Button>
+        <SocialButtons redirectTo={redirectTo} onError={setError} />
 
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t border-border pt-5 text-copy-16">
           <Link to="/signup" state={location.state} className="inline-flex min-h-12 items-center rounded-full bg-accent px-5 font-semibold text-accent-foreground transition-colors hover:bg-primary hover:text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
