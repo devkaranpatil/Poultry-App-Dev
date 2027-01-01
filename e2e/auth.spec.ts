@@ -43,8 +43,16 @@ test.describe("authentication", () => {
     expect(rejected.status()).toBe(401);
   });
 
-  const emailedCode = async (page: import("@playwright/test").Page, email: string) =>
-    (await (await page.request.get(`${MOCK_AUTH_URL}/__test/emailed-code?email=${encodeURIComponent(email)}`)).json()).code as string;
+  /** Waits for the email: the code is there only once the server has handled the request. */
+  const emailedCode = async (page: import("@playwright/test").Page, email: string) => {
+    let code = "";
+    await expect(async () => {
+      const response = await page.request.get(`${MOCK_AUTH_URL}/__test/emailed-code?email=${encodeURIComponent(email)}`);
+      expect(response.ok()).toBe(true);
+      code = (await response.json()).code;
+    }).toPass({ timeout: 15_000 });
+    return code;
+  };
 
   test("a new account types the emailed code in a popup, without leaving the page", async ({ page }) => {
     const email = uniqueEmail("needs-code");
