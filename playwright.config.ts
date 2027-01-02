@@ -73,6 +73,8 @@ export default defineConfig({
         LLM_MODELS_DIR: "e2e-no-models",
         LLM_CHAIN: "local",
         AI_WARMUP: "off",
+        // The tests stand in for the browser's own speech recognition, also where the speech program is installed.
+        SPEECH_PYTHON: "off",
       },
     },
     {

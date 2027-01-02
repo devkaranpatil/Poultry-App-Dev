@@ -2,7 +2,7 @@
 // visitor may leave a reply address. The owner reads them on the admin page. Nothing else about the sender is kept.
 const express = require("express");
 const { z } = require("zod");
-const { requireAuth } = require("./auth");
+const { optionalAuth } = require("./auth");
 const { feedback } = require("../repositories");
 const { createRateLimiter } = require("../middleware/rateLimit");
 const { success, failure } = require("../utils/response");
@@ -21,12 +21,6 @@ const schema = z.object({
   page: z.string().trim().max(200).optional(),
   contact: z.union([z.literal(""), z.email("The reply address is not a valid email").max(254)]).optional(),
 });
-
-// Signed in when a token is sent (a bad token is refused, not filed as a visitor's message); a visitor otherwise.
-function optionalAuth(req, res, next) {
-  if (req.headers.authorization) return requireAuth(req, res, next);
-  return next();
-}
 
 // Checked before the rate limit, so a message refused for its content does not use up the sender's allowance.
 function validate(req, res, next) {

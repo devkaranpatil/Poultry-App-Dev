@@ -22,7 +22,7 @@ function projectBoosts(config) {
 // The bird a question names. The guides for that bird rank a little higher, so a broiler question is not answered
 // from the long layer tables of the disease page; the boost is small, since large ones crowd out the right text.
 const BIRD_WORDS = {
-  broiler: /\bbroilers?\b|ब्रॉयलर/i,
+  broiler: /\bbroilers?\b|ब्रॉयलर|ब्रॉइलर/i,
   layer: /\blayers?\b|\bhens?\b|\begg[\s-]*laying\b|लेयर/i,
   desi: /\bdesi\b|देसी|vanaraja|kaveri|giriraja|gramapriya|kadaknath|backyard/i,
 };
@@ -67,7 +67,7 @@ const hasIndicScript = (text) => /[ऀ-ॿ]/.test(text);
 // swapped for English before the model sees the question, because a small model ignores a glossary hint.
 // Longer phrases come first so they win over the words inside them.
 const FARMING_TERMS = [
-  ["ब्रॉयलर", "broiler"], ["ब्रायलर", "broiler"], ["लेयर", "layer"], ["देसी मुर्गी", "desi chicken"], ["गावरान कोंबडी", "desi chicken"],
+  ["ब्रॉयलर", "broiler"], ["ब्रायलर", "broiler"], ["ब्रॉइलर", "broiler"], ["लेयर", "layer"], ["देसी मुर्गी", "desi chicken"], ["गावरान कोंबडी", "desi chicken"],
   ["कड़कनाथ", "kadaknath"], ["कडकनाथ", "kadaknath"], ["वनराजा", "vanaraja"], ["मुर्गी पालन", "poultry farming"],
   ["कुक्कुटपालन", "poultry farming"], ["कुक्कुट पालन", "poultry farming"], ["पोल्ट्री", "poultry"], ["मुर्गियां", "chickens"],
   ["मुर्गी", "chicken"], ["कोंबड्या", "chickens"], ["कोंबडी", "chicken"], ["चूजे", "chicks"], ["चूजा", "chick"], ["पिल्ले", "chicks"],

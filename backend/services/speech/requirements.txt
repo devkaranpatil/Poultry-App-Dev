@@ -1,0 +1,25 @@
+# TinyASR for Hindi, Marathi and English, and what it needs. Installed by `npm run speech:install`.
+# Hashes from PyPI, 2027-01-02: Linux (x86_64, ARM), Windows and macOS, Python 3.12 and newer.
+tinyasr-indic==0.1.1 \
+    --hash=sha256:4cdbd8ce38c6c523f52a56ce31120a672d455677e998a12d1d3cf84ee9389279 \
+    --hash=sha256:93adaf5c2450e4895c997ba01355f5ad782be2be87fdb6039e5a40b25e8d9533 \
+    --hash=sha256:debbab85f7195feccc9f7c4266cf7d312d343e65d8c77c7e498c188ac2e98179 \
+    --hash=sha256:fc10bc2aad66c786d5793a4651923fc18b644cfa8295babd5ba0d4af0721cee0 \
+    --hash=sha256:8acde1000278a9ac5184eff0c2392a643e25b4383b2352e7310025bc9b5813ee
+tinyasr-indic-models-north==0.1.0 \
+    --hash=sha256:b5ad812f46d04f4acd4ccbc7c7a4ff0b5ebfa47dc98d2318a95079164bbfe15c
+tinyasr-indic-models-south==0.1.0 \
+    --hash=sha256:0f397026036398fffc6d9e884de3a8de2a7bc945217ffdb89bddd6fc1e981c8b
+av==19.2.0 \
+    --hash=sha256:c87f6ea20789fd0611fa98f230fa9c991c87d4c523338641df5e9c60d5785497 \
+    --hash=sha256:ec856e96fcee53d1418a12866b39345821308973dfdc6ad67ad04c83afe65fbd \
+    --hash=sha256:84f539b59dbf12637aa80740ce5f9e266a87755563921200f60344f4d069defd \
+    --hash=sha256:404fbc7d2aae83dc42a7120ec8b1f75e37d97fb39dcf3cb86ee29d712a6cff59 \
+    --hash=sha256:032ecdf25012d00c3252b7ed57f5f1181df7f9c883c957e8632137abd639f892 \
+    --hash=sha256:74180b861b45d0646a63e474398494d1ba05d5c3e73f9869ef707a335ab62868 \
+    --hash=sha256:5de68cbce7665caa4a3fd7ae11d568a5e06f148fc2754bc2915d68b9d984e191 \
+    --hash=sha256:d9d9fca90aa051821fbd701d1ce1823f74cb538d400e231c1f8346b4cc618a69 \
+    --hash=sha256:499769f987acaf041e36b8f949a4617a7aaf199d5af0712779d125aad08d12c5 \
+    --hash=sha256:b069c9c11045a8f177772e336116d1458b27ebee92704331bdf285f124a7243a \
+    --hash=sha256:b34cb2f234f9081cc87f0882c5056a6a2d0c0b14121d34ec9d9a347f5d3be5a9 \
+    --hash=sha256:47a89e4034d35ecfc4a5ac0516084f229f5efb8701a8e80afb83dea1309d6c30

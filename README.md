@@ -47,6 +47,7 @@ flowchart LR
   api --> rag[Search inside the API<br/>BM25 + bge-m3 + reranker<br/>over 34 official documents]
   api --> say[Asha's rules<br/>orders and goals in English,<br/>Hindi, Marathi, Hinglish]
   api --> voice[Hosted Indian voice<br/>or the device's own]
+  api --> speech[TinyASR on the server<br/>speech to text in English,<br/>Hindi, Marathi]
   api --> chain{Provider chain}
   chain -->|1| hosted[Hosted open model]
   chain -->|2| nvidia[NVIDIA API]

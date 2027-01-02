@@ -145,7 +145,7 @@ const HEIGHT = words("height|high|higher|tall|taller|unch\\w*|oonch\\w*", "ऊ�
 /** Choices: what each value is called. A value counts only when the farmer names it. */
 const CHOICES = {
   bird: {
-    broiler: words("broilers?|meat birds?", "ब्रॉयलर|ब्रायलर"),
+    broiler: words("broilers?|meat birds?", "ब्रॉयलर|ब्रायलर|ब्रॉइलर"),
     "layer-cage": words("layers? (?:in|with) cages?|cage(?:d)? layers?|layer cages?|cages?|pinjr\\w*", "पिंज"),
     "layer-floor": words("layers? on (?:the )?(?:floor|litter)|floor layers?"),
     desi: words("desi|gavran|country (?:chickens?|birds?|hens?)|kadaknath|vanaraja|giriraja", "देसी|देशी|गावरान|कड़कनाथ|कडकनाथ|वनराजा"),

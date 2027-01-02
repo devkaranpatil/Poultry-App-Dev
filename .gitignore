@@ -13,6 +13,9 @@ bun.lockb
 yarn.lock
 pnpm-lock.yaml
 
+# The speech program (npm run speech:install)
+backend/.speech
+
 # Logs
 logs
 *.log

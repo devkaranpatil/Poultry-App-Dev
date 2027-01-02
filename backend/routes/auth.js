@@ -96,6 +96,12 @@ async function requireAuth(req, res, next) {
   }
 }
 
+// Signed in when a token is sent (a bad token is refused, not taken for a visitor); a visitor otherwise.
+function optionalAuth(req, res, next) {
+  if (req.headers.authorization) return requireAuth(req, res, next);
+  return next();
+}
+
 // Signup, login, Google sign-in and password reset all happen in the browser against Supabase Auth.
 // The backend only verifies the resulting session and keeps the app profile.
 router.get("/me", requireAuth, async (req, res) => {
@@ -135,3 +141,4 @@ router.delete("/me", requireAuth, async (req, res) => {
 
 module.exports = router;
 module.exports.requireAuth = requireAuth;
+module.exports.optionalAuth = optionalAuth;

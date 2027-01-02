@@ -53,9 +53,9 @@ export function VoiceBar({ guide, story, storyKey, leads = false, where, example
     void latest.current(text);
   }, []);
   const speech = useSpeechInput({ locale: language, onText: setDraft, onDone: (text) => submit(text, true) });
-  const { listening, start: listen, cancel } = speech;
+  const { listening, writing, start: listen, cancel } = speech;
 
-  useEffect(() => onListening(listening), [listening, onListening]);
+  useEffect(() => onListening(listening || writing), [listening, writing, onListening]);
 
   const finished = readToEnd.use();
   const lastFinished = useRef(finished);
@@ -70,7 +70,7 @@ export function VoiceBar({ guide, story, storyKey, leads = false, where, example
   }, [leads]);
 
   // The page's own story, when the guide is not in the middle of something else.
-  const quiet = !busy && !listening && !guide.offer && !guide.question && !guide.answer;
+  const quiet = !busy && !listening && !writing && !guide.offer && !guide.question && !guide.answer;
   // Not over an answer already given here: the story waits for the figures, and the farmer may have asked before them.
   const answeredOn = useRef<string>();
   useEffect(() => {
@@ -87,14 +87,14 @@ export function VoiceBar({ guide, story, storyKey, leads = false, where, example
 
   const said = guide.said || story || '';
   const aloud = guide.said ? guide.aloud : said;
-  const blocked = useFirstTap(() => !listening && said && voice.speak(GUIDE, aloud));
+  const blocked = useFirstTap(() => !listening && !writing && said && voice.speak(GUIDE, aloud));
 
   // The small button stands by itself; its window opens on pointing at it, stays on a tap, and comes by itself when
   // there is something to look at.
   const [near, setNear] = useState(false);
   const leaving = useRef<number>();
   useEffect(() => () => window.clearTimeout(leaving.current), []);
-  const needed = guide.shown !== null || guide.question !== null || guide.answer !== null || busy || listening || speech.error !== null;
+  const needed = guide.shown !== null || guide.question !== null || guide.answer !== null || busy || listening || writing || speech.error !== null;
   useEffect(() => {
     if (needed) setMode((now) => (now === 'shut' ? 'auto' : now));
   }, [needed]);
@@ -153,8 +153,8 @@ export function VoiceBar({ guide, story, storyKey, leads = false, where, example
   }, [measure, open, guide.shown, guide.answer]);
 
   const name = t(`guide.${person}`);
-  const doing = t(listening ? 'guide.listening' : busy ? 'guide.thinking' : voice.speaking === GUIDE ? 'guide.speaking' : 'guide.ready');
-  const caption = listening ? draft || t('guide.listening') : busy ? guide.heard : voice.speaking === GUIDE ? <SpokenSentence line={said} /> : said;
+  const doing = t(listening ? 'guide.listening' : writing ? 'guide.writing' : busy ? 'guide.thinking' : voice.speaking === GUIDE ? 'guide.speaking' : 'guide.ready');
+  const caption = listening ? draft || t('guide.listening') : writing ? t('guide.writing') : busy ? guide.heard : voice.speaking === GUIDE ? <SpokenSentence line={said} /> : said;
   const problem = speech.error ? t(speech.error === 'denied' ? 'ai.voiceDenied' : speech.error === 'no-speech' ? 'ai.voiceNoSpeech' : 'ai.voiceFailed') : null;
   const tool = 'h-11 w-11 shrink-0 rounded-full';
   const glass = 'on-field glass-field border border-border shadow-elevated';
@@ -314,8 +314,8 @@ export function VoiceBar({ guide, story, storyKey, leads = false, where, example
           }}
           className="flex items-center gap-2 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <GuidePerson person={person} mood={listening ? 'listening' : busy ? 'thinking' : 'idle'} className="w-11" />
-          <SoundWave listening={listening} thinking={busy} count={9} className="h-7 w-14" />
+          <GuidePerson person={person} mood={listening ? 'listening' : busy || writing ? 'thinking' : 'idle'} className="w-11" />
+          <SoundWave listening={listening} thinking={busy || writing} count={9} className="h-7 w-14" />
         </button>
         {speech.supported ? (
           <Button
@@ -325,7 +325,7 @@ export function VoiceBar({ guide, story, storyKey, leads = false, where, example
             className="h-11 w-11 shrink-0 rounded-full"
             aria-pressed={listening}
             aria-label={t(listening ? 'guide.doneTalking' : 'guide.answerByVoice')}
-            disabled={guide.answering}
+            disabled={guide.answering || writing}
             onClick={() => {
               unlockSound();
               voice.stop();
