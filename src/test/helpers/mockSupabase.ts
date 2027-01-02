@@ -77,6 +77,8 @@ export const supabaseModule = {
       linkIdentity: vi.fn(async () => ok),
       unlinkIdentity: vi.fn(async () => ok),
       getUserIdentities: vi.fn(async () => ({ data: { identities: current?.user.identities ?? [] }, error: null })),
+      verifyOtp: vi.fn(async () => ok),
+      resend: vi.fn(async () => ok),
       resetPasswordForEmail: vi.fn(async () => ok),
       updateUser: vi.fn(async () => ok),
     },

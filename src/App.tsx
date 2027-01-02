@@ -31,7 +31,6 @@ const FarmStep = lazy(() => import("./pages/farm/FarmStep"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 const LoginPage = lazy(() => import("./pages/auth/LoginPage"));
 const SignupPage = lazy(() => import("./pages/auth/SignupPage"));
-const ForgotPasswordPage = lazy(() => import("./pages/auth/ForgotPasswordPage"));
 const ResetPasswordPage = lazy(() => import("./pages/auth/ResetPasswordPage"));
 const GoogleCallbackPage = lazy(() => import("./pages/auth/GoogleCallbackPage"));
 const AccountPage = lazy(() => import("./pages/auth/AccountPage"));
@@ -246,7 +245,7 @@ const AppRoutes = ({ location }: { location: Location }) => {
             </GuestOnly>
           }
         />
-        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/forgot-password" element={<Navigate to="/login?reset" replace />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/oauth/google/callback" element={<GoogleCallbackPage />} />
         {/* A worker joins with a one-time link and needs no account. */}

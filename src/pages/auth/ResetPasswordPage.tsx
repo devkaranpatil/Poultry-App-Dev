@@ -65,7 +65,7 @@ export default function ResetPasswordPage() {
         <div className="space-y-4">
           <p role="alert" className="text-sm text-destructive">{t("auth.resetLinkInvalid")}</p>
           <Button asChild className="w-full">
-            <Link to="/forgot-password">{t("auth.sendReset")}</Link>
+            <Link to="/login?reset">{t("auth.sendReset")}</Link>
           </Button>
         </div>
       </AuthLayout>

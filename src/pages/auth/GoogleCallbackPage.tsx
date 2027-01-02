@@ -6,7 +6,7 @@ import { consumePostAuthRedirect } from "@/services/auth.service";
 import { useI18n } from "@/context/I18nContext";
 import { safeRedirectPath } from "@/lib/utils";
 
-/** Where Supabase sends the browser after Google. The client trades the ?code= for a session on load. */
+/** Where Supabase sends the browser after Google, Facebook or the link in a sign-in email. The client trades the ?code= for a session on load. */
 export default function GoogleCallbackPage() {
   const { t } = useI18n();
   const [searchParams] = useSearchParams();
@@ -22,10 +22,10 @@ export default function GoogleCallbackPage() {
   }, [isAuthenticated, isLoading, navigate, providerError]);
 
   return (
-    <AuthLayout title={t("auth.googleSignIn")} subtitle={t("auth.completing")}>
+    <AuthLayout title={t("auth.providerSignIn")} subtitle={t("auth.completing")}>
       {failed ? (
         <p role="alert" className="text-sm text-destructive">
-          {providerError ? `${t("errors.googleLoginFailed")}: ${providerError}` : t("errors.googleSessionExpired")}
+          {providerError ? `${t("errors.providerLoginFailed")}: ${providerError}` : t("errors.providerSessionExpired")}
         </p>
       ) : (
         <p className="text-sm text-muted-foreground">{t("auth.linkWaiting")}</p>

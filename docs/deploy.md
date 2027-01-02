@@ -162,6 +162,20 @@ SMTP as in `backend/.env.example`.
   confirmation link. Custom SMTP uses Gmail (`smtp.gmail.com`, port 465, the owner's Gmail with an app password from
   myaccount.google.com/apppasswords, about 500 messages a day). Move to Resend once the app has its own domain.
 
+- Sign-up and password emails must hold a code (`{{ .Token }}`) for the popups in the app. Paste
+  `supabase/templates/confirmation.html`, `recovery.html` and `magic_link.html` into Authentication > Emails ("Confirm
+  sign up", "Reset password" and "Magic link"). Without the code, only the link in the email works.
+
+### Facebook
+
+Its button is hidden until Meta approves the app for the public; add `facebook` to `SHOWN` in
+`src/components/auth/SocialButtons.tsx` to show it. Until the provider is switched on in Supabase > Authentication > Providers, pressing it
+says it isn't ready yet. It uses the same callback as Google, `https://pfsdufwnnabuivhdzhmp.supabase.co/auth/v1/callback`, and returns to `/oauth/google/callback`
+in the app, so the redirect URLs above need no change.
+
+- Facebook: an app on developers.facebook.com with Facebook Login, the callback under Valid OAuth Redirect URIs, the
+  `email` permission next to `public_profile`, and the `/privacy` link. Its App ID and secret go in Supabase.
+
 ## 7. Check the launch
 
 - `https://<project>.pages.dev` loads; `/estimate` gives a result without an account.
