@@ -117,7 +117,7 @@ The code fixes have unit tests; none is yet confirmed by the model (rerun only t
   - The assistant answers in the language of the question, not the app's setting: English, Hindi, Marathi, Hinglish, or Marathi in Latin letters (`backend/services/assistant/language.js`). Hinglish questions are translated before the search, like Hindi ones. An answer in the wrong script is not cached.
   - Land is asked in acres, guntha, hectares or square feet; length × width is gone (old answers become square feet). Land areas show as square feet with acres and hectares.
   - The rising "pollen" motes are gone from the 3D scene.
-  - A tab opened before a deploy reloads once instead of failing to open a lazy page (Sentry KUKKUT-WEB-2).
+  - A tab opened before a deploy reloads once instead of failing to open a lazy page (Sentry KUKKUT-WEB-2; seen once more on 2026-12-16).
   - `Database backup` workflow: a nightly, encrypted, off-site dump of the `public` and `auth` schemas (needs two repository secrets, see `docs/deploy.md`).
   - Research on competitors, 3D and frontend tools, and the workflow: `docs/research/2026-12-13-improvements-tools-workflow.md`.
 - **2026-12-14:** The answers the hosted evaluation got wrong or only half right were fixed (branch `eval-answer-fixes`): the NABARD shed rate, the big-farm distances, no figures without a source, Marathi without Hindi words, no copied greeting rule, and no price change the question did not name. The ranked next steps (workflow, frontend features, 3D, AI capacity) are in `docs/next-steps.md`.
@@ -139,7 +139,7 @@ The code fixes have unit tests; none is yet confirmed by the model (rerun only t
   - Offline, the money pages keep their form and last figures, marked, for the same farm, house and birds only.
   - No migration: the land is in the saved farm's design. Share links may hold up to 40,000 characters.
   - Known limits: "half acre" and rates under Rs 100 are not read as corrections; "1 एकर 50 हजाराला" is not read; with the key open at 1280 px it covers part of the 3D land; the Hindi and Marathi wording has not been read by a native speaker.
-- **2026-12-30:** The 3D scene check on GitHub (branch `scene-frame-rest`): it had not passed since the new farm screen of 2026-12-23 and was stopped at its 90 minutes. Without a graphics chip the scene asked for six frames a second whatever a frame cost, so drawing never ended and the page waited. `FrameRateCap` now rests as long as a slow frame took; three scenes on four cores went from 48 s to 32 s. The test of walking birds waits for the walking, not for 3 seconds. On computers without a graphics chip the scene moves less smoothly while nothing is touched; others see no change. Not yet run on GitHub.
+- **2026-12-30:** The 3D scene check on GitHub (branch `scene-frame-rest`): it had not passed since the new farm screen of 2026-12-23 and was stopped at its 90 minutes. Without a graphics chip the scene asked for six frames a second whatever a frame cost, so drawing never ended and the page waited. `FrameRateCap` now rests as long as a slow frame took; three scenes on four cores went from 48 s to 32 s. The test of walking birds waits for the walking, not for 3 seconds. On computers without a graphics chip the scene moves less smoothly while nothing is touched; others see no change. Passed on GitHub on 2026-12-30: 11 of 11 in 18.6 minutes.
 
 ## How it is verified
 
@@ -185,7 +185,8 @@ of memory. CI runs the whole suite in one go.
 
 ### Now
 
-1. Fix the three evaluation failures and the four weak answers (`docs/remaining`, task 01).
+1. Rerun the whole assistant evaluation and fix `mr-consent` and `hinglish-nlm` on NVIDIA (`docs/remaining`, task 01).
+   The three failures of 2026-12-13 are fixed and pass on NVIDIA and on Groq (2026-12-31).
 2. ~~Apply the poultry migration to the live Supabase project~~ (done 2026-11-05).
 3. Check the unverified rates and the default prices with current quotes; native review of Hindi and Marathi.
 
@@ -199,8 +200,9 @@ of memory. CI runs the whole suite in one go.
 
 - Decided 2026-11-08 and live since 2026-11-28: Cloudflare Pages for the frontend, an Oracle Always Free ARM server
   for the API and the AI (slow answers on its CPU), deployed from `main` by GitHub Actions (`docs/deploy.md`).
-- Still to do in production (state on 2026-12-13, `docs/launch-readiness.md` task 6): set the backup workflow's two
-  secrets, confirm the API's `SENTRY_DSN` (the frontend already reports), Resend once there is a domain, and
+- Still to do in production (state on 2026-12-31, `docs/launch-readiness.md` tasks 5 and 6): test a restore from the
+  off-site backup (its secrets are set and the run of 2026-12-31 passed), set the `NVIDIA_API_KEY` secret so the
+  evaluation on GitHub runs, confirm the API's `SENTRY_DSN` (the frontend already reports), Resend once there is a domain, and
   leaked-password protection, which needs the Supabase Pro plan.
 
 ### Feature ideas (later)
