@@ -10,7 +10,7 @@ Last updated: 2026-12-13.
 
 | # | Task | Who | Size |
 |---|---|---|---|
-| 01 | [Run the assistant evaluation to the end](01-run-ai-evaluation.md) (86 of 89 on hosted models, 2026-12-13, language 8/8; three failures and four weak answers listed) | developer | small |
+| 01 | [Run the assistant evaluation to the end](01-run-ai-evaluation.md) (86 of 89 on hosted models, 2026-12-13; its three failures are fixed; a full rerun, `mr-consent` and `hinglish-nlm` are open) | developer | small |
 | 02 | [What-if answers quote the wrong column](02-fix-what-if-answers.md) | developer | small |
 | 03 | [An impossible change gets no limit](03-fix-impossible-change.md) | developer | small |
 | 04 | [Project cost questions quote the wrong figure](04-fix-project-cost-figures.md) | developer | small |

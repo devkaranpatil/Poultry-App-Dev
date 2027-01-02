@@ -1,5 +1,7 @@
 # 01. Run the assistant evaluation to the end
 
+**Rerun of the three failures, 2026-12-31:** `shed-rate`, `edge-no-source-quail` and `edge-typos` pass, 3 of 3 on NVIDIA alone and 3 of 3 on Groq (`primary`) alone, one run each. Reports: `backend/.data/eval-2026-12-31T06-02-22-138Z.txt` and `eval-2026-12-31T06-03-36-962Z.txt`. The other questions were not rerun. The GitHub workflow `Assistant eval` skipped its questions on 2026-12-28 while showing green: the `NVIDIA_API_KEY` secret is not set.
+
 **Fixes (2026-12-14, branch `eval-answer-fixes`):** all seven problems below were fixed in code, and the eval checks were tightened so the weak answers now fail:
 - **`shed-rate`:** the project facts now give the planner's shed rate and its source (Rs 319 per sq ft, NABARD Unit Cost 2023-24, Jharkhand). Rule 1 says to give the project's NABARD figure first when the sources list several states.
 - **`edge-typos`:** the facts list the CPCB distances for farms above 5,000 birds (`siting.forFarmsAbove5000Birds`), and rule 1 says a question about another farm size is answered for that size.
@@ -21,6 +23,7 @@
 - **After the no-source reminder, NVIDIA alone:**
   - The quail and Hindi feeding questions pass, and five regression questions still pass.
   - **Nemotron still writes Marathi mixed with Hindi**, so `mr-consent` fails on NVIDIA.
+  - **`hinglish-nlm` fails on NVIDIA too**: Hinglish was answered in Devanagari in the weekly set of 2026-12-14, 47 of 49 (`datasets/eval/ci-sets.json`). Still open.
 - **Groq alone could not be measured:** its daily limit was used up (502 on every question). Run it again after the reset with this command:
 
 ```
