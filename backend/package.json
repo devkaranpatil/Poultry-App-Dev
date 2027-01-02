@@ -8,6 +8,7 @@
   "scripts": {
     "start": "node index.js",
     "models:download": "node scripts/downloadModels.js",
+    "speech:install": "node scripts/installSpeech.js",
     "dev": "nodemon index.js",
     "eval:assistant": "node scripts/evalAssistant.js",
     "eval:orders": "node scripts/evalOrders.js",

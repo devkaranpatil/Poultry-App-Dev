@@ -375,7 +375,7 @@ function buildOpenApi() {
           tags: ["AI"],
           summary: "The guide's voices for a language (none when no voice service is set up)",
           parameters: [{ name: "language", in: "query", schema: { type: "string", enum: ["en", "hi", "mr"] } }],
-          responses: { 200: ok("Voices", { enabled: { type: "boolean" }, voices: { type: "array", items: { type: "object" } } }) },
+          responses: { 200: ok("Voices", { enabled: { type: "boolean" }, voices: { type: "array", items: { type: "object" } }, hears: { type: "boolean", description: "Whether /api/voice/transcribe works here" } }) },
         },
       },
       "/api/voice/speak": {
@@ -390,6 +390,25 @@ function buildOpenApi() {
             401: errorResponse("Not signed in"),
             429: errorResponse("Too many lines"),
             503: errorResponse("No voice set up, its allowance used up, or the service is down"),
+          },
+        },
+      },
+      "/api/voice/transcribe": {
+        post: {
+          tags: ["AI"],
+          summary: "What the farmer said, written down on this server (at most 31 seconds; not kept)",
+          parameters: [{ name: "language", in: "query", required: true, schema: { type: "string", enum: ["en", "hi", "mr"] } }],
+          requestBody: {
+            required: true,
+            description: "16-bit little-endian mono samples at 16 kHz",
+            content: { "application/octet-stream": { schema: { type: "string", format: "binary" } } },
+          },
+          responses: {
+            200: ok("The words; empty when nobody spoke", { text: { type: "string" } }),
+            400: errorResponse("Invalid"),
+            413: errorResponse("Too long"),
+            429: errorResponse("Too many recordings"),
+            503: errorResponse("Not set up, or too busy"),
           },
         },
       },

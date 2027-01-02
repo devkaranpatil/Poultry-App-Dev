@@ -65,7 +65,7 @@ export function StartGuide({ lead, question, turn, index, total, onBack, onAnswe
     if (sound) speak(LINE, line);
   }, [line, turn, sound, speak, cancel]);
 
-  const blocked = useFirstTap(() => !speech.listening && speak(LINE, line));
+  const blocked = useFirstTap(() => !speech.listening && !speech.writing && speak(LINE, line));
 
   const finished = readToEnd.use();
   const lastFinished = useRef(finished);
@@ -97,7 +97,7 @@ export function StartGuide({ lead, question, turn, index, total, onBack, onAnswe
   const wait = lead ? 700 : 100;
   const after = wait + words.length * WORD_MS;
   const progress = t('start.progress', { n: index + 1, total });
-  const doing = speech.listening ? 'guide.listening' : voice.speaking === LINE ? 'guide.speaking' : 'guide.ready';
+  const doing = speech.listening ? 'guide.listening' : speech.writing ? 'guide.writing' : voice.speaking === LINE ? 'guide.speaking' : 'guide.ready';
   return (
     <section aria-label={t('guide.region', { name })} className="flex min-h-full min-w-0 flex-1 flex-col">
       <div className="flex items-center gap-2">
@@ -182,6 +182,7 @@ export function StartGuide({ lead, question, turn, index, total, onBack, onAnswe
             variant={speech.listening ? 'destructive' : 'default'}
             className="h-14 shrink-0 gap-2 rounded-full px-5"
             aria-pressed={speech.listening}
+            disabled={speech.writing}
             onClick={() => {
               unlockSound();
               stop();
@@ -213,7 +214,7 @@ export function StartGuide({ lead, question, turn, index, total, onBack, onAnswe
           {t(speech.error === 'denied' ? 'ai.voiceDenied' : speech.error === 'no-speech' ? 'ai.voiceNoSpeech' : 'ai.voiceFailed')}
         </p>
       ) : speech.supported ? (
-        <p className="mt-2 text-center text-label-13 text-muted-foreground">{t('assist.micNote')}</p>
+        <p className="mt-2 text-center text-label-13 text-muted-foreground">{t(speech.onServer ? 'assist.micNoteOwn' : 'assist.micNote')}</p>
       ) : null}
     </section>
   );

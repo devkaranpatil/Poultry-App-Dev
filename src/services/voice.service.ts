@@ -26,6 +26,28 @@ export async function fetchVoices(locale: Locale): Promise<HostedVoice[] | null>
   }
 }
 
+/** Whether the server writes down speech itself; null when it cannot be reached. */
+export async function fetchHears(): Promise<boolean | null> {
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/voice`);
+    return z.object({ hears: z.literal(true) }).safeParse(await response.json()).success;
+  } catch {
+    return null;
+  }
+}
+
+/** What was said in a recording (16-bit mono samples at 16 kHz); empty when nobody spoke. */
+export async function transcribe(pcm: Int16Array, language: Locale, signal: AbortSignal, token: string | null): Promise<string> {
+  const response = await fetch(`${API_BASE_URL}/api/voice/transcribe?language=${language}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/octet-stream', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: pcm as Int16Array<ArrayBuffer>,
+    signal,
+  });
+  if (!response.ok) throw new Error(`Speech request failed (${response.status})`);
+  return z.object({ text: z.string() }).parse(await response.json()).text;
+}
+
 export async function fetchSpeech(token: string, line: { text: string; language: Locale; voice: string; slow: boolean }): Promise<ArrayBuffer> {
   const response = await fetch(`${API_BASE_URL}/api/voice/speak`, {
     method: 'POST',

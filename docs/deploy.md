@@ -216,6 +216,18 @@ not healthy within 120 s, reinstalls packages only when `backend/package*.json` 
 before in `/opt/poultry/.deploy/previous`. By hand on the server: `bash /opt/poultry/deploy/oracle/update.sh`
 (latest `main`), `... update.sh <sha>` or `... update.sh --rollback`.
 
+The speech program (TinyASR, `docs/adr/0008-server-speech.md`) is installed by `setup.sh`, and by `update.sh` when it is
+missing or its pinned packages changed. A server set up before 2027-01 needs this once, after the first deploy that has
+it (that deploy still runs the older `update.sh`):
+
+```sh
+sudo apt-get install -y python3-venv
+cd /opt/poultry/backend && npm run speech:install && sudo systemctl restart poultry-api
+curl -s https://<api>/api/voice        # "hears":true
+```
+
+To turn it off, set `SPEECH_PYTHON=off` in `backend/.env` and restart: the browsers' own speech recognition is used.
+
 The workflow needs the secret `ORACLE_DEPLOY_SSH_KEY` (private half of the deploy key) and the variables `ORACLE_HOST`
 and `ORACLE_SSH_KNOWN_HOSTS` (`ssh-keyscan -t ed25519,ecdsa <server-ip>`, checked against the server's own
 `/etc/ssh/ssh_host_*_key.pub`).

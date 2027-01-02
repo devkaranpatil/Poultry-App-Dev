@@ -5,8 +5,8 @@
 #   DOMAIN=my-poultry-api.duckdns.org bash setup.sh
 #
 # It installs Node.js 20, git and Caddy (HTTPS with an automatic certificate), opens ports 80 and 443, clones the
-# repository, installs the backend, downloads the AI models (about 3.2 GB) and installs the service. It does not
-# start the API: fill in backend/.env first (the script prints what is left).
+# repository, installs the backend, downloads the AI models (about 3.2 GB) and the speech program, and
+# installs the service. It does not start the API: fill in backend/.env first (the script prints what is left).
 set -euo pipefail
 
 : "${DOMAIN:?Set DOMAIN to the address of the API, for example DOMAIN=my-poultry-api.duckdns.org}"
@@ -16,7 +16,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 echo "== Packages: Node.js 20, git, Caddy"
 sudo apt-get update
-sudo apt-get install -y curl git gnupg debian-keyring debian-archive-keyring apt-transport-https netfilter-persistent
+sudo apt-get install -y curl git gnupg debian-keyring debian-archive-keyring apt-transport-https netfilter-persistent python3-venv
 if ! command -v node >/dev/null || [ "$(node -p 'process.versions.node.split(".")[0]')" -lt 20 ]; then
   curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
   sudo apt-get install -y nodejs
@@ -54,6 +54,9 @@ npm ci --omit=dev
 
 echo "== AI models (about 3.2 GB, once)"
 npm run models:download
+
+echo "== Speech program (TinyASR, about 150 MB)"
+npm run speech:install || echo "Not installed: the browsers' own speech recognition is used instead" >&2
 
 echo "== Service and HTTPS"
 sed -e "s|__USER__|$USER|g" -e "s|__APP_DIR__|$APP_DIR|g" "$HERE/poultry-api.service" | sudo tee /etc/systemd/system/poultry-api.service >/dev/null

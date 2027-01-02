@@ -36,13 +36,19 @@ wait_healthy() {
   return 1
 }
 
-# Checks out $1, reinstalls the backend only when its dependencies changed, and restarts the service.
+# Checks out $1, reinstalls the backend and the speech program only when their dependencies changed, and restarts the
+# service.
 switch_to() {
   local target="$1" before
   before="$(git rev-parse HEAD)"
   git checkout --quiet --detach "$target"
   if ! git diff --quiet "$before" HEAD -- backend/package-lock.json backend/package.json; then
     (cd backend && npm ci --omit=dev)
+  fi
+  # Listening is an extra: without it the browsers' own speech recognition is used, so a failure stops no deploy.
+  if [ -f backend/services/speech/requirements.txt ] &&
+    { [ ! -f backend/.speech/ready ] || ! git diff --quiet "$before" HEAD -- backend/services/speech/requirements.txt; }; then
+    (cd backend && npm run speech:install) || echo "The speech program was not installed (python3-venv missing?)" >&2
   fi
   sudo systemctl restart poultry-api
 }
